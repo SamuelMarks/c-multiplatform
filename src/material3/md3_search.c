@@ -80,6 +80,11 @@ ui_error_t md3_search_bar_create(struct ui_engine *engine,
   return rc;
 }
 
+/** @brief Cleans up the embedded ui_search_bar_base during destruction. */
+static ui_error_t md3_search_bar_base_destroy(struct ui_search_bar_base *base) {
+  return ui_search_bar_base_cleanup(base);
+}
+
 /** @brief md3_search_bar_destroy function. */
 ui_error_t md3_search_bar_destroy(struct md3_search_bar *search_bar) {
   ui_error_t rc;
@@ -88,7 +93,7 @@ ui_error_t md3_search_bar_destroy(struct md3_search_bar *search_bar) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_search_bar_base_cleanup(&search_bar->base);
+  rc = md3_search_bar_base_destroy(&search_bar->base);
   /* component is value, don't destroy pointer */
   C_MULTIPLATFORM_FREE(search_bar);
   return rc;

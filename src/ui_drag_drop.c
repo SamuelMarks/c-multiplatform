@@ -364,7 +364,7 @@ static ui_error_t handle_pointer_move(struct ui_drag_drop_context *ctx,
   }
 
   if (ctx->state == UI_DRAG_STATE_DRAGGING) {
-    update_placeholder(ctx);
+    return update_placeholder(ctx);
   }
   return UI_ERROR_NONE;
 }
@@ -429,41 +429,41 @@ ui_error_t ui_drag_drop_process_event(struct ui_drag_drop_context *ctx,
   switch (event->type) {
   case UI_EVENT_MOUSE_DOWN:
     if (event->event_data.mouse.button == 0) {
-      handle_pointer_down(ctx, 0, event->event_data.mouse.x,
-                          event->event_data.mouse.y);
+      return handle_pointer_down(ctx, 0, event->event_data.mouse.x,
+                                 event->event_data.mouse.y);
     }
     break;
   case UI_EVENT_MOUSE_MOVE: {
-    handle_pointer_move(ctx, 0, event->event_data.mouse.x,
-                        event->event_data.mouse.y);
-  } break;
+    return handle_pointer_move(ctx, 0, event->event_data.mouse.x,
+                               event->event_data.mouse.y);
+  }
   case UI_EVENT_MOUSE_UP:
     if (event->event_data.mouse.button == 0) {
-      handle_pointer_up(ctx, 0);
+      return handle_pointer_up(ctx, 0);
     }
     break;
   case UI_EVENT_TOUCH_START:
     if (event->event_data.touch.num_points > 0) {
-      handle_pointer_down(ctx, event->event_data.touch.points[0].id,
-                          event->event_data.touch.points[0].x,
-                          event->event_data.touch.points[0].y);
+      return handle_pointer_down(ctx, event->event_data.touch.points[0].id,
+                                 event->event_data.touch.points[0].x,
+                                 event->event_data.touch.points[0].y);
     }
     break;
   case UI_EVENT_TOUCH_MOVE:
     if (event->event_data.touch.num_points > 0) {
-      handle_pointer_move(ctx, event->event_data.touch.points[0].id,
-                          event->event_data.touch.points[0].x,
-                          event->event_data.touch.points[0].y);
+      return handle_pointer_move(ctx, event->event_data.touch.points[0].id,
+                                 event->event_data.touch.points[0].x,
+                                 event->event_data.touch.points[0].y);
     }
     break;
   case UI_EVENT_TOUCH_END:
     if (event->event_data.touch.num_points > 0) {
-      handle_pointer_up(ctx, event->event_data.touch.points[0].id);
+      return handle_pointer_up(ctx, event->event_data.touch.points[0].id);
     }
     break;
   case UI_EVENT_TOUCH_CANCEL:
     if (event->event_data.touch.num_points > 0) {
-      handle_pointer_cancel(ctx, event->event_data.touch.points[0].id);
+      return handle_pointer_cancel(ctx, event->event_data.touch.points[0].id);
     }
     break;
   default:

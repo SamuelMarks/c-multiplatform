@@ -1,631 +1,538 @@
+/**
+ * @file test_ui_router.c
+ * @brief Exhaustive greatest.h unit tests for ui_router backed by cfc_router_t.
+ */
+
 /* clang-format off */
-#include "ui_router.h"
-#include "../src/ui_internal_mem.h"
-#include "ui_event.h"
-#include <assert.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
+#include "greatest.h"
+#include "../include/ui_event.h"
+#include "../include/ui_router.h"
 /* clang-format on */
 
 extern int g_malloc_fail_countdown;
+extern int g_component_mock_fail;
 
-extern int g_malloc_fail_countdown;
+struct route_probe {
+  int calls;
+  char last_path[128];
+  char last_id[64];
+  char last_wild[64];
+  char last_tab[64];
+  char last_frag[64];
+  void *last_state;
+  int has_missing_param_null;
+};
 
+static void copy_probe_str(char *dst, size_t cap, const char *src) {
+  const char *s = src ? src : "";
 #if defined(_MSC_VER)
-/* MSVC Safe CRT */
-#endif
-
-static ui_error_t mock_factory_success(const struct ui_route_request *req,
-                                       void *user_data,
-                                       struct ui_component **out_screen) {
-  int *call_count = (int *)user_data;
-  const char *id;
-  const char *tab;
-
-  if (call_count)
-    (*call_count)++;
-
-  if (ui_route_request_get_param(req, "id", &id) != UI_ERROR_NONE)
-    id = NULL;
-  if (ui_route_request_get_query(req, "tab", &tab) != UI_ERROR_NONE)
-    tab = NULL;
-
-  /* Optional id matching */
-  if (id && strcmp(id, "123") != 0) {
-    return UI_ERROR_INVALID_ARGUMENT;
-  }
-
-  /* Optional tab matching */
-  if (tab && strcmp(tab, "2") != 0) {
-    return UI_ERROR_INVALID_ARGUMENT;
-  }
-
-  return ui_component_create(out_screen);
-}
-
-static ui_error_t mock_factory_fail(const struct ui_route_request *req,
-                                    void *user_data,
-                                    struct ui_component **out_screen) {
-  if (req) {
-  }
-  if (user_data) {
-  }
-  if (out_screen) {
-  }
-  return UI_ERROR_UNKNOWN;
-}
-
-static int run_normal_tests(void) {
-  struct ui_router *router = NULL;
-  struct ui_component *screen1 = NULL;
-  struct ui_component *screen2 = NULL;
-  struct ui_component *screen3 = NULL;
-  struct ui_component *current = NULL;
-  struct ui_event ev = {0};
-  ui_error_t rc;
-  int factory_calls = 0;
-
-  printf("Testing invalid arguments...\n");
-  if (ui_router_create(NULL) != UI_ERROR_INVALID_ARGUMENT)
-    return 1;
-  ui_router_destroy(NULL); /* Should not crash */
-  if (ui_router_add_route(NULL, "/a", mock_factory_success, NULL) !=
-      UI_ERROR_INVALID_ARGUMENT)
-    return 1;
-
-  rc = ui_router_create(&router);
-  if (rc != UI_ERROR_NONE)
-    return 1;
-
-  if (ui_router_add_route(router, NULL, mock_factory_success, NULL) !=
-      UI_ERROR_INVALID_ARGUMENT)
-    return 1;
-  if (ui_router_add_route(router, "/a", NULL, NULL) !=
-      UI_ERROR_INVALID_ARGUMENT)
-    return 1;
-  if (ui_router_navigate(NULL, "/a") != UI_ERROR_INVALID_ARGUMENT)
-    return 1;
-  if (ui_router_navigate(router, NULL) != UI_ERROR_INVALID_ARGUMENT)
-    return 1;
-  if (ui_router_push(NULL, screen1) != UI_ERROR_INVALID_ARGUMENT)
-    return 1;
-  if (ui_router_push(router, NULL) != UI_ERROR_INVALID_ARGUMENT)
-    return 1;
-  if (ui_router_pop(NULL) != UI_ERROR_INVALID_ARGUMENT)
-    return 1;
-  if (ui_router_replace(NULL, screen1) != UI_ERROR_INVALID_ARGUMENT)
-    return 1;
-  if (ui_router_replace(router, NULL) != UI_ERROR_INVALID_ARGUMENT)
-    return 1;
-  {
-    struct ui_component *tmp_comp;
-    if (ui_router_get_current(NULL, &tmp_comp) == UI_ERROR_NONE)
-      return 1;
-  }
-  if (ui_router_process_event(NULL, &ev) != UI_ERROR_INVALID_ARGUMENT)
-    return 1;
-  if (ui_router_process_event(router, NULL) != UI_ERROR_INVALID_ARGUMENT)
-    return 1;
-  if (ui_router_install_os_hooks(NULL) != UI_ERROR_INVALID_ARGUMENT)
-    return 1;
-  {
-    const char *tmp_str;
-    {
-      struct ui_route_request *mock_req = (struct ui_route_request *)1;
-      struct ui_component *tmp_comp;
-      void *tmp_state;
-
-      ui_route_request_get_param(NULL, "a", &tmp_str);
-      ui_route_request_get_param(mock_req, NULL, &tmp_str);
-      ui_route_request_get_param(mock_req, "a", NULL);
-
-      ui_route_request_get_query(NULL, "a", &tmp_str);
-      ui_route_request_get_query(mock_req, NULL, &tmp_str);
-      ui_route_request_get_query(mock_req, "a", NULL);
-
-      ui_route_request_get_path(NULL, &tmp_str);
-      ui_route_request_get_path(mock_req, NULL);
-
-      ui_router_get_current(NULL, &tmp_comp);
-      ui_router_get_current((struct ui_router *)mock_req, NULL);
-
-      ui_route_request_get_state(NULL, &tmp_state);
-      ui_route_request_get_state(mock_req, NULL);
-    }
-  }
-
-  rc = ui_component_create(&screen1);
-  if (rc != UI_ERROR_NONE) {
-    printf("Failed to create screen1\n");
-    return 1;
-  }
-
-  rc = ui_component_create(&screen2);
-  if (rc != UI_ERROR_NONE) {
-    printf("Failed to create screen2\n");
-    return 1;
-  }
-
-  rc = ui_component_create(&screen3);
-  if (rc != UI_ERROR_NONE) {
-    printf("Failed to create screen3\n");
-    return 1;
-  }
-
-  printf("Testing ui_router_push...\n");
-  rc = ui_router_push(router, screen1);
-  if (rc != UI_ERROR_NONE) {
-    printf("Failed to push screen1\n");
-    return 1;
-  }
-
-  rc = ui_router_get_current(router, &current);
-  if (rc != UI_ERROR_NONE || current != screen1) {
-    printf("Expected screen1 to be current\n");
-    return 1;
-  }
-
-  rc = ui_router_push(router, screen2);
-  if (rc != UI_ERROR_NONE) {
-    printf("Failed to push screen2\n");
-    return 1;
-  }
-
-  rc = ui_router_get_current(router, &current);
-  if (rc != UI_ERROR_NONE || current != screen2) {
-    printf("Expected screen2 to be current\n");
-    return 1;
-  }
-
-  printf("Testing ui_router_replace...\n");
-  rc = ui_router_replace(router, screen3);
-  if (rc != UI_ERROR_NONE) {
-    printf("Failed to replace with screen3\n");
-    return 1;
-  }
-
-  rc = ui_router_get_current(router, &current);
-  if (rc != UI_ERROR_NONE || current != screen3) {
-    printf("Expected screen3 to be current\n");
-    return 1;
-  }
-
-  printf("Testing ui_router_pop...\n");
-  rc = ui_router_pop(router);
-  if (rc != UI_ERROR_NONE) {
-    printf("Failed to pop screen3\n");
-    return 1;
-  }
-
-  rc = ui_router_get_current(router, &current);
-  if (rc != UI_ERROR_NONE || current != screen1) {
-    printf("Expected screen1 to be current after pop\n");
-    return 1;
-  }
-
-  rc = ui_router_pop(router);
-  if (rc != UI_ERROR_NONE) {
-    printf("Failed to pop screen1\n");
-    return 1;
-  }
-
-  rc = ui_router_get_current(router, &current);
-  if (rc == UI_ERROR_NONE && current != NULL) {
-    printf("Expected NULL current after popping last screen\n");
-    return 1;
-  }
-
-  rc = ui_router_pop(router);
-  if (rc != UI_ERROR_QUEUE_EMPTY) {
-    printf("Expected pop to fail on empty router\n");
-    return 1;
-  }
-
-  /* Replace on empty stack behaves like push */
-  ui_component_create(&screen1);
-  rc = ui_router_replace(router, screen1);
-  if (rc != UI_ERROR_NONE ||
-      ui_router_get_current(router, &current) != UI_ERROR_NONE ||
-      current != screen1)
-    return 1;
-
-  printf("Testing ui_router_add_route...\n");
-  rc = ui_router_add_route(router, "/settings/profile/:id",
-                           mock_factory_success, &factory_calls);
-  if (rc != UI_ERROR_NONE) {
-    printf("Failed to add route\n");
-    return 1;
-  }
-
-  rc = ui_router_add_route(router, "/fail", mock_factory_fail, NULL);
-  if (rc != UI_ERROR_NONE) {
-    printf("Failed to add fail route\n");
-    return 1;
-  }
-
-  /* Add complex route to test URL param parsing branches */
-  rc = ui_router_add_route(router, "/search", mock_factory_success,
-                           &factory_calls);
-  if (rc != UI_ERROR_NONE)
-    return 1;
-
-  printf("Testing ui_router_navigate...\n");
-  rc = ui_router_navigate(router, "/settings/profile/123?tab=2");
-  if (rc != UI_ERROR_NONE) {
-    printf("Failed to navigate to matched route\n");
-    return 1;
-  }
-
-  if (factory_calls != 1) {
-    printf("Expected factory to be called once\n");
-    return 1;
-  }
-
-  rc = ui_router_get_current(router, &current);
-  if (rc != UI_ERROR_NONE || current == NULL) {
-    printf("Expected a screen to be pushed\n");
-    return 1;
-  }
-
-  rc = ui_router_navigate(router, "/not/found");
-  if (rc != UI_ERROR_NOT_FOUND) {
-    printf("Expected NOT_FOUND error for invalid route\n");
-    return 1;
-  }
-
-  rc = ui_router_navigate(router, "/fail");
-  if (rc != UI_ERROR_UNKNOWN) {
-    printf("Expected factory error to be percolated\n");
-    return 1;
-  }
-
-  /* Testing query string parsing branches */
-  /* Query with just & or empty */
-  factory_calls = 0;
-  rc = ui_router_navigate(router, "/search?q=&b");
-  if (rc != UI_ERROR_NONE)
-    return 1;
-
-  /* Testing deep link event */
-  memset(&ev, 0, sizeof(ev));
-  ev.type = UI_EVENT_OS_DEEP_LINK;
-#if defined(_MSC_VER)
-  strcpy_s(ev.event_data.deep_link.uri, sizeof(ev.event_data.deep_link.uri),
-           "/search?tab=2");
+  strncpy_s(dst, cap, s, _TRUNCATE);
 #else
-  UI_STRCPY(ev.event_data.deep_link.uri, sizeof(ev.event_data.deep_link.uri),
-            "/search?tab=2");
+  strncpy(dst, s, cap - 1);
+  dst[cap - 1] = '\0';
 #endif
-  rc = ui_router_process_event(router, &ev);
-  if (rc != UI_ERROR_NONE)
-    return 1;
-
-  /* Other event shouldn't do anything */
-  ev.type = UI_EVENT_MOUSE_DOWN;
-  rc = ui_router_process_event(router, &ev);
-  if (rc != UI_ERROR_NONE)
-    return 1;
-
-  /* OS Hooks */
-  ui_router_install_os_hooks(router);
-
-  printf("Testing ui_router_destroy...\n");
-  {
-    ui_error_t rc_cleanup = ui_router_destroy(router);
-    assert(rc_cleanup == UI_ERROR_NONE);
-  }
-
-  return 0;
 }
 
-static int run_oom_tests(void) {
-  struct ui_router *router = NULL;
-  ui_error_t err;
-  int i;
-  struct ui_component *screen = NULL;
-
-  printf("Running router OOM tests...\n");
-
-  /* Creation OOM */
-  for (i = 0; i < 7; i++) {
-    g_malloc_fail_countdown = i;
-    err = ui_router_create(&router);
-    g_malloc_fail_countdown = -1;
-    if (err == UI_ERROR_OUT_OF_MEMORY) {
-      continue;
-    } else if (err == UI_ERROR_NONE) {
-      {
-        ui_error_t rc_cleanup = ui_router_destroy(router);
-        assert(rc_cleanup == UI_ERROR_NONE);
-      }
-      break;
-    } else {
-      return 1;
-    }
-  }
-
-  ui_router_create(&router);
-  ui_component_create(&screen);
-
-  /* Push reallocation OOM */
-  /* Force stack growth (initial capacity is 8) */
-  for (i = 0; i < 8; i++) {
-    struct ui_component *s = NULL;
-    ui_component_create(&s);
-    ui_router_push(router, s);
-  }
-
-  g_malloc_fail_countdown = 0;
-  err = ui_router_push(router, screen);
-  g_malloc_fail_countdown = -1;
-  if (err != UI_ERROR_OUT_OF_MEMORY)
-    return 1;
-
-  /* Route add reallocation OOM */
-  for (i = 0; i < 8; i++) {
-    ui_router_add_route(router, "/a", mock_factory_success, NULL);
-  }
-
-  g_malloc_fail_countdown = 0;
-  err = ui_router_add_route(router, "/b", mock_factory_success, NULL);
-  g_malloc_fail_countdown = -1;
-  if (err != UI_ERROR_OUT_OF_MEMORY)
-    return 1;
-
-  /* Route add string OOM */
-  g_malloc_fail_countdown = 0;
-  err = ui_router_add_route(router, "/b", mock_factory_success, NULL);
-  g_malloc_fail_countdown = -1;
-  if (err != UI_ERROR_OUT_OF_MEMORY)
-    return 1;
-
-  /* Route string parsing OOMs */
-  ui_router_add_route(router, "/p/:id", mock_factory_success, NULL);
-
-  for (i = 0; i < 15; i++) {
-    g_malloc_fail_countdown = i;
-    err = ui_router_navigate(router, "/p/123?a=b&c=d");
-    g_malloc_fail_countdown = -1;
-    if (err == UI_ERROR_OUT_OF_MEMORY) {
-      continue;
-    } else if (err == UI_ERROR_NONE) {
-      break;
-    } else {
-      /* Can hit UI_ERROR_NOT_FOUND or UI_ERROR_UNKNOWN if factory fails due to
-       * missing ID */
-      if (err != UI_ERROR_NOT_FOUND && err != UI_ERROR_UNKNOWN &&
-          err != UI_ERROR_INVALID_ARGUMENT) {
-        return 1;
-      }
-    }
-  }
-
-  {
-    ui_error_t rc_cleanup = ui_router_destroy(router);
-    assert(rc_cleanup == UI_ERROR_NONE);
-  }
-  /* Note screen was not successfully pushed, so we clean it up */
-  {
-    ui_error_t rc_cleanup = ui_component_destroy(screen);
-    assert(rc_cleanup == UI_ERROR_NONE);
-  }
-
-  return 0;
-}
-
-void test_ui_router_coverage(void);
-void test_ui_router_coverage2(void);
-void test_ui_router_oom_add(void);
-void test_ui_router_stack_realloc(void);
-void test_ui_router_oom_add2(void);
-void test_ui_router_missing_param(void);
-void test_ui_router_errs(void);
-void test_ui_router_extra2(void);
-void test_router_param_oom(void);
-int main(void) {
-  int failed = 0;
-  failed |= run_normal_tests();
-  test_ui_router_coverage();
-  test_ui_router_coverage2();
-  test_ui_router_missing_param();
-  test_ui_router_oom_add();
-  test_ui_router_oom_add2();
-  test_ui_router_stack_realloc();
-  test_ui_router_errs();
-  test_ui_router_extra2();
-  test_router_param_oom();
-  failed |= run_oom_tests();
-
-  if (failed) {
-    printf("Tests failed.\n");
-    return 1;
-  }
-  printf("All test_ui_router passed.\n");
-  return 0;
-}
-static ui_error_t cov_factory(const struct ui_route_request *req,
-                              void *user_data,
-                              struct ui_component **out_screen) {
-  const char *path = NULL;
-  if (user_data) {
-  }
-  {
-    void *state = NULL;
-    ui_route_request_get_path(req, &path);
-    ui_route_request_get_state(req, &state);
-    return ui_component_create(out_screen);
-  }
-}
-
-void test_ui_router_coverage(void) {
-  struct ui_router *router = NULL;
-  const char *path = NULL;
-  void *state = NULL;
-
-  ui_router_create(&router);
-  if (router) {
-    /* try_match edge cases: pattern longer than target */
-    ui_router_add_route(router, "/a/b", mock_factory_success, NULL);
-
-    ui_router_navigate(router, "/a");
-    ui_router_add_route(router, "/my/test/:id", mock_factory_success, NULL);
-    ui_router_navigate(router, "/my/test/456?foo=bar");
-    ui_router_add_route(router, "/my/test/:id/profile", mock_factory_success,
-                        NULL);
-    ui_router_navigate(router, "/my/test/123/profile");
-
-    /* try_match edge cases: target longer than pattern */
-    ui_router_add_route(router, "/c", mock_factory_success, NULL);
-    ui_router_navigate(router, "/c/d");
-
-    /* query parsing empty keys / values */
-    ui_router_add_route(router, "/q", mock_factory_success, NULL);
-    ui_router_navigate(router, "/q?=");
-    ui_router_navigate(router, "/q?key=");
-    ui_router_navigate(router, "/q?=val");
-    ui_router_navigate(router, "/q?a&b");
-
-    /* null checks */
-    ui_route_request_get_path(NULL, NULL);
-    ui_route_request_get_state(NULL, NULL);
-    ui_route_request_get_path(NULL, &path);
-    ui_route_request_get_state(NULL, &state);
-
-    {
-      ui_error_t rc_cleanup = ui_router_destroy(router);
-      assert(rc_cleanup == UI_ERROR_NONE);
-    }
-  }
-}
-
-void test_ui_router_coverage2(void) {
-  struct ui_router *router = NULL;
-  ui_router_create(&router);
-  if (router) {
-    ui_router_add_route(router, "/cov", cov_factory, NULL);
-    ui_router_navigate_with_state(router, "/cov", (void *)0x123);
-    {
-      ui_error_t rc_cleanup = ui_router_destroy(router);
-      assert(rc_cleanup == UI_ERROR_NONE);
-    }
-  }
-}
-
-void test_ui_router_oom_add(void) {
-  struct ui_router *router = NULL;
-  ui_router_create(&router);
-  if (router) {
-    int i;
-    for (i = 0; i < 5; i++) {
-      g_malloc_fail_countdown = i;
-      ui_router_add_route(router, "/my/route/pattern", NULL, NULL);
-    }
-    g_malloc_fail_countdown = -1;
-    {
-      ui_error_t rc_cleanup = ui_router_destroy(router);
-      assert(rc_cleanup == UI_ERROR_NONE);
-    }
-  }
-}
-
-void test_ui_router_stack_realloc(void) {
-  struct ui_router *router = NULL;
-  ui_router_create(&router);
-  if (router) {
-    int i;
-    for (i = 0; i < 30; i++) {
-      struct ui_component *cmp = NULL;
-      ui_component_create(&cmp);
-      ui_router_push(router, cmp);
-    }
-    {
-      ui_error_t rc_cleanup = ui_router_destroy(router);
-      assert(rc_cleanup == UI_ERROR_NONE);
-    }
-  }
-}
-void test_ui_router_oom_add2(void) {
-  struct ui_router *router = NULL;
-  ui_router_create(&router);
-  if (router) {
-    int i;
-    for (i = 0; i < 5; i++) {
-      g_malloc_fail_countdown = i;
-      ui_router_add_route(router, "/my/route/pattern", mock_factory_success,
-                          NULL);
-    }
-    g_malloc_fail_countdown = -1;
-    {
-      ui_error_t rc_cleanup = ui_router_destroy(router);
-      assert(rc_cleanup == UI_ERROR_NONE);
-    }
-  }
-}
-static ui_error_t cov_factory3(const struct ui_route_request *req,
-                               void *user_data,
-                               struct ui_component **out_screen) {
+static ui_error_t probe_factory(const struct ui_route_request *req,
+                                void *user_data,
+                                struct ui_component **out_screen) {
+  struct route_probe *p = (struct route_probe *)user_data;
   const char *val = NULL;
-  ui_route_request_get_param(req, "nonexistent", &val);
-  if (user_data) {
+  ui_error_t rc;
+
+  if (p) {
+    p->calls += 1;
+    rc = ui_route_request_get_path(req, &val);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
+    }
+    copy_probe_str(p->last_path, sizeof(p->last_path), val);
+
+    rc = ui_route_request_get_param(req, "id", &val);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
+    }
+    copy_probe_str(p->last_id, sizeof(p->last_id), val);
+
+    rc = ui_route_request_get_param(req, "rest", &val);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
+    }
+    copy_probe_str(p->last_wild, sizeof(p->last_wild), val);
+
+    val = "sentinel";
+    rc = ui_route_request_get_param(req, "nonexistent", &val);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
+    }
+    p->has_missing_param_null = (val == NULL) ? 1 : 0;
+
+    rc = ui_route_request_get_query(req, "tab", &val);
+    if (rc == UI_ERROR_NONE && val) {
+      copy_probe_str(p->last_tab, sizeof(p->last_tab), val);
+    } else if (rc == UI_ERROR_NOT_FOUND) {
+      p->last_tab[0] = '\0';
+    } else {
+      return rc;
+    }
+
+    rc = ui_route_request_get_fragment(req, &val);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
+    }
+    copy_probe_str(p->last_frag, sizeof(p->last_frag), val);
+
+    rc = ui_route_request_get_state(req, &p->last_state);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
+    }
   }
+
   return ui_component_create(out_screen);
 }
 
-void test_ui_router_missing_param(void) {
-  struct ui_router *router = NULL;
-  ui_router_create(&router);
-  if (router) {
-    ui_router_add_route(router, "/missing/:id", cov_factory3, NULL);
-    ui_router_navigate(router, "/missing/123");
-    {
-      ui_error_t rc_cleanup = ui_router_destroy(router);
-      assert(rc_cleanup == UI_ERROR_NONE);
+static ui_error_t failing_factory(const struct ui_route_request *req,
+                                  void *user_data,
+                                  struct ui_component **out_screen) {
+  const struct ui_route_request *ur = req;
+  void *ud = user_data;
+  struct ui_component **us = out_screen;
+  req = ur;
+  user_data = ud;
+  out_screen = us;
+  return UI_ERROR_IO_FAILED;
+}
+
+struct guard_ctx {
+  int mode; /* 0 = allow, 1 = block /admin, 2 = redirect /admin -> /login, 3 =
+               err */
+  int deactivate_block;
+};
+
+static ui_error_t test_activate_guard(const char *from_path,
+                                      const char *to_path, void *user_data,
+                                      enum ui_route_guard_action *out_action,
+                                      char *redirect_buf,
+                                      size_t redirect_buf_cap) {
+  struct guard_ctx *g = (struct guard_ctx *)user_data;
+  const char *uf = from_path;
+  from_path = uf;
+
+  if (g->mode == 3) {
+    return UI_ERROR_AUTH_FAILED;
+  }
+  if (strcmp(to_path, "/admin") == 0) {
+    if (g->mode == 1) {
+      *out_action = UI_ROUTE_GUARD_BLOCK;
+      return UI_ERROR_NONE;
+    }
+    if (g->mode == 2 && redirect_buf_cap > 7) {
+      copy_probe_str(redirect_buf, redirect_buf_cap, "/login");
+      *out_action = UI_ROUTE_GUARD_REDIRECT;
+      return UI_ERROR_NONE;
     }
   }
+  *out_action = UI_ROUTE_GUARD_ALLOW;
+  return UI_ERROR_NONE;
 }
-void test_ui_router_errs(void) {
-  /* direct calls to trigger null checks safely */
-  ui_route_request_get_path(NULL, NULL);
-  ui_route_request_get_state(NULL, NULL);
+
+static ui_error_t test_deactivate_guard(const char *from_path,
+                                        const char *to_path, void *user_data,
+                                        enum ui_route_guard_action *out_action,
+                                        char *redirect_buf,
+                                        size_t redirect_buf_cap) {
+  struct guard_ctx *g = (struct guard_ctx *)user_data;
+  const char *uf = from_path;
+  const char *ut = to_path;
+  char *urb = redirect_buf;
+  size_t uc = redirect_buf_cap;
+  from_path = uf;
+  to_path = ut;
+  redirect_buf = urb;
+  redirect_buf_cap = uc;
+
+  *out_action =
+      g->deactivate_block ? UI_ROUTE_GUARD_BLOCK : UI_ROUTE_GUARD_ALLOW;
+  return UI_ERROR_NONE;
 }
-void test_ui_router_extra2(void) {
-  /* need to actually get the request. The test sets up a mock route factory */
+
+TEST test_router_invalid_args_and_prebuilt_stack(void) {
   struct ui_router *router = NULL;
-  ui_router_create(&router);
-  ui_router_navigate(router, "/my/path?k=v");
+  struct ui_component *s1 = NULL;
+  struct ui_component *s2 = NULL;
+  struct ui_component *s3 = NULL;
+  struct ui_component *cur = NULL;
+  const char *str = NULL;
+  void *st = NULL;
+  size_t depth = 99;
+  cfc_router_t *cfc = NULL;
+  struct ui_event ev;
+  const struct ui_route_request *fake_req =
+      (const struct ui_route_request *)0x1;
+
+  memset(&ev, 0, sizeof(ev));
+
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_router_create(NULL));
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_destroy(NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_router_add_route(NULL, "/a", probe_factory, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_router_add_can_activate_guard(NULL, test_activate_guard, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_router_add_can_deactivate_guard(
+                                           NULL, test_deactivate_guard, NULL));
+
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_create(&router));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_router_add_route(router, NULL, probe_factory, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_router_add_route(router, "/a", NULL, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_router_add_can_activate_guard(router, NULL, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_router_add_can_deactivate_guard(router, NULL, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_router_navigate(NULL, "/a"));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_router_navigate(router, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_router_push(NULL, s1));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_router_push(router, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_router_pop(NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_router_back(NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_router_forward(NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_router_replace(NULL, s1));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_router_replace(router, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_router_get_current(NULL, &cur));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_router_get_current(router, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_router_get_current_path(NULL, &str));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_router_get_current_path(router, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_router_get_stack_depth(NULL, &depth));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_router_get_stack_depth(router, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_router_process_event(NULL, &ev));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_router_process_event(router, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_router_install_os_hooks(NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_router_get_cfc(NULL, &cfc));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_router_get_cfc(router, NULL));
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_get_cfc(router, &cfc));
+  ASSERT(cfc != NULL);
+
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_route_request_get_param(NULL, "a", &str));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_route_request_get_param(fake_req, NULL, &str));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_route_request_get_param(fake_req, "a", NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_route_request_get_query(NULL, "a", &str));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_route_request_get_query(fake_req, NULL, &str));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_route_request_get_query(fake_req, "a", NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_route_request_get_path(NULL, &str));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_route_request_get_path(fake_req, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_route_request_get_fragment(NULL, &str));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_route_request_get_fragment(fake_req, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_route_request_get_state(NULL, &st));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_route_request_get_state(fake_req, NULL));
+
+  /* Empty stack queries */
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_get_stack_depth(router, &depth));
+  ASSERT_EQ(0u, depth);
+  ASSERT_EQ(UI_ERROR_NOT_FOUND, ui_router_get_current(router, &cur));
+  ASSERT_EQ(NULL, cur);
+  ASSERT_EQ(UI_ERROR_NOT_FOUND, ui_router_get_current_path(router, &str));
+  ASSERT_EQ(UI_ERROR_QUEUE_EMPTY, ui_router_pop(router));
+  ASSERT_EQ(UI_ERROR_QUEUE_EMPTY, ui_router_back(router));
+  ASSERT_EQ(UI_ERROR_QUEUE_EMPTY, ui_router_forward(router));
+
+  /* Push / Replace / Pop prebuilt components */
+  ASSERT_EQ(UI_ERROR_NONE, ui_component_create(&s1));
+  ASSERT_EQ(UI_ERROR_NONE, ui_component_create(&s2));
+  ASSERT_EQ(UI_ERROR_NONE, ui_component_create(&s3));
+
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_push(router, s1));
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_get_current(router, &cur));
+  ASSERT_EQ(s1, cur);
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_push(router, s2));
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_replace(router, s3));
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_get_current(router, &cur));
+  ASSERT_EQ(s3, cur);
+
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_pop(router));
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_get_current(router, &cur));
+  ASSERT_EQ(s1, cur);
+
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_pop(router));
+  ASSERT_EQ(UI_ERROR_NOT_FOUND, ui_router_get_current(router, &cur));
+  ASSERT_EQ(NULL, cur);
+  ASSERT_EQ(UI_ERROR_QUEUE_EMPTY, ui_router_pop(router));
+
+  /* Replace on empty stack pushes */
+  ASSERT_EQ(UI_ERROR_NONE, ui_component_create(&s1));
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_replace(router, s1));
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_get_current(router, &cur));
+  ASSERT_EQ(s1, cur);
+
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_destroy(router));
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_shutdown_default_graph());
+  PASS();
+}
+
+TEST test_router_matching_guards_history_and_deeplinks(void) {
+  struct ui_router *router = NULL;
+  struct route_probe probe;
+  struct guard_ctx gctx;
+  struct ui_event ev;
+  const char *cur_path = NULL;
+  size_t depth = 0;
+  int state_token = 777;
+
+  memset(&probe, 0, sizeof(probe));
+  memset(&gctx, 0, sizeof(gctx));
+  memset(&ev, 0, sizeof(ev));
+
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_create(&router));
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_install_os_hooks(router));
+
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_add_route(router, "/settings/profile/:id",
+                                               probe_factory, &probe));
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_router_add_route(router, "/docs/*rest", probe_factory, &probe));
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_router_add_route(router, "/login", probe_factory, &probe));
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_router_add_route(router, "/admin", probe_factory, &probe));
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_router_add_route(router, "/fail", failing_factory, NULL));
+
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_add_can_activate_guard(
+                               router, test_activate_guard, &gctx));
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_add_can_deactivate_guard(
+                               router, test_deactivate_guard, &gctx));
+
+  /* Percent-decoded param, query (+ as space), fragment, and state */
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_router_navigate_with_state(
+                router, "/settings/profile/user%2042?tab=my+bio#sec%201",
+                &state_token));
+  ASSERT_EQ(1, probe.calls);
+  ASSERT_STR_EQ("/settings/profile/user%2042", probe.last_path);
+  ASSERT_STR_EQ("user 42", probe.last_id);
+  ASSERT_STR_EQ("my bio", probe.last_tab);
+  ASSERT_STR_EQ("sec 1", probe.last_frag);
+  ASSERT_EQ(&state_token, probe.last_state);
+  ASSERT_EQ(1, probe.has_missing_param_null);
+
+  /* Wildcard route */
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_navigate(router, "/docs/api/v2/ref"));
+  ASSERT_STR_EQ("api/v2/ref", probe.last_wild);
+
+  /* Back and Forward history traversal */
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_back(router));
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_get_current_path(router, &cur_path));
+  ASSERT_STR_EQ("/settings/profile/user%2042", cur_path);
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_forward(router));
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_get_current_path(router, &cur_path));
+  ASSERT_STR_EQ("/docs/api/v2/ref", cur_path);
+
+  /* Unmatched & failing factory */
+  ASSERT_EQ(UI_ERROR_NOT_FOUND, ui_router_navigate(router, "/unknown"));
+  ASSERT_EQ(UI_ERROR_IO_FAILED, ui_router_navigate(router, "/fail"));
+
+  /* Guard BLOCK, REDIRECT, error percolation, and deactivate BLOCK */
+  gctx.mode = 1;
+  ASSERT_EQ(UI_ERROR_GUARD_BLOCKED, ui_router_navigate(router, "/admin"));
+  gctx.mode = 2;
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_navigate(router, "/admin"));
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_get_current_path(router, &cur_path));
+  ASSERT_STR_EQ("/login", cur_path);
+  gctx.mode = 3;
+  ASSERT_EQ(UI_ERROR_AUTH_FAILED, ui_router_navigate(router, "/admin"));
+  gctx.mode = 0;
+
+  gctx.deactivate_block = 1;
+  ASSERT_EQ(UI_ERROR_GUARD_BLOCKED, ui_router_back(router));
+  ASSERT_EQ(UI_ERROR_GUARD_BLOCKED, ui_router_pop(router));
+  gctx.deactivate_block = 0;
+
+  /* Guard blocking forward traversal */
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_back(router));
+  gctx.deactivate_block = 1;
+  ASSERT_EQ(UI_ERROR_GUARD_BLOCKED, ui_router_forward(router));
+  gctx.deactivate_block = 0;
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_forward(router));
+
+  /* Deep link OS event (matched and unmatched) */
+  ev.type = UI_EVENT_OS_DEEP_LINK;
+  copy_probe_str(ev.event_data.deep_link.uri,
+                 sizeof(ev.event_data.deep_link.uri),
+                 "myapp://app/settings/profile/99?tab=sec");
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_process_event(router, &ev));
+  ASSERT_STR_EQ("99", probe.last_id);
+  ASSERT_STR_EQ("sec", probe.last_tab);
+
+  copy_probe_str(ev.event_data.deep_link.uri,
+                 sizeof(ev.event_data.deep_link.uri),
+                 "myapp://app/unmatched_route");
+  ASSERT_EQ(UI_ERROR_NOT_FOUND, ui_router_process_event(router, &ev));
+
+  ev.type = UI_EVENT_MOUSE_DOWN;
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_process_event(router, &ev));
+
+  /* Pop all the way down to 0 so ui_router_build_cfc replays routes, guards,
+   * and os_hooks_installed! */
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_get_stack_depth(router, &depth));
+  while (depth > 0) {
+    ASSERT_EQ(UI_ERROR_NONE, ui_router_pop(router));
+    ASSERT_EQ(UI_ERROR_NONE, ui_router_get_stack_depth(router, &depth));
+  }
+  /* Verify replayed routes & guards still work after root pop */
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_navigate(router, "/login"));
+
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_destroy(router));
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_shutdown_default_graph());
+  PASS();
+}
+
+TEST test_router_oom(void) {
+  struct ui_router *router = NULL;
+  struct guard_ctx gctx;
+  ui_error_t rc;
+  int step;
+
+  memset(&gctx, 0, sizeof(gctx));
+
+  for (step = 0; step <= 8; ++step) {
+    router = NULL;
+    g_malloc_fail_countdown = step;
+    rc = ui_router_create(&router);
+    g_malloc_fail_countdown = -1;
+    if (rc == UI_ERROR_NONE) {
+      ASSERT_EQ(UI_ERROR_NONE, ui_router_destroy(router));
+    } else {
+      ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
+    }
+  }
+
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_create(&router));
+  for (step = 0; step <= 5; ++step) {
+    g_malloc_fail_countdown = step;
+    rc = ui_router_add_route(router, "/oom/:id", probe_factory, NULL);
+    g_malloc_fail_countdown = -1;
+    ASSERT(rc == UI_ERROR_NONE || rc == UI_ERROR_OUT_OF_MEMORY);
+  }
+  for (step = 0; step <= 3; ++step) {
+    g_malloc_fail_countdown = step;
+    rc = ui_router_add_can_activate_guard(router, test_activate_guard, &gctx);
+    g_malloc_fail_countdown = -1;
+    ASSERT(rc == UI_ERROR_NONE || rc == UI_ERROR_OUT_OF_MEMORY);
+  }
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_router_add_route(router, "/user/:id", probe_factory, NULL));
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_add_can_deactivate_guard(
+                               router, test_deactivate_guard, &gctx));
+  for (step = 0; step <= 14; ++step) {
+    g_malloc_fail_countdown = step;
+    rc = ui_router_navigate(router, "/user/123?tab=profile#top");
+    g_malloc_fail_countdown = -1;
+    ASSERT(rc == UI_ERROR_NONE || rc == UI_ERROR_OUT_OF_MEMORY);
+  }
+
+  /* OOM on push and replace */
+  for (step = 0; step <= 5; ++step) {
+    struct ui_component *comp = NULL;
+    ASSERT_EQ(UI_ERROR_NONE, ui_component_create(&comp));
+    g_malloc_fail_countdown = step;
+    rc = ui_router_push(router, comp);
+    g_malloc_fail_countdown = -1;
+    ASSERT(rc == UI_ERROR_NONE || rc == UI_ERROR_OUT_OF_MEMORY);
+  }
+  for (step = 0; step <= 5; ++step) {
+    struct ui_component *comp = NULL;
+    ASSERT_EQ(UI_ERROR_NONE, ui_component_create(&comp));
+    g_malloc_fail_countdown = step;
+    rc = ui_router_replace(router, comp);
+    g_malloc_fail_countdown = -1;
+    ASSERT(rc == UI_ERROR_NONE || rc == UI_ERROR_OUT_OF_MEMORY);
+  }
+
+  /* OOM on root pop (depth == 1) when replaying routes and guards */
   {
-    ui_error_t rc_cleanup = ui_router_destroy(router);
-    assert(rc_cleanup == UI_ERROR_NONE);
+    size_t depth = 0;
+    ASSERT_EQ(UI_ERROR_NONE, ui_router_get_stack_depth(router, &depth));
+    while (depth > 1) {
+      ASSERT_EQ(UI_ERROR_NONE, ui_router_pop(router));
+      ASSERT_EQ(UI_ERROR_NONE, ui_router_get_stack_depth(router, &depth));
+    }
+    for (step = 0; step <= 25; ++step) {
+      ASSERT_EQ(UI_ERROR_NONE, ui_router_get_stack_depth(router, &depth));
+      if (depth == 0) {
+        ASSERT_EQ(UI_ERROR_NONE, ui_router_navigate(router, "/user/1"));
+      }
+      g_malloc_fail_countdown = step;
+      rc = ui_router_pop(router);
+      g_malloc_fail_countdown = -1;
+      ASSERT(rc == UI_ERROR_NONE || rc == UI_ERROR_OUT_OF_MEMORY);
+    }
   }
+
+  ASSERT_EQ(UI_ERROR_NONE, ui_router_destroy(router));
+
+  /* View destroy failure paths in pop (depth == 1) and destroy (2 screens) */
+  {
+    struct ui_component *s1 = NULL;
+    struct ui_component *s2 = NULL;
+    struct ui_dom_node *n1 = NULL;
+    struct ui_dom_node *n2 = NULL;
+
+    ASSERT_EQ(UI_ERROR_NONE, ui_router_create(&router));
+    ASSERT_EQ(UI_ERROR_NONE, ui_component_create(&s1));
+    ASSERT_EQ(UI_ERROR_NONE, ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &n1));
+    s1->shadow_root = n1;
+    ASSERT_EQ(UI_ERROR_NONE, ui_router_push(router, s1));
+
+    g_component_mock_fail = 20;
+    ASSERT_EQ(UI_ERROR_UNKNOWN, ui_router_pop(router));
+    g_component_mock_fail = 0;
+    ASSERT_EQ(UI_ERROR_NONE, ui_component_destroy(s1));
+
+    s1 = NULL;
+    n1 = NULL;
+    ASSERT_EQ(UI_ERROR_NONE, ui_component_create(&s1));
+    ASSERT_EQ(UI_ERROR_NONE, ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &n1));
+    s1->shadow_root = n1;
+    ASSERT_EQ(UI_ERROR_NONE, ui_component_create(&s2));
+    ASSERT_EQ(UI_ERROR_NONE, ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &n2));
+    s2->shadow_root = n2;
+
+    ASSERT_EQ(UI_ERROR_NONE, ui_router_push(router, s1));
+    ASSERT_EQ(UI_ERROR_NONE, ui_router_push(router, s2));
+
+    g_component_mock_fail = 20;
+    ASSERT_EQ(UI_ERROR_UNKNOWN, ui_router_destroy(router));
+    g_component_mock_fail = 0;
+    ASSERT_EQ(UI_ERROR_NONE, ui_component_destroy(s2));
+    ASSERT_EQ(UI_ERROR_NONE, ui_component_destroy(s1));
+  }
+
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_shutdown_default_graph());
+  PASS();
 }
 
-void test_router_param_oom(void) {
-  struct ui_router *r = NULL;
-  ui_error_t err;
-  int countdown;
+SUITE(ui_router_suite) {
+  RUN_TEST(test_router_invalid_args_and_prebuilt_stack);
+  RUN_TEST(test_router_matching_guards_history_and_deeplinks);
+  RUN_TEST(test_router_oom);
+}
 
-  for (countdown = 0; countdown < 10; countdown++) {
-    ui_router_create(&r);
-    ui_router_add_route(r, "/user/:id", mock_factory_success, NULL);
-    g_malloc_fail_countdown = countdown;
-    err = ui_router_navigate(r, "/user/42?page=1");
-    g_malloc_fail_countdown = -1;
-    if (err != UI_ERROR_NONE) {
-      /* expected error during OOM */
-    }
-    ui_router_destroy(r);
-  }
+GREATEST_MAIN_DEFS();
 
-  for (countdown = 0; countdown < 8; countdown++) {
-    ui_router_create(&r);
-    ui_router_add_route(r, "/q", mock_factory_success, NULL);
-    g_malloc_fail_countdown = countdown;
-    err = ui_router_navigate(r, "/q?=&val");
-    g_malloc_fail_countdown = -1;
-    if (err != UI_ERROR_NONE) {
-      /* expected error during OOM */
-    }
-    ui_router_destroy(r);
-  }
+int main(int argc, char **argv) {
+  GREATEST_MAIN_BEGIN();
+  RUN_SUITE(ui_router_suite);
+  GREATEST_MAIN_END();
 }

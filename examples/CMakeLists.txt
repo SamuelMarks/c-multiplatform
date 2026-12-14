@@ -1,4 +1,8 @@
-cmake_minimum_required(VERSION 3.15)
+cmake_minimum_required(VERSION 3.15...4.0)
+
+if(NOT COMMAND ui_add_example)
+    include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/CMultiplatformExample.cmake")
+endif()
 
 add_subdirectory(basic)
 add_subdirectory(unstyled_components)
@@ -8,4 +12,6 @@ add_subdirectory(web_hello)
 add_subdirectory(auth_flow)
 add_subdirectory(form_builder)
 add_subdirectory(oauth2_sync_flow)
-add_subdirectory(compose_material_catalog)
+if(UI_ENABLE_DESIGN_SYSTEM_M2 AND UI_ENABLE_DESIGN_SYSTEM_M3)
+    add_subdirectory(compose_material_catalog)
+endif()

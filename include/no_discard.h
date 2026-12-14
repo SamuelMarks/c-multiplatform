@@ -14,6 +14,7 @@
 extern "C" {
 #endif /* __cplusplus */
 
+#ifndef NO_DISCARD
 #if defined(__DOXYGEN__)
 /**
  * @def NO_DISCARD
@@ -30,6 +31,7 @@ extern "C" {
 #else
 #define NO_DISCARD
 #endif
+#endif /* !NO_DISCARD */
 
 #ifdef __cplusplus
 }

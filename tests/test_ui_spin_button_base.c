@@ -967,6 +967,18 @@ static int run_mock_tests(void) {
   ui_spin_button_base_start_continuous_increment(sb);
 
   ui_spin_button_base_destroy(sb);
+
+  /* Exercise destroy when stop_continuous fails */
+  if (ui_spin_button_base_create(&sb, NULL) != UI_ERROR_NONE)
+    return 1;
+  if (ui_spin_button_base_start_continuous_increment(sb) != UI_ERROR_NONE)
+    return 1;
+  g_spin_button_mock_stop_cont_fail = 1;
+  if (ui_spin_button_base_destroy(sb) != UI_ERROR_UNKNOWN) {
+    g_spin_button_mock_stop_cont_fail = 0;
+    return 1;
+  }
+  g_spin_button_mock_stop_cont_fail = 0;
   return 0;
 }
 #endif

@@ -810,6 +810,7 @@ ui_error_t md3_inline_alert_create(struct ui_engine *engine,
                                    enum md3_alert_severity severity,
                                    struct md3_inline_alert **out_alert) {
   struct md3_inline_alert *alt;
+  enum ui_alert_role role;
   ui_error_t rc;
 
   if (!engine || !out_alert || (int)severity < (int)MD3_ALERT_SEVERITY_INFO ||
@@ -834,12 +835,11 @@ ui_error_t md3_inline_alert_create(struct ui_engine *engine,
     return rc;
   }
 
-  if (severity == MD3_ALERT_SEVERITY_ERROR ||
-      severity == MD3_ALERT_SEVERITY_WARNING) {
-    rc = ui_alert_base_set_role(alt->base, UI_ALERT_ROLE_ALERT);
-  } else {
-    rc = ui_alert_base_set_role(alt->base, UI_ALERT_ROLE_STATUS);
-  }
+  role = (severity == MD3_ALERT_SEVERITY_ERROR ||
+          severity == MD3_ALERT_SEVERITY_WARNING)
+             ? UI_ALERT_ROLE_ALERT
+             : UI_ALERT_ROLE_STATUS;
+  rc = ui_alert_base_set_role(alt->base, role);
   if (rc != UI_ERROR_NONE) {
     md3_inline_alert_destroy(alt);
     return rc;

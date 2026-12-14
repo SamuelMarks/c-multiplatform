@@ -55,6 +55,7 @@ static int run_normal_tests(void) {
 #endif
 
   ui_thread_pool_schedule(pool, test_callback_fail, NULL);
+  ui_thread_pool_schedule(pool, test_callback_fail, NULL);
   /* destroy drains the queue and joins the threads cleanly */
   rc = ui_thread_pool_destroy(pool);
   failed |= (rc != UI_ERROR_NONE);

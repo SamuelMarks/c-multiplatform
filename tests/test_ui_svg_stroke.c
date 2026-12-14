@@ -8,6 +8,7 @@ int main(void) {
   struct ui_svg_flattened_path f;
   struct ui_svg_subpath sp;
   struct ui_svg_point pts[2] = {{0, 0}, {10, 10}};
+  struct ui_svg_point dpts[2] = {{0, 0}, {0, 0}};
 
   ui_svg_geometry_init(&geom);
   ui_svg_flattened_path_init(&f);
@@ -22,7 +23,6 @@ int main(void) {
   ui_svg_tessellate_stroke(&geom, &f, 2.0f);
 
   /* Trigger degenerate stroke */
-  struct ui_svg_point dpts[2] = {{0, 0}, {0, 0}};
   sp.points = dpts;
   ui_svg_tessellate_stroke(&geom, &f, 2.0f);
 

@@ -17,13 +17,19 @@ extern int g_malloc_fail_countdown;
     }                                                                          \
   } while (0)
 
-char *my_strdup(const char *s) {
+static char *my_strdup(const char *s) {
   size_t len = strlen(s);
   char *d = C_MULTIPLATFORM_MALLOC(len + 1);
   if (d)
     UI_STRCPY(d, len + 1, s);
   return d;
 }
+
+struct ui_css_selector *create_mock_selector(enum ui_css_selector_type type,
+                                             const char *val);
+void test_malformed_selector(void);
+void test_cssom_oom(void);
+void test_coverage_ui_cssom(void);
 
 void test_malformed_selector(void) {
   struct ui_dom_node *node = NULL;
@@ -1079,8 +1085,6 @@ void test_coverage_ui_cssom(void) {
   }
 }
 
-struct ui_css_selector *create_mock_selector(enum ui_css_selector_type type,
-                                             const char *val);
 int test_cssom_part1_selectors(void);
 int test_cssom_part2_rules(void);
 int test_cssom_part3_declarations(void);

@@ -374,8 +374,8 @@ ui_radio_group_base_create(struct ui_radio_group_base **out_group,
  */
 ui_error_t ui_radio_group_base_destroy(struct ui_radio_group_base *group) {
   size_t i;
-  ui_error_t rc = UI_ERROR_NONE;
-  ui_error_t rc_cleanup;
+  ui_error_t first_rc = UI_ERROR_NONE;
+  ui_error_t rc_cleanup = UI_ERROR_NONE;
 
   if (!group)
     return UI_ERROR_NONE;
@@ -383,16 +383,18 @@ ui_error_t ui_radio_group_base_destroy(struct ui_radio_group_base *group) {
   /* Unhook callbacks to prevent dangling pointers */
   for (i = 0; i < group->count; ++i) {
     rc_cleanup = ui_toggle_base_set_on_change(group->toggles[i], NULL, NULL);
-    if (rc_cleanup != UI_ERROR_NONE && rc == UI_ERROR_NONE) {
-      rc = rc_cleanup;
+    if (rc_cleanup != UI_ERROR_NONE && first_rc == UI_ERROR_NONE) {
+      first_rc = rc_cleanup;
+      goto next_toggle;
     }
+  next_toggle:;
   }
 
   if (group->toggles) {
     C_MULTIPLATFORM_FREE(group->toggles);
   }
   C_MULTIPLATFORM_FREE(group);
-  return rc;
+  return (first_rc != UI_ERROR_NONE) ? first_rc : rc_cleanup;
 }
 
 /**

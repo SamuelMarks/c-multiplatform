@@ -30,6 +30,7 @@ struct ui_stepper_base {
   ui_stepper_validate_t validate_hook;
   void *user_data;
   struct ui_signal *active_index_signal;
+  cfc_wizard_t *wizard;
 };
 
 extern int g_malloc_fail_countdown;
@@ -103,6 +104,23 @@ TEST test_stepper_invalid_args(void) {
             ui_stepper_base_get_active_index(stepper, NULL));
   ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
             ui_stepper_base_get_step_state(stepper, 0, NULL));
+  ASSERT_EQ(UI_ERROR_OUT_OF_BOUNDS, ui_stepper_base_next_step(stepper));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_stepper_base_is_wizard_complete(NULL, NULL));
+  {
+    ui_bool_t done = UI_FALSE;
+    cfc_wizard_t *wiz = NULL;
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+              ui_stepper_base_is_wizard_complete(NULL, &done));
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+              ui_stepper_base_is_wizard_complete(stepper, NULL));
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_stepper_base_reset_wizard(NULL));
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_stepper_base_reset_wizard(stepper));
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+              ui_stepper_base_get_wizard(NULL, &wiz));
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+              ui_stepper_base_get_wizard(stepper, NULL));
+  }
 
   rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &h);
   ASSERT_EQ(UI_ERROR_NONE, rc);
@@ -115,6 +133,18 @@ TEST test_stepper_invalid_args(void) {
             ui_stepper_base_add_step(stepper, "s1", NULL, c));
   ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
             ui_stepper_base_add_step(stepper, "s1", h, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_stepper_base_add_wizard_step(NULL, "s1", h, c, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_stepper_base_add_wizard_step(stepper, NULL, h, c, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_stepper_base_add_wizard_step(stepper, "", h, c, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_stepper_base_add_wizard_step(stepper, "s1", NULL, c, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_stepper_base_add_wizard_step(stepper, "s1", h, NULL, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_stepper_base_add_wizard_step(stepper, "s1", h, c, NULL));
 
   rc = ui_dom_node_destroy(h);
   ASSERT_EQ(UI_ERROR_NONE, rc);
@@ -146,6 +176,20 @@ TEST test_stepper_lifecycle_and_steps(void) {
 
   rc = ui_stepper_base_bind_active_index(stepper, NULL);
   ASSERT_EQ(UI_ERROR_NONE, rc);
+  {
+    ui_signal_t *idx_sig = NULL;
+    union ui_signal_payload sval;
+    sval.int_val = -99;
+    ASSERT_EQ(UI_ERROR_NONE,
+              ui_signal_create(NULL, sval, UI_SIGNAL_TYPE_INT32, NULL, NULL,
+                               UI_SIGNAL_MODE_SINGLE_THREADED, &idx_sig));
+    ASSERT_EQ(UI_ERROR_NONE,
+              ui_stepper_base_bind_active_index(stepper, idx_sig));
+    ASSERT_EQ(UI_ERROR_NONE, ui_signal_get(idx_sig, &sval));
+    ASSERT_EQ(-1, sval.int_val);
+    ASSERT_EQ(UI_ERROR_NONE, ui_stepper_base_bind_active_index(stepper, NULL));
+    ASSERT_EQ(UI_ERROR_NONE, ui_signal_destroy(idx_sig));
+  }
 
   rc = ui_stepper_base_set_mode(stepper, UI_STEPPER_MODE_NON_LINEAR);
   ASSERT_EQ(UI_ERROR_NONE, rc);
@@ -537,11 +581,232 @@ TEST test_stepper_oom(void) {
   PASS();
 }
 
+TEST test_stepper_cfc_wizard_flow(void) {
+  struct ui_arena *arena = NULL;
+  struct ui_stepper_base *stepper = NULL;
+  ui_form_group_t *grp1 = NULL;
+  ui_form_group_t *grp2 = NULL;
+  ui_form_group_t *grp3 = NULL;
+  ui_form_control_t *c_email = NULL;
+  ui_form_control_t *c_code = NULL;
+  ui_form_control_t *c_pin = NULL;
+  struct ui_dom_node *h1 = NULL;
+  struct ui_dom_node *c1 = NULL;
+  struct ui_dom_node *h2 = NULL;
+  struct ui_dom_node *c2 = NULL;
+  struct ui_dom_node *h3 = NULL;
+  struct ui_dom_node *c3 = NULL;
+  cfc_wizard_t *wiz = NULL;
+  ui_signal_t *tch_sig = NULL;
+  union ui_signal_payload val;
+  enum ui_stepper_step_state st;
+  ui_bool_t done = UI_TRUE;
+  int idx = -1;
+  int step;
+  ui_error_t rc;
+
+  ASSERT_EQ(UI_ERROR_NONE, ui_arena_create(16384, &arena));
+
+  /* OOM sweep across add_wizard_step (cfc_wizard_create, cfc_wizard_add_page,
+   * and ui_stepper_base_add_step) */
+  for (step = 0; step <= 25; ++step) {
+    struct ui_stepper_base *ws = NULL;
+    struct ui_dom_node *wh = NULL;
+    struct ui_dom_node *wc = NULL;
+    ui_form_group_t *wgrp = NULL;
+
+    ASSERT_EQ(UI_ERROR_NONE, ui_form_group_create(
+                                 arena, UI_SIGNAL_MODE_SINGLE_THREADED, &wgrp));
+    ASSERT_EQ(UI_ERROR_NONE, ui_stepper_base_create(&ws));
+    ASSERT_EQ(UI_ERROR_NONE, ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &wh));
+    ASSERT_EQ(UI_ERROR_NONE, ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &wc));
+
+    g_malloc_fail_countdown = step;
+    rc = ui_stepper_base_add_wizard_step(ws, "oom_w", wh, wc, wgrp);
+    g_malloc_fail_countdown = -1;
+
+    if (rc == UI_ERROR_NONE) {
+      ASSERT_EQ(UI_ERROR_NONE, ui_stepper_base_destroy(ws));
+      ASSERT_EQ(UI_ERROR_NONE, ui_form_group_destroy(wgrp));
+      break;
+    }
+    ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
+    if (!wh->parent) {
+      ASSERT_EQ(UI_ERROR_NONE, ui_dom_node_destroy(wh));
+    }
+    if (!wc->parent) {
+      ASSERT_EQ(UI_ERROR_NONE, ui_dom_node_destroy(wc));
+    }
+    ASSERT_EQ(UI_ERROR_NONE, ui_stepper_base_destroy(ws));
+    ASSERT_EQ(UI_ERROR_NONE, ui_form_group_destroy(wgrp));
+  }
+
+  ASSERT_EQ(UI_ERROR_NONE, ui_stepper_base_create(&stepper));
+  ASSERT_EQ(UI_ERROR_NONE, ui_stepper_base_is_wizard_complete(stepper, &done));
+  ASSERT_EQ(UI_FALSE, done);
+
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_form_group_create(arena, UI_SIGNAL_MODE_SINGLE_THREADED, &grp1));
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_form_group_create(arena, UI_SIGNAL_MODE_SINGLE_THREADED, &grp2));
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_form_group_create(arena, UI_SIGNAL_MODE_SINGLE_THREADED, &grp3));
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_form_control_create_string(
+                arena, "", UI_SIGNAL_MODE_SINGLE_THREADED, &c_email));
+  ASSERT_EQ(UI_ERROR_NONE, ui_form_control_add_cfc_validator(
+                               c_email, cfc_validator_email, NULL));
+  ASSERT_EQ(UI_ERROR_NONE, ui_form_group_add_control(grp1, "email", c_email));
+
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_form_control_create_string(
+                arena, "", UI_SIGNAL_MODE_SINGLE_THREADED, &c_code));
+  ASSERT_EQ(UI_ERROR_NONE, ui_form_control_add_cfc_validator(
+                               c_code, cfc_validator_required, NULL));
+  ASSERT_EQ(UI_ERROR_NONE, ui_form_group_add_control(grp2, "code", c_code));
+
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_form_control_create_string(
+                arena, "", UI_SIGNAL_MODE_SINGLE_THREADED, &c_pin));
+  ASSERT_EQ(UI_ERROR_NONE, ui_form_control_add_cfc_validator(
+                               c_pin, cfc_validator_required, NULL));
+  ASSERT_EQ(UI_ERROR_NONE, ui_form_group_add_control(grp3, "pin", c_pin));
+
+  ASSERT_EQ(UI_ERROR_NONE, ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &h1));
+  ASSERT_EQ(UI_ERROR_NONE, ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &c1));
+  ASSERT_EQ(UI_ERROR_NONE, ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &h2));
+  ASSERT_EQ(UI_ERROR_NONE, ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &c2));
+  ASSERT_EQ(UI_ERROR_NONE, ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &h3));
+  ASSERT_EQ(UI_ERROR_NONE, ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &c3));
+
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_stepper_base_add_wizard_step(stepper, "account", h1, c1, grp1));
+  /* Duplicate step_id rejected by cfc_wizard_add_page */
+  ASSERT_EQ(UI_ERROR_CONFLICT,
+            ui_stepper_base_add_wizard_step(stepper, "account", h2, c2, grp2));
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_stepper_base_add_wizard_step(stepper, "verify", h2, c2, grp2));
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_stepper_base_add_wizard_step(stepper, "confirm", h3, c3, grp3));
+
+  ASSERT_EQ(UI_ERROR_NONE, ui_stepper_base_get_wizard(stepper, &wiz));
+  ASSERT(wiz != NULL);
+
+  /* Advancing while step 0 is invalid returns UI_ERROR_VALIDATION_FAILED and
+   * marks controls touched */
+  ASSERT_EQ(UI_ERROR_VALIDATION_FAILED, ui_stepper_base_next_step(stepper));
+  /* Attribute error during wizard failure state sync */
+  g_stepper_mock_set_attr_fail_target = 1;
+  ASSERT_EQ(UI_ERROR_UNKNOWN, ui_stepper_base_next_step(stepper));
+  g_stepper_mock_set_attr_fail_target = 0;
+
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_form_control_get_touched_signal(c_email, &tch_sig));
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_get(tch_sig, &val));
+  ASSERT_EQ(UI_TRUE, val.bool_val);
+
+  /* Fix step 0 email, jump from 0 -> 2 while step 1 is invalid: marks step 0
+   * COMPLETED and stops on step 1 with ERROR! */
+  memset(&val, 0, sizeof(val));
+  val.ptr_val = (void *)"user@example.com";
+  ASSERT_EQ(UI_ERROR_NONE, ui_form_control_set_value(c_email, val));
+  ASSERT_EQ(UI_ERROR_VALIDATION_FAILED,
+            ui_stepper_base_set_active_index(stepper, 2));
+  ASSERT_EQ(UI_ERROR_NONE, ui_stepper_base_get_active_index(stepper, &idx));
+  ASSERT_EQ(1, idx);
+  ASSERT_EQ(UI_ERROR_NONE, ui_stepper_base_get_step_state(stepper, 0, &st));
+  ASSERT_EQ(UI_STEPPER_STEP_STATE_COMPLETED, st);
+
+  /* Wizard prev_step from step 1 -> step 0, then forward to step 2 */
+  ASSERT_EQ(UI_ERROR_NONE, ui_stepper_base_prev_step(stepper));
+  ASSERT_EQ(UI_ERROR_NONE, ui_stepper_base_get_active_index(stepper, &idx));
+  ASSERT_EQ(0, idx);
+
+  val.ptr_val = (void *)"123456";
+  ASSERT_EQ(UI_ERROR_NONE, ui_form_control_set_value(c_code, val));
+  ASSERT_EQ(UI_ERROR_NONE, ui_stepper_base_set_active_index(stepper, 2));
+  ASSERT_EQ(UI_ERROR_NONE, ui_stepper_base_get_active_index(stepper, &idx));
+  ASSERT_EQ(2, idx);
+
+  /* Final step invalid -> UI_ERROR_VALIDATION_FAILED */
+  ASSERT_EQ(UI_ERROR_VALIDATION_FAILED, ui_stepper_base_next_step(stepper));
+
+  /* Validate hook disallowing and allowing on final wizard step, plus
+   * NON_LINEAR completion */
+  val.ptr_val = (void *)"9999";
+  ASSERT_EQ(UI_ERROR_NONE, ui_form_control_set_value(c_pin, val));
+  ASSERT_EQ(UI_ERROR_NONE, ui_stepper_base_set_validate_hook(
+                               stepper, mock_validator_disallow, NULL));
+  ASSERT_EQ(UI_ERROR_UNKNOWN, ui_stepper_base_next_step(stepper));
+  ASSERT_EQ(UI_ERROR_NONE, ui_stepper_base_set_validate_hook(
+                               stepper, mock_validator_allow, NULL));
+  ASSERT_EQ(UI_ERROR_NONE, ui_stepper_base_next_step(stepper));
+  ASSERT_EQ(UI_ERROR_NONE, ui_stepper_base_is_wizard_complete(stepper, &done));
+  ASSERT_EQ(UI_TRUE, done);
+
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_stepper_base_set_mode(stepper, UI_STEPPER_MODE_NON_LINEAR));
+  ASSERT_EQ(UI_ERROR_NONE, ui_stepper_base_set_active_index(stepper, 0));
+  ASSERT_EQ(UI_ERROR_NONE, ui_stepper_base_set_active_index(stepper, 2));
+  val.ptr_val = (void *)"9999";
+  ASSERT_EQ(UI_ERROR_NONE, ui_form_control_set_value(c_pin, val));
+  ASSERT_EQ(UI_ERROR_NONE, ui_stepper_base_next_step(stepper));
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_stepper_base_set_mode(stepper, UI_STEPPER_MODE_LINEAR));
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_stepper_base_set_validate_hook(stepper, NULL, NULL));
+
+  /* Attribute failure during reset_wizard, then clean reset_wizard */
+  g_stepper_mock_set_attr_fail_target = 1;
+  ASSERT_EQ(UI_ERROR_UNKNOWN, ui_stepper_base_reset_wizard(stepper));
+  g_stepper_mock_set_attr_fail_target = 0;
+
+  ASSERT_EQ(UI_ERROR_NONE, ui_stepper_base_reset_wizard(stepper));
+  ASSERT_EQ(UI_ERROR_NONE, ui_stepper_base_is_wizard_complete(stepper, &done));
+  ASSERT_EQ(UI_FALSE, done);
+  ASSERT_EQ(UI_ERROR_NONE, ui_stepper_base_get_active_index(stepper, &idx));
+  ASSERT_EQ(0, idx);
+
+  /* Mixed wizard + non-wizard steps in NON_LINEAR mode covering wizard bounds
+   * in set_active_index and prev_step */
+  {
+    struct ui_dom_node *hp1 = NULL;
+    struct ui_dom_node *cp1 = NULL;
+    struct ui_dom_node *hp2 = NULL;
+    struct ui_dom_node *cp2 = NULL;
+    ASSERT_EQ(UI_ERROR_NONE,
+              ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &hp1));
+    ASSERT_EQ(UI_ERROR_NONE,
+              ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &cp1));
+    ASSERT_EQ(UI_ERROR_NONE,
+              ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &hp2));
+    ASSERT_EQ(UI_ERROR_NONE,
+              ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &cp2));
+    ASSERT_EQ(UI_ERROR_NONE,
+              ui_stepper_base_add_step(stepper, "extra1", hp1, cp1));
+    ASSERT_EQ(UI_ERROR_NONE,
+              ui_stepper_base_add_step(stepper, "extra2", hp2, cp2));
+    ASSERT_EQ(UI_ERROR_NONE,
+              ui_stepper_base_set_mode(stepper, UI_STEPPER_MODE_NON_LINEAR));
+    ASSERT_EQ(UI_ERROR_NONE, ui_stepper_base_set_active_index(stepper, 4));
+    /* Backward to index 3 (>= wizard->count == 3) returns UI_ERROR_NOT_FOUND */
+    ASSERT_EQ(UI_ERROR_NOT_FOUND, ui_stepper_base_set_active_index(stepper, 3));
+    /* prev_step when wizard->current_index == 0 returns UI_ERROR_EMPTY_STACK */
+    ASSERT_EQ(UI_ERROR_EMPTY_STACK, ui_stepper_base_prev_step(stepper));
+  }
+
+  ASSERT_EQ(UI_ERROR_NONE, ui_stepper_base_destroy(stepper));
+  ASSERT_EQ(UI_ERROR_NONE, ui_arena_destroy(arena));
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_shutdown_default_graph());
+  PASS();
+}
+
 SUITE(ui_stepper_base_suite) {
   RUN_TEST(test_stepper_invalid_args);
   RUN_TEST(test_stepper_lifecycle_and_steps);
   RUN_TEST(test_stepper_error_branches);
   RUN_TEST(test_stepper_oom);
+  RUN_TEST(test_stepper_cfc_wizard_flow);
 }
 
 GREATEST_MAIN_DEFS();

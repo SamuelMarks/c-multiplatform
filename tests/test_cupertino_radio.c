@@ -132,6 +132,16 @@ TEST test_radio_lifecycle_and_cva(void) {
   rc = cupertino_radio_destroy(r3);
   ASSERT_EQ(UI_ERROR_NONE, rc);
 
+  /* Test radio destruction with group != NULL and toggle not in group */
+  rc = cupertino_radio_create(dummy_engine, &r3, NULL);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  r3->group = group;
+  rc = cupertino_radio_destroy(r3);
+  ASSERT_EQ(UI_ERROR_NOT_FOUND, rc);
+  r3->group = NULL;
+  rc = cupertino_radio_destroy(r3);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+
   /* Test radio destruction with group != NULL and toggle == NULL */
   rc = cupertino_radio_create(dummy_engine, &r3, NULL);
   ASSERT_EQ(UI_ERROR_NONE, rc);

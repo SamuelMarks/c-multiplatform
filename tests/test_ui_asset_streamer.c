@@ -67,14 +67,22 @@ static void wait_pool_barrier(struct ui_execution_context *ctx,
   }
 }
 
+static ui_error_t on_ctx_dirty_scheduled(void *user_data) {
+  volatile int *scheduled = (volatile int *)user_data;
+  *scheduled = 1;
+  return UI_ERROR_NONE;
+}
+
 static void wait_ctx_scheduled(struct ui_execution_context *ctx,
-                               struct ui_thread_pool *pool) {
-  void *volatile *ctx_ptr = (void *volatile *)ctx;
-  while (ctx_ptr[0] == NULL) {
+                               struct ui_thread_pool *pool,
+                               volatile int *scheduled_flag) {
+  while (*scheduled_flag == 0) {
     if (pool) {
 #ifdef UI_SINGLE_THREADED
       ui_thread_pool_tick(pool);
 #endif
+    }
+    if (ctx) {
     }
     sleep_ms(2);
   }
@@ -366,7 +374,10 @@ static int test_edge_cases(void) {
   for (i = 0; i < 20; i++) {
     struct ui_promise *p = NULL;
     int completed = 0;
+    volatile int ctx_scheduled = 0;
 
+    ui_execution_context_set_dirty_callback(ctx, on_ctx_dirty_scheduled,
+                                            (void *)&ctx_scheduled);
     g_malloc_fail_countdown = i;
     err = ui_asset_streamer_request(streamer, "test_asset_edge.txt",
                                     UI_ASSET_TYPE_TEXT, &p);
@@ -374,7 +385,8 @@ static int test_edge_cases(void) {
     if (err == UI_ERROR_NONE) {
       /* Wait for background thread to finish asset_task_execute without racing
        * on g_malloc_fail_countdown from the main thread */
-      wait_ctx_scheduled(ctx, pool);
+      wait_ctx_scheduled(ctx, pool, &ctx_scheduled);
+      ui_execution_context_set_dirty_callback(ctx, NULL, NULL);
       g_malloc_fail_countdown = -1;
       err = ui_promise_then(p, on_resolve, on_reject, &completed, NULL);
       assert(err == UI_ERROR_NONE);
@@ -390,6 +402,7 @@ static int test_edge_cases(void) {
         break; /* OOM loop finished */
       }
     } else {
+      ui_execution_context_set_dirty_callback(ctx, NULL, NULL);
       assert(err == UI_ERROR_OUT_OF_MEMORY);
     }
   }

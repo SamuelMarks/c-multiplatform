@@ -373,11 +373,11 @@ cleanup:
 }
 
 /**
- * @brief free_segments.
+ * @brief segments_free.
  * @param bc Parameter bc.
  * @return Return value.
  */
-static ui_error_t free_segments(struct ui_breadcrumbs_base *bc) {
+static ui_error_t segments_free(struct ui_breadcrumbs_base *bc) {
   size_t i;
   ui_error_t rc = UI_ERROR_NONE;
   ui_error_t tmp_rc;
@@ -388,31 +388,32 @@ static ui_error_t free_segments(struct ui_breadcrumbs_base *bc) {
   for (i = 0; i < bc->segment_count; i++) {
     if (bc->segments[i].label) {
       C_MULTIPLATFORM_FREE(bc->segments[i].label);
+      bc->segments[i].label = NULL;
     }
     if (bc->segments[i].path) {
       C_MULTIPLATFORM_FREE(bc->segments[i].path);
+      bc->segments[i].path = NULL;
     }
+  }
 
+  for (i = 0; i < bc->segment_count; i++) {
     /* If li_node exists and was appended to ol_node, we can just remove and
        destroy it. ui_dom_node_destroy is recursive. If OOM happened
        mid-creation, we might have unparented nodes. */
     if (bc->segments[i].li_node) {
-      int should_destroy = 1;
       if (bc->segments[i].li_node->parent) {
         tmp_rc = ui_dom_node_remove_child(bc->segments[i].li_node->parent,
                                           bc->segments[i].li_node);
         if (tmp_rc != UI_ERROR_NONE) {
-          if (rc == UI_ERROR_NONE) {
-            rc = tmp_rc;
-          }
-          should_destroy = 0;
+          C_MULTIPLATFORM_FREE(bc->segments);
+          bc->segments = NULL;
+          bc->segment_count = 0;
+          return tmp_rc;
         }
       }
-      if (should_destroy) {
-        tmp_rc = ui_dom_node_destroy(bc->segments[i].li_node);
-        if (tmp_rc != UI_ERROR_NONE && rc == UI_ERROR_NONE) {
-          rc = tmp_rc;
-        }
+      tmp_rc = ui_dom_node_destroy(bc->segments[i].li_node);
+      if (tmp_rc != UI_ERROR_NONE && rc == UI_ERROR_NONE) {
+        rc = tmp_rc;
       }
     }
   }
@@ -434,7 +435,7 @@ ui_breadcrumbs_base_destroy(struct ui_breadcrumbs_base *breadcrumbs) {
     return UI_ERROR_NONE;
   }
 
-  rc = free_segments(breadcrumbs);
+  rc = segments_free(breadcrumbs);
   if (breadcrumbs->component) {
     ui_error_t rc_cleanup = ui_component_destroy(breadcrumbs->component);
     if (rc_cleanup != UI_ERROR_NONE) {
@@ -483,7 +484,7 @@ ui_error_t ui_breadcrumbs_base_set_path(struct ui_breadcrumbs_base *bc,
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = free_segments(bc);
+  rc = segments_free(bc);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
@@ -645,7 +646,7 @@ fail:
   }
   bc->segments = new_segments;
   bc->segment_count = (count < segment_capacity) ? count + 1 : count;
-  free_segments(bc);
+  segments_free(bc);
   return rc;
 }
 

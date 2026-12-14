@@ -6,18 +6,17 @@
  * and triggering associated callbacks when matching input events are processed.
  */
 
-/* clang-format off */
 #ifndef UI_HOTKEY_REGISTRY_H
 #define UI_HOTKEY_REGISTRY_H
+
+/* clang-format off */
+#include "ui_error.h"
+#include "ui_event.h"
+/* clang-format on */
 
 #ifdef __cplusplus
 extern "C" {
 #endif /* __cplusplus */
-
-#include "ui_error.h"
-#include "ui_event.h"
-
-/* clang-format on */
 
 /**
  * @brief Forward declaration of the hotkey registry structure.

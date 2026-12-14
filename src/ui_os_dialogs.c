@@ -58,23 +58,27 @@ struct ui_os_color_task {
  */
 ui_error_t ui_os_file_completion(void *user_data) {
   struct ui_os_file_task *task = (struct ui_os_file_task *)user_data;
-  ui_error_t rc = UI_ERROR_NONE;
+  ui_error_t first_rc = UI_ERROR_NONE;
+  ui_error_t rc_cleanup = UI_ERROR_NONE;
   if (!task) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
   if (task->uploader && task->result_path[0] != '\0') {
-    ui_error_t rc_cleanup =
-        ui_file_uploader_drop_file(task->uploader, task->result_path);
+    rc_cleanup = ui_file_uploader_drop_file(task->uploader, task->result_path);
     if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
+      first_rc = rc_cleanup;
+      goto read_files;
     }
+  read_files:;
     rc_cleanup = ui_file_uploader_read_files(task->uploader);
-    if (rc_cleanup != UI_ERROR_NONE && rc == UI_ERROR_NONE) {
-      rc = rc_cleanup;
+    if (rc_cleanup != UI_ERROR_NONE && first_rc == UI_ERROR_NONE) {
+      first_rc = rc_cleanup;
+      goto done_task;
     }
   }
+done_task:
   C_MULTIPLATFORM_FREE(task);
-  return rc;
+  return (first_rc != UI_ERROR_NONE) ? first_rc : rc_cleanup;
 }
 
 /**
@@ -115,10 +119,10 @@ static ui_error_t ui_os_file_worker(void *user_data) {
  */
 static ui_error_t ui_os_color_completion(void *user_data) {
   struct ui_os_color_task *task = (struct ui_os_color_task *)user_data;
-  ui_error_t rc =
-      ui_color_picker_base_set_rgb(task->picker, &task->result_color);
+  struct ui_color_picker_base *picker = task->picker;
+  struct ui_color_rgb result_color = task->result_color;
   C_MULTIPLATFORM_FREE(task);
-  return rc;
+  return ui_color_picker_base_set_rgb(picker, &result_color);
 }
 
 /**

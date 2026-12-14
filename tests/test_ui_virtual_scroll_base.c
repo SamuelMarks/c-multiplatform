@@ -611,6 +611,109 @@ static int test_horizontal_orientation(void) {
   return failed;
 }
 
+static ui_error_t create_mock_node_null(size_t index,
+                                        struct ui_dom_node **out_node,
+                                        void *user_data) {
+  if (index) {
+  }
+  if (user_data) {
+  }
+  if (out_node) {
+    *out_node = NULL;
+  }
+  return UI_ERROR_NONE;
+}
+
+static int test_render_dom_attr_and_append_failures(void) {
+  struct ui_virtual_scroll_base *vs = NULL;
+  struct ui_virtual_scroll_config config;
+  struct ui_dom_node *container = NULL;
+  ui_error_t rc;
+  int failed = 0;
+
+  /* 1. append_child failure when create_node yields NULL node */
+  memset(&config, 0, sizeof(config));
+  config.strategy = UI_VIRTUAL_SCROLL_FIXED_SIZE;
+  config.orientation = UI_VIRTUAL_SCROLL_ORIENTATION_VERTICAL;
+  config.fixed_item_size = 50.0f;
+  config.create_node = create_mock_node_null;
+  config.update_node = update_mock_node;
+
+  rc = ui_virtual_scroll_base_create(&vs, &config);
+  failed |= (rc != UI_ERROR_NONE);
+  ui_virtual_scroll_base_set_item_count(vs, 10);
+  ui_virtual_scroll_base_set_viewport_size(vs, 200.0f, 200.0f);
+  ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &container);
+  ui_virtual_scroll_base_mount(vs, container);
+
+  rc = ui_virtual_scroll_base_render(vs, 0.0f);
+  failed |= (rc != UI_ERROR_INVALID_ARGUMENT);
+
+  {
+    ui_error_t rc_cleanup = ui_virtual_scroll_base_destroy(vs);
+    assert(rc_cleanup == UI_ERROR_NONE);
+  }
+  {
+    ui_error_t rc_cleanup = ui_dom_node_destroy(container);
+    assert(rc_cleanup == UI_ERROR_NONE);
+  }
+
+#ifdef UI_TEST_MOCK_ALLOC
+  /* 2. OOM on style set_attribute, recycle loop, and item_count == 0 hide loop
+   */
+  vs = NULL;
+  container = NULL;
+  config.create_node = create_mock_node;
+  rc = ui_virtual_scroll_base_create(&vs, &config);
+  failed |= (rc != UI_ERROR_NONE);
+  ui_virtual_scroll_base_set_item_count(vs, 100);
+  ui_virtual_scroll_base_set_viewport_size(vs, 200.0f, 200.0f);
+  ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &container);
+  ui_virtual_scroll_base_mount(vs, container);
+
+  /* Initial render populates 7 active nodes (indices 0..6) */
+  rc = ui_virtual_scroll_base_render(vs, 0.0f);
+  failed |= (rc != UI_ERROR_NONE);
+
+  /* Second render at same scroll_y: first alloc is set_attribute(node, "style",
+   * style_buf) */
+  g_malloc_fail_countdown = 0;
+  rc = ui_virtual_scroll_base_render(vs, 0.0f);
+  g_malloc_fail_countdown = -1;
+  failed |= (rc != UI_ERROR_OUT_OF_MEMORY);
+
+  /* Shrink viewport to 50px (visible_count = 4 < max_active_nodes = 7):
+     4 style set_attribute calls succeed, 5th alloc is recycle "display: none;"
+   */
+  ui_virtual_scroll_base_set_viewport_size(vs, 50.0f, 50.0f);
+  g_malloc_fail_countdown = 4;
+  rc = ui_virtual_scroll_base_render(vs, 0.0f);
+  g_malloc_fail_countdown = -1;
+  failed |= (rc != UI_ERROR_OUT_OF_MEMORY);
+
+  /* Set item_count == 0 while num_active_nodes > 0: first alloc is hide
+   * "display: none;" */
+  ui_virtual_scroll_base_set_item_count(vs, 0);
+  g_malloc_fail_countdown = 0;
+  rc = ui_virtual_scroll_base_render(vs, 0.0f);
+  g_malloc_fail_countdown = -1;
+  failed |= (rc != UI_ERROR_OUT_OF_MEMORY);
+
+  {
+    ui_error_t rc_cleanup = ui_virtual_scroll_base_destroy(vs);
+    assert(rc_cleanup == UI_ERROR_NONE);
+  }
+  {
+    ui_error_t rc_cleanup = ui_dom_node_destroy(container);
+    assert(rc_cleanup == UI_ERROR_NONE);
+  }
+#endif
+
+  if (failed)
+    printf("test_render_dom_attr_and_append_failures failed\n");
+  return failed;
+}
+
 int main(void) {
   int result = 0;
   printf("Running ui_virtual_scroll_base tests...\n");
@@ -625,6 +728,7 @@ int main(void) {
   result |= test_render_fail();
   result |= test_render_update_fail();
   result |= test_horizontal_orientation();
+  result |= test_render_dom_attr_and_append_failures();
 
   if (result == 0) {
     printf("All virtual scroll base tests PASSED\n");

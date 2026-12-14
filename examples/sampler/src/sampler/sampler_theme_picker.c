@@ -21,6 +21,26 @@ struct sampler_theme_picker {
   struct ui_dom_node *root_node;
 };
 
+/**
+ * @brief Maps a UI engine error code to a sampler error code.
+ *
+ * @param u_rc UI engine error code.
+ * @param fallback Fallback sampler error code.
+ * @return Mapped sampler error code.
+ */
+static sampler_error_t sampler_from_ui_error(ui_error_t u_rc,
+                                             sampler_error_t fallback) {
+  return (u_rc == UI_ERROR_OUT_OF_MEMORY) ? SAMPLER_ERROR_OUT_OF_MEMORY
+                                          : fallback;
+}
+
+/**
+ * @brief Creates the Theme Picker Modal Bottom Sheet.
+ *
+ * @param engine UI engine instance.
+ * @param out_picker Pointer receiving the allocated theme picker.
+ * @return SAMPLER_SUCCESS on success, or an error code.
+ */
 sampler_error_t
 sampler_theme_picker_create(struct ui_engine *engine,
                             struct sampler_theme_picker **out_picker) {
@@ -42,13 +62,17 @@ sampler_theme_picker_create(struct ui_engine *engine,
       md3_bottom_sheet_create(engine, MD3_BOTTOM_SHEET_MODAL, &picker->sheet);
   if (u_rc != UI_ERROR_NONE) {
     C_MULTIPLATFORM_FREE(picker);
-    return SAMPLER_ERROR_OUT_OF_MEMORY;
+    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_OUT_OF_MEMORY);
   }
 
   if (picker->sheet != NULL && picker->sheet->base != NULL) {
     struct ui_component *comp = NULL;
     u_rc = ui_bottom_sheet_base_get_component(picker->sheet->base, &comp);
-    if (u_rc == UI_ERROR_NONE && comp != NULL) {
+    if (u_rc != UI_ERROR_NONE) {
+      sampler_theme_picker_destroy(&picker);
+      return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
+    }
+    if (comp != NULL) {
       picker->root_node = comp->shadow_root;
     }
   }

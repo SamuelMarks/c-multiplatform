@@ -12,6 +12,26 @@
 static int g_clicked = 0;
 static char g_last_clicked_user[64] = {0};
 
+/**
+ * @brief Maps an OAuth2 application error code to a UI error code.
+ *
+ * @param app_rc OAuth2 application error code.
+ * @param fallback Fallback UI error code.
+ * @return Mapped UI error code.
+ */
+static ui_error_t oauth2_to_ui_error(enum oauth2_app_error app_rc,
+                                     ui_error_t fallback) {
+  return (app_rc == OAUTH2_APP_ERROR_MEMORY) ? UI_ERROR_OUT_OF_MEMORY
+                                             : fallback;
+}
+
+/**
+ * @brief Mock click callback recording clicked user ID.
+ *
+ * @param user_id Clicked user identifier.
+ * @param user_data Optional callback user context.
+ * @return UI_ERROR_NONE on success, or a mapped error code.
+ */
 static ui_error_t mock_on_user_click(const char *user_id, void *user_data) {
   enum oauth2_app_error app_rc;
   if (user_data != NULL) {
@@ -21,7 +41,7 @@ static ui_error_t mock_on_user_click(const char *user_id, void *user_data) {
   app_rc = oauth2_safe_strcpy(g_last_clicked_user, sizeof(g_last_clicked_user),
                               user_id);
   if (app_rc != OAUTH2_APP_OK) {
-    return UI_ERROR_INVALID_ARGUMENT;
+    return oauth2_to_ui_error(app_rc, UI_ERROR_INVALID_ARGUMENT);
   }
   return UI_ERROR_NONE;
 }

@@ -151,12 +151,12 @@ ui_error_t ui_label_base_set_for(struct ui_label_base *label,
     }
 
     if (label->component && label->component->shadow_root) {
-      ui_dom_node_set_attribute(label->component->shadow_root, "for",
-                                target_id);
+      return ui_dom_node_set_attribute(label->component->shadow_root, "for",
+                                       target_id);
     }
   } else {
     if (label->component && label->component->shadow_root) {
-      ui_dom_node_remove_attribute(label->component->shadow_root, "for");
+      return ui_dom_node_remove_attribute(label->component->shadow_root, "for");
     }
   }
 

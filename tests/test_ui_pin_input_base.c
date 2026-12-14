@@ -55,10 +55,10 @@ static void test_pin_input_creation_and_events(void) {
   cva.register_on_touched(pin_input, on_touched, NULL);
 
   /* Set value */
-  payload.ptr_val = "12345";
+  payload.ptr_val = (void *)"12345";
   cva.write_value(pin_input, payload);
 
-  payload.ptr_val = "12";
+  payload.ptr_val = (void *)"12";
   cva.write_value(pin_input, payload);
 
   payload.ptr_val = NULL;

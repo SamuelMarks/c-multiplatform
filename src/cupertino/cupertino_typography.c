@@ -37,6 +37,7 @@ mock_typography_token_set_number(struct ui_design_token_dict *dict,
 #define ui_design_token_set_number mock_typography_token_set_number
 /** @endcond */
 
+void cupertino_typography_mock_reset_token_count(void);
 void cupertino_typography_mock_reset_token_count(void) {
   g_cupertino_typography_token_call_count = 0;
 }

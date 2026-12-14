@@ -112,13 +112,13 @@ mock_ui_split_pane_base_get_position(struct ui_split_pane_base *base,
 #endif /* UI_TEST_MOCK_ALLOC */
 
 /** @brief cupertino_split_view_update_layout function. */
-static void
+static ui_error_t
 cupertino_split_view_update_layout(struct cupertino_split_view *view) {
   if (view->is_collapsed) {
     view->show_sidebar = 0;
     view->show_content = 0;
     view->show_detail = 1;
-    return;
+    return UI_ERROR_NONE;
   }
 
   switch (view->display_mode) {
@@ -171,6 +171,7 @@ cupertino_split_view_update_layout(struct cupertino_split_view *view) {
     }
     break;
   }
+  return UI_ERROR_NONE;
 }
 
 /** @brief cupertino_split_view_create function. */
@@ -227,8 +228,6 @@ cupertino_split_view_create(struct ui_engine *engine,
     view->content_width = CUPERTINO_SPLIT_VIEW_DEFAULT_CONTENT_WIDTH;
   }
 
-  cupertino_split_view_update_layout(view);
-
   rc = ui_split_pane_base_create(&view->base);
   if (rc != UI_ERROR_NONE) {
     C_MULTIPLATFORM_FREE(view);
@@ -269,7 +268,7 @@ cupertino_split_view_create(struct ui_engine *engine,
   }
 
   *out_view = view;
-  return UI_ERROR_NONE;
+  return cupertino_split_view_update_layout(view);
 }
 
 /** @brief cupertino_split_view_destroy function. */
@@ -300,8 +299,7 @@ cupertino_split_view_set_style(struct cupertino_split_view *view,
     return UI_ERROR_INVALID_ARGUMENT;
   }
   view->style = style;
-  cupertino_split_view_update_layout(view);
-  return UI_ERROR_NONE;
+  return cupertino_split_view_update_layout(view);
 }
 
 /** @brief cupertino_split_view_get_style function. */
@@ -323,8 +321,7 @@ ui_error_t cupertino_split_view_set_display_mode(
     return UI_ERROR_INVALID_ARGUMENT;
   }
   view->display_mode = mode;
-  cupertino_split_view_update_layout(view);
-  return UI_ERROR_NONE;
+  return cupertino_split_view_update_layout(view);
 }
 
 /** @brief cupertino_split_view_get_display_mode function. */
@@ -405,8 +402,7 @@ cupertino_split_view_set_viewport_size(struct cupertino_split_view *view,
     view->is_collapsed =
         (width < CUPERTINO_SPLIT_VIEW_COMPACT_BREAKPOINT) ? 1 : 0;
   }
-  cupertino_split_view_update_layout(view);
-  return UI_ERROR_NONE;
+  return cupertino_split_view_update_layout(view);
 }
 
 /** @brief cupertino_split_view_get_viewport_size function. */
@@ -428,8 +424,7 @@ ui_error_t cupertino_split_view_set_collapsed(struct cupertino_split_view *view,
     return UI_ERROR_INVALID_ARGUMENT;
   }
   view->is_collapsed = collapsed ? 1 : 0;
-  cupertino_split_view_update_layout(view);
-  return UI_ERROR_NONE;
+  return cupertino_split_view_update_layout(view);
 }
 
 /** @brief cupertino_split_view_is_collapsed function. */

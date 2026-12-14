@@ -26,7 +26,7 @@ mock_safe_area_manager_get_insets(struct ui_safe_area_manager *manager,
 #endif
 
 /** @brief cupertino_status_bar_apply_preset function. */
-static void cupertino_status_bar_apply_preset(
+static ui_error_t cupertino_status_bar_apply_preset(
     struct cupertino_status_bar *bar,
     enum cupertino_hardware_device_preset preset) {
   switch (preset) {
@@ -56,6 +56,7 @@ static void cupertino_status_bar_apply_preset(
     bar->insets.right = 0.0f;
     break;
   }
+  return UI_ERROR_NONE;
 }
 
 /** @brief cupertino_status_bar_create function. */
@@ -77,7 +78,6 @@ cupertino_status_bar_create(struct ui_engine *engine,
 
   memset(bar, 0, sizeof(*bar));
   bar->style = desc->style;
-  cupertino_status_bar_apply_preset(bar, desc->preset);
 
   if (desc->initial_time_text && desc->initial_time_text[0] != '\0') {
 #if defined(_MSC_VER)
@@ -111,7 +111,7 @@ cupertino_status_bar_create(struct ui_engine *engine,
   bar->manager = NULL;
 
   *out_status_bar = bar;
-  return UI_ERROR_NONE;
+  return cupertino_status_bar_apply_preset(bar, desc->preset);
 }
 
 /** @brief cupertino_status_bar_destroy function. */

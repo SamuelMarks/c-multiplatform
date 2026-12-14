@@ -52,7 +52,7 @@ static ui_error_t mock_ui_component_destroy(struct ui_component *comp) {
 #endif
 
 /** @brief cupertino_popup_surface_compute_params function. */
-static void cupertino_popup_surface_compute_params(
+static ui_error_t cupertino_popup_surface_compute_params(
     struct cupertino_popup_surface *surface) {
   if (surface->reduce_transparency) {
     surface->vibrancy_material = surface->is_dark
@@ -95,6 +95,7 @@ static void cupertino_popup_surface_compute_params(
     surface->shadow_opacity = 0.24f;
     surface->shadow_offset_y = 16.0f;
   }
+  return UI_ERROR_NONE;
 }
 
 /** @brief cupertino_popup_surface_create function. */
@@ -143,8 +144,6 @@ ui_error_t cupertino_popup_surface_create(
     surface->elevation = UI_ELEVATION_LEVEL_3;
   }
 
-  cupertino_popup_surface_compute_params(surface);
-
   rc = ui_surface_base_create(&surface->base);
   if (rc != UI_ERROR_NONE) {
     C_MULTIPLATFORM_FREE(surface);
@@ -159,7 +158,7 @@ ui_error_t cupertino_popup_surface_create(
   }
 
   *out_surface = surface;
-  return UI_ERROR_NONE;
+  return cupertino_popup_surface_compute_params(surface);
 }
 
 /** @brief cupertino_popup_surface_destroy function. */
@@ -211,8 +210,7 @@ cupertino_popup_surface_set_dark_mode(struct cupertino_popup_surface *surface,
     return UI_ERROR_INVALID_ARGUMENT;
   }
   surface->is_dark = is_dark ? 1 : 0;
-  cupertino_popup_surface_compute_params(surface);
-  return UI_ERROR_NONE;
+  return cupertino_popup_surface_compute_params(surface);
 }
 
 /** @brief cupertino_popup_surface_get_dark_mode function. */
@@ -232,8 +230,7 @@ ui_error_t cupertino_popup_surface_set_reduce_transparency(
     return UI_ERROR_INVALID_ARGUMENT;
   }
   surface->reduce_transparency = reduce ? 1 : 0;
-  cupertino_popup_surface_compute_params(surface);
-  return UI_ERROR_NONE;
+  return cupertino_popup_surface_compute_params(surface);
 }
 
 /** @brief cupertino_popup_surface_get_reduce_transparency function. */
@@ -278,9 +275,6 @@ cupertino_popup_surface_set_elevation(struct cupertino_popup_surface *surface,
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  surface->elevation = elevation;
-  cupertino_popup_surface_compute_params(surface);
-
   if (surface->base) {
     rc = ui_surface_base_set_elevation(surface->base, elevation);
     if (rc != UI_ERROR_NONE) {
@@ -288,7 +282,8 @@ cupertino_popup_surface_set_elevation(struct cupertino_popup_surface *surface,
     }
   }
 
-  return UI_ERROR_NONE;
+  surface->elevation = elevation;
+  return cupertino_popup_surface_compute_params(surface);
 }
 
 /** @brief cupertino_popup_surface_get_shadow_params function. */

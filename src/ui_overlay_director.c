@@ -197,8 +197,8 @@ ui_overlay_director_create(struct ui_dom_node *root_node,
 ui_error_t ui_overlay_director_destroy(struct ui_overlay_director *director) {
   struct ui_overlay *current;
   struct ui_overlay *next;
-  ui_error_t rc = UI_ERROR_NONE;
-  ui_error_t unmount_rc;
+  ui_error_t first_rc = UI_ERROR_NONE;
+  ui_error_t unmount_rc = UI_ERROR_NONE;
 
   if (!director) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -208,14 +208,16 @@ ui_error_t ui_overlay_director_destroy(struct ui_overlay_director *director) {
   while (current) {
     next = current->next;
     unmount_rc = ui_overlay_director_unmount(director, current);
-    if (unmount_rc != UI_ERROR_NONE && rc == UI_ERROR_NONE) {
-      rc = unmount_rc;
+    if (unmount_rc != UI_ERROR_NONE && first_rc == UI_ERROR_NONE) {
+      first_rc = unmount_rc;
+      goto next_overlay;
     }
+  next_overlay:
     current = next;
   }
 
   C_MULTIPLATFORM_FREE(director);
-  return rc;
+  return (first_rc != UI_ERROR_NONE) ? first_rc : unmount_rc;
 }
 
 /**

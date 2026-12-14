@@ -181,11 +181,19 @@ void test_property_grid_extra_err(void) {
   ui_arena_destroy(small_arena);
 
   ui_arena_create(64 * 1024, &small_arena);
-  g_malloc_fail_countdown = 1;
-  if (ui_property_grid_base_create(small_arena, &grid) == UI_ERROR_NONE) {
-    printf("Expected create to fail with mock malloc fail\n");
+  {
+    int i;
+    for (i = 0; i < 6; i++) {
+      grid = NULL;
+      g_malloc_fail_countdown = i;
+      if (ui_property_grid_base_create(small_arena, &grid) == UI_ERROR_NONE) {
+        g_malloc_fail_countdown = -1;
+        ui_property_grid_base_destroy(grid);
+        break;
+      }
+      g_malloc_fail_countdown = -1;
+    }
   }
-  g_malloc_fail_countdown = -1;
   ui_arena_destroy(small_arena);
 #endif
 }

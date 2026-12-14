@@ -288,6 +288,21 @@ static const struct ui_renderer_vtable gles_fallback_vtable = {
     gles_fallback_destroy};
 
 /**
+ * @brief Creates a GLES 2.0 backend instance, honoring test mock overrides.
+ * @param[out] out_backend Pointer to receive the created backend.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t
+create_gles2_backend(struct ui_renderer_backend **out_backend) {
+#ifdef UI_TEST_MOCK_ALLOC
+  if (g_mock_gles2_create_fail) {
+    return UI_ERROR_UNSUPPORTED;
+  }
+#endif
+  return ui_renderer_gles2_create(out_backend);
+}
+
+/**
  * @brief ui_renderer_gles_fallback_init.
  * @param renderer Parameter renderer.
  * @return Return value.
@@ -300,34 +315,29 @@ ui_error_t ui_renderer_gles_fallback_init(struct ui_renderer *renderer) {
   if (!renderer)
     return UI_ERROR_INVALID_ARGUMENT;
 
-#ifdef UI_TEST_MOCK_ALLOC
-  if (g_mock_gles2_create_fail) {
-    err = UI_ERROR_UNSUPPORTED;
-  } else {
-#endif
-    err = ui_renderer_gles2_create(&backend);
-#ifdef UI_TEST_MOCK_ALLOC
+  err = create_gles2_backend(&backend);
+  if (err != UI_ERROR_NONE) {
+    backend = NULL;
+    goto try_gl1;
   }
-#endif
-  if (err == UI_ERROR_NONE) {
-    err = backend->init(backend, NULL, NULL);
-    if (err != UI_ERROR_NONE) {
-      ui_renderer_gles2_destroy(backend);
-      backend = NULL;
-    }
+  err = backend->init(backend, NULL, NULL);
+  if (err != UI_ERROR_NONE) {
+    ui_renderer_gles2_destroy(backend);
+    backend = NULL;
+    goto try_gl1;
   }
 
+try_gl1:
   if (!backend) {
     /* Fallback to GL 1.1 if GLES2 is unavailable */
     err = ui_renderer_gl1_create(&backend);
-    if (err == UI_ERROR_NONE) {
-      err = backend->init(backend, NULL, NULL);
-      if (err != UI_ERROR_NONE) {
-        ui_renderer_gl1_destroy(backend);
-        return (ui_error_t)err;
-      }
-    } else {
-      return (ui_error_t)err;
+    if (err != UI_ERROR_NONE) {
+      return err;
+    }
+    err = backend->init(backend, NULL, NULL);
+    if (err != UI_ERROR_NONE) {
+      ui_renderer_gl1_destroy(backend);
+      return err;
     }
   }
 

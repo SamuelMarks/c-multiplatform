@@ -60,6 +60,12 @@ static sampler_error_t sampler_preferences_write_file_internal(
   return SAMPLER_SUCCESS;
 }
 
+/**
+ * @brief Loads persisted user preferences from disk if the file exists.
+ *
+ * @param prefs Preferences structure to populate.
+ * @return SAMPLER_SUCCESS on success, or an error code.
+ */
 static sampler_error_t
 sampler_preferences_read_file_internal(struct sampler_preferences *prefs) {
   FILE *fp;
@@ -99,9 +105,11 @@ sampler_preferences_read_file_internal(struct sampler_preferences *prefs) {
       prefs->has_favorite_route = 1;
     } else if (strncmp(line, "theme=", 6) == 0) {
       sampler_error_t rc = sampler_theme_deserialize(line + 6, &prefs->theme);
-      if (rc == SAMPLER_SUCCESS) {
-        prefs->has_theme = 1;
+      if (rc != SAMPLER_SUCCESS) {
+        fclose(fp);
+        return rc;
       }
+      prefs->has_theme = 1;
     }
   }
 

@@ -46,11 +46,9 @@ md3_button_group_create(struct ui_engine *engine,
     return rc;
   }
 
-  rc = ui_button_group_base_set_orientation(
-      group->base, (orientation == MD3_BUTTON_GROUP_VERTICAL) ? 1 : 0);
-
   *out_group = group;
-  return rc;
+  return ui_button_group_base_set_orientation(
+      group->base, (orientation == MD3_BUTTON_GROUP_VERTICAL) ? 1 : 0);
 }
 
 /**
@@ -236,7 +234,8 @@ md3_toggle_button_create(struct ui_engine *engine,
       C_MULTIPLATFORM_FREE(toggle);
       return UI_ERROR_OUT_OF_MEMORY;
     }
-    rc = ui_toggle_base_get_cva(toggle->base, *out_cva);
+    *out_toggle = toggle;
+    return ui_toggle_base_get_cva(toggle->base, *out_cva);
   }
 
   *out_toggle = toggle;

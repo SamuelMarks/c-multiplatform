@@ -3,20 +3,19 @@
  * @brief Complex dockable panel layout manager with drag-and-drop integration.
  */
 
-/* clang-format off */
 #ifndef UI_DOCKABLE_LAYOUT_BASE_H
 #define UI_DOCKABLE_LAYOUT_BASE_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
+/* clang-format off */
 #include "ui_error.h"
 #include "ui_component.h"
 #include "ui_drag_drop.h"
 #include <stddef.h>
-
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /** @brief Opaque handle representing a dockable layout. */
 struct ui_dockable_layout_base;

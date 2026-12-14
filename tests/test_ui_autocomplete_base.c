@@ -21,6 +21,8 @@ extern int g_ac_mock_is_open;
 extern ui_error_t run_ac_coverage(void);
 
 extern int g_ac_mock_fail;
+extern ui_error_t (*g_ac_captured_on_change)(struct ui_selection_model *,
+                                             void *);
 
 static ui_error_t failing_cva_on_change(union ui_signal_payload payload,
                                         void *user_data) {
@@ -51,8 +53,6 @@ static ui_error_t succeeding_on_selection(struct ui_autocomplete_base *a,
 }
 
 static void test_autocomplete_process_event_explicit(void) {
-  extern ui_error_t (*g_ac_captured_on_change)(struct ui_selection_model *,
-                                               void *);
   struct ui_event ev = {0};
   ui_error_t rc;
   struct ui_layout_node dummy_layout;
@@ -537,6 +537,47 @@ TEST test_autocomplete_edge_cases(void) {
     }
   }
   g_malloc_fail_countdown = -1;
+
+  /* Destroy error branches when input component lookup or remove_child fails */
+  {
+    struct ui_autocomplete_base *ac_detach = NULL;
+    struct ui_component *ac_comp = NULL;
+    struct ui_input_base *inp_detach = NULL;
+    struct ui_component *inp_comp = NULL;
+
+    ASSERT_EQ(UI_ERROR_NONE, ui_autocomplete_base_create(&ac_detach, NULL));
+    ASSERT_EQ(UI_ERROR_NONE,
+              ui_autocomplete_base_get_component(ac_detach, &ac_comp));
+    ASSERT_EQ(UI_ERROR_NONE,
+              ui_autocomplete_base_get_input(ac_detach, &inp_detach));
+    ASSERT_EQ(UI_ERROR_NONE,
+              ui_input_base_get_component(inp_detach, &inp_comp));
+    ASSERT_EQ(UI_ERROR_NONE, ui_dom_node_remove_child(ac_comp->shadow_root,
+                                                      inp_comp->shadow_root));
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+              ui_autocomplete_base_destroy(ac_detach));
+  }
+#ifdef UI_TEST_MOCK_ALLOC
+  {
+    struct ui_autocomplete_base *ac_detach2 = NULL;
+    struct ui_component *ac_comp2 = NULL;
+    struct ui_input_base *inp_detach2 = NULL;
+    struct ui_component *inp_comp2 = NULL;
+
+    ASSERT_EQ(UI_ERROR_NONE, ui_autocomplete_base_create(&ac_detach2, NULL));
+    ASSERT_EQ(UI_ERROR_NONE,
+              ui_autocomplete_base_get_component(ac_detach2, &ac_comp2));
+    ASSERT_EQ(UI_ERROR_NONE,
+              ui_autocomplete_base_get_input(ac_detach2, &inp_detach2));
+    ASSERT_EQ(UI_ERROR_NONE,
+              ui_input_base_get_component(inp_detach2, &inp_comp2));
+    ASSERT_EQ(UI_ERROR_NONE, ui_dom_node_remove_child(ac_comp2->shadow_root,
+                                                      inp_comp2->shadow_root));
+    g_ac_mock_fail = 5;
+    ASSERT_EQ(UI_ERROR_UNKNOWN, ui_autocomplete_base_destroy(ac_detach2));
+    g_ac_mock_fail = 0;
+  }
+#endif
   PASS();
 }
 

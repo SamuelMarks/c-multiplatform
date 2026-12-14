@@ -53,10 +53,28 @@ static enum oauth2_app_error get_env_var(const char *name, char *out_buf,
 #endif
 }
 
+/**
+ * @brief Maps an offline lookup error to `OAUTH2_APP_ERROR_AUTH_FAILED` while
+ * preserving memory/argument errors.
+ *
+ * @param rc Lookup error code.
+ * @return Mapped authentication error code.
+ */
+static enum oauth2_app_error
+app_state_as_auth_failed(enum oauth2_app_error rc) {
+  if (rc == OAUTH2_APP_ERROR_MEMORY || rc == OAUTH2_APP_ERROR_INVALID_PARAM) {
+    return rc;
+  }
+  return OAUTH2_APP_ERROR_AUTH_FAILED;
+}
+
 enum oauth2_app_error app_state_init(struct app_state **out_state) {
   struct app_state *state;
   char env_url_buf[256];
   enum oauth2_app_error rc;
+  enum oauth2_app_error env_rc;
+  enum oauth2_app_error env_rc2;
+  enum oauth2_app_error clean_rc;
 
   if (out_state == NULL) {
     return OAUTH2_APP_ERROR_INVALID_PARAM;
@@ -91,29 +109,49 @@ enum oauth2_app_error app_state_init(struct app_state **out_state) {
 
   rc = oauth2_offline_store_seed_defaults(state->offline_store);
   if (rc != OAUTH2_APP_OK) {
-    enum oauth2_app_error clean_rc =
-        oauth2_offline_store_destroy(state->offline_store);
+    clean_rc = oauth2_offline_store_destroy(state->offline_store);
     if (clean_rc != OAUTH2_APP_OK) {
-      /* Keep original error */
+      free(state);
+      return clean_rc;
     }
     free(state);
     return rc;
   }
 
   env_url_buf[0] = '\0';
-  rc = get_env_var("OAUTH2_BACKEND_URL", env_url_buf, sizeof(env_url_buf));
-  if (rc != OAUTH2_APP_OK) {
-    rc = get_env_var("BACKEND_URL", env_url_buf, sizeof(env_url_buf));
+  env_rc = get_env_var("OAUTH2_BACKEND_URL", env_url_buf, sizeof(env_url_buf));
+  if (env_rc != OAUTH2_APP_OK) {
+    if (env_rc != OAUTH2_APP_ERROR_NOT_FOUND) {
+      clean_rc = oauth2_offline_store_destroy(state->offline_store);
+      if (clean_rc != OAUTH2_APP_OK) {
+        free(state);
+        return clean_rc;
+      }
+      free(state);
+      return env_rc;
+    }
+    env_rc2 = get_env_var("BACKEND_URL", env_url_buf, sizeof(env_url_buf));
+    if (env_rc2 != OAUTH2_APP_OK) {
+      if (env_rc2 != OAUTH2_APP_ERROR_NOT_FOUND) {
+        clean_rc = oauth2_offline_store_destroy(state->offline_store);
+        if (clean_rc != OAUTH2_APP_OK) {
+          free(state);
+          return clean_rc;
+        }
+        free(state);
+        return env_rc2;
+      }
+    }
   }
 
   rc = oauth2_client_init(env_url_buf[0] != '\0' ? env_url_buf
                                                  : "http://127.0.0.1:8080",
                           &state->online_client);
   if (rc != OAUTH2_APP_OK) {
-    enum oauth2_app_error clean_rc =
-        oauth2_offline_store_destroy(state->offline_store);
+    clean_rc = oauth2_offline_store_destroy(state->offline_store);
     if (clean_rc != OAUTH2_APP_OK) {
-      /* Keep original error */
+      free(state);
+      return clean_rc;
     }
     free(state);
     return rc;
@@ -183,6 +221,7 @@ enum oauth2_app_error app_state_login(struct app_state *state,
                                       const char *username,
                                       const char *password) {
   enum oauth2_app_error rc;
+  enum oauth2_app_error str_rc;
 
   if (state == NULL || username == NULL || password == NULL) {
     return OAUTH2_APP_ERROR_INVALID_PARAM;
@@ -195,21 +234,21 @@ enum oauth2_app_error app_state_login(struct app_state *state,
     rc = oauth2_offline_store_get_user_by_username(state->offline_store,
                                                    username, &u);
     if (rc != OAUTH2_APP_OK) {
-      rc = oauth2_safe_strcpy(state->last_error, sizeof(state->last_error),
-                              "Offline user not found");
-      if (rc != OAUTH2_APP_OK) {
-        return rc;
+      str_rc = oauth2_safe_strcpy(state->last_error, sizeof(state->last_error),
+                                  "Offline user not found");
+      if (str_rc != OAUTH2_APP_OK) {
+        return str_rc;
       }
-      return OAUTH2_APP_ERROR_AUTH_FAILED;
+      return app_state_as_auth_failed(rc);
     }
 
     /* Offline password validation (allows standard demo password or username as
      * pass) */
     if (strcmp(password, "password") != 0 && strcmp(password, username) != 0) {
-      rc = oauth2_safe_strcpy(state->last_error, sizeof(state->last_error),
-                              "Invalid offline password");
-      if (rc != OAUTH2_APP_OK) {
-        return rc;
+      str_rc = oauth2_safe_strcpy(state->last_error, sizeof(state->last_error),
+                                  "Invalid offline password");
+      if (str_rc != OAUTH2_APP_OK) {
+        return str_rc;
       }
       return OAUTH2_APP_ERROR_AUTH_FAILED;
     }
@@ -230,10 +269,10 @@ enum oauth2_app_error app_state_login(struct app_state *state,
     rc = oauth2_client_login_password(state->online_client, username, password,
                                       &state->current_session);
     if (rc != OAUTH2_APP_OK) {
-      rc = oauth2_safe_strcpy(state->last_error, sizeof(state->last_error),
-                              "Online OAuth2 login failed");
-      if (rc != OAUTH2_APP_OK) {
-        return rc;
+      str_rc = oauth2_safe_strcpy(state->last_error, sizeof(state->last_error),
+                                  "Online OAuth2 login failed");
+      if (str_rc != OAUTH2_APP_OK) {
+        return str_rc;
       }
       return rc;
     }
@@ -241,10 +280,11 @@ enum oauth2_app_error app_state_login(struct app_state *state,
     rc = oauth2_client_get_current_user(
         state->online_client, &state->current_session, &state->current_user);
     if (rc != OAUTH2_APP_OK) {
-      rc = oauth2_safe_strcpy(state->last_error, sizeof(state->last_error),
-                              "Failed to retrieve user profile from server");
-      if (rc != OAUTH2_APP_OK) {
-        return rc;
+      str_rc =
+          oauth2_safe_strcpy(state->last_error, sizeof(state->last_error),
+                             "Failed to retrieve user profile from server");
+      if (str_rc != OAUTH2_APP_OK) {
+        return str_rc;
       }
       return rc;
     }
@@ -316,10 +356,6 @@ enum oauth2_app_error app_state_update_about_me(struct app_state *state,
 
 enum oauth2_app_error app_state_sync_dirty_records(struct app_state *state,
                                                    size_t *out_synced_count) {
-  struct oauth2_user *users_list;
-  size_t count;
-  size_t synced = 0;
-  size_t i;
   enum oauth2_app_error rc;
 
   if (state == NULL || out_synced_count == NULL) {
@@ -331,27 +367,25 @@ enum oauth2_app_error app_state_sync_dirty_records(struct app_state *state,
     return OAUTH2_APP_OK;
   }
 
-  rc = oauth2_offline_store_list_users(state->offline_store, &users_list,
-                                       &count);
+  rc = oauth2_offline_store_sync_with_client(
+      state->offline_store, state->online_client, &state->current_session,
+      CFC_CONFLICT_CLIENT_WINS, NULL, out_synced_count);
   if (rc != OAUTH2_APP_OK) {
     return rc;
   }
 
-  for (i = 0; i < count; ++i) {
-    if (users_list[i].sync_status == OAUTH2_SYNC_STATUS_MODIFIED_LOCALLY) {
-      /* In online mode, push the modified bio to remote server */
-      rc = oauth2_client_upsert_user(state->online_client, &users_list[i]);
-      if (rc != OAUTH2_APP_OK) {
-        return rc;
+  if (state->is_authenticated && state->current_user.id[0] != '\0') {
+    struct oauth2_user refreshed;
+    enum oauth2_app_error get_rc;
+    get_rc = oauth2_offline_store_get_user_by_id(
+        state->offline_store, state->current_user.id, &refreshed);
+    if (get_rc != OAUTH2_APP_OK) {
+      if (get_rc != OAUTH2_APP_ERROR_NOT_FOUND) {
+        return get_rc;
       }
-      users_list[i].sync_status = OAUTH2_SYNC_STATUS_SYNCED;
-      if (strcmp(state->current_user.id, users_list[i].id) == 0) {
-        state->current_user.sync_status = OAUTH2_SYNC_STATUS_SYNCED;
-      }
-      synced++;
+    } else {
+      state->current_user = refreshed;
     }
   }
-
-  *out_synced_count = synced;
   return OAUTH2_APP_OK;
 }

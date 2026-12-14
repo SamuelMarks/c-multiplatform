@@ -123,15 +123,12 @@ static void run_oom_tests_handle_manager(void) {
 }
 
 #ifdef UI_TEST_MOCK_ALLOC
-#ifndef UI_SINGLE_THREADED
 extern int g_handle_manager_mock_cas_fail;
 extern int g_handle_manager_mock_store_fail;
-#endif
 #endif
 
 static void test_handle_manager_atomic_failures(void) {
 #ifdef UI_TEST_MOCK_ALLOC
-#ifndef UI_SINGLE_THREADED
   struct ui_handle_manager *mgr = NULL;
   ui_uint64 handle1, handle2;
   void *data1 = (void *)0x1234;
@@ -216,7 +213,6 @@ static void test_handle_manager_atomic_failures(void) {
 
   rc = ui_handle_manager_destroy(mgr);
   assert(rc == UI_ERROR_NONE);
-#endif
 #endif
 }
 

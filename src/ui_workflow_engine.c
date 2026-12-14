@@ -112,6 +112,76 @@ static ui_error_t evaluate_success_criteria(const char *criteria,
 }
 
 /**
+ * @brief Applies a resolved signal payload to an app-state key or local dynamic
+ * signal.
+ * @param wf_ctx Workflow execution context.
+ * @param target Target signal identifier.
+ * @param payload Payload value to assign.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t
+workflow_apply_state_payload(struct ui_workflow_context *wf_ctx,
+                             const char *target,
+                             union ui_signal_payload payload) {
+  struct ui_signal *target_sig = NULL;
+  ui_error_t rc;
+
+  if (strncmp(target, "app.", 4) == 0 && wf_ctx->app_state) {
+    return ui_app_state_registry_set_value(wf_ctx->app_state, target + 4,
+                                           payload);
+  }
+
+  rc = ui_dynamic_context_resolve_signal(wf_ctx->ctx, wf_ctx->app_state, target,
+                                         &target_sig);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+  return ui_signal_set(target_sig, payload);
+}
+
+/**
+ * @brief Applies a string pointer signal payload when integer coercion fails.
+ * @param wf_ctx Workflow execution context.
+ * @param target Target signal identifier.
+ * @param value String value to store as pointer payload.
+ * @param coerce_rc Coercion error code from ui_coerce_string_to_int.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t
+workflow_apply_fallback_string_value(struct ui_workflow_context *wf_ctx,
+                                     const char *target, const char *value,
+                                     ui_error_t coerce_rc) {
+  union ui_signal_payload payload;
+  ui_error_t unused_rc;
+  unused_rc = coerce_rc;
+  coerce_rc = unused_rc;
+  payload.ptr_val = (void *)value;
+  return workflow_apply_state_payload(wf_ctx, target, payload);
+}
+
+/**
+ * @brief Coerces a workflow step value string to int or string pointer and
+ * applies it to the target state signal.
+ * @param wf_ctx Workflow execution context.
+ * @param target Target signal identifier.
+ * @param value Raw step value string.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t
+workflow_mutate_state_value(struct ui_workflow_context *wf_ctx,
+                            const char *target, const char *value) {
+  union ui_signal_payload payload;
+  int int_val = 0;
+  ui_error_t coerce_rc = ui_coerce_string_to_int(value, &int_val);
+  if (coerce_rc != UI_ERROR_NONE) {
+    return workflow_apply_fallback_string_value(wf_ctx, target, value,
+                                                coerce_rc);
+  }
+  payload.int_val = int_val;
+  return workflow_apply_state_payload(wf_ctx, target, payload);
+}
+
+/**
  * @brief Executes a sequence of workflow steps according to Arazzo semantics.
  *
  * @param workflow The workflow action sequence to execute.
@@ -132,11 +202,8 @@ ui_workflow_engine_execute(const struct ui_runtime_workflow *workflow,
   while (step) {
     if (step->action == UI_RUNTIME_ACTION_MUTATE_STATE) {
       if (step->target && step->value) {
-        union ui_signal_payload payload;
-        int int_val = 0;
-        ui_error_t coerce_rc;
-
         if (strcmp(step->value, "increment") == 0) {
+          union ui_signal_payload payload;
           struct ui_signal *target_sig = NULL;
           rc = ui_dynamic_context_resolve_signal(wf_ctx->ctx, wf_ctx->app_state,
                                                  step->target, &target_sig);
@@ -153,30 +220,9 @@ ui_workflow_engine_execute(const struct ui_runtime_workflow *workflow,
             return rc;
           }
         } else {
-          coerce_rc = ui_coerce_string_to_int(step->value, &int_val);
-          if (coerce_rc == UI_ERROR_NONE) {
-            payload.int_val = int_val;
-          } else {
-            payload.ptr_val = (void *)step->value;
-          }
-
-          if (strncmp(step->target, "app.", 4) == 0 && wf_ctx->app_state) {
-            rc = ui_app_state_registry_set_value(wf_ctx->app_state,
-                                                 step->target + 4, payload);
-            if (rc != UI_ERROR_NONE) {
-              return rc;
-            }
-          } else {
-            struct ui_signal *target_sig = NULL;
-            rc = ui_dynamic_context_resolve_signal(
-                wf_ctx->ctx, wf_ctx->app_state, step->target, &target_sig);
-            if (rc != UI_ERROR_NONE) {
-              return rc;
-            }
-            rc = ui_signal_set(target_sig, payload);
-            if (rc != UI_ERROR_NONE) {
-              return rc;
-            }
+          rc = workflow_mutate_state_value(wf_ctx, step->target, step->value);
+          if (rc != UI_ERROR_NONE) {
+            return rc;
           }
         }
       }

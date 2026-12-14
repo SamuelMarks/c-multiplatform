@@ -12,6 +12,7 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+extern int g_malloc_fail_countdown;
 int g_select_base_mock_remove_attr_fail = 0;
 int g_select_base_mock_append_child_fail = 0;
 int g_select_base_mock_gesture_destroy_fail = 0;
@@ -202,7 +203,6 @@ static ui_error_t update_dom_state(struct ui_select_base *select) {
       ui_error_t set_rc4 = ui_dom_node_set_attribute(
           select->component->shadow_root, "aria-disabled", "true");
 #ifdef UI_TEST_MOCK_ALLOC
-      extern int g_malloc_fail_countdown;
       if (g_malloc_fail_countdown == 0) {
         set_rc4 = UI_ERROR_OUT_OF_MEMORY;
         g_malloc_fail_countdown = -1;
@@ -788,6 +788,7 @@ ui_error_t ui_select_base_get_cva(struct ui_select_base *select,
                                   struct ui_control_value_accessor *out_cva) {
   if (!select || !out_cva)
     return UI_ERROR_INVALID_ARGUMENT;
+  out_cva->component = select;
   out_cva->write_value = select_cva_write_value;
   out_cva->register_on_change = select_cva_register_on_change;
   out_cva->register_on_touched = select_cva_register_on_touched;

@@ -5,6 +5,7 @@
 
 /* clang-format off */
 #include "greatest.h"
+#include "../src/ui_internal_mem.h"
 #include "ui_test_mock_mem.h"
 #include "ui_focus_manager.h"
 #include "ui_focus_trap.h"
@@ -75,6 +76,7 @@ static const unsigned char tests_tiny_ttf[] = {
 #ifdef UI_TEST_MOCK_ALLOC
 extern int g_malloc_fail_countdown;
 extern int g_malloc_called;
+extern int g_md3_spin_mock_set_step_fail;
 #endif
 
 TEST test_md3_oom_button(void) {
@@ -315,28 +317,52 @@ TEST test_md3_oom_slider(void) {
   struct md3_slider *s = NULL;
   struct md3_range_slider *rs = NULL;
   ui_error_t rc;
+#ifdef UI_TEST_MOCK_ALLOC
+  int total_allocs;
+  int c;
+#endif
 
 #ifdef UI_TEST_MOCK_ALLOC
-  g_malloc_fail_countdown = 0;
+  g_malloc_fail_countdown = -1;
+  g_malloc_called = 0;
   rc = md3_slider_create(dummy_engine, MD3_SLIDER_DISCRETE, 0.0f, 100.0f, &s,
                          NULL);
-  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  total_allocs = g_malloc_called;
+  rc = md3_slider_destroy(s);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
 
-  g_malloc_fail_countdown = 1;
-  rc = md3_slider_create(dummy_engine, MD3_SLIDER_DISCRETE, 0.0f, 100.0f, &s,
-                         NULL);
-  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
+  for (c = 0; c < total_allocs; c++) {
+    s = NULL;
+    g_malloc_fail_countdown = c;
+    rc = md3_slider_create(dummy_engine, MD3_SLIDER_DISCRETE, 0.0f, 100.0f, &s,
+                           NULL);
+    g_malloc_fail_countdown = -1;
+    if (s) {
+      md3_slider_destroy(s);
+    }
+    ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
+  }
 
   /* Range slider OOM */
-  g_malloc_fail_countdown = 0;
-  rc = md3_range_slider_create(dummy_engine, 0.0f, 100.0f, &rs);
-  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
-
-  g_malloc_fail_countdown = 1;
-  rc = md3_range_slider_create(dummy_engine, 0.0f, 100.0f, &rs);
-  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
-
   g_malloc_fail_countdown = -1;
+  g_malloc_called = 0;
+  rc = md3_range_slider_create(dummy_engine, 0.0f, 100.0f, &rs);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  total_allocs = g_malloc_called;
+  rc = md3_range_slider_destroy(rs);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+
+  for (c = 0; c < total_allocs; c++) {
+    rs = NULL;
+    g_malloc_fail_countdown = c;
+    rc = md3_range_slider_create(dummy_engine, 0.0f, 100.0f, &rs);
+    g_malloc_fail_countdown = -1;
+    if (rs) {
+      md3_range_slider_destroy(rs);
+    }
+    ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
+  }
 #else
   rc = md3_slider_create(NULL, MD3_SLIDER_DISCRETE, 0.0f, 100.0f, &s, NULL);
   ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
@@ -692,13 +718,29 @@ TEST test_md3_oom_selection_controls(void) {
   g_malloc_fail_countdown = -1;
 
   /* Spin button creation OOM */
-  g_malloc_fail_countdown = 0;
+  {
+    int c;
+    for (c = 0; c < 100; c++) {
+      spin = NULL;
+      g_malloc_fail_countdown = c;
+      rc = md3_spin_button_create(dummy_engine, 0.0, 100.0, 1.0, &spin, NULL);
+      g_malloc_fail_countdown = -1;
+      if (rc == UI_ERROR_NONE) {
+        rc = md3_spin_button_destroy(spin);
+        ASSERT_EQ(UI_ERROR_NONE, rc);
+        break;
+      }
+      if (spin) {
+        md3_spin_button_destroy(spin);
+      }
+      ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
+    }
+  }
+
+  g_md3_spin_mock_set_step_fail = 1;
   rc = md3_spin_button_create(dummy_engine, 0.0, 100.0, 1.0, &spin, NULL);
-  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
-  g_malloc_fail_countdown = 1;
-  rc = md3_spin_button_create(dummy_engine, 0.0, 100.0, 1.0, &spin, NULL);
-  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
-  g_malloc_fail_countdown = -1;
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+  g_md3_spin_mock_set_step_fail = 0;
 #else
   rc = md3_autocomplete_create(NULL, MD3_TEXT_FIELD_OUTLINED, &ac, NULL);
   ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);

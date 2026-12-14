@@ -196,15 +196,25 @@ ui_error_t ui_transfer_list_base_add_item(struct ui_transfer_list_base *list,
 
 /**
  * @brief find_item.
- * @param head Parameter head.
- * @param id Parameter id.
- * @param out_item Parameter out_item.
- * @return Return value.
+ * @param left_head Left list head.
+ * @param right_head Right list head.
+ * @param id Item identifier.
+ * @param out_item Output item pointer.
+ * @return UI_ERROR_NONE if found, or UI_ERROR_NOT_FOUND.
  */
-static ui_error_t find_item(struct ui_transfer_list_item *head, int id,
+static ui_error_t find_item(struct ui_transfer_list_item *left_head,
+                            struct ui_transfer_list_item *right_head, int id,
                             struct ui_transfer_list_item **out_item) {
-  struct ui_transfer_list_item *curr = head;
+  struct ui_transfer_list_item *curr = left_head;
   *out_item = NULL;
+  while (curr) {
+    if (curr->id == id) {
+      *out_item = curr;
+      return UI_ERROR_NONE;
+    }
+    curr = curr->next;
+  }
+  curr = right_head;
   while (curr) {
     if (curr->id == id) {
       *out_item = curr;
@@ -231,13 +241,9 @@ ui_transfer_list_base_set_selected(struct ui_transfer_list_base *list, int id,
     return UI_ERROR_NONE;
   }
 
-  rc = find_item(list->left_list, id, &item);
+  rc = find_item(list->left_list, list->right_list, id, &item);
   if (rc != UI_ERROR_NONE) {
-    rc = find_item(list->right_list, id, &item);
-  }
-
-  if (rc != UI_ERROR_NONE) {
-    return UI_ERROR_NOT_FOUND;
+    return rc;
   }
 
   if (item->selected != selected) {
@@ -307,6 +313,8 @@ static ui_error_t move_items(struct ui_transfer_list_item **src_head,
 ui_error_t
 ui_transfer_list_base_move_selected(struct ui_transfer_list_base *list,
                                     int to_right) {
+  struct ui_transfer_list_item **src_head;
+  struct ui_transfer_list_item **dst_head;
   int moved;
   ui_error_t rc;
 
@@ -321,11 +329,9 @@ ui_transfer_list_base_move_selected(struct ui_transfer_list_base *list,
   if (rc != UI_ERROR_NONE)
     return rc;
 
-  if (to_right) {
-    rc = move_items(&list->left_list, &list->right_list, 1, &moved);
-  } else {
-    rc = move_items(&list->right_list, &list->left_list, 1, &moved);
-  }
+  src_head = to_right ? &list->left_list : &list->right_list;
+  dst_head = to_right ? &list->right_list : &list->left_list;
+  rc = move_items(src_head, dst_head, 1, &moved);
   if (rc != UI_ERROR_NONE)
     return rc;
 
@@ -346,6 +352,8 @@ ui_transfer_list_base_move_selected(struct ui_transfer_list_base *list,
  */
 ui_error_t ui_transfer_list_base_move_all(struct ui_transfer_list_base *list,
                                           int to_right) {
+  struct ui_transfer_list_item **src_head;
+  struct ui_transfer_list_item **dst_head;
   int moved;
   ui_error_t rc;
 
@@ -360,11 +368,9 @@ ui_error_t ui_transfer_list_base_move_all(struct ui_transfer_list_base *list,
   if (rc != UI_ERROR_NONE)
     return rc;
 
-  if (to_right) {
-    rc = move_items(&list->left_list, &list->right_list, 0, &moved);
-  } else {
-    rc = move_items(&list->right_list, &list->left_list, 0, &moved);
-  }
+  src_head = to_right ? &list->left_list : &list->right_list;
+  dst_head = to_right ? &list->right_list : &list->left_list;
+  rc = move_items(src_head, dst_head, 0, &moved);
   if (rc != UI_ERROR_NONE)
     return rc;
 
@@ -378,11 +384,11 @@ ui_error_t ui_transfer_list_base_move_all(struct ui_transfer_list_base *list,
 }
 
 /**
- * @brief free_list.
+ * @brief transfer_list_items_free.
  * @param head Parameter head.
  * @return Return value.
  */
-static ui_error_t free_list(struct ui_transfer_list_item *head) {
+static ui_error_t transfer_list_items_free(struct ui_transfer_list_item *head) {
   struct ui_transfer_list_item *curr = head;
   struct ui_transfer_list_item *next_item;
 #ifdef UI_TEST_MOCK_ALLOC
@@ -409,13 +415,13 @@ ui_error_t ui_transfer_list_base_cleanup(struct ui_transfer_list_base *list) {
     return UI_ERROR_NONE;
   }
 
-  free_rc = free_list(list->left_list);
+  free_rc = transfer_list_items_free(list->left_list);
   if (free_rc != UI_ERROR_NONE) {
     rc = free_rc;
   }
   list->left_list = NULL;
 
-  free_rc = free_list(list->right_list);
+  free_rc = transfer_list_items_free(list->right_list);
   if (free_rc != UI_ERROR_NONE) {
     rc = free_rc;
   }

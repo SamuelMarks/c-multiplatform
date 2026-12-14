@@ -18,8 +18,8 @@ struct md2_button {
   enum md2_button_variant variant; /**< variant field. */
 };
 
-/** @brief md2_to_uppercase function. */
-static void md2_to_uppercase(char *str) {
+/** @brief write_uppercase function. */
+static void write_uppercase(char *str) {
   while (*str) {
     *str = (char)toupper((unsigned char)*str);
     str++;
@@ -32,7 +32,6 @@ ui_error_t md2_button_create(struct ui_engine *engine,
                              struct md2_button **out_button) {
   struct md2_button *btn;
   ui_error_t rc;
-  char *upper_text = NULL;
 
   if (!engine || !out_button) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -60,24 +59,7 @@ ui_error_t md2_button_create(struct ui_engine *engine,
   }
 
   if (text) {
-    size_t len = strlen(text);
-    upper_text = (char *)C_MULTIPLATFORM_MALLOC(len + 1);
-    if (!upper_text) {
-      ui_button_base_destroy(btn->base);
-      ui_component_destroy(btn->component);
-      C_MULTIPLATFORM_FREE(btn);
-      return UI_ERROR_OUT_OF_MEMORY;
-    }
-#if defined(_MSC_VER)
-    strcpy_s(upper_text, len + 1, text);
-#else
-    strcpy(upper_text, text);
-#endif
-    md2_to_uppercase(upper_text);
-
-    rc = ui_button_base_set_text(btn->base, upper_text);
-    C_MULTIPLATFORM_FREE(upper_text);
-
+    rc = md2_button_set_text(btn, text);
     if (rc != UI_ERROR_NONE) {
       ui_button_base_destroy(btn->base);
       ui_component_destroy(btn->component);
@@ -125,11 +107,15 @@ ui_error_t md2_button_set_text(struct md2_button *button, const char *text) {
   strcpy(upper_text, text);
 #endif
 
-  md2_to_uppercase(upper_text);
+  write_uppercase(upper_text);
   rc = ui_button_base_set_text(button->base, upper_text);
+  if (rc != UI_ERROR_NONE) {
+    C_MULTIPLATFORM_FREE(upper_text);
+    return rc;
+  }
   C_MULTIPLATFORM_FREE(upper_text);
 
-  return rc;
+  return UI_ERROR_NONE;
 }
 
 /** @brief md2_button_set_on_click function. */

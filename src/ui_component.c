@@ -97,7 +97,12 @@ static ui_error_t rewrite_classes_for_node(struct ui_dom_node *node,
   const char *attr_val;
   struct ui_dom_node *child;
   ui_error_t rc;
-  if (ui_dom_node_get_attribute(node, "class", &attr_val) == UI_ERROR_NONE) {
+  rc = ui_dom_node_get_attribute(node, "class", &attr_val);
+  if (rc != UI_ERROR_NONE) {
+    if (rc != UI_ERROR_NOT_FOUND) {
+      return rc;
+    }
+  } else {
     size_t word_count = 0;
     const char *p = attr_val;
     while (*p) {

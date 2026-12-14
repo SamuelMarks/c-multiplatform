@@ -180,6 +180,7 @@ ui_css_parse_value_ext(const char *str, struct ui_css_value_ext **out_value);
  * memory.
  *
  * @param val Pointer to the value to destroy.
+ * @return `UI_ERROR_NONE` on success, or an error code.
  */
 extern C_MULTIPLATFORM_EXPORT ui_error_t
 ui_css_value_ext_destroy(struct ui_css_value_ext *val);

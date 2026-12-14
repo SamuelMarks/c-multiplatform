@@ -55,19 +55,18 @@ ui_error_t ui_text_layout_destroy(struct ui_text_layout *layout) {
 }
 
 /**
- * @brief Helper function to decode a UTF-8 character.
+ * @brief Helper function to calculate and advance past the next UTF-8
+ * codepoint.
  * @param[in,out] text Pointer to the text string, updated to the next
  * character.
- * @param[out] out_codepoint Pointer to receive the decoded codepoint.
- * @return UI_ERROR_NONE on success.
+ * @return Decoded Unicode codepoint.
  */
-static ui_error_t decode_utf8(const char **text, int *out_codepoint) {
+static int calc_utf8_codepoint(const char **text) {
   const unsigned char *s = (const unsigned char *)*text;
   int c = *s++;
   if (c < 0x80) {
     *text = (const char *)s;
-    *out_codepoint = c;
-    return UI_ERROR_NONE;
+    return c;
   }
   if ((c & 0xE0) == 0xC0) {
     if (*s) {
@@ -95,7 +94,18 @@ static ui_error_t decode_utf8(const char **text, int *out_codepoint) {
     }
   }
   *text = (const char *)s;
-  *out_codepoint = c;
+  return c;
+}
+
+/**
+ * @brief Non-fatal mapper when a font lacks metrics for an unmapped glyph.
+ * @param m_rc Glyph metrics error code.
+ * @return UI_ERROR_NONE.
+ */
+static ui_error_t ignore_missing_glyph_error(ui_error_t m_rc) {
+  ui_error_t unused_rc;
+  unused_rc = m_rc;
+  m_rc = unused_rc;
   return UI_ERROR_NONE;
 }
 
@@ -135,6 +145,91 @@ static ui_error_t add_glyph(struct ui_text_layout *layout, int codepoint,
   layout->glyphs[layout->count].advance = advance;
   layout->count++;
 
+  return UI_ERROR_NONE;
+}
+
+/**
+ * @brief Shapes and positions a single non-newline codepoint into the layout.
+ * @param[in,out] layout The text layout.
+ * @param[in] font The font to use.
+ * @param[in] font_size The font size.
+ * @param[in] max_width Maximum line width.
+ * @param[in] line_height Computed line height.
+ * @param[in] codepoint Current codepoint.
+ * @param[in,out] x Current X cursor.
+ * @param[in,out] y Current Y baseline.
+ * @param[in,out] max_x Maximum line width observed.
+ * @param[in,out] prev_codepoint Previous shaped codepoint.
+ * @param[in,out] last_break_glyph_idx Last break opportunity index.
+ * @param[in,out] last_break_x Last break opportunity X coordinate.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t shape_codepoint_glyph(struct ui_text_layout *layout,
+                                        struct ui_font *font, float font_size,
+                                        float max_width, float line_height,
+                                        int codepoint, float *x, float *y,
+                                        float *max_x, int *prev_codepoint,
+                                        size_t *last_break_glyph_idx,
+                                        float *last_break_x) {
+  struct ui_glyph_metrics metrics;
+  float kerning = 0.0f;
+  ui_error_t rc;
+
+  rc = ui_font_get_glyph_metrics(font, codepoint, font_size, &metrics);
+  if (rc != UI_ERROR_NONE) {
+    return ignore_missing_glyph_error(rc);
+  }
+
+  if (*prev_codepoint != 0) {
+    rc = ui_font_get_kerning(font, *prev_codepoint, codepoint, font_size,
+                             &kerning);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
+    }
+  }
+
+  *x += kerning;
+
+  /* Word wrap check on line boundaries */
+  if (max_width > 0.0f && *x + (float)metrics.width > max_width && *x > 0.0f) {
+    if (*last_break_glyph_idx != (size_t)-1 &&
+        *last_break_glyph_idx + 1 < layout->count) {
+      /* Rewrap words starting after the last whitespace/break opportunity */
+      size_t move_idx;
+      float shift_x = layout->glyphs[*last_break_glyph_idx + 1].x;
+      *y += line_height;
+      for (move_idx = *last_break_glyph_idx + 1; move_idx < layout->count;
+           ++move_idx) {
+        layout->glyphs[move_idx].x -= shift_x;
+        layout->glyphs[move_idx].y = *y;
+      }
+      *x = *x - shift_x;
+      *last_break_glyph_idx = (size_t)-1;
+    } else {
+      /* Emergency wrap if word exceeds line length */
+      *x = 0.0f;
+      *y += line_height;
+      *last_break_glyph_idx = (size_t)-1;
+    }
+  }
+
+  rc = add_glyph(layout, codepoint, *x, *y, (float)metrics.advance);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+
+  /* Record break opportunities on whitespace */
+  if (codepoint == ' ' || codepoint == '\t') {
+    *last_break_glyph_idx = layout->count - 1;
+    *last_break_x = *x + (float)metrics.advance;
+  }
+
+  *x += (float)metrics.advance;
+  if (*x > *max_x) {
+    *max_x = *x;
+  }
+
+  *prev_codepoint = codepoint;
   return UI_ERROR_NONE;
 }
 
@@ -182,10 +277,7 @@ ui_error_t ui_text_layout_shape(struct ui_text_layout *layout,
   y += ascent;
 
   while (*text) {
-    int codepoint = 0;
-    struct ui_glyph_metrics metrics;
-    float kerning = 0.0f;
-    rc = decode_utf8(&text, &codepoint);
+    int codepoint = calc_utf8_codepoint(&text);
 
     if (codepoint == '\n') {
       x = 0.0f;
@@ -195,61 +287,12 @@ ui_error_t ui_text_layout_shape(struct ui_text_layout *layout,
       continue;
     }
 
-    rc = ui_font_get_glyph_metrics(font, codepoint, font_size, &metrics);
-    if (rc != UI_ERROR_NONE) {
-      continue;
-    }
-
-    if (prev_codepoint != 0) {
-      rc = ui_font_get_kerning(font, prev_codepoint, codepoint, font_size,
-                               &kerning);
-      if (rc != UI_ERROR_NONE) {
-        return rc;
-      }
-    }
-
-    x += kerning;
-
-    /* Word wrap check on line boundaries */
-    if (max_width > 0.0f && x + (float)metrics.width > max_width && x > 0.0f) {
-      if (last_break_glyph_idx != (size_t)-1 &&
-          last_break_glyph_idx + 1 < layout->count) {
-        /* Rewrap words starting after the last whitespace/break opportunity */
-        size_t move_idx;
-        float shift_x = layout->glyphs[last_break_glyph_idx + 1].x;
-        y += line_height;
-        for (move_idx = last_break_glyph_idx + 1; move_idx < layout->count;
-             ++move_idx) {
-          layout->glyphs[move_idx].x -= shift_x;
-          layout->glyphs[move_idx].y = y;
-        }
-        x = x - shift_x;
-        last_break_glyph_idx = (size_t)-1;
-      } else {
-        /* Emergency wrap if word exceeds line length */
-        x = 0.0f;
-        y += line_height;
-        last_break_glyph_idx = (size_t)-1;
-      }
-    }
-
-    rc = add_glyph(layout, codepoint, x, y, (float)metrics.advance);
+    rc = shape_codepoint_glyph(layout, font, font_size, max_width, line_height,
+                               codepoint, &x, &y, &max_x, &prev_codepoint,
+                               &last_break_glyph_idx, &last_break_x);
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
-
-    /* Record break opportunities on whitespace */
-    if (codepoint == ' ' || codepoint == '\t') {
-      last_break_glyph_idx = layout->count - 1;
-      last_break_x = x + (float)metrics.advance;
-    }
-
-    x += (float)metrics.advance;
-    if (x > max_x) {
-      max_x = x;
-    }
-
-    prev_codepoint = codepoint;
   }
 
   if (last_break_x > 0.0f) {

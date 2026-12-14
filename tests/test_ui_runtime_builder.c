@@ -306,8 +306,8 @@ static void run_builder_edge_and_mock_tests(void) {
 
   /* Base node setup */
   memset(&node, 0, sizeof(node));
-  node.type = "mock-widget";
-  node.id = "my_mock";
+  node.type = (char *)"mock-widget";
+  node.id = (char *)"my_mock";
 
   /* 1. NULL parameter checks */
   rc =
@@ -323,11 +323,11 @@ static void run_builder_edge_and_mock_tests(void) {
   assert(rc == UI_ERROR_NOT_FOUND);
 
   /* 3. Unknown type */
-  node.type = "non_existent_widget_type";
+  node.type = (char *)"non_existent_widget_type";
   rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
                              &dom);
   assert(rc == UI_ERROR_NOT_FOUND);
-  node.type = "mock-widget";
+  node.type = (char *)"mock-widget";
 
   /* 4. Factory failure */
   s_mock_factory_fail = 1;
@@ -342,12 +342,12 @@ static void run_builder_edge_and_mock_tests(void) {
                              &dom);
   assert(rc == UI_ERROR_NONE);
   ui_dom_node_destroy(dom);
-  node.id = "my_mock";
+  node.id = (char *)"my_mock";
 
   /* 6. Static property: success & failure */
   memset(&prop, 0, sizeof(prop));
-  prop.key = "custom_key";
-  prop.val = "custom_val";
+  prop.key = (char *)"custom_key";
+  prop.val = (char *)"custom_val";
   node.props = &prop;
 
   rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
@@ -366,7 +366,7 @@ static void run_builder_edge_and_mock_tests(void) {
    */
   memset(&b_cva, 0, sizeof(b_cva));
   b_cva.type = UI_RUNTIME_BINDING_CVA;
-  b_cva.source_path = "profile.field";
+  b_cva.source_path = (char *)"profile.field";
   node.bindings = &b_cva;
 
   /* Setup all 4 validator types */
@@ -379,7 +379,7 @@ static void run_builder_edge_and_mock_tests(void) {
   v_req.type = UI_RUNTIME_VALIDATOR_REQUIRED;
   v_req.next = &v_pat;
   v_pat.type = UI_RUNTIME_VALIDATOR_PATTERN;
-  v_pat.param = "^[0-9]+$";
+  v_pat.param = (char *)"^[0-9]+$";
   v_pat.next = &v_pat_null;
   v_pat_null.type = UI_RUNTIME_VALIDATOR_PATTERN;
   v_pat_null.param = NULL;
@@ -405,7 +405,7 @@ static void run_builder_edge_and_mock_tests(void) {
   s_mock_get_cva_fail = 0;
 
   /* resolve_form_control fail */
-  b_cva.source_path = "nonexistent.field";
+  b_cva.source_path = (char *)"nonexistent.field";
   rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
                              &dom);
   assert(rc != UI_ERROR_NONE);
@@ -415,20 +415,20 @@ static void run_builder_edge_and_mock_tests(void) {
   memset(&b_text, 0, sizeof(b_text));
   b_text.type = UI_RUNTIME_BINDING_TEXT;
 
-  b_text.source_path = "sig_str";
+  b_text.source_path = (char *)"sig_str";
   node.bindings = &b_text;
   rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
                              &dom);
   assert(rc == UI_ERROR_NONE);
   ui_dom_node_destroy(dom);
 
-  b_text.source_path = "sig_int";
+  b_text.source_path = (char *)"sig_int";
   rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
                              &dom);
   assert(rc == UI_ERROR_NONE);
   ui_dom_node_destroy(dom);
 
-  b_text.source_path = "missing_signal";
+  b_text.source_path = (char *)"missing_signal";
   rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
                              &dom);
   assert(rc != UI_ERROR_NONE);
@@ -438,20 +438,20 @@ static void run_builder_edge_and_mock_tests(void) {
   memset(&b_dis, 0, sizeof(b_dis));
   b_dis.type = UI_RUNTIME_BINDING_DISABLED;
 
-  b_dis.source_path = "sig_true";
+  b_dis.source_path = (char *)"sig_true";
   node.bindings = &b_dis;
   rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
                              &dom);
   assert(rc == UI_ERROR_NONE);
   ui_dom_node_destroy(dom);
 
-  b_dis.source_path = "sig_false";
+  b_dis.source_path = (char *)"sig_false";
   rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
                              &dom);
   assert(rc == UI_ERROR_NONE);
   ui_dom_node_destroy(dom);
 
-  b_dis.source_path = "missing_signal";
+  b_dis.source_path = (char *)"missing_signal";
   rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
                              &dom);
   assert(rc != UI_ERROR_NONE);
@@ -461,20 +461,20 @@ static void run_builder_edge_and_mock_tests(void) {
   memset(&b_vis, 0, sizeof(b_vis));
   b_vis.type = UI_RUNTIME_BINDING_VISIBILITY;
 
-  b_vis.source_path = "sig_true";
+  b_vis.source_path = (char *)"sig_true";
   node.bindings = &b_vis;
   rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
                              &dom);
   assert(rc == UI_ERROR_NONE);
   ui_dom_node_destroy(dom);
 
-  b_vis.source_path = "sig_false";
+  b_vis.source_path = (char *)"sig_false";
   rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
                              &dom);
   assert(rc == UI_ERROR_NONE);
   ui_dom_node_destroy(dom);
 
-  b_vis.source_path = "missing_signal";
+  b_vis.source_path = (char *)"missing_signal";
   rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
                              &dom);
   assert(rc != UI_ERROR_NONE);
@@ -482,7 +482,7 @@ static void run_builder_edge_and_mock_tests(void) {
 
   /* 11. Workflow events: success, attach_event fail, OOM */
   memset(&wf, 0, sizeof(wf));
-  wf.event_name = "on_click";
+  wf.event_name = (char *)"on_click";
   node.workflows = &wf;
 
   rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
@@ -518,7 +518,7 @@ static void run_builder_edge_and_mock_tests(void) {
                              &dom);
   assert(rc == UI_ERROR_OUT_OF_MEMORY);
   g_malloc_fail_countdown = -1;
-  node.id = "my_mock";
+  node.id = (char *)"my_mock";
   node.workflows = NULL;
 
   /* Additional branch coverage tests */
@@ -529,11 +529,11 @@ static void run_builder_edge_and_mock_tests(void) {
     memset(&vt_no_fac, 0, sizeof(vt_no_fac));
     rc = ui_component_registry_register(custom_reg, "no-factory", &vt_no_fac);
     assert(rc == UI_ERROR_NONE);
-    node.type = "no-factory";
+    node.type = (char *)"no-factory";
     rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
                                &dom);
     assert(rc == UI_ERROR_NOT_FOUND);
-    node.type = "mock-widget";
+    node.type = (char *)"mock-widget";
   }
 
   /* Component with null dom_root from factory */
@@ -544,12 +544,12 @@ static void run_builder_edge_and_mock_tests(void) {
     rc = ui_component_registry_register(custom_reg, "null-dom-widget",
                                         &vt_null_dom);
     assert(rc == UI_ERROR_NONE);
-    node.type = "null-dom-widget";
+    node.type = (char *)"null-dom-widget";
     rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
                                &dom);
     assert(rc == UI_ERROR_NONE);
     assert(dom == NULL);
-    node.type = "mock-widget";
+    node.type = (char *)"mock-widget";
   }
 
   /* id attribute setting OOM */
@@ -567,25 +567,25 @@ static void run_builder_edge_and_mock_tests(void) {
     rc = ui_component_registry_register(custom_reg, "no-prop-widget",
                                         &vt_no_prop);
     assert(rc == UI_ERROR_NONE);
-    node.type = "no-prop-widget";
+    node.type = (char *)"no-prop-widget";
     node.props = &prop;
     rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
                                &dom);
     assert(rc == UI_ERROR_NONE);
     ui_dom_node_destroy(dom);
     node.props = NULL;
-    node.type = "mock-widget";
+    node.type = (char *)"mock-widget";
   }
 
   /* CVA with get_cva == NULL */
   {
-    node.type = "no-prop-widget";
+    node.type = (char *)"no-prop-widget";
     node.bindings = &b_cva;
     rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
                                &dom);
     assert(rc == UI_ERROR_NONE);
     ui_dom_node_destroy(dom);
-    node.type = "mock-widget";
+    node.type = (char *)"mock-widget";
     node.bindings = NULL;
   }
 
@@ -598,7 +598,7 @@ static void run_builder_edge_and_mock_tests(void) {
   node.bindings = NULL;
 
   /* CVA bind failure */
-  b_cva.source_path = "profile.field";
+  b_cva.source_path = (char *)"profile.field";
   s_mock_cva_bind_fail = 1;
   node.bindings = &b_cva;
   rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
@@ -624,7 +624,7 @@ static void run_builder_edge_and_mock_tests(void) {
     *(struct ui_arena **)ctrl_ptr = NULL;
     rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
                                &dom);
-    assert(rc == UI_ERROR_OUT_OF_MEMORY);
+    assert(rc == UI_ERROR_INVALID_ARGUMENT);
     *(struct ui_arena **)ctrl_ptr = saved_arena;
 
     node.validators = &v_pat;
@@ -632,7 +632,7 @@ static void run_builder_edge_and_mock_tests(void) {
     *(struct ui_arena **)ctrl_ptr = NULL;
     rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
                                &dom);
-    assert(rc == UI_ERROR_OUT_OF_MEMORY);
+    assert(rc == UI_ERROR_INVALID_ARGUMENT);
     *(struct ui_arena **)ctrl_ptr = saved_arena;
 
     node.validators = &v_min;
@@ -640,7 +640,7 @@ static void run_builder_edge_and_mock_tests(void) {
     *(struct ui_arena **)ctrl_ptr = NULL;
     rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
                                &dom);
-    assert(rc == UI_ERROR_OUT_OF_MEMORY);
+    assert(rc == UI_ERROR_INVALID_ARGUMENT);
     *(struct ui_arena **)ctrl_ptr = saved_arena;
 
     node.validators = &v_max;
@@ -648,7 +648,7 @@ static void run_builder_edge_and_mock_tests(void) {
     *(struct ui_arena **)ctrl_ptr = NULL;
     rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
                                &dom);
-    assert(rc == UI_ERROR_OUT_OF_MEMORY);
+    assert(rc == UI_ERROR_INVALID_ARGUMENT);
     *(struct ui_arena **)ctrl_ptr = saved_arena;
 
     node.validators = NULL;
@@ -657,27 +657,27 @@ static void run_builder_edge_and_mock_tests(void) {
 
   /* Text binding with ctx == NULL */
   node.bindings = &b_text;
-  b_text.source_path = "sig_str";
+  b_text.source_path = (char *)"sig_str";
   rc = ui_runtime_build_tree(&node, custom_reg, NULL, app_state, NULL, NULL,
                              &dom);
   assert(rc == UI_ERROR_NONE);
   ui_dom_node_destroy(dom);
 
   /* Text binding with set_prop == NULL */
-  node.type = "no-prop-widget";
+  node.type = (char *)"no-prop-widget";
   rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
                              &dom);
   assert(rc == UI_ERROR_NONE);
   ui_dom_node_destroy(dom);
-  node.type = "mock-widget";
+  node.type = (char *)"mock-widget";
 
   /* Text binding set_prop failure (both string and int) */
   s_mock_set_prop_fail = 1;
-  b_text.source_path = "sig_str";
+  b_text.source_path = (char *)"sig_str";
   rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
                              &dom);
   assert(rc == UI_ERROR_UNKNOWN);
-  b_text.source_path = "sig_int";
+  b_text.source_path = (char *)"sig_int";
   rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
                              &dom);
   assert(rc == UI_ERROR_UNKNOWN);
@@ -686,19 +686,19 @@ static void run_builder_edge_and_mock_tests(void) {
 
   /* Disabled binding with ctx == NULL */
   node.bindings = &b_dis;
-  b_dis.source_path = "sig_true";
+  b_dis.source_path = (char *)"sig_true";
   rc = ui_runtime_build_tree(&node, custom_reg, NULL, app_state, NULL, NULL,
                              &dom);
   assert(rc == UI_ERROR_NONE);
   ui_dom_node_destroy(dom);
 
   /* Disabled binding with set_prop == NULL */
-  node.type = "no-prop-widget";
+  node.type = (char *)"no-prop-widget";
   rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
                              &dom);
   assert(rc == UI_ERROR_NONE);
   ui_dom_node_destroy(dom);
-  node.type = "mock-widget";
+  node.type = (char *)"mock-widget";
 
   /* Disabled binding set_prop failure */
   s_mock_set_prop_fail = 1;
@@ -710,19 +710,19 @@ static void run_builder_edge_and_mock_tests(void) {
 
   /* Visibility binding with ctx == NULL */
   node.bindings = &b_vis;
-  b_vis.source_path = "sig_false";
+  b_vis.source_path = (char *)"sig_false";
   rc = ui_runtime_build_tree(&node, custom_reg, NULL, app_state, NULL, NULL,
                              &dom);
   assert(rc == UI_ERROR_NONE);
   ui_dom_node_destroy(dom);
 
   /* Visibility binding with dom_root == NULL */
-  node.type = "null-dom-widget";
+  node.type = (char *)"null-dom-widget";
   rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
                              &dom);
   assert(rc == UI_ERROR_NONE);
   assert(dom == NULL);
-  node.type = "mock-widget";
+  node.type = (char *)"mock-widget";
 
   /* Visibility binding set_attribute failure */
   node.id = NULL;
@@ -731,22 +731,22 @@ static void run_builder_edge_and_mock_tests(void) {
                              &dom);
   assert(rc == UI_ERROR_OUT_OF_MEMORY);
   g_malloc_fail_countdown = -1;
-  node.id = "my_mock";
+  node.id = (char *)"my_mock";
   node.bindings = NULL;
 
   /* Workflow with attach_event == NULL */
-  node.type = "no-prop-widget";
+  node.type = (char *)"no-prop-widget";
   node.workflows = &wf;
   rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
                              &dom);
   assert(rc == UI_ERROR_NONE);
   ui_dom_node_destroy(dom);
-  node.type = "mock-widget";
+  node.type = (char *)"mock-widget";
   node.workflows = NULL;
 
   /* Children: child_dom == NULL */
   memset(&child_node, 0, sizeof(child_node));
-  child_node.type = "null-dom-widget";
+  child_node.type = (char *)"null-dom-widget";
   node.first_child = &child_node;
   rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
                              &dom);
@@ -756,8 +756,8 @@ static void run_builder_edge_and_mock_tests(void) {
 
   /* Children: vtable->append_child success & failure */
   memset(&child_node, 0, sizeof(child_node));
-  child_node.type = "mock-widget";
-  node.type = "mock-widget";
+  child_node.type = (char *)"mock-widget";
+  node.type = (char *)"mock-widget";
   node.first_child = &child_node;
   s_mock_append_child_called = 0;
   rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
@@ -774,20 +774,20 @@ static void run_builder_edge_and_mock_tests(void) {
   node.first_child = NULL;
 
   /* Children: parent dom_root == NULL without append_child */
-  node.type = "null-dom-widget";
-  child_node.type = "mock-widget";
+  node.type = (char *)"null-dom-widget";
+  child_node.type = (char *)"mock-widget";
   node.first_child = &child_node;
   rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
                              &dom);
   assert(rc == UI_ERROR_NONE);
   assert(dom == NULL);
-  node.type = "mock-widget";
+  node.type = (char *)"mock-widget";
   node.first_child = NULL;
 
   /* Children: parent dom_root != NULL without append_child (calls
    * ui_dom_node_append_child) */
-  node.type = "mock-widget-no-append";
-  child_node.type = "mock-widget";
+  node.type = (char *)"mock-widget-no-append";
+  child_node.type = (char *)"mock-widget";
   node.first_child = &child_node;
   rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
                              &dom);
@@ -796,16 +796,16 @@ static void run_builder_edge_and_mock_tests(void) {
 
   /* Children: ui_dom_node_append_child failure when child already has parent */
   memset(&child_node, 0, sizeof(child_node));
-  child_node.type = "child-with-parent";
+  child_node.type = (char *)"child-with-parent";
   node.first_child = &child_node;
   rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
                              &dom);
   assert(rc == UI_ERROR_INVALID_ARGUMENT);
   node.first_child = NULL;
-  node.type = "mock-widget";
+  node.type = (char *)"mock-widget";
 
   /* Children: child node build error */
-  child_node.type = "non_existent_child_type";
+  child_node.type = (char *)"non_existent_child_type";
   node.first_child = &child_node;
   rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
                              &dom);
@@ -1078,7 +1078,7 @@ int main(void) {
       node = NULL;
     }
     memset(node, 0, sizeof(struct ui_runtime_node));
-    node->type = "ui_button_base";
+    node->type = (char *)"ui_button_base";
 
     g_rtb_mock_registry_fail = 1;
     assert(ui_runtime_build_tree(node, NULL, mock_ctx, mock_app, NULL, NULL,
@@ -1088,7 +1088,7 @@ int main(void) {
     /* Setup CVA node with validators */
     assert(ui_form_builder_create(mock_arena, &fb) == UI_ERROR_NONE);
     assert(ui_form_builder_group_start(fb, "u") == UI_ERROR_NONE);
-    sp.ptr_val = "abc";
+    sp.ptr_val = (void *)"abc";
     assert(ui_form_builder_control(fb, "c", sp, UI_SIGNAL_TYPE_POINTER, NULL,
                                    NULL) == UI_ERROR_NONE);
     assert(ui_form_builder_group_end(fb) == UI_ERROR_NONE);
@@ -1098,14 +1098,14 @@ int main(void) {
 
     memset(&bind_cva, 0, sizeof(bind_cva));
     bind_cva.type = UI_RUNTIME_BINDING_CVA;
-    bind_cva.source_path = "u.c";
+    bind_cva.source_path = (char *)"u.c";
 
     memset(&val_req, 0, sizeof(val_req));
     val_req.type = UI_RUNTIME_VALIDATOR_REQUIRED;
 
     memset(&val_pat, 0, sizeof(val_pat));
     val_pat.type = UI_RUNTIME_VALIDATOR_PATTERN;
-    val_pat.param = "[0-9]+";
+    val_pat.param = (char *)"[0-9]+";
 
     memset(&val_min, 0, sizeof(val_min));
     val_min.type = UI_RUNTIME_VALIDATOR_MIN_LENGTH;
@@ -1115,7 +1115,7 @@ int main(void) {
     val_max.type = UI_RUNTIME_VALIDATOR_MAX_LENGTH;
     val_max.int_param = 10;
 
-    node->type = "ui_input_base";
+    node->type = (char *)"ui_input_base";
     node->bindings = &bind_cva;
 
     /* Fail required validator getter */
@@ -1158,8 +1158,8 @@ int main(void) {
 
     memset(&bind_text, 0, sizeof(bind_text));
     bind_text.type = UI_RUNTIME_BINDING_TEXT;
-    bind_text.source_path = "sig42";
-    node->type = "ui_button_base";
+    bind_text.source_path = (char *)"sig42";
+    node->type = (char *)"ui_button_base";
     node->bindings = &bind_text;
 
     g_rtb_mock_signal_get_fail = 1;
@@ -1179,7 +1179,7 @@ int main(void) {
     /* Test signal get fail for BINDING_DISABLED */
     memset(&bind_dis, 0, sizeof(bind_dis));
     bind_dis.type = UI_RUNTIME_BINDING_DISABLED;
-    bind_dis.source_path = "sig42";
+    bind_dis.source_path = (char *)"sig42";
     node->bindings = &bind_dis;
 
     g_rtb_mock_signal_get_fail = 1;
@@ -1190,7 +1190,7 @@ int main(void) {
     /* Test signal get fail for BINDING_VISIBILITY */
     memset(&bind_vis, 0, sizeof(bind_vis));
     bind_vis.type = UI_RUNTIME_BINDING_VISIBILITY;
-    bind_vis.source_path = "sig42";
+    bind_vis.source_path = (char *)"sig42";
     node->bindings = &bind_vis;
 
     g_rtb_mock_signal_get_fail = 1;

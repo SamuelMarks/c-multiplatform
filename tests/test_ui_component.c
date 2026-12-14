@@ -204,6 +204,19 @@ TEST run_normal_tests(void) {
 
         ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_component_scope_styles(NULL));
 
+        /* Test scope_styles when shadow_root is a text node (non-element) */
+        {
+          struct ui_component *text_comp = NULL;
+          struct ui_dom_node *text_node = NULL;
+          ASSERT_EQ(UI_ERROR_NONE, ui_component_create(&text_comp));
+          ASSERT_EQ(UI_ERROR_NONE,
+                    ui_dom_node_create(UI_DOM_NODE_TYPE_TEXT, &text_node));
+          text_comp->shadow_root = text_node;
+          ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+                    ui_component_scope_styles(text_comp));
+          ASSERT_EQ(UI_ERROR_NONE, ui_component_destroy(text_comp));
+        }
+
         ASSERT_EQ(UI_ERROR_NONE, ui_component_destroy(comp));
         PASS();
       }

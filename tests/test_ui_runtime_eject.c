@@ -310,7 +310,7 @@ int main(void) {
     int fail_idx;
 
     memset(&single_node, 0, sizeof(single_node));
-    single_node.type = "ui_button_base";
+    single_node.type = (char *)"ui_button_base";
 
     rc = ui_test_eject_init_node_meta(NULL, 0, &single_node);
     assert(rc == UI_ERROR_INVALID_ARGUMENT);

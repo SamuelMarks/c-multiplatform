@@ -254,15 +254,17 @@ ui_error_t ui_modifier_apply(const struct ui_modifier *modifier,
   }
 
   /* Calculate length for new class string */
-  {
-    ui_error_t attr_rc = ui_dom_node_get_attribute(component->shadow_root,
-                                                   "class", &existing_class);
-    if (attr_rc == UI_ERROR_NONE) {
-      if (existing_class[0] != '\0') {
-        class_len = strlen(existing_class) + 1; /* +1 for space */
-      }
-    }
+  rc = ui_dom_node_get_attribute(component->shadow_root, "class",
+                                 &existing_class);
+  if (rc != UI_ERROR_NONE) {
+    existing_class = NULL;
+    goto calc_class_len;
   }
+  if (existing_class[0] != '\0') {
+    class_len = strlen(existing_class) + 1; /* +1 for space */
+  }
+calc_class_len:
+  rc = UI_ERROR_NONE;
 
   c_curr = modifier->first_class;
   while (c_curr) {
@@ -311,15 +313,17 @@ ui_error_t ui_modifier_apply(const struct ui_modifier *modifier,
   }
 
   /* Calculate length for new style string */
-  {
-    ui_error_t attr_rc = ui_dom_node_get_attribute(component->shadow_root,
-                                                   "style", &existing_style);
-    if (attr_rc == UI_ERROR_NONE) {
-      if (existing_style[0] != '\0') {
-        style_len = strlen(existing_style) + 1; /* +1 for space */
-      }
-    }
+  rc = ui_dom_node_get_attribute(component->shadow_root, "style",
+                                 &existing_style);
+  if (rc != UI_ERROR_NONE) {
+    existing_style = NULL;
+    goto calc_style_len;
   }
+  if (existing_style[0] != '\0') {
+    style_len = strlen(existing_style) + 1; /* +1 for space */
+  }
+calc_style_len:
+  rc = UI_ERROR_NONE;
 
   s_curr = modifier->first_style;
   while (s_curr) {

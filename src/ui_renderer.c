@@ -28,6 +28,39 @@ ui_error_t ui_renderer_native_init(struct ui_renderer *renderer) {
 /* GLES fallback initialization. */
 ui_error_t ui_renderer_gles_fallback_init(struct ui_renderer *renderer);
 
+#ifdef UI_TEST_MOCK_ALLOC
+extern int g_native_init_fail;
+extern int g_gles_init_fail;
+#endif
+
+/**
+ * @brief Probes native renderer backend initialization.
+ * @param[in,out] renderer Renderer instance to initialize.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t probe_native_renderer(struct ui_renderer *renderer) {
+#ifdef UI_TEST_MOCK_ALLOC
+  if (g_native_init_fail) {
+    return UI_ERROR_UNKNOWN;
+  }
+#endif
+  return ui_renderer_native_init(renderer);
+}
+
+/**
+ * @brief Probes GLES fallback renderer backend initialization.
+ * @param[in,out] renderer Renderer instance to initialize.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t probe_gles_fallback_renderer(struct ui_renderer *renderer) {
+#ifdef UI_TEST_MOCK_ALLOC
+  if (g_gles_init_fail) {
+    return UI_ERROR_UNKNOWN;
+  }
+#endif
+  return ui_renderer_gles_fallback_init(renderer);
+}
+
 /**
  * @brief ui_renderer_create.
  * @param out_renderer Parameter out_renderer.
@@ -35,10 +68,8 @@ ui_error_t ui_renderer_gles_fallback_init(struct ui_renderer *renderer);
  */
 ui_error_t ui_renderer_create(struct ui_renderer **out_renderer) {
   struct ui_renderer *renderer;
-#ifdef UI_TEST_MOCK_ALLOC
-  extern int g_native_init_fail;
-  extern int g_gles_init_fail;
-#endif
+  ui_error_t init_rc;
+  ui_error_t fb_rc;
 
   if (!out_renderer) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -54,38 +85,20 @@ ui_error_t ui_renderer_create(struct ui_renderer **out_renderer) {
   renderer->ctx = NULL;
 
   /* 1. Runtime Probing: Attempt to initialize Native backend first */
-  {
-    ui_error_t init_rc;
-#ifdef UI_TEST_MOCK_ALLOC
-    if (g_native_init_fail) {
-      init_rc = UI_ERROR_UNKNOWN;
-    } else
-#endif
-    {
-      init_rc = ui_renderer_native_init(renderer);
+  init_rc = probe_native_renderer(renderer);
+  if (init_rc != UI_ERROR_NONE) {
+    /* 2. Seamless fallback to GLES 2.0 */
+    fb_rc = probe_gles_fallback_renderer(renderer);
+    if (fb_rc != UI_ERROR_NONE) {
+      C_MULTIPLATFORM_FREE(renderer);
+      return fb_rc;
     }
-    if (init_rc != UI_ERROR_NONE) {
-      /* 2. Seamless fallback to GLES 2.0 */
-      {
-        ui_error_t fb_rc;
-#ifdef UI_TEST_MOCK_ALLOC
-        if (g_gles_init_fail) {
-          fb_rc = UI_ERROR_UNKNOWN;
-        } else
-#endif
-        {
-          fb_rc = ui_renderer_gles_fallback_init(renderer);
-        }
-        if (fb_rc != UI_ERROR_NONE) {
-          C_MULTIPLATFORM_FREE(renderer);
-          return UI_ERROR_UNKNOWN;
-        }
-      }
-    }
+    goto done_init;
   }
 
+done_init:
   *out_renderer = renderer;
-  return UI_ERROR_NONE;
+  return (init_rc == UI_ERROR_NONE) ? init_rc : UI_ERROR_NONE;
 }
 
 /**
@@ -94,8 +107,6 @@ ui_error_t ui_renderer_create(struct ui_renderer **out_renderer) {
  * @return Return value.
  */
 ui_error_t ui_renderer_destroy(struct ui_renderer *renderer) {
-  ui_error_t rc = UI_ERROR_NONE;
-
   if (!renderer) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
@@ -103,10 +114,11 @@ ui_error_t ui_renderer_destroy(struct ui_renderer *renderer) {
   if (renderer->vtable && renderer->vtable->destroy) {
     ui_error_t destroy_rc = renderer->vtable->destroy(renderer->ctx);
     if (destroy_rc != UI_ERROR_NONE) {
-      rc = destroy_rc;
+      C_MULTIPLATFORM_FREE(renderer);
+      return destroy_rc;
     }
   }
 
   C_MULTIPLATFORM_FREE(renderer);
-  return rc;
+  return UI_ERROR_NONE;
 }

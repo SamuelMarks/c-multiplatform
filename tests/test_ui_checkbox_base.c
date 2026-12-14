@@ -14,6 +14,18 @@ struct ui_checkbox_base_internal {
   ui_signal_t *disabled_signal;
 };
 
+static ui_error_t test_checkbox_cva_on_change(union ui_signal_payload val,
+                                              void *user_data) {
+  int *should_fail = (int *)user_data;
+  if (val.int_val < 0) {
+    return UI_ERROR_OUT_OF_BOUNDS;
+  }
+  if (should_fail && *should_fail) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+  return UI_ERROR_NONE;
+}
+
 static ui_error_t run_normal_tests(void) {
   struct ui_checkbox_base *cb = NULL;
   ui_error_t rc;
@@ -144,7 +156,18 @@ static ui_error_t run_normal_tests(void) {
         return rc;
     }
     if (cva.register_on_change) {
+      int fail_cva = 0;
       rc = cva.register_on_change(NULL, NULL, NULL);
+      if (rc != UI_ERROR_INVALID_ARGUMENT)
+        return rc == UI_ERROR_NONE ? UI_ERROR_UNKNOWN : rc;
+      rc = cva.register_on_change(cb, test_checkbox_cva_on_change, &fail_cva);
+      if (rc != UI_ERROR_NONE)
+        return rc;
+      rc = ui_checkbox_base_toggle(cb);
+      if (rc != UI_ERROR_NONE)
+        return rc;
+      fail_cva = 1;
+      rc = ui_checkbox_base_toggle(cb);
       if (rc != UI_ERROR_INVALID_ARGUMENT)
         return rc == UI_ERROR_NONE ? UI_ERROR_UNKNOWN : rc;
       rc = cva.register_on_change(cb, NULL, NULL);
@@ -321,6 +344,11 @@ static ui_error_t run_oom_tests(void) {
           rc != UI_ERROR_OUT_OF_MEMORY)
         return rc == UI_ERROR_NONE ? UI_ERROR_UNKNOWN : rc;
       rc = ui_checkbox_base_set_state(cb, UI_CHECKBOX_STATE_INDETERMINATE);
+      if (rc != UI_ERROR_NONE && rc != UI_ERROR_UNKNOWN &&
+          rc != UI_ERROR_OUT_OF_MEMORY)
+        return rc == UI_ERROR_NONE ? UI_ERROR_UNKNOWN : rc;
+      g_checkbox_mock_current = 0;
+      rc = ui_checkbox_base_toggle(cb);
       if (rc != UI_ERROR_NONE && rc != UI_ERROR_UNKNOWN &&
           rc != UI_ERROR_OUT_OF_MEMORY)
         return rc == UI_ERROR_NONE ? UI_ERROR_UNKNOWN : rc;

@@ -16,6 +16,7 @@
 
 #ifdef UI_TEST_MOCK_ALLOC
 extern int g_malloc_fail_countdown;
+extern int g_adaptive_pane_mock_fail;
 #endif
 
 SUITE(ui_adaptive_pane_scaffold_base_suite);
@@ -255,6 +256,16 @@ TEST test_ui_adaptive_pane_scaffold_oom(void) {
     g_malloc_fail_countdown = -1;
     if (rc == UI_ERROR_NONE)
       break;
+    ASSERT(scaffold == NULL);
+  }
+
+  for (i = 0; i < 3; i++) {
+    scaffold = NULL;
+    g_adaptive_pane_mock_fail = i;
+    rc = ui_adaptive_pane_scaffold_base_create(UI_ADAPTIVE_SCAFFOLD_LIST_DETAIL,
+                                               &scaffold);
+    g_adaptive_pane_mock_fail = -1;
+    ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
     ASSERT(scaffold == NULL);
   }
 

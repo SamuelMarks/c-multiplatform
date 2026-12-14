@@ -358,16 +358,16 @@ static struct ui_tree_model s_default_tree_model;
 /* md3_table                                                                 */
 /* ========================================================================= */
 
-/** @brief md3_default_row_count function. */
-static size_t md3_default_row_count(void *user_data) {
+/** @brief get_md3_default_row_count function. */
+static size_t get_md3_default_row_count(void *user_data) {
   if (user_data != NULL) {
     return 0;
   }
   return 0;
 }
 
-/** @brief md3_default_col_count function. */
-static size_t md3_default_col_count(void *user_data) {
+/** @brief get_md3_default_col_count function. */
+static size_t get_md3_default_col_count(void *user_data) {
   if (user_data != NULL) {
     return 0;
   }
@@ -410,8 +410,8 @@ ui_error_t md3_table_create(struct ui_engine *engine,
   }
   memset(tbl, 0, sizeof(struct md3_table));
 
-  s_default_table_model.get_row_count = md3_default_row_count;
-  s_default_table_model.get_column_count = md3_default_col_count;
+  s_default_table_model.get_row_count = get_md3_default_row_count;
+  s_default_table_model.get_column_count = get_md3_default_col_count;
   s_default_table_model.render_cell = md3_default_render_cell;
   s_default_table_model.render_header = md3_default_render_header;
   s_default_table_model.user_data = NULL;
@@ -830,9 +830,8 @@ ui_error_t md3_paginator_set_config(struct md3_paginator *paginator,
 
   paginator->total_items = total_items;
   paginator->page_size = page_size;
-  rc = ui_pagination_base_get_current_page(paginator->base,
-                                           &paginator->current_page);
-  return rc;
+  return ui_pagination_base_get_current_page(paginator->base,
+                                             &paginator->current_page);
 }
 
 /** @brief md3_paginator_set_current_page function. */
@@ -849,9 +848,8 @@ ui_error_t md3_paginator_set_current_page(struct md3_paginator *paginator,
     return rc;
   }
 
-  rc = ui_pagination_base_get_current_page(paginator->base,
-                                           &paginator->current_page);
-  return rc;
+  return ui_pagination_base_get_current_page(paginator->base,
+                                             &paginator->current_page);
 }
 
 /** @brief md3_paginator_get_current_page function. */
@@ -1206,40 +1204,41 @@ ui_error_t md3_sort_header_set_expressive(struct md3_sort_header *header,
 /* md3_tree                                                                  */
 /* ========================================================================= */
 
-/** @brief md3_default_tree_root_count function. */
-static size_t md3_default_tree_root_count(void *user_data) {
+/** @brief get_md3_default_tree_root_count function. */
+static size_t get_md3_default_tree_root_count(void *user_data) {
   if (user_data != NULL) {
     return 0;
   }
   return 0;
 }
 
-/** @brief md3_default_tree_root_node function. */
-static void *md3_default_tree_root_node(size_t index, void *user_data) {
+/** @brief get_md3_default_tree_root_node function. */
+static void *get_md3_default_tree_root_node(size_t index, void *user_data) {
   if (index > 0 || user_data != NULL) {
     return NULL;
   }
   return NULL;
 }
 
-/** @brief md3_default_tree_parent function. */
-static void *md3_default_tree_parent(void *node, void *user_data) {
+/** @brief get_md3_default_tree_parent function. */
+static void *get_md3_default_tree_parent(void *node, void *user_data) {
   if (node != NULL || user_data != NULL) {
     return NULL;
   }
   return NULL;
 }
 
-/** @brief md3_default_tree_child_count function. */
-static size_t md3_default_tree_child_count(void *node, void *user_data) {
+/** @brief get_md3_default_tree_child_count function. */
+static size_t get_md3_default_tree_child_count(void *node, void *user_data) {
   if (node != NULL || user_data != NULL) {
     return 0;
   }
   return 0;
 }
 
-/** @brief md3_default_tree_child function. */
-static void *md3_default_tree_child(void *node, size_t index, void *user_data) {
+/** @brief get_md3_default_tree_child function. */
+static void *get_md3_default_tree_child(void *node, size_t index,
+                                        void *user_data) {
   if (node != NULL || index > 0 || user_data != NULL) {
     return NULL;
   }
@@ -1279,18 +1278,19 @@ ui_error_t md3_tree_create(struct ui_engine *engine,
       !model->render_node) {
     s_default_tree_model.get_root_count = (model && model->get_root_count)
                                               ? model->get_root_count
-                                              : md3_default_tree_root_count;
+                                              : get_md3_default_tree_root_count;
     s_default_tree_model.get_root_node = (model && model->get_root_node)
                                              ? model->get_root_node
-                                             : md3_default_tree_root_node;
+                                             : get_md3_default_tree_root_node;
     s_default_tree_model.get_parent = (model && model->get_parent)
                                           ? model->get_parent
-                                          : md3_default_tree_parent;
-    s_default_tree_model.get_child_count = (model && model->get_child_count)
-                                               ? model->get_child_count
-                                               : md3_default_tree_child_count;
-    s_default_tree_model.get_child =
-        (model && model->get_child) ? model->get_child : md3_default_tree_child;
+                                          : get_md3_default_tree_parent;
+    s_default_tree_model.get_child_count =
+        (model && model->get_child_count) ? model->get_child_count
+                                          : get_md3_default_tree_child_count;
+    s_default_tree_model.get_child = (model && model->get_child)
+                                         ? model->get_child
+                                         : get_md3_default_tree_child;
     s_default_tree_model.render_node = (model && model->render_node)
                                            ? model->render_node
                                            : md3_default_tree_render;

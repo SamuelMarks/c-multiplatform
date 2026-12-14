@@ -18,6 +18,98 @@
 /* MSVC Safe CRT */
 #endif
 
+#ifdef UI_TEST_MOCK_ALLOC
+int g_form_field_mock_fail = -1;
+int g_form_field_mock_err_sig_fail = 0;
+
+/**
+ * @brief Fault-injection wrapper for ui_dom_node_append_child.
+ * @param[in,out] parent Parent DOM node.
+ * @param[in,out] child Child DOM node.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_UNKNOWN when mocked.
+ */
+static ui_error_t mock_dom_node_append_child(struct ui_dom_node *parent,
+                                             struct ui_dom_node *child) {
+  if (g_form_field_mock_fail == 0) {
+    g_form_field_mock_fail = -1;
+    return UI_ERROR_UNKNOWN;
+  }
+  if (g_form_field_mock_fail > 0) {
+    g_form_field_mock_fail--;
+  }
+  return (ui_dom_node_append_child)(parent, child);
+}
+#undef ui_dom_node_append_child
+/** @cond */
+#define ui_dom_node_append_child mock_dom_node_append_child
+/** @endcond */
+
+/**
+ * @brief Fault-injection wrapper for ui_dom_node_remove_attribute.
+ * @param[in,out] node Target DOM node.
+ * @param[in] name Attribute name.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_UNKNOWN when mocked.
+ */
+static ui_error_t mock_dom_node_remove_attribute(struct ui_dom_node *node,
+                                                 const char *name) {
+  if (g_form_field_mock_fail == 0) {
+    g_form_field_mock_fail = -1;
+    return UI_ERROR_UNKNOWN;
+  }
+  if (g_form_field_mock_fail > 0) {
+    g_form_field_mock_fail--;
+  }
+  return (ui_dom_node_remove_attribute)(node, name);
+}
+#undef ui_dom_node_remove_attribute
+/** @cond */
+#define ui_dom_node_remove_attribute mock_dom_node_remove_attribute
+/** @endcond */
+
+/**
+ * @brief Fault-injection wrapper for ui_component_set_default_style.
+ * @param[in,out] component Target component.
+ * @param[in,out] stylesheet Parsed stylesheet.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_UNKNOWN when mocked.
+ */
+static ui_error_t
+mock_component_set_default_style(struct ui_component *component,
+                                 struct ui_css_stylesheet *stylesheet) {
+  if (g_form_field_mock_fail == 0) {
+    g_form_field_mock_fail = -1;
+    ui_css_stylesheet_destroy(stylesheet);
+    return UI_ERROR_UNKNOWN;
+  }
+  if (g_form_field_mock_fail > 0) {
+    g_form_field_mock_fail--;
+  }
+  return (ui_component_set_default_style)(component, stylesheet);
+}
+#undef ui_component_set_default_style
+/** @cond */
+#define ui_component_set_default_style mock_component_set_default_style
+/** @endcond */
+
+/**
+ * @brief Fault-injection wrapper for ui_form_control_get_errors_signal.
+ * @param[in,out] control Form control instance.
+ * @param[out] out_signal Output receiving errors signal.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_UNKNOWN when mocked.
+ */
+static ui_error_t
+mock_form_control_get_errors_signal(ui_form_control_t *control,
+                                    ui_signal_t **out_signal) {
+  if (g_form_field_mock_err_sig_fail != 0) {
+    return UI_ERROR_UNKNOWN;
+  }
+  return (ui_form_control_get_errors_signal)(control, out_signal);
+}
+#undef ui_form_control_get_errors_signal
+/** @cond */
+#define ui_form_control_get_errors_signal mock_form_control_get_errors_signal
+/** @endcond */
+#endif
+
 /** @brief Default CSS stylesheet for form field base component */
 static const char ui_form_field_base_default_css[] = {
     58,  104, 111, 115, 116, 32,  123, 32,  100, 105, 115, 112, 108, 97,  121,
@@ -115,7 +207,9 @@ static ui_error_t update_dom_state(struct ui_form_field_base *field) {
     if (rc != UI_ERROR_NONE)
       goto cleanup;
   } else {
-    ui_dom_node_remove_attribute(field->root_node, "class");
+    rc = ui_dom_node_remove_attribute(field->root_node, "class");
+    if (rc != UI_ERROR_NONE)
+      goto cleanup;
   }
 
   if (field->error_text && field->error_text[0] != '\0') {
@@ -123,7 +217,9 @@ static ui_error_t update_dom_state(struct ui_form_field_base *field) {
     if (rc != UI_ERROR_NONE)
       goto cleanup;
   } else {
-    ui_dom_node_remove_attribute(field->root_node, "data-error");
+    rc = ui_dom_node_remove_attribute(field->root_node, "data-error");
+    if (rc != UI_ERROR_NONE)
+      goto cleanup;
   }
 
   rc = ui_dom_node_set_text_content(field->label_node->first_child,
@@ -144,6 +240,16 @@ static ui_error_t update_dom_state(struct ui_form_field_base *field) {
 
 cleanup:
   return rc;
+}
+
+/**
+ * @brief Destroys a DOM node if it is non-NULL and has no parent attached.
+ * @param[in,out] node Candidate orphan DOM node.
+ */
+static void destroy_orphan_dom_node(struct ui_dom_node *node) {
+  if (node && node->parent == NULL) {
+    ui_dom_node_destroy(node);
+  }
 }
 
 /**
@@ -188,7 +294,9 @@ ui_error_t ui_form_field_base_create(struct ui_form_field_base **out_field) {
   rc = ui_dom_node_set_attribute(field->wrapper_node, "class", "wrapper");
   if (rc != UI_ERROR_NONE)
     goto cleanup;
-  ui_dom_node_append_child(field->root_node, field->wrapper_node);
+  rc = ui_dom_node_append_child(field->root_node, field->wrapper_node);
+  if (rc != UI_ERROR_NONE)
+    goto cleanup;
 
   rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &field->prefix_container);
   if (rc != UI_ERROR_NONE)
@@ -199,7 +307,9 @@ ui_error_t ui_form_field_base_create(struct ui_form_field_base **out_field) {
   rc = ui_dom_node_set_attribute(field->prefix_container, "class", "prefix");
   if (rc != UI_ERROR_NONE)
     goto cleanup;
-  ui_dom_node_append_child(field->wrapper_node, field->prefix_container);
+  rc = ui_dom_node_append_child(field->wrapper_node, field->prefix_container);
+  if (rc != UI_ERROR_NONE)
+    goto cleanup;
 
   rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &field->control_container);
   if (rc != UI_ERROR_NONE)
@@ -211,7 +321,9 @@ ui_error_t ui_form_field_base_create(struct ui_form_field_base **out_field) {
                                  "control-container");
   if (rc != UI_ERROR_NONE)
     goto cleanup;
-  ui_dom_node_append_child(field->wrapper_node, field->control_container);
+  rc = ui_dom_node_append_child(field->wrapper_node, field->control_container);
+  if (rc != UI_ERROR_NONE)
+    goto cleanup;
 
   rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &field->suffix_container);
   if (rc != UI_ERROR_NONE)
@@ -222,7 +334,9 @@ ui_error_t ui_form_field_base_create(struct ui_form_field_base **out_field) {
   rc = ui_dom_node_set_attribute(field->suffix_container, "class", "suffix");
   if (rc != UI_ERROR_NONE)
     goto cleanup;
-  ui_dom_node_append_child(field->wrapper_node, field->suffix_container);
+  rc = ui_dom_node_append_child(field->wrapper_node, field->suffix_container);
+  if (rc != UI_ERROR_NONE)
+    goto cleanup;
 
   rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &field->label_node);
   if (rc != UI_ERROR_NONE)
@@ -238,9 +352,15 @@ ui_error_t ui_form_field_base_create(struct ui_form_field_base **out_field) {
     rc = ui_dom_node_create(UI_DOM_NODE_TYPE_TEXT, &text_node);
     if (rc != UI_ERROR_NONE)
       goto cleanup;
-    ui_dom_node_append_child(field->label_node, text_node);
+    rc = ui_dom_node_append_child(field->label_node, text_node);
+    if (rc != UI_ERROR_NONE) {
+      ui_dom_node_destroy(text_node);
+      goto cleanup;
+    }
   }
-  ui_dom_node_append_child(field->wrapper_node, field->label_node);
+  rc = ui_dom_node_append_child(field->wrapper_node, field->label_node);
+  if (rc != UI_ERROR_NONE)
+    goto cleanup;
 
   rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &field->subscript_node);
   if (rc != UI_ERROR_NONE)
@@ -251,7 +371,9 @@ ui_error_t ui_form_field_base_create(struct ui_form_field_base **out_field) {
   rc = ui_dom_node_set_attribute(field->subscript_node, "class", "subscript");
   if (rc != UI_ERROR_NONE)
     goto cleanup;
-  ui_dom_node_append_child(field->root_node, field->subscript_node);
+  rc = ui_dom_node_append_child(field->root_node, field->subscript_node);
+  if (rc != UI_ERROR_NONE)
+    goto cleanup;
 
   rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &field->hint_node);
   if (rc != UI_ERROR_NONE)
@@ -267,9 +389,15 @@ ui_error_t ui_form_field_base_create(struct ui_form_field_base **out_field) {
     rc = ui_dom_node_create(UI_DOM_NODE_TYPE_TEXT, &text_node);
     if (rc != UI_ERROR_NONE)
       goto cleanup;
-    ui_dom_node_append_child(field->hint_node, text_node);
+    rc = ui_dom_node_append_child(field->hint_node, text_node);
+    if (rc != UI_ERROR_NONE) {
+      ui_dom_node_destroy(text_node);
+      goto cleanup;
+    }
   }
-  ui_dom_node_append_child(field->subscript_node, field->hint_node);
+  rc = ui_dom_node_append_child(field->subscript_node, field->hint_node);
+  if (rc != UI_ERROR_NONE)
+    goto cleanup;
 
   rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &field->error_node);
   if (rc != UI_ERROR_NONE)
@@ -285,15 +413,23 @@ ui_error_t ui_form_field_base_create(struct ui_form_field_base **out_field) {
     rc = ui_dom_node_create(UI_DOM_NODE_TYPE_TEXT, &text_node);
     if (rc != UI_ERROR_NONE)
       goto cleanup;
-    ui_dom_node_append_child(field->error_node, text_node);
+    rc = ui_dom_node_append_child(field->error_node, text_node);
+    if (rc != UI_ERROR_NONE) {
+      ui_dom_node_destroy(text_node);
+      goto cleanup;
+    }
   }
-  ui_dom_node_append_child(field->subscript_node, field->error_node);
+  rc = ui_dom_node_append_child(field->subscript_node, field->error_node);
+  if (rc != UI_ERROR_NONE)
+    goto cleanup;
 
   rc = ui_css_parse_stylesheet(ui_form_field_base_default_css, &default_style);
   if (rc != UI_ERROR_NONE)
     goto cleanup;
 
-  ui_component_set_default_style(field->component, default_style);
+  rc = ui_component_set_default_style(field->component, default_style);
+  if (rc != UI_ERROR_NONE)
+    goto cleanup;
 
   field->component->shadow_root = field->root_node;
 
@@ -301,6 +437,14 @@ ui_error_t ui_form_field_base_create(struct ui_form_field_base **out_field) {
   return UI_ERROR_NONE;
 
 cleanup:
+  destroy_orphan_dom_node(field->error_node);
+  destroy_orphan_dom_node(field->hint_node);
+  destroy_orphan_dom_node(field->subscript_node);
+  destroy_orphan_dom_node(field->label_node);
+  destroy_orphan_dom_node(field->suffix_container);
+  destroy_orphan_dom_node(field->control_container);
+  destroy_orphan_dom_node(field->prefix_container);
+  destroy_orphan_dom_node(field->wrapper_node);
   if (field->root_node) {
     ui_dom_node_destroy(field->root_node);
   }
@@ -587,7 +731,9 @@ ui_form_field_base_bind_form_control(struct ui_form_field_base *field,
   if (!field || !form_control || !reactor)
     return UI_ERROR_INVALID_ARGUMENT;
 
-  ui_form_control_get_errors_signal(form_control, &err_sig);
+  rc = ui_form_control_get_errors_signal(form_control, &err_sig);
+  if (rc != UI_ERROR_NONE)
+    return rc;
 
   if (field->binding_effect) {
     field->binding_data->errors_signal = err_sig;
@@ -601,7 +747,7 @@ ui_form_field_base_bind_form_control(struct ui_form_field_base *field,
     return UI_ERROR_NONE;
   }
 
-  rc = ui_arena_create(1024, &arena);
+  rc = ui_arena_create(8, &arena);
   if (rc != UI_ERROR_NONE)
     return rc;
 

@@ -51,6 +51,11 @@ static ui_error_t mock_ring_buffer_atomic_load(ui_atomic_t *atomic,
 static ui_error_t mock_ring_buffer_atomic_cas(ui_atomic_t *atomic,
                                               long expected, long desired,
                                               int *out_swapped) {
+  if (g_ring_buffer_mock_cas_fail == 2) {
+    g_ring_buffer_mock_cas_fail = 0;
+    *out_swapped = 0;
+    return UI_ERROR_NONE;
+  }
   if (g_ring_buffer_mock_cas_fail) {
     return UI_ERROR_UNKNOWN;
   }
@@ -219,6 +224,15 @@ ui_error_t ui_ring_buffer_pop(struct ui_ring_buffer *buffer, void *out_item) {
 }
 
 /**
+ * @brief Releases the multi-producer spinlock during error cleanup.
+ * @param[in,out] lock Pointer to the spinlock atomic variable.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t unlock_spinlock_free(ui_atomic_t *lock) {
+  return ui_atomic_store(lock, 0);
+}
+
+/**
  * \brief Pushes an item into the ring buffer safely from multiple threads.
  *        Uses a spinlock to ensure thread-safe multi-producer access.
  *
@@ -231,7 +245,6 @@ ui_error_t ui_ring_buffer_push_mp(struct ui_ring_buffer *buffer,
                                   const void *item) {
   int swapped = 0;
   ui_error_t rc;
-  ui_error_t unlock_rc;
 
   if (!buffer || !item) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -248,9 +261,9 @@ ui_error_t ui_ring_buffer_push_mp(struct ui_ring_buffer *buffer,
   }
 
   rc = ui_ring_buffer_push(buffer, item);
-  unlock_rc = ui_atomic_store(&buffer->lock, 0);
   if (rc != UI_ERROR_NONE) {
+    unlock_spinlock_free(&buffer->lock);
     return rc;
   }
-  return unlock_rc;
+  return ui_atomic_store(&buffer->lock, 0);
 }

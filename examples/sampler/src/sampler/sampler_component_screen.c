@@ -23,6 +23,27 @@ struct sampler_component_screen {
   size_t num_examples;
 };
 
+/**
+ * @brief Maps a UI engine error code to a sampler error code.
+ *
+ * @param u_rc UI engine error code.
+ * @param fallback Fallback sampler error code.
+ * @return Mapped sampler error code.
+ */
+static sampler_error_t sampler_from_ui_error(ui_error_t u_rc,
+                                             sampler_error_t fallback) {
+  return (u_rc == UI_ERROR_OUT_OF_MEMORY) ? SAMPLER_ERROR_OUT_OF_MEMORY
+                                          : fallback;
+}
+
+/**
+ * @brief Creates a DOM element node with an optional CSS class attribute.
+ *
+ * @param tag HTML tag name.
+ * @param class_name Optional CSS class attribute string.
+ * @param out_node Pointer receiving the created DOM node.
+ * @return SAMPLER_SUCCESS on success, or an error code.
+ */
 static sampler_error_t
 sampler_create_element_with_class(const char *tag, const char *class_name,
                                   struct ui_dom_node **out_node) {
@@ -31,26 +52,20 @@ sampler_create_element_with_class(const char *tag, const char *class_name,
 
   u_rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &node);
   if (u_rc != UI_ERROR_NONE) {
-    return SAMPLER_ERROR_OUT_OF_MEMORY;
+    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_OUT_OF_MEMORY);
   }
 
   u_rc = ui_dom_node_set_tag_name(node, tag);
   if (u_rc != UI_ERROR_NONE) {
-    u_rc = ui_dom_node_destroy(node);
-    if (u_rc != UI_ERROR_NONE) {
-      return SAMPLER_ERROR_DOM_ATTACH_FAILED;
-    }
-    return SAMPLER_ERROR_DOM_ATTACH_FAILED;
+    ui_dom_node_destroy(node);
+    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
   }
 
   if (class_name != NULL) {
     u_rc = ui_dom_node_set_attribute(node, "class", class_name);
     if (u_rc != UI_ERROR_NONE) {
-      u_rc = ui_dom_node_destroy(node);
-      if (u_rc != UI_ERROR_NONE) {
-        return SAMPLER_ERROR_DOM_ATTACH_FAILED;
-      }
-      return SAMPLER_ERROR_DOM_ATTACH_FAILED;
+      ui_dom_node_destroy(node);
+      return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
     }
   }
 
@@ -58,22 +73,33 @@ sampler_create_element_with_class(const char *tag, const char *class_name,
   return SAMPLER_SUCCESS;
 }
 
+/**
+ * @brief Appends a child DOM node to a parent, destroying the child on failure.
+ *
+ * @param parent Parent DOM node.
+ * @param child Child DOM node to append.
+ * @return SAMPLER_SUCCESS on success, or an error code.
+ */
 static sampler_error_t sampler_append_child_checked(struct ui_dom_node *parent,
                                                     struct ui_dom_node *child) {
   ui_error_t u_rc;
 
   u_rc = ui_dom_node_append_child(parent, child);
   if (u_rc != UI_ERROR_NONE) {
-    u_rc = ui_dom_node_destroy(child);
-    if (u_rc != UI_ERROR_NONE) {
-      return SAMPLER_ERROR_DOM_ATTACH_FAILED;
-    }
-    return SAMPLER_ERROR_DOM_ATTACH_FAILED;
+    ui_dom_node_destroy(child);
+    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
   }
 
   return SAMPLER_SUCCESS;
 }
 
+/**
+ * @brief Creates a DOM text node and appends it to a parent element.
+ *
+ * @param parent Parent DOM element node.
+ * @param text Text content string.
+ * @return SAMPLER_SUCCESS on success, or an error code.
+ */
 static sampler_error_t sampler_create_text_child(struct ui_dom_node *parent,
                                                  const char *text) {
   struct ui_dom_node *text_node = NULL;
@@ -82,16 +108,13 @@ static sampler_error_t sampler_create_text_child(struct ui_dom_node *parent,
 
   u_rc = ui_dom_node_create(UI_DOM_NODE_TYPE_TEXT, &text_node);
   if (u_rc != UI_ERROR_NONE) {
-    return SAMPLER_ERROR_OUT_OF_MEMORY;
+    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_OUT_OF_MEMORY);
   }
 
   u_rc = ui_dom_node_set_text_content(text_node, text);
   if (u_rc != UI_ERROR_NONE) {
-    u_rc = ui_dom_node_destroy(text_node);
-    if (u_rc != UI_ERROR_NONE) {
-      return SAMPLER_ERROR_DOM_ATTACH_FAILED;
-    }
-    return SAMPLER_ERROR_DOM_ATTACH_FAILED;
+    ui_dom_node_destroy(text_node);
+    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
   }
 
   rc = sampler_append_child_checked(parent, text_node);
@@ -102,6 +125,15 @@ static sampler_error_t sampler_create_text_child(struct ui_dom_node *parent,
   return SAMPLER_SUCCESS;
 }
 
+/**
+ * @brief Creates an M3 elevated card representing a component example.
+ *
+ * @param engine UI engine instance.
+ * @param example_model Example metadata model.
+ * @param out_card Pointer receiving the created M3 card.
+ * @param out_node Pointer receiving the card root DOM node.
+ * @return SAMPLER_SUCCESS on success, or an error code.
+ */
 static sampler_error_t
 create_example_card(struct ui_engine *engine,
                     const struct sampler_example *example_model,
@@ -114,19 +146,27 @@ create_example_card(struct ui_engine *engine,
 
   u_rc = md3_card_create(engine, MD3_CARD_ELEVATED, &card);
   if (u_rc != UI_ERROR_NONE) {
-    return SAMPLER_ERROR_OUT_OF_MEMORY;
+    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_OUT_OF_MEMORY);
   }
 
   u_rc = md3_card_set_title(card, example_model->name);
   if (u_rc != UI_ERROR_NONE) {
     md3_card_destroy(card);
-    return SAMPLER_ERROR_STYLE_PROP_FAILED;
+    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_STYLE_PROP_FAILED);
   }
 
   u_rc = md3_card_get_base(card, &card_base);
-  if (u_rc == UI_ERROR_NONE && card_base != NULL) {
+  if (u_rc != UI_ERROR_NONE) {
+    md3_card_destroy(card);
+    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  }
+  if (card_base != NULL) {
     u_rc = ui_card_base_get_component(card_base, &comp);
-    if (u_rc == UI_ERROR_NONE && comp != NULL) {
+    if (u_rc != UI_ERROR_NONE) {
+      md3_card_destroy(card);
+      return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
+    }
+    if (comp != NULL) {
       card_root = comp->shadow_root;
     }
   }
@@ -141,6 +181,15 @@ create_example_card(struct ui_engine *engine,
   return SAMPLER_SUCCESS;
 }
 
+/**
+ * @brief Creates a component details screen displaying examples.
+ *
+ * @param engine UI engine instance.
+ * @param nav Navigation router instance.
+ * @param component Component catalog metadata.
+ * @param out_screen Pointer receiving the allocated screen.
+ * @return SAMPLER_SUCCESS on success, or an error code.
+ */
 sampler_error_t
 sampler_component_screen_create(struct ui_engine *engine,
                                 struct sampler_nav *nav,
@@ -194,7 +243,7 @@ sampler_component_screen_create(struct ui_engine *engine,
   if (u_rc != UI_ERROR_NONE) {
     ui_dom_node_destroy(screen->top_bar_node);
     sampler_component_screen_destroy(&screen);
-    return SAMPLER_ERROR_DOM_ATTACH_FAILED;
+    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
   }
 
   /* 3. Create content area */
@@ -224,10 +273,24 @@ sampler_component_screen_create(struct ui_engine *engine,
     struct ui_dom_node *icon_node = NULL;
     rc = sampler_create_element_with_class(
         "i", "material-symbols-outlined m3-hero-icon", &icon_node);
-    if (rc == SAMPLER_SUCCESS) {
-      /* Dummy text for icon ID */
-      sampler_create_text_child(icon_node, "widgets");
-      sampler_append_child_checked(hero_node, icon_node);
+    if (rc != SAMPLER_SUCCESS) {
+      ui_dom_node_destroy(hero_node);
+      sampler_component_screen_destroy(&screen);
+      return rc;
+    }
+    /* Dummy text for icon ID */
+    rc = sampler_create_text_child(icon_node, "widgets");
+    if (rc != SAMPLER_SUCCESS) {
+      ui_dom_node_destroy(icon_node);
+      ui_dom_node_destroy(hero_node);
+      sampler_component_screen_destroy(&screen);
+      return rc;
+    }
+    rc = sampler_append_child_checked(hero_node, icon_node);
+    if (rc != SAMPLER_SUCCESS) {
+      ui_dom_node_destroy(hero_node);
+      sampler_component_screen_destroy(&screen);
+      return rc;
     }
   }
 
@@ -263,9 +326,20 @@ sampler_component_screen_create(struct ui_engine *engine,
 
     rc = sampler_create_element_with_class("h2", "m3-examples-heading",
                                            &examples_header);
-    if (rc == SAMPLER_SUCCESS) {
-      sampler_create_text_child(examples_header, "Examples");
-      sampler_append_child_checked(screen->content_node, examples_header);
+    if (rc != SAMPLER_SUCCESS) {
+      sampler_component_screen_destroy(&screen);
+      return rc;
+    }
+    rc = sampler_create_text_child(examples_header, "Examples");
+    if (rc != SAMPLER_SUCCESS) {
+      ui_dom_node_destroy(examples_header);
+      sampler_component_screen_destroy(&screen);
+      return rc;
+    }
+    rc = sampler_append_child_checked(screen->content_node, examples_header);
+    if (rc != SAMPLER_SUCCESS) {
+      sampler_component_screen_destroy(&screen);
+      return rc;
     }
 
     screen->num_examples = component->examples_count;
@@ -296,7 +370,7 @@ sampler_component_screen_create(struct ui_engine *engine,
       u_rc = ui_dom_node_append_child(screen->content_node, card_node);
       if (u_rc != UI_ERROR_NONE) {
         sampler_component_screen_destroy(&screen);
-        return SAMPLER_ERROR_DOM_ATTACH_FAILED;
+        return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
       }
     }
   }

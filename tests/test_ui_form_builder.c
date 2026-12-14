@@ -1,391 +1,264 @@
+/**
+ * @file test_ui_form_builder.c
+ * @brief Unit tests for `ui_form_builder` constructing `cfc`-backed reactive
+ * form trees (`greatest.h` + OOM coverage).
+ */
+
 /* clang-format off */
-#include "../include/ui_form_builder.h"
-#include "../include/ui_form_group.h"
-#include "../include/ui_error.h"
-#include "../include/ui_arena.h"
-#include "../include/ui_form_control.h"
-#include "../include/ui_form_node.h"
 #include <stdio.h>
+#include <string.h>
+#include "greatest.h"
+#include "ui_arena.h"
+#include "ui_form_builder.h"
 /* clang-format on */
 
+#ifdef UI_TEST_MOCK_ALLOC
 extern int g_malloc_fail_countdown;
+#endif
 
-static ui_error_t dummy_validate_fail2(struct ui_form_control *control,
-                                       union ui_signal_payload value,
-                                       void *user_data,
-                                       ui_bool_t *out_is_valid) {
-  if (control) {
+static ui_error_t builder_fail_validator(struct ui_form_control *control,
+                                         union ui_signal_payload value,
+                                         void *user_data,
+                                         ui_bool_t *out_is_valid) {
+  struct ui_form_control *unused_c = control;
+  void *unused_u = user_data;
+  control = unused_c;
+  user_data = unused_u;
+  if (value.int_val) {
   }
-  if (value.ptr_val) {
-  }
-  if (user_data) {
-  }
-  *out_is_valid = 0;
+  *out_is_valid = UI_FALSE;
   return UI_ERROR_NONE;
 }
 
-static int test_form_builder_oom(void) {
-  struct ui_arena *tiny_arena = NULL;
-  ui_form_builder_t *dummy_builder = NULL;
-  union ui_signal_payload dummy;
-  int countdown;
-  dummy.int_val = 1;
-
-  if (ui_arena_create(1, &tiny_arena) != UI_ERROR_NONE)
-    return 1;
-
-  /* Test group_start nested array push fail */
-  for (countdown = 0; countdown < 5; countdown++) {
-    ui_form_builder_create(tiny_arena, &dummy_builder);
-    ui_form_builder_group_start(dummy_builder, "root");
-    ui_form_builder_array_start(dummy_builder, "arr");
-
-    g_malloc_fail_countdown = countdown;
-    ui_form_builder_group_start(dummy_builder, "nested");
-    g_malloc_fail_countdown = -1;
-
-    {
-      ui_error_t rc_cleanup = ui_form_builder_destroy(dummy_builder);
-      if (rc_cleanup != UI_ERROR_NONE) {
-        return 1;
-      }
-    }
-  }
-
-  /* Test group_start nested group add_node fail */
-  for (countdown = 0; countdown < 5; countdown++) {
-    ui_form_builder_create(tiny_arena, &dummy_builder);
-    ui_form_builder_group_start(dummy_builder, "root");
-    ui_form_builder_group_start(dummy_builder, "g1");
-
-    g_malloc_fail_countdown = countdown;
-    ui_form_builder_group_start(dummy_builder, "nested");
-    g_malloc_fail_countdown = -1;
-
-    {
-      ui_error_t rc_cleanup = ui_form_builder_destroy(dummy_builder);
-      if (rc_cleanup != UI_ERROR_NONE) {
-        return 1;
-      }
-    }
-  }
-
-  /* Test array_start fail */
-  for (countdown = 0; countdown < 5; countdown++) {
-    ui_form_builder_create(tiny_arena, &dummy_builder);
-    ui_form_builder_group_start(dummy_builder, "root");
-
-    g_malloc_fail_countdown = countdown;
-    ui_form_builder_array_start(dummy_builder, "arr");
-    g_malloc_fail_countdown = -1;
-
-    {
-      ui_error_t rc_cleanup = ui_form_builder_destroy(dummy_builder);
-      if (rc_cleanup != UI_ERROR_NONE) {
-        return 1;
-      }
-    }
-  }
-
-  /* Test array_start nested array push fail */
-  for (countdown = 0; countdown < 5; countdown++) {
-    ui_form_builder_create(tiny_arena, &dummy_builder);
-    ui_form_builder_group_start(dummy_builder, "root");
-    ui_form_builder_array_start(dummy_builder, "arr1");
-
-    g_malloc_fail_countdown = countdown;
-    ui_form_builder_array_start(dummy_builder, "arr2");
-    g_malloc_fail_countdown = -1;
-
-    {
-      ui_error_t rc_cleanup = ui_form_builder_destroy(dummy_builder);
-      if (rc_cleanup != UI_ERROR_NONE) {
-        return 1;
-      }
-    }
-  }
-
-  /* Test control_create fail and add_validator fail and array_push fail */
-  for (countdown = 0; countdown < 10; countdown++) {
-    ui_form_builder_create(tiny_arena, &dummy_builder);
-    ui_form_builder_group_start(dummy_builder, "root");
-    ui_form_builder_array_start(dummy_builder, "arr1");
-
-    g_malloc_fail_countdown = countdown;
-    ui_form_builder_control(dummy_builder, "c1", dummy, UI_SIGNAL_TYPE_INT32,
-                            dummy_validate_fail2, NULL);
-    g_malloc_fail_countdown = -1;
-
-    {
-      ui_error_t rc_cleanup = ui_form_builder_destroy(dummy_builder);
-      if (rc_cleanup != UI_ERROR_NONE) {
-        return 1;
-      }
-    }
-  }
-
-  /* Test control in group where group_add_node fails on OOM */
-  for (countdown = 0; countdown < 10; countdown++) {
-    ui_form_builder_create(tiny_arena, &dummy_builder);
-    ui_form_builder_group_start(dummy_builder, "root");
-
-    g_malloc_fail_countdown = countdown;
-    ui_form_builder_control(dummy_builder, "c1", dummy, UI_SIGNAL_TYPE_INT32,
-                            dummy_validate_fail2, NULL);
-    g_malloc_fail_countdown = -1;
-
-    {
-      ui_error_t rc_cleanup = ui_form_builder_destroy(dummy_builder);
-      if (rc_cleanup != UI_ERROR_NONE) {
-        return 1;
-      }
-    }
-  }
-
-  /* Test control in group with NULL payload */
-  {
-    union ui_signal_payload dummy_null;
-    dummy_null.ptr_val = NULL;
-    for (countdown = 0; countdown < 5; countdown++) {
-      ui_form_builder_create(tiny_arena, &dummy_builder);
-      ui_form_builder_group_start(dummy_builder, "root");
-
-      g_malloc_fail_countdown = countdown;
-      ui_form_builder_control(dummy_builder, "c_null", dummy_null,
-                              UI_SIGNAL_TYPE_POINTER, dummy_validate_fail2,
-                              NULL);
-      g_malloc_fail_countdown = -1;
-
-      {
-        ui_error_t rc_cleanup = ui_form_builder_destroy(dummy_builder);
-        if (rc_cleanup != UI_ERROR_NONE) {
-          return 1;
-        }
-      }
-    }
-  }
-
-  /* Build without root */
-  {
-    ui_form_group_t *root = NULL;
-    ui_form_builder_create(tiny_arena, &dummy_builder);
-    ui_form_builder_build(dummy_builder, &root);
-    {
-      ui_error_t rc_cleanup = ui_form_builder_destroy(dummy_builder);
-      if (rc_cleanup != UI_ERROR_NONE) {
-        return 1;
-      }
-    }
-  }
-
-  {
-    ui_error_t rc_cleanup = ui_arena_destroy(tiny_arena);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      return 1;
-    }
-  }
-  return 0;
-}
-
-static int test_form_builder(void) {
+TEST test_form_builder_tree_and_errors(void) {
   struct ui_arena *arena = NULL;
   ui_form_builder_t *builder = NULL;
   ui_form_group_t *root = NULL;
-  union ui_signal_payload dummy;
-  union ui_signal_payload dummy_null;
+  ui_form_node_t n;
+  union ui_signal_payload p_int;
+  union ui_signal_payload p_null;
+  enum ui_form_status st = UI_FORM_STATUS_VALID;
   int i;
-  dummy.int_val = 1;
-  dummy_null.ptr_val = NULL;
 
-  if (ui_arena_create(4096, &arena) != UI_ERROR_NONE)
-    return 1;
+  memset(&p_int, 0, sizeof(p_int));
+  p_int.int_val = 1;
+  memset(&p_null, 0, sizeof(p_null));
+  p_null.ptr_val = NULL;
 
-  if (ui_form_builder_create(arena, &builder) != UI_ERROR_NONE)
-    return 1;
+  ASSERT_EQ(UI_ERROR_NONE, ui_arena_create(8192, &arena));
+  ASSERT_EQ(UI_ERROR_NONE, ui_form_builder_create(arena, &builder));
 
-  if (ui_form_builder_group_start(builder, NULL) != UI_ERROR_NONE)
-    return 1;
+  ASSERT_EQ(UI_ERROR_NONE, ui_form_builder_group_start(builder, NULL));
+  /* Mismatched end on group -> array_end fails */
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_form_builder_array_end(builder));
+  /* Invalid/duplicate child names inside group trigger rollback paths */
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_form_builder_group_start(builder, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_form_builder_array_start(builder, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_form_builder_control(builder, NULL, p_int, UI_SIGNAL_TYPE_INT32,
+                                    NULL, NULL));
 
-  if (ui_form_builder_control(builder, "ctrl1", dummy, UI_SIGNAL_TYPE_INT32,
-                              NULL, NULL) != UI_ERROR_NONE)
-    return 1;
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_form_builder_control(builder, "ctrl1", p_int,
+                                    UI_SIGNAL_TYPE_INT32, NULL, NULL));
+  ASSERT_EQ(UI_ERROR_CONFLICT,
+            ui_form_builder_control(builder, "ctrl1", p_int,
+                                    UI_SIGNAL_TYPE_INT32, NULL, NULL));
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_form_builder_control(builder, "ctrl_bad", p_null,
+                                    UI_SIGNAL_TYPE_POINTER,
+                                    builder_fail_validator, NULL));
 
-  if (ui_form_builder_control(builder, "ctrl_null", dummy_null,
-                              UI_SIGNAL_TYPE_POINTER, NULL,
-                              NULL) != UI_ERROR_NONE)
-    return 1;
+  ASSERT_EQ(UI_ERROR_NONE, ui_form_builder_array_start(builder, "items"));
+  /* Mismatched end on array -> group_end fails */
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_form_builder_group_end(builder));
+  /* Nested array inside array */
+  ASSERT_EQ(UI_ERROR_NONE, ui_form_builder_array_start(builder, NULL));
+  ASSERT_EQ(UI_ERROR_NONE, ui_form_builder_array_end(builder));
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_form_builder_control(builder, NULL, p_int, UI_SIGNAL_TYPE_INT32,
+                                    NULL, NULL));
+  ASSERT_EQ(UI_ERROR_NONE, ui_form_builder_group_start(builder, NULL));
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_form_builder_control(builder, "nested_ctrl", p_int,
+                                    UI_SIGNAL_TYPE_INT32, NULL, NULL));
+  ASSERT_EQ(UI_ERROR_NONE, ui_form_builder_group_end(builder));
+  ASSERT_EQ(UI_ERROR_NONE, ui_form_builder_array_end(builder));
+  ASSERT_EQ(UI_ERROR_NONE, ui_form_builder_group_end(builder));
 
-  if (ui_form_builder_array_start(builder, "arr") != UI_ERROR_NONE)
-    return 1;
-  if (ui_form_builder_control(builder, NULL, dummy, UI_SIGNAL_TYPE_INT32, NULL,
-                              NULL) != UI_ERROR_NONE)
-    return 1;
+  /* Second root group disallowed */
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_form_builder_group_start(builder, "extra_root"));
 
-  if (ui_form_builder_group_start(builder, NULL) != UI_ERROR_NONE)
-    return 1;
-  if (ui_form_builder_control(builder, "ctrl2", dummy, UI_SIGNAL_TYPE_INT32,
-                              NULL, NULL) != UI_ERROR_NONE)
-    return 1;
-  if (ui_form_builder_group_end(builder) != UI_ERROR_NONE)
-    return 1;
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_form_builder_build(NULL, &root));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_form_builder_build(builder, NULL));
+  ASSERT_EQ(UI_ERROR_NONE, ui_form_builder_build(builder, &root));
+  ASSERT_EQ(UI_ERROR_NONE, ui_form_builder_destroy(builder));
 
-  if (ui_form_builder_array_end(builder) != UI_ERROR_NONE)
-    return 1;
+  ASSERT_EQ(UI_ERROR_NONE, ui_form_group_get_status(root, &st));
+  ASSERT_EQ(UI_FORM_STATUS_INVALID, st);
 
-  if (ui_form_builder_group_end(builder) != UI_ERROR_NONE)
-    return 1;
+  /* Destroying a child control before its parent group detaches cleanly */
+  ASSERT_EQ(UI_ERROR_NONE, ui_form_group_get_node(root, "ctrl_bad", &n));
+  ASSERT_EQ(UI_ERROR_NONE, ui_form_control_destroy(n.node.control));
+  ASSERT_EQ(UI_ERROR_NONE, ui_form_group_get_status(root, &st));
+  ASSERT_EQ(UI_FORM_STATUS_VALID, st);
 
-  if (ui_form_builder_build(builder, &root) != UI_ERROR_NONE)
-    return 1;
+  /* Invalid state transitions, NULL handles & depth overflow */
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_form_builder_create(NULL, &builder));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_form_builder_create(arena, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_form_builder_group_start(NULL, "g"));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_form_builder_group_end(NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_form_builder_array_start(NULL, "a"));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_form_builder_array_end(NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_form_builder_control(NULL, "c", p_int, UI_SIGNAL_TYPE_INT32,
+                                    NULL, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_form_builder_destroy(NULL));
 
-  {
-    ui_error_t rc_cleanup = ui_form_builder_destroy(builder);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      return 1;
-    }
+  ASSERT_EQ(UI_ERROR_NONE, ui_form_builder_create(arena, &builder));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_form_builder_group_end(builder));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_form_builder_array_end(builder));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_form_builder_array_start(builder, "a"));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_form_builder_control(builder, "c", p_int, UI_SIGNAL_TYPE_INT32,
+                                    NULL, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_form_builder_build(builder, &root));
+
+  for (i = 0; i < 32; ++i) {
+    ASSERT_EQ(UI_ERROR_NONE, ui_form_builder_group_start(builder, "g"));
   }
+  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, ui_form_builder_group_start(builder, "g"));
+  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, ui_form_builder_array_start(builder, "a"));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_form_builder_build(builder, &root));
+  ASSERT_EQ(UI_ERROR_NONE, ui_form_builder_destroy(builder));
 
-  {
-    ui_error_t rc_cleanup = ui_form_group_destroy(root);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      return 1;
-    }
-  }
+  ASSERT_EQ(UI_ERROR_NONE, ui_arena_destroy(arena));
+  PASS();
+}
 
-  /* Null checks */
-  ui_form_builder_create(NULL, NULL);
-  ui_form_builder_create(arena, NULL);
-  ui_form_builder_group_start(NULL, NULL);
-  ui_form_builder_group_end(NULL);
-  ui_form_builder_array_start(NULL, NULL);
-  ui_form_builder_array_end(NULL);
-  ui_form_builder_control(NULL, NULL, dummy, 0, NULL, NULL);
-  ui_form_builder_build(NULL, NULL);
-  {
-    ui_error_t rc_cleanup = ui_form_builder_destroy(NULL);
-    if (rc_cleanup != UI_ERROR_INVALID_ARGUMENT) {
-      return 1;
-    }
-  }
+TEST test_form_builder_oom(void) {
+#ifdef UI_TEST_MOCK_ALLOC
+  struct ui_arena *tiny = NULL;
+  ui_form_builder_t *b = NULL;
+  union ui_signal_payload p;
+  int countdown;
 
-  /* Error states */
-  ui_form_builder_create(arena, &builder);
-
-  ui_form_builder_group_end(builder);                          /* error */
-  ui_form_builder_array_end(builder);                          /* error */
-  ui_form_builder_array_start(builder, "arr");                 /* error */
-  ui_form_builder_control(builder, "c", dummy, 0, NULL, NULL); /* error */
-
-  ui_form_builder_group_start(builder, "root");
-  ui_form_builder_group_start(builder, "child");
-  ui_form_builder_array_end(builder); /* wrong end */
-
-  /* force depth error */
-  for (i = 0; i < 31; i++) {
-    ui_form_builder_group_start(builder, "nested");
-  }
-  ui_form_builder_group_start(builder, "nested");     /* 32nd should fail */
-  ui_form_builder_array_start(builder, "nested_arr"); /* should fail */
-  {
-    ui_error_t rc_cleanup = ui_form_builder_destroy(builder);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      return 1;
-    }
-  }
-
-  /* Test Extra builder errors */
-  ui_form_builder_create(arena, &builder);
-  ui_form_builder_group_start(builder, "root");
-  ui_form_builder_array_start(builder, "arr");
-  ui_form_builder_group_end(builder); /* error */
-  ui_form_builder_array_end(builder);
-  ui_form_builder_group_end(builder);
-
-  ui_form_builder_group_start(builder, "child");
-  ui_form_builder_build(builder, NULL); /* error invalid arg */
-  ui_form_builder_build(
-      builder, (ui_form_group_t **)&dummy.ptr_val); /* error depth!=0 */
-
-  {
-    ui_error_t rc_cleanup = ui_form_builder_destroy(builder);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      return 1;
-    }
-  }
-
-  ui_form_builder_create(arena, &builder);
-  ui_form_builder_build(builder,
-                        (ui_form_group_t **)&dummy.ptr_val); /* root is null */
-
-  ui_form_builder_group_start(builder, "root");
-  ui_form_builder_control(builder, "ctrl", dummy, UI_SIGNAL_TYPE_INT32,
-                          dummy_validate_fail2, NULL);
-  ui_form_builder_group_end(builder);
-  ui_form_builder_build(builder, &root);
-  {
-    ui_error_t rc_cleanup = ui_form_builder_destroy(builder);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      return 1;
-    }
-  }
-
-  {
-    ui_form_node_t n;
-    ui_form_group_get_node(root, "ctrl", &n);
-    ui_form_control_set_value(n.node.control, dummy); /* triggers equality */
-    {
-      ui_error_t rc_cleanup = ui_form_control_destroy(n.node.control);
-      if (rc_cleanup != UI_ERROR_NONE) {
-        return 1;
-      }
-    }
-  }
+  memset(&p, 0, sizeof(p));
+  p.int_val = 1;
+  ASSERT_EQ(UI_ERROR_NONE, ui_arena_create(32, &tiny));
 
   g_malloc_fail_countdown = 0;
-  if (ui_form_builder_create(arena, &builder) != UI_ERROR_OUT_OF_MEMORY)
-    return 1;
+  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, ui_form_builder_create(tiny, &b));
   g_malloc_fail_countdown = -1;
 
-  {
-    ui_error_t rc_cleanup = ui_arena_destroy(arena);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      return 1;
+  /* OOM sweeps across group_start, array_start, control (group & array parent)
+   */
+  for (countdown = 0; countdown < 30; ++countdown) {
+    ui_error_t rc;
+    struct ui_arena *a2 = NULL;
+    ASSERT_EQ(UI_ERROR_NONE, ui_arena_create(32, &a2));
+    ASSERT_EQ(UI_ERROR_NONE, ui_form_builder_create(a2, &b));
+    g_malloc_fail_countdown = countdown;
+    rc = ui_form_builder_group_start(b, NULL);
+    g_malloc_fail_countdown = -1;
+    ASSERT_EQ(UI_ERROR_NONE, ui_form_builder_destroy(b));
+    ASSERT_EQ(UI_ERROR_NONE, ui_arena_destroy(a2));
+    if (rc == UI_ERROR_NONE) {
+      break;
     }
+    ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
   }
 
-  return 0;
+  for (countdown = 0; countdown < 35; ++countdown) {
+    ui_error_t rc;
+    struct ui_arena *a2 = NULL;
+    ASSERT_EQ(UI_ERROR_NONE, ui_arena_create(32, &a2));
+    ASSERT_EQ(UI_ERROR_NONE, ui_form_builder_create(a2, &b));
+    ASSERT_EQ(UI_ERROR_NONE, ui_form_builder_group_start(b, NULL));
+    g_malloc_fail_countdown = countdown;
+    rc = ui_form_builder_control(b, "f", p, UI_SIGNAL_TYPE_INT32,
+                                 builder_fail_validator, NULL);
+    g_malloc_fail_countdown = -1;
+    ASSERT_EQ(UI_ERROR_NONE, ui_form_builder_destroy(b));
+    ASSERT_EQ(UI_ERROR_NONE, ui_arena_destroy(a2));
+    if (rc == UI_ERROR_NONE) {
+      break;
+    }
+    ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
+  }
+
+  for (countdown = 0; countdown < 30; ++countdown) {
+    ui_error_t rc;
+    struct ui_arena *a2 = NULL;
+    ASSERT_EQ(UI_ERROR_NONE, ui_arena_create(32, &a2));
+    ASSERT_EQ(UI_ERROR_NONE, ui_form_builder_create(a2, &b));
+    ASSERT_EQ(UI_ERROR_NONE, ui_form_builder_group_start(b, NULL));
+    ASSERT_EQ(UI_ERROR_NONE, ui_form_builder_array_start(b, "arr"));
+    g_malloc_fail_countdown = countdown;
+    rc = ui_form_builder_group_start(b, NULL);
+    g_malloc_fail_countdown = -1;
+    ASSERT_EQ(UI_ERROR_NONE, ui_form_builder_destroy(b));
+    ASSERT_EQ(UI_ERROR_NONE, ui_arena_destroy(a2));
+    if (rc == UI_ERROR_NONE) {
+      break;
+    }
+    ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
+  }
+
+  for (countdown = 0; countdown < 30; ++countdown) {
+    ui_error_t rc;
+    struct ui_arena *a2 = NULL;
+    ASSERT_EQ(UI_ERROR_NONE, ui_arena_create(32, &a2));
+    ASSERT_EQ(UI_ERROR_NONE, ui_form_builder_create(a2, &b));
+    ASSERT_EQ(UI_ERROR_NONE, ui_form_builder_group_start(b, NULL));
+    ASSERT_EQ(UI_ERROR_NONE, ui_form_builder_array_start(b, "arr"));
+    g_malloc_fail_countdown = countdown;
+    rc = ui_form_builder_array_start(b, NULL);
+    g_malloc_fail_countdown = -1;
+    ASSERT_EQ(UI_ERROR_NONE, ui_form_builder_destroy(b));
+    ASSERT_EQ(UI_ERROR_NONE, ui_arena_destroy(a2));
+    if (rc == UI_ERROR_NONE) {
+      break;
+    }
+    ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
+  }
+
+  for (countdown = 0; countdown < 35; ++countdown) {
+    ui_error_t rc;
+    struct ui_arena *a2 = NULL;
+    ASSERT_EQ(UI_ERROR_NONE, ui_arena_create(32, &a2));
+    ASSERT_EQ(UI_ERROR_NONE, ui_form_builder_create(a2, &b));
+    ASSERT_EQ(UI_ERROR_NONE, ui_form_builder_group_start(b, NULL));
+    ASSERT_EQ(UI_ERROR_NONE, ui_form_builder_array_start(b, "arr"));
+    g_malloc_fail_countdown = countdown;
+    rc = ui_form_builder_control(b, NULL, p, UI_SIGNAL_TYPE_INT32, NULL, NULL);
+    g_malloc_fail_countdown = -1;
+    ASSERT_EQ(UI_ERROR_NONE, ui_form_builder_destroy(b));
+    ASSERT_EQ(UI_ERROR_NONE, ui_arena_destroy(a2));
+    if (rc == UI_ERROR_NONE) {
+      break;
+    }
+    ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
+  }
+
+  ASSERT_EQ(UI_ERROR_NONE, ui_arena_destroy(tiny));
+#endif
+  PASS();
 }
 
-static ui_error_t force_depth_error(void);
-int main(void) {
-  if (force_depth_error() != UI_ERROR_NONE)
-    return 1;
-  if (test_form_builder_oom() || test_form_builder())
-    return 1;
-  printf("test_ui_form_builder passed\n");
-  return 0;
+SUITE(ui_form_builder_suite) {
+  RUN_TEST(test_form_builder_tree_and_errors);
+  RUN_TEST(test_form_builder_oom);
 }
 
-static ui_error_t force_depth_error(void) {
-  struct ui_arena *arena = NULL;
-  ui_form_builder_t *builder = NULL;
-  ui_form_group_t *root = NULL;
-  ui_arena_create(4096, &arena);
-  ui_form_builder_create(arena, &builder);
-  ui_form_builder_group_start(builder, "root");
-  ui_form_builder_group_start(builder, "child");
-  ui_form_builder_build(builder, &root); /* triggers depth!=0 error */
-  {
-    ui_error_t rc_cleanup = ui_form_builder_destroy(builder);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      return rc_cleanup;
-    }
-  }
-  {
-    ui_error_t rc_cleanup = ui_arena_destroy(arena);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      return rc_cleanup;
-    }
-  }
-  return UI_ERROR_NONE;
+GREATEST_MAIN_DEFS();
+
+int main(int argc, char **argv) {
+  GREATEST_MAIN_BEGIN();
+  RUN_SUITE(ui_form_builder_suite);
+  GREATEST_MAIN_END();
 }

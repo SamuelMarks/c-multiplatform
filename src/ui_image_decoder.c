@@ -81,10 +81,11 @@ ui_error_t ui_image_decode_memory(enum ui_image_format format, const void *data,
   }
 
   backend_rc = backend->decode_memory(data, size, out_image);
-  if (backend_rc == UI_ERROR_NONE) {
-    out_image->format = format;
+  if (backend_rc != UI_ERROR_NONE) {
+    return backend_rc;
   }
-  return backend_rc;
+  out_image->format = format;
+  return UI_ERROR_NONE;
 }
 
 /**

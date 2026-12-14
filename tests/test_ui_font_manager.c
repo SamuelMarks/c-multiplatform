@@ -3,12 +3,25 @@
 #include <string.h>
 
 #include "../include/ui_font_manager.h"
+#include "../include/ui_font_provider.h"
 #include "../include/ui_error.h"
 /* clang-format on */
 
 extern ui_error_t ui_test_font_manager_coverage_in_src(void);
 
 extern int g_malloc_fail_countdown;
+#ifdef UI_TEST_MOCK_ALLOC
+extern int g_mock_font_fseek_fail;
+#if defined(__APPLE__)
+extern int g_mock_macos_font_cfname_fail;
+extern int g_mock_macos_font_desc_fail;
+extern int g_mock_macos_font_font_fail;
+extern int g_mock_macos_font_url_fail;
+extern int g_mock_macos_font_url_not_ok;
+extern int g_mock_macos_font_load_fail;
+extern int g_mock_macos_font_set_metadata_fail;
+#endif
+#endif
 
 static const unsigned char tests_tiny_ttf[] = {
     0x00, 0x01, 0x00, 0x00, 0x00, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -216,6 +229,80 @@ int main(void) {
   run_font_methods_coverage();
 
   ui_test_font_manager_coverage_in_src();
+
+  /* Test valid file load and macOS system font provider branches */
+  {
+    struct ui_font_manager *f_mgr = NULL;
+    struct ui_font *f_loaded = NULL;
+    FILE *vf = fopen("valid_tiny_test.ttf", "wb");
+    ui_font_manager_create(&f_mgr);
+    if (vf) {
+      fwrite(tests_tiny_ttf, 1, sizeof(tests_tiny_ttf), vf);
+      fclose(vf);
+      ui_font_manager_load_font_file(f_mgr, "valid_tiny_test.ttf", &f_loaded);
+      remove("valid_tiny_test.ttf");
+    }
+    ui_font_provider_load_system_font(NULL, "sans-serif", 400, 0, &f_loaded);
+    ui_font_provider_load_system_font(f_mgr, NULL, 400, 0, &f_loaded);
+    ui_font_provider_load_system_font(f_mgr, "sans-serif", 400, 0, NULL);
+    ui_font_provider_load_system_font(f_mgr, "sans-serif", 400, 0, &f_loaded);
+    ui_font_provider_load_system_font(f_mgr, "system-ui", 400, 0, &f_loaded);
+    ui_font_provider_load_system_font(f_mgr, "-apple-system", 400, 0,
+                                      &f_loaded);
+    ui_font_provider_load_system_font(f_mgr, "serif", 400, 0, &f_loaded);
+    ui_font_provider_load_system_font(f_mgr, "monospace", 400, 0, &f_loaded);
+    ui_font_provider_load_system_font(f_mgr, "CustomNonGeneric", 400, 0,
+                                      &f_loaded);
+#if defined(__APPLE__) && defined(UI_TEST_MOCK_ALLOC)
+    g_mock_macos_font_cfname_fail = 1;
+    ui_font_provider_load_system_font(f_mgr, "sans-serif", 400, 0, &f_loaded);
+    g_mock_macos_font_cfname_fail = 0;
+
+    g_mock_macos_font_desc_fail = 1;
+    ui_font_provider_load_system_font(f_mgr, "sans-serif", 400, 0, &f_loaded);
+    g_mock_macos_font_desc_fail = 0;
+
+    g_mock_macos_font_font_fail = 1;
+    ui_font_provider_load_system_font(f_mgr, "sans-serif", 400, 0, &f_loaded);
+    g_mock_macos_font_font_fail = 0;
+
+    g_mock_macos_font_url_fail = 1;
+    ui_font_provider_load_system_font(f_mgr, "sans-serif", 400, 0, &f_loaded);
+    g_mock_macos_font_url_fail = 0;
+
+    g_mock_macos_font_url_not_ok = 1;
+    ui_font_provider_load_system_font(f_mgr, "sans-serif", 400, 0, &f_loaded);
+    g_mock_macos_font_url_not_ok = 0;
+
+    g_mock_macos_font_load_fail = 1;
+    ui_font_provider_load_system_font(f_mgr, "sans-serif", 400, 0, &f_loaded);
+    g_mock_macos_font_load_fail = 0;
+
+    g_mock_macos_font_set_metadata_fail = 1;
+    ui_font_provider_load_system_font(f_mgr, "sans-serif", 400, 0, &f_loaded);
+    g_mock_macos_font_set_metadata_fail = 0;
+
+    /* Cover ui_font_manager_load_font_file returning OOM vs IO_FAILED */
+    g_malloc_fail_countdown = 0;
+    rc = ui_font_provider_load_system_font(f_mgr, "sans-serif", 400, 0,
+                                           &f_loaded);
+    g_malloc_fail_countdown = -1;
+    if (rc != UI_ERROR_OUT_OF_MEMORY && rc != UI_ERROR_NOT_FOUND) {
+      ui_font_manager_destroy(f_mgr);
+      return 1;
+    }
+
+    g_mock_font_fseek_fail = 1;
+    rc = ui_font_provider_load_system_font(f_mgr, "sans-serif", 400, 0,
+                                           &f_loaded);
+    g_mock_font_fseek_fail = 0;
+    if (rc != UI_ERROR_NOT_FOUND) {
+      ui_font_manager_destroy(f_mgr);
+      return 1;
+    }
+#endif
+    ui_font_manager_destroy(f_mgr);
+  }
 
   printf("ui_font_manager tests passed\n");
   return 0;

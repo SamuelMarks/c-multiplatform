@@ -14,7 +14,6 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
-#ifndef UI_SINGLE_THREADED
 int g_handle_manager_mock_cas_fail = 0;
 int g_handle_manager_mock_store_fail = 0;
 
@@ -56,7 +55,6 @@ static ui_error_t mock_handle_manager_atomic_store(ui_atomic_t *target,
 /** @cond */
 #define ui_atomic_store mock_handle_manager_atomic_store
 /** @endcond */
-#endif
 #endif
 
 /** @def HANDLE_INDEX
@@ -105,7 +103,6 @@ struct ui_handle_manager {
  * @return Return value.
  */
 static ui_error_t spin_lock(ui_atomic_t *lock) {
-#ifndef UI_SINGLE_THREADED
   int is_swapped = 0;
   ui_error_t cas_rc;
   do {
@@ -114,10 +111,6 @@ static ui_error_t spin_lock(ui_atomic_t *lock) {
       return cas_rc;
     }
   } while (is_swapped != 0);
-#else
-  if (lock != NULL) {
-  }
-#endif
   return UI_ERROR_NONE;
 }
 
@@ -132,15 +125,10 @@ static ui_error_t spin_lock(ui_atomic_t *lock) {
  * @return Return value.
  */
 static ui_error_t spin_unlock(ui_atomic_t *lock) {
-#ifndef UI_SINGLE_THREADED
   ui_error_t store_rc = ui_atomic_store(lock, 0);
   if (store_rc != UI_ERROR_NONE) {
     return store_rc;
   }
-#else
-  if (lock != NULL) {
-  }
-#endif
   return UI_ERROR_NONE;
 }
 

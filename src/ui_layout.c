@@ -22,6 +22,7 @@
 
 #ifdef UI_TEST_MOCK_ALLOC
 int g_layout_compute_mock_fail = 0;
+int g_layout_compute_countdown_fail = 0;
 
 /**
  * @brief mock_layout_flex.
@@ -192,6 +193,15 @@ ui_error_t ui_layout_compute(struct ui_layout_node *node, float available_width,
   if (!node) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
+
+#ifdef UI_TEST_MOCK_ALLOC
+  if (g_layout_compute_countdown_fail > 0) {
+    g_layout_compute_countdown_fail--;
+    if (g_layout_compute_countdown_fail == 0) {
+      return UI_ERROR_UNKNOWN;
+    }
+  }
+#endif
 
   if (available_height > 0.0f) {
     /* Height constraint if specified */

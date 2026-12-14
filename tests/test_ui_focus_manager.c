@@ -8,8 +8,13 @@
 
 extern int g_malloc_fail_countdown;
 
+/**
+ * @brief Helper retrieving the currently focused DOM node from a focus manager.
+ * @param[in] manager Focus manager instance.
+ * @return Focused DOM node, or NULL.
+ */
 static struct ui_dom_node *
-get_focused_node(const struct ui_focus_manager *manager) {
+test_get_focused_node(const struct ui_focus_manager *manager) {
   struct ui_dom_node *out = NULL;
   ui_focus_manager_get_focused_node(manager, &out);
   return out;
@@ -32,7 +37,7 @@ static ui_error_t test_invalid_args(void) {
 
   assert(ui_focus_manager_request_focus(NULL, node) ==
          UI_ERROR_INVALID_ARGUMENT);
-  assert(get_focused_node(NULL) == NULL);
+  assert(test_get_focused_node(NULL) == NULL);
 
   assert(ui_focus_manager_get_focused_node(manager, NULL) ==
          UI_ERROR_INVALID_ARGUMENT);
@@ -95,7 +100,7 @@ static ui_error_t test_focus_manager_request_focus(void) {
   ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &node);
 
   ui_focus_manager_request_focus(manager, node);
-  assert(get_focused_node(manager) == node);
+  assert(test_get_focused_node(manager) == node);
 
   {
     ui_error_t rc_cleanup = ui_dom_node_destroy(node);
@@ -141,13 +146,16 @@ static ui_error_t test_focus_manager_advance(void) {
   ui_dom_node_set_attribute(root, "tabindex", "0");
 
   ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &child1);
+  ui_dom_node_set_attribute(child1, "id", "c1");
   ui_dom_node_set_attribute(child1, "tabindex", "0");
 
   ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &child2);
+  ui_dom_node_set_attribute(child2, "id", "c2");
   /* Not focusable */
 
   ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &child3);
   ui_dom_node_set_attribute(child3, "tabindex", "0");
+  ui_dom_node_set_attribute(child3, "class", "c3");
 
   ui_dom_node_append_child(root, child1);
   ui_dom_node_append_child(root, child2);
@@ -155,39 +163,39 @@ static ui_error_t test_focus_manager_advance(void) {
 
   /* Nothing focused initially. Advance backward should focus last (child3). */
   ui_focus_manager_advance(manager, root, 0);
-  assert(get_focused_node(manager) == child3);
+  assert(test_get_focused_node(manager) == child3);
 
   ui_focus_manager_request_focus(manager, NULL);
   /* Nothing focused initially. Advance forward should focus first (root). */
   ui_focus_manager_advance(manager, root, 1);
-  assert(get_focused_node(manager) == root);
+  assert(test_get_focused_node(manager) == root);
 
   ui_focus_manager_advance(manager, root, 1);
-  assert(get_focused_node(manager) == child1);
+  assert(test_get_focused_node(manager) == child1);
 
   /* child2 is skipped */
   ui_focus_manager_advance(manager, root, 1);
-  assert(get_focused_node(manager) == child3);
+  assert(test_get_focused_node(manager) == child3);
 
   /* Wrap around */
   ui_focus_manager_advance(manager, root, 1);
-  assert(get_focused_node(manager) == root);
+  assert(test_get_focused_node(manager) == root);
 
   /* Advance backward */
   ui_focus_manager_advance(manager, root, 0);
-  assert(get_focused_node(manager) == child3);
+  assert(test_get_focused_node(manager) == child3);
 
   /* Advance backward from beginning */
   ui_focus_manager_request_focus(manager, root);
   ui_focus_manager_advance(manager, root, 0);
-  assert(get_focused_node(manager) == child3);
+  assert(test_get_focused_node(manager) == child3);
 
   /* Advance forward with unknown node (fallback) */
   ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT,
                      &child2); /* temporary detached */
   ui_focus_manager_request_focus(manager, child2);
   ui_focus_manager_advance(manager, root, 1);
-  assert(get_focused_node(manager) == root);
+  assert(test_get_focused_node(manager) == root);
   {
     ui_error_t rc_cleanup = ui_dom_node_destroy(child2);
     if (rc_cleanup != UI_ERROR_NONE) {
@@ -274,24 +282,24 @@ static ui_error_t test_focus_manager_traps(void) {
 
   /* Focus root */
   ui_focus_manager_request_focus(manager, root);
-  assert(get_focused_node(manager) == root);
+  assert(test_get_focused_node(manager) == root);
 
   /* Push trap */
   ui_focus_manager_push_trap(manager, trap);
 
   /* Focus should be on trap now */
-  assert(get_focused_node(manager) == trap);
+  assert(test_get_focused_node(manager) == trap);
 
   /* Advance within trap */
   ui_focus_manager_advance(manager, root, 1);
-  assert(get_focused_node(manager) == trap_child1);
+  assert(test_get_focused_node(manager) == trap_child1);
 
   ui_focus_manager_advance(manager, root, 1);
-  assert(get_focused_node(manager) == trap_child2);
+  assert(test_get_focused_node(manager) == trap_child2);
 
   /* Wrap around within trap */
   ui_focus_manager_advance(manager, root, 1);
-  assert(get_focused_node(manager) == trap);
+  assert(test_get_focused_node(manager) == trap);
 
   /* Grow trap capacity */
   {
@@ -310,7 +318,7 @@ static ui_error_t test_focus_manager_traps(void) {
 
   /* Pop trap */
   ui_focus_manager_pop_trap(manager);
-  assert(get_focused_node(manager) == root);
+  assert(test_get_focused_node(manager) == root);
 
   {
     ui_error_t rc_cleanup = ui_dom_node_destroy(root);
@@ -337,22 +345,22 @@ static ui_error_t test_focus_manager_navigate(void) {
 
   memset(&root, 0, sizeof(root));
   root.type = UI_DOM_NODE_TYPE_ELEMENT;
-  root.tag_name = "div";
+  root.tag_name = (char *)"div";
   memset(&child1, 0, sizeof(child1));
   child1.type = UI_DOM_NODE_TYPE_ELEMENT;
-  child1.tag_name = "div";
+  child1.tag_name = (char *)"div";
   memset(&child2, 0, sizeof(child2));
   child2.type = UI_DOM_NODE_TYPE_ELEMENT;
-  child2.tag_name = "div";
+  child2.tag_name = (char *)"div";
   memset(&child3, 0, sizeof(child3));
   child3.type = UI_DOM_NODE_TYPE_ELEMENT;
-  child3.tag_name = "div";
+  child3.tag_name = (char *)"div";
   memset(&child4, 0, sizeof(child4));
   child4.type = UI_DOM_NODE_TYPE_ELEMENT;
-  child4.tag_name = "div";
+  child4.tag_name = (char *)"div";
   memset(&child5, 0, sizeof(child5));
   child5.type = UI_DOM_NODE_TYPE_ELEMENT;
-  child5.tag_name = "div";
+  child5.tag_name = (char *)"div";
 
   memset(&lroot, 0, sizeof(lroot));
   lroot.dom_node = &root;
@@ -409,25 +417,25 @@ static ui_error_t test_focus_manager_navigate(void) {
 
   /* Before focus requested, navigate does nothing */
   ui_focus_manager_navigate(manager, &lroot, UI_FOCUS_DIRECTION_DOWN);
-  assert(get_focused_node(manager) == NULL);
+  assert(test_get_focused_node(manager) == NULL);
 
   ui_focus_manager_request_focus(manager, &child1);
 
   ui_focus_manager_navigate(manager, &lroot, UI_FOCUS_DIRECTION_RIGHT);
-  assert(get_focused_node(manager) == &child2);
+  assert(test_get_focused_node(manager) == &child2);
 
   ui_focus_manager_navigate(manager, &lroot, UI_FOCUS_DIRECTION_DOWN);
-  assert(get_focused_node(manager) == &child4);
+  assert(test_get_focused_node(manager) == &child4);
 
   ui_focus_manager_navigate(manager, &lroot, UI_FOCUS_DIRECTION_LEFT);
-  assert(get_focused_node(manager) == &child3);
+  assert(test_get_focused_node(manager) == &child3);
 
   ui_focus_manager_navigate(manager, &lroot, UI_FOCUS_DIRECTION_UP);
-  assert(get_focused_node(manager) == &child1);
+  assert(test_get_focused_node(manager) == &child1);
 
   /* Out of bounds navigation (no node found) */
   ui_focus_manager_navigate(manager, &lroot, UI_FOCUS_DIRECTION_UP);
-  assert(get_focused_node(manager) == &child1); /* Stays on 1 */
+  assert(test_get_focused_node(manager) == &child1); /* Stays on 1 */
 
   /* Trigger default case in navigate switch */
   ui_focus_manager_navigate(manager, &lroot, (enum ui_focus_direction)99);
@@ -436,15 +444,15 @@ static ui_error_t test_focus_manager_navigate(void) {
   memset(&missing, 0, sizeof(missing));
   ui_focus_manager_request_focus(manager, &missing);
   ui_focus_manager_navigate(manager, &lroot, UI_FOCUS_DIRECTION_DOWN);
-  assert(get_focused_node(manager) == &missing); /* Does not move */
+  assert(test_get_focused_node(manager) == &missing); /* Does not move */
 
   /* Test Traps in Spatial Navigation */
   memset(&trap, 0, sizeof(trap));
   trap.type = UI_DOM_NODE_TYPE_ELEMENT;
-  trap.tag_name = "div";
+  trap.tag_name = (char *)"div";
   memset(&tc1, 0, sizeof(tc1));
   tc1.type = UI_DOM_NODE_TYPE_ELEMENT;
-  tc1.tag_name = "div";
+  tc1.tag_name = (char *)"div";
   memset(&ltrap, 0, sizeof(ltrap));
   ltrap.dom_node = &trap;
   memset(&ltc1, 0, sizeof(ltc1));
@@ -472,11 +480,11 @@ static ui_error_t test_focus_manager_navigate(void) {
   /* Try to navigate OUT of the trap (UP towards child3). It should fail and
    * stay in trap */
   ui_focus_manager_navigate(manager, &lroot, UI_FOCUS_DIRECTION_UP);
-  assert(get_focused_node(manager) == &trap);
+  assert(test_get_focused_node(manager) == &trap);
 
   /* But we CAN navigate inside the trap */
   ui_focus_manager_navigate(manager, &lroot, UI_FOCUS_DIRECTION_RIGHT);
-  assert(get_focused_node(manager) == &tc1);
+  assert(test_get_focused_node(manager) == &tc1);
 
   ui_dom_node_remove_attribute(&child1, "tabindex");
   ui_dom_node_remove_attribute(&child2, "tabindex");

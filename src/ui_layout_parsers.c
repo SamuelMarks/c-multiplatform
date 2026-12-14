@@ -2,6 +2,9 @@
  * @file ui_layout_parsers.c
  * @brief ui_layout_parsers.c implementation.
  */
+/* clang-format off */
+#include "ui_error.h"
+/* clang-format on */
 
 #if defined(_MSC_VER)
 /* MSVC Safe CRT */

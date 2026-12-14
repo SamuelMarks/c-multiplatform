@@ -6,10 +6,6 @@
 #ifndef OAUTH2_TYPES_H
 #define OAUTH2_TYPES_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include <stddef.h>
 #include <stdio.h>
@@ -18,14 +14,27 @@ extern "C" {
 #include "ui_error.h"
 /* clang-format on */
 
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
+
+/** @brief Forward declaration of cdd-c runtime reflection type descriptor. */
+struct cdd_type_info;
+
+/** @brief 64-bit unsigned integer typedef for OAuth2 timestamps. */
 typedef ui_uint64 oauth2_uint64_t;
+/** @brief 64-bit signed integer typedef for OAuth2 offsets. */
 typedef ui_int64 oauth2_int64_t;
 
 #if defined(_MSC_VER)
+/** @brief Signed 64-bit printf format specifier. */
 #define OAUTH2_FMT_I64 "%I64d"
+/** @brief Unsigned 64-bit printf format specifier. */
 #define OAUTH2_FMT_U64 "%I64u"
 #else
+/** @brief Signed 64-bit printf format specifier. */
 #define OAUTH2_FMT_I64 "%lld"
+/** @brief Unsigned 64-bit printf format specifier. */
 #define OAUTH2_FMT_U64 "%llu"
 #endif
 
@@ -87,23 +96,23 @@ enum oauth2_user_role {
  * @brief User record representation.
  */
 struct oauth2_user {
-  char id[64];
-  char username[64];
-  char about_me[512];
-  enum oauth2_user_role role;
-  enum oauth2_sync_status sync_status;
-  oauth2_uint64_t updated_at;
+  char id[64];                         /**< Unique user identifier. */
+  char username[64];                   /**< Login username. */
+  char about_me[512];                  /**< Free-text profile bio. */
+  enum oauth2_user_role role;          /**< Assigned security role. */
+  enum oauth2_sync_status sync_status; /**< Offline sync status. */
+  oauth2_uint64_t updated_at;          /**< Last modified UTC epoch seconds. */
 };
 
 /**
  * @brief Active OAuth2 session credentials.
  */
 struct oauth2_session {
-  char access_token[256];
-  char refresh_token[256];
-  char token_type[32];
-  char user_id[64];
-  long expires_in;
+  char access_token[256];  /**< OAuth2 bearer access token. */
+  char refresh_token[256]; /**< OAuth2 refresh token. */
+  char token_type[32];     /**< Token scheme (e.g. "Bearer"). */
+  char user_id[64];        /**< Authenticated user identifier. */
+  long expires_in;         /**< Access token TTL in seconds. */
 };
 
 /**
@@ -132,6 +141,57 @@ enum oauth2_app_error oauth2_user_init(struct oauth2_user *user);
  * @return OAUTH2_APP_OK on success, or OAUTH2_APP_ERROR_INVALID_PARAM.
  */
 enum oauth2_app_error oauth2_session_init(struct oauth2_session *session);
+
+/**
+ * @brief Retrieves the cdd-c runtime reflection descriptor for oauth2_user.
+ *
+ * @param out_ti Non-NULL pointer receiving the reflection type descriptor.
+ * @return OAUTH2_APP_OK on success, or OAUTH2_APP_ERROR_INVALID_PARAM.
+ */
+enum oauth2_app_error
+oauth2_user_get_type_info(const struct cdd_type_info **out_ti);
+
+/**
+ * @brief Serializes an oauth2_user struct to a heap-allocated JSON string via
+ * cdd-c reflection.
+ *
+ * @param user Non-NULL user struct to serialize.
+ * @param out_json Non-NULL pointer receiving the heap-allocated JSON string.
+ * @return OAUTH2_APP_OK on success, or an error code.
+ */
+enum oauth2_app_error oauth2_user_to_json(const struct oauth2_user *user,
+                                          char **out_json);
+
+/**
+ * @brief Deserializes an oauth2_user struct from a JSON string via cdd-c
+ * reflection.
+ *
+ * @param json_str Non-NULL JSON object string.
+ * @param out_user Non-NULL pointer receiving the populated user struct.
+ * @return OAUTH2_APP_OK on success, or an error code.
+ */
+enum oauth2_app_error oauth2_user_from_json(const char *json_str,
+                                            struct oauth2_user *out_user);
+
+/**
+ * @brief Populates an existing cdd-c JSON_Object from an oauth2_user struct.
+ *
+ * @param user Non-NULL user struct to serialize.
+ * @param jobj Non-NULL target JSON_Object pointer.
+ * @return OAUTH2_APP_OK on success, or an error code.
+ */
+enum oauth2_app_error oauth2_user_to_json_object(const struct oauth2_user *user,
+                                                 void *jobj);
+
+/**
+ * @brief Populates an oauth2_user struct from a cdd-c JSON_Object.
+ *
+ * @param jobj Non-NULL source JSON_Object pointer.
+ * @param out_user Non-NULL destination user struct.
+ * @return OAUTH2_APP_OK on success, or an error code.
+ */
+enum oauth2_app_error
+oauth2_user_from_json_object(const void *jobj, struct oauth2_user *out_user);
 
 #ifdef __cplusplus
 }

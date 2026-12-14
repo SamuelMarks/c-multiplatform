@@ -1,30 +1,34 @@
-# ios.toolchain.cmake
+# cmake/ios.toolchain.cmake
 set(CMAKE_SYSTEM_NAME iOS)
 
-# Set the latest iOS version as deployment target
 if(NOT DEFINED CMAKE_OSX_DEPLOYMENT_TARGET)
     set(CMAKE_OSX_DEPLOYMENT_TARGET "15.0" CACHE STRING "Minimum iOS version")
 endif()
 
-# Set standard architectures for iOS (arm64)
 if(NOT DEFINED CMAKE_OSX_ARCHITECTURES)
     set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "iOS Architectures")
 endif()
 
-# Find the sysroot for iphoneos
-execute_process(COMMAND xcodebuild -version -sdk iphoneos Path
-    OUTPUT_VARIABLE CMAKE_OSX_SYSROOT
-    ERROR_QUIET
-    OUTPUT_STRIP_TRAILING_WHITESPACE
-)
+if(NOT DEFINED CMAKE_OSX_SYSROOT OR CMAKE_OSX_SYSROOT STREQUAL "")
+    execute_process(
+        COMMAND xcodebuild -version -sdk iphoneos Path
+        OUTPUT_VARIABLE _UI_IOS_SYSROOT
+        ERROR_QUIET
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+    )
+    if(_UI_IOS_SYSROOT)
+        set(CMAKE_OSX_SYSROOT "${_UI_IOS_SYSROOT}" CACHE PATH "iOS SDK sysroot")
+    endif()
+endif()
 
-set(CMAKE_FIND_ROOT_PATH ${CMAKE_OSX_SYSROOT})
+if(CMAKE_OSX_SYSROOT)
+    set(CMAKE_FIND_ROOT_PATH "${CMAKE_OSX_SYSROOT}")
+endif()
 set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
 set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
 set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
 set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
 
-# Ensure GUI is bundled as an app
 set(CMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED "NO")
 set(CMAKE_XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY "")
 set(CMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM "")

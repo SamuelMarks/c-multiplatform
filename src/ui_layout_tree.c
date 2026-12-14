@@ -2,6 +2,10 @@
  * @file ui_layout_tree.c
  * @brief ui_layout_tree.c implementation.
  */
+/* clang-format off */
+#include "ui_error.h"
+/* clang-format on */
+
 /**
  * @brief create_layout_node.
  * @param dom_node Parameter dom_node.
@@ -21,6 +25,7 @@ static ui_error_t create_layout_node(const struct ui_dom_node *dom_node,
   if (!out_node) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
+  *out_node = NULL;
 
   node = (struct ui_layout_node *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_layout_node));
@@ -48,7 +53,12 @@ static ui_error_t create_layout_node(const struct ui_dom_node *dom_node,
     {
       _prop_rc =
           ui_css_computed_style_get_property(style, "display", &display_val);
-      if (_prop_rc == UI_ERROR_NONE) {
+      if (_prop_rc != UI_ERROR_NONE) {
+        if (_prop_rc != UI_ERROR_NOT_FOUND) {
+          C_MULTIPLATFORM_FREE(node);
+          return _prop_rc;
+        }
+      } else {
         if (strstr(display_val, "none") != NULL) {
           node->display_outside = UI_LAYOUT_DISPLAY_OUTSIDE_NONE;
         } else {
@@ -96,12 +106,12 @@ static ui_error_t create_layout_node(const struct ui_dom_node *dom_node,
 }
 
 /**
- * @brief append_layout_child.
+ * @brief Appends a child layout node to a parent layout node.
  * @param parent Parameter parent.
  * @param child Parameter child.
  */
-static void append_layout_child(struct ui_layout_node *parent,
-                                struct ui_layout_node *child) {
+static void write_append_layout_child(struct ui_layout_node *parent,
+                                      struct ui_layout_node *child) {
   child->parent = parent;
   if (!parent->last_child) {
     parent->first_child = child;
@@ -144,11 +154,14 @@ build_tree_recursive(const struct ui_dom_node *dom_node,
     ui_error_t disp_rc =
         ui_css_computed_style_get_property(style, "display", &display_val);
 
-    if (disp_rc == UI_ERROR_NONE) {
-      if (strcmp(display_val, "none") == 0) {
+    if (disp_rc != UI_ERROR_NONE) {
+      if (disp_rc != UI_ERROR_NOT_FOUND) {
         ui_css_computed_style_destroy(style);
-        return UI_ERROR_NONE; /* Skip this node and its children */
+        return disp_rc;
       }
+    } else if (strcmp(display_val, "none") == 0) {
+      ui_css_computed_style_destroy(style);
+      return UI_ERROR_NONE; /* Skip this node and its children */
     }
   }
 
@@ -172,7 +185,7 @@ build_tree_recursive(const struct ui_dom_node *dom_node,
     }
 
     if (child_lnode) {
-      append_layout_child(lnode, child_lnode);
+      write_append_layout_child(lnode, child_lnode);
     }
 
     dom_child = dom_child->next_sibling;
@@ -220,7 +233,7 @@ build_tree_recursive(const struct ui_dom_node *dom_node,
               new_last = anon;
             }
           }
-          append_layout_child(anon, curr);
+          write_append_layout_child(anon, curr);
         } else {
           anon = NULL; /* Break the sequence of inlines */
           /* Append block child directly */

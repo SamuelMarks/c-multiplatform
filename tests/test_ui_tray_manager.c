@@ -14,6 +14,7 @@
 
 #ifdef UI_TEST_MOCK_ALLOC
 extern int g_malloc_fail_countdown;
+extern int g_tray_manager_mock_fail;
 #endif
 
 int main(void) {
@@ -105,6 +106,17 @@ int main(void) {
     ui_error_t rc_cleanup = ui_tray_manager_destroy(tray);
     assert(rc_cleanup == UI_ERROR_NONE);
   }
+
+#ifdef UI_TEST_MOCK_ALLOC
+  rc = ui_tray_manager_create(&tray);
+  failed |= (rc != UI_ERROR_NONE);
+  rc = ui_tray_manager_show(tray);
+  failed |= (rc != UI_ERROR_NONE);
+  g_tray_manager_mock_fail = 1;
+  rc = ui_tray_manager_destroy(tray);
+  g_tray_manager_mock_fail = 0;
+  failed |= (rc != UI_ERROR_UNKNOWN);
+#endif
 
   {
     ui_error_t rc_cleanup = ui_menu_base_destroy(menu);

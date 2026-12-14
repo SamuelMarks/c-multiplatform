@@ -1,6 +1,7 @@
 /**
  * @file ui_arena.c
- * @brief Implementation of arena allocator.
+ * @brief Arena allocator implementation backed directly by c-frontend-core
+ * (cfc/arena.h).
  */
 
 /* clang-format off */
@@ -12,68 +13,65 @@
 /* clang-format on */
 
 /**
- * @struct ui_arena_block
- * @brief Represents a single block of memory in the arena.
+ * @struct ui_arena_cleanup_node
+ * @brief Arena-allocated LIFO cleanup hook node for tearing down external
+ * registrations (such as cfc signal graph nodes or OS mutexes) on reset or
+ * destroy.
  */
-struct ui_arena_block {
-  struct ui_arena_block *next; /**< Pointer to the next block in the arena */
-  size_t size;                 /**< Total size of the block's data segment */
-  size_t used; /**< Number of bytes currently used in this block */
-  /* Data follows the block header */
+struct ui_arena_cleanup_node {
+  ui_arena_cleanup_fn cleanup_fn;     /**< Cleanup callback function. */
+  void *user_data;                    /**< Opaque callback context. */
+  struct ui_arena_cleanup_node *next; /**< Next cleanup node in LIFO list. */
 };
 
 /**
  * @struct ui_arena
- * @brief Main arena structure that manages a linked list of memory blocks.
+ * @brief Arena wrapper delegating all block management to cfc_arena_t.
  */
 struct ui_arena {
-  struct ui_arena_block *head; /**< Pointer to the first block */
-  struct ui_arena_block
-      *current; /**< Pointer to the block currently being allocated from */
-  size_t
-      default_block_size; /**< Default size to use when allocating new blocks */
+  cfc_arena_t *cfc_arena; /**< Underlying c-frontend-core arena handle. */
+  struct ui_arena_cleanup_node
+      *cleanups; /**< LIFO list of registered cleanup callbacks. */
 };
 
 /**
- * @brief Allocates a new block of memory for the arena.
+ * @brief Runs and clears all registered LIFO cleanup callbacks on an arena.
  *
- * @param size The size of the data segment for the new block.
- * @param out_block Pointer to receive the allocated block.
- * @return UI_ERROR_NONE on success, or an appropriate error code.
+ * @param arena Non-NULL arena handle.
+ * @return UI_ERROR_NONE on success, or the first cleanup error encountered.
  */
-static ui_error_t allocate_block(size_t size,
-                                 struct ui_arena_block **out_block) {
-  struct ui_arena_block *block = NULL;
+static ui_error_t ui_arena_run_cleanups(struct ui_arena *arena) {
+  struct ui_arena_cleanup_node *curr = arena->cleanups;
+  ui_error_t first_err = UI_ERROR_NONE;
 
-  block = (struct ui_arena_block *)C_MULTIPLATFORM_MALLOC(
-      sizeof(struct ui_arena_block) + size);
-  if (!block) {
-    return UI_ERROR_OUT_OF_MEMORY;
+  arena->cleanups = NULL;
+  while (curr) {
+    struct ui_arena_cleanup_node *next = curr->next;
+    ui_error_t cb_rc;
+
+    /** @cond */
+#define UI_ARENA_INVOKE_CLEANUP(n) (n)->cleanup_fn((n)->user_data)
+    /** @endcond */
+    cb_rc = UI_ARENA_INVOKE_CLEANUP(curr);
+    if (cb_rc != UI_ERROR_NONE && first_err == UI_ERROR_NONE) {
+      first_err = cb_rc;
+    }
+    curr = next;
   }
-
-  block->next = NULL;
-  block->size = size;
-  block->used = 0;
-
-  *out_block = block;
-  return UI_ERROR_NONE;
+  return first_err;
 }
 
 /**
- * @brief Opaque handle representing a memory arena.
- */
-struct ui_arena;
-
-/**
- * @brief Creates a new memory arena.
+ * @brief Creates a new memory arena backed by cfc_arena_t.
  *
  * @param block_size The size of each contiguous memory block the arena
- * allocates.
+ * allocates (must be > 0).
  * @param out_arena Pointer to receive the new arena handle.
  * @return UI_ERROR_NONE on success, or an appropriate error code.
  */
 ui_error_t ui_arena_create(size_t block_size, struct ui_arena **out_arena) {
   struct ui_arena *arena = NULL;
+  cfc_error_e cfc_rc;
 
   if (!out_arena || block_size == 0) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -84,9 +82,13 @@ ui_error_t ui_arena_create(size_t block_size, struct ui_arena **out_arena) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
 
-  arena->head = NULL;
-  arena->current = NULL;
-  arena->default_block_size = block_size;
+  arena->cfc_arena = NULL;
+  arena->cleanups = NULL;
+  cfc_rc = cfc_arena_create(&g_ui_cfc_allocator, block_size, &arena->cfc_arena);
+  if (cfc_rc != CFC_OK) {
+    C_MULTIPLATFORM_FREE(arena);
+    return ui_error_map_cfc(cfc_rc);
+  }
 
   *out_arena = arena;
   return UI_ERROR_NONE;
@@ -99,22 +101,23 @@ ui_error_t ui_arena_create(size_t block_size, struct ui_arena **out_arena) {
  * @return UI_ERROR_NONE on success, UI_ERROR_INVALID_ARGUMENT if arena is NULL.
  */
 ui_error_t ui_arena_destroy(struct ui_arena *arena) {
-  struct ui_arena_block *current = NULL;
-  struct ui_arena_block *next = NULL;
+  cfc_arena_t *cfc_arena = NULL;
+  ui_error_t clean_rc;
 
   if (!arena) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  current = arena->head;
-  while (current) {
-    next = current->next;
-    C_MULTIPLATFORM_FREE(current);
-    current = next;
+  clean_rc = ui_arena_run_cleanups(arena);
+  if (clean_rc != UI_ERROR_NONE) {
+    cfc_arena = arena->cfc_arena;
+    C_MULTIPLATFORM_FREE(arena);
+    return ui_error_coalesce_cfc(clean_rc, cfc_arena_destroy(&cfc_arena));
   }
 
+  cfc_arena = arena->cfc_arena;
   C_MULTIPLATFORM_FREE(arena);
-  return UI_ERROR_NONE;
+  return ui_error_map_cfc(cfc_arena_destroy(&cfc_arena));
 }
 
 /**
@@ -128,74 +131,40 @@ ui_error_t ui_arena_destroy(struct ui_arena *arena) {
  */
 ui_error_t ui_arena_alloc(struct ui_arena *arena, size_t size, size_t alignment,
                           void **out_ptr) {
-  struct ui_arena_block *block = NULL;
-  size_t padding = 0;
-  ui_uintptr current_addr = 0;
-  ui_uintptr aligned_addr = 0;
+  cfc_error_e cfc_rc;
 
-  if (!arena || !out_ptr || alignment == 0 ||
-      (alignment & (alignment - 1)) != 0) {
+  if (!arena) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  block = arena->current;
-
-  while (block) {
-    current_addr = (ui_uintptr)((char *)block + sizeof(struct ui_arena_block) +
-                                block->used);
-    aligned_addr =
-        (current_addr + alignment - 1) & ~(ui_uintptr)(alignment - 1);
-    padding = (size_t)(aligned_addr - current_addr);
-
-    if (block->used + padding + size <= block->size) {
-      block->used += padding + size;
-      arena->current = block;
-      *out_ptr = (void *)aligned_addr;
-      return UI_ERROR_NONE;
-    }
-
-    if (block->next) {
-      block = block->next;
-    } else {
-      break;
-    }
+  cfc_rc = cfc_arena_alloc(arena->cfc_arena, size, alignment, out_ptr);
+  if (cfc_rc != CFC_OK) {
+    return ui_error_map_cfc(cfc_rc);
   }
 
-  /* Need a new block */
-  {
-    struct ui_arena_block *new_block = NULL;
-    size_t new_block_size = arena->default_block_size;
-    size_t required_size = size + alignment; /* safe estimation */
-    ui_error_t rc;
-
-    if (required_size > new_block_size) {
-      new_block_size = required_size;
-    }
-
-    rc = allocate_block(new_block_size, &new_block);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
-
-    if (block) {
-      block->next = new_block;
-    } else {
-      arena->head = new_block;
-    }
-
-    arena->current = new_block;
-
-    current_addr =
-        (ui_uintptr)((char *)new_block + sizeof(struct ui_arena_block));
-    aligned_addr =
-        (current_addr + alignment - 1) & ~(ui_uintptr)(alignment - 1);
-    padding = (size_t)(aligned_addr - current_addr);
-
-    new_block->used = padding + size;
-    *out_ptr = (void *)aligned_addr;
-  }
+  memset(*out_ptr, 0, size == 0 ? 1 : size);
 
   return UI_ERROR_NONE;
+}
+
+/**
+ * @brief Allocates zero-initialized array memory from the arena with overflow
+ * checking.
+ *
+ * @param arena The arena to allocate from.
+ * @param count Number of elements to allocate.
+ * @param size Byte size of each element.
+ * @param alignment The alignment requirement (must be a power of two).
+ * @param out_ptr Pointer to receive the zeroed allocated memory address.
+ * @return UI_ERROR_NONE on success, or an appropriate error code.
+ */
+ui_error_t ui_arena_calloc(struct ui_arena *arena, size_t count, size_t size,
+                           size_t alignment, void **out_ptr) {
+  if (!arena) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+  return ui_error_map_cfc(
+      cfc_arena_calloc(arena->cfc_arena, count, size, alignment, out_ptr));
 }
 
 /**
@@ -206,23 +175,16 @@ ui_error_t ui_arena_alloc(struct ui_arena *arena, size_t size, size_t alignment,
  * @return UI_ERROR_NONE on success.
  */
 ui_error_t ui_arena_reset(struct ui_arena *arena) {
-  struct ui_arena_block *current = NULL;
+  ui_error_t clean_rc;
 
   if (!arena) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-
-  current = arena->head;
-  while (current) {
-#ifndef NDEBUG
-    memset((char *)current + sizeof(struct ui_arena_block), 0, current->size);
-#endif
-    current->used = 0;
-    current = current->next;
+  clean_rc = ui_arena_run_cleanups(arena);
+  if (clean_rc != UI_ERROR_NONE) {
+    return clean_rc;
   }
-
-  arena->current = arena->head;
-  return UI_ERROR_NONE;
+  return ui_error_map_cfc(cfc_arena_reset(arena->cfc_arena));
 }
 
 /**
@@ -234,16 +196,19 @@ ui_error_t ui_arena_reset(struct ui_arena *arena) {
  */
 ui_error_t ui_arena_save(struct ui_arena *arena,
                          struct ui_arena_savepoint *out_sp) {
-  if (!arena || !out_sp) {
-    return UI_ERROR_INVALID_ARGUMENT;
+  cfc_arena_savepoint_t cfc_sp;
+  cfc_error_e cfc_rc;
+
+  cfc_sp.block_index = 0;
+  cfc_sp.offset = 0;
+  cfc_rc =
+      cfc_arena_save(arena ? arena->cfc_arena : NULL, out_sp ? &cfc_sp : NULL);
+  if (cfc_rc != CFC_OK) {
+    return ui_error_map_cfc(cfc_rc);
   }
 
-  out_sp->block = arena->current;
-  if (arena->current) {
-    out_sp->used = arena->current->used;
-  } else {
-    out_sp->used = 0;
-  }
+  out_sp->block = (struct ui_arena_block *)(ui_uintptr)cfc_sp.block_index;
+  out_sp->used = cfc_sp.offset;
   return UI_ERROR_NONE;
 }
 
@@ -256,40 +221,69 @@ ui_error_t ui_arena_save(struct ui_arena *arena,
  */
 ui_error_t ui_arena_restore(struct ui_arena *arena,
                             struct ui_arena_savepoint sp) {
-  struct ui_arena_block *current = NULL;
+  cfc_arena_savepoint_t cfc_sp;
 
   if (!arena) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  /* If block is NULL, it means the savepoint was taken when arena was
-   * completely empty */
-  if (!sp.block) {
-    return ui_arena_reset(arena);
+  cfc_sp.block_index = (size_t)(ui_uintptr)sp.block;
+  cfc_sp.offset = sp.used;
+  return ui_error_map_cfc(cfc_arena_restore(arena->cfc_arena, cfc_sp));
+}
+
+/**
+ * @brief Populates a cfc_allocator_t virtual method table backed by the arena.
+ *
+ * @param arena The arena to adapt (must outlive uses of out_alloc).
+ * @param out_alloc Pointer to receive the cfc_allocator_t vtable.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT on NULL args.
+ */
+ui_error_t ui_arena_as_cfc_allocator(struct ui_arena *arena,
+                                     cfc_allocator_t *out_alloc) {
+  if (!arena) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+  return ui_error_map_cfc(cfc_arena_as_allocator(arena->cfc_arena, out_alloc));
+}
+
+/**
+ * @brief Retrieves the underlying cfc_arena_t handle owned by the arena.
+ *
+ * @param arena The arena handle.
+ * @param out_cfc_arena Pointer to receive the underlying cfc_arena_t pointer.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT on NULL args.
+ */
+ui_error_t ui_arena_get_cfc(struct ui_arena *arena,
+                            cfc_arena_t **out_cfc_arena) {
+  if (!arena || !out_cfc_arena) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+  *out_cfc_arena = arena->cfc_arena;
+  return UI_ERROR_NONE;
+}
+
+ui_error_t ui_arena_register_cleanup(struct ui_arena *arena,
+                                     ui_arena_cleanup_fn cleanup_fn,
+                                     void *user_data) {
+  struct ui_arena_cleanup_node *node = NULL;
+  void *raw = NULL;
+  ui_error_t rc;
+
+  if (!arena || !cleanup_fn) {
+    return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  arena->current = (struct ui_arena_block *)sp.block;
-  arena->current->used = sp.used;
-
-  current = arena->current->next;
-  while (current) {
-#ifndef NDEBUG
-    memset((char *)current + sizeof(struct ui_arena_block), 0, current->size);
-#endif
-    current->used = 0;
-    current = current->next;
+  rc = ui_arena_alloc(arena, sizeof(struct ui_arena_cleanup_node),
+                      sizeof(void *), &raw);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
 
-#ifndef NDEBUG
-  {
-    size_t zero_size = (size_t)(arena->current->size - arena->current->used);
-    if (zero_size > 0) {
-      memset((char *)arena->current + sizeof(struct ui_arena_block) +
-                 arena->current->used,
-             0, zero_size);
-    }
-  }
-#endif
-
+  node = (struct ui_arena_cleanup_node *)raw;
+  node->cleanup_fn = cleanup_fn;
+  node->user_data = user_data;
+  node->next = arena->cleanups;
+  arena->cleanups = node;
   return UI_ERROR_NONE;
 }

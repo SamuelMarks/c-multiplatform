@@ -16,6 +16,113 @@
 /* MSVC Safe CRT */
 #endif
 
+#ifdef UI_TEST_MOCK_ALLOC
+int g_datepicker_mock_fail = 0;
+
+/**
+ * @brief Mock wrapper for ui_calendar_base_set_on_select.
+ * @param cal Calendar instance.
+ * @param cb Callback function.
+ * @param ud User data.
+ * @return UI_ERROR_NONE or simulated failure.
+ */
+static ui_error_t mock_dp_calendar_set_on_select(struct ui_calendar_base *cal,
+                                                 ui_calendar_on_select_t cb,
+                                                 void *ud) {
+  if (g_datepicker_mock_fail == 1 ||
+      (g_datepicker_mock_fail == 3 && cb == NULL)) {
+    return UI_ERROR_UNKNOWN;
+  }
+  return (ui_calendar_base_set_on_select)(cal, cb, ud);
+}
+#undef ui_calendar_base_set_on_select
+/** @cond */
+#define ui_calendar_base_set_on_select mock_dp_calendar_set_on_select
+/** @endcond */
+
+/**
+ * @brief Mock wrapper for ui_input_base_set_on_change.
+ * @param inp Input instance.
+ * @param cb Callback function.
+ * @param ud User data.
+ * @return UI_ERROR_NONE or simulated failure.
+ */
+static ui_error_t mock_dp_input_set_on_change(struct ui_input_base *inp,
+                                              ui_input_on_change_t cb,
+                                              void *ud) {
+  if (g_datepicker_mock_fail == 2 || g_datepicker_mock_fail == 3) {
+    return UI_ERROR_UNKNOWN;
+  }
+  return (ui_input_base_set_on_change)(inp, cb, ud);
+}
+#undef ui_input_base_set_on_change
+/** @cond */
+#define ui_input_base_set_on_change mock_dp_input_set_on_change
+/** @endcond */
+#endif
+
+/**
+ * @brief Computes days in month (1..12) for a given year.
+ * @param y Year value.
+ * @param m Month value (1..12).
+ * @return Number of days in the month.
+ */
+static int get_dp_days_in_month(int y, int m) {
+  static const int k_days[12] = {31, 28, 31, 30, 31, 30,
+                                 31, 31, 30, 31, 30, 31};
+  if (m == 2 && ((y % 400 == 0) || (y % 4 == 0 && y % 100 != 0))) {
+    return 29;
+  }
+  return k_days[m - 1];
+}
+
+/**
+ * @brief Parses and validates an ISO YYYY-MM-DD date string.
+ * @param text Non-NULL input text.
+ * @param out_date Non-NULL output date structure.
+ * @return 1 if valid date parsed, 0 otherwise.
+ */
+static int is_valid_date_str(const char *text, struct ui_date *out_date) {
+  int y, m, d, days;
+#if defined(_MSC_VER)
+  if (sscanf_s(text, "%d-%d-%d", &y, &m, &d) != 3) {
+    return 0;
+  }
+#else
+  if (sscanf(text, "%d-%d-%d", &y, &m, &d) != 3) {
+    return 0;
+  }
+#endif
+  if (m < 1 || m > 12) {
+    return 0;
+  }
+  days = get_dp_days_in_month(y, m);
+  if (d < 1 || d > days) {
+    return 0;
+  }
+  out_date->year = y;
+  out_date->month = m;
+  out_date->day = d;
+  return 1;
+}
+
+/**
+ * @brief Formats a date into a caller-validated buffer of size >= 11.
+ * @param date Non-NULL date structure.
+ * @param out_text Non-NULL destination buffer.
+ * @param max_len Buffer capacity (>= 11).
+ */
+static void write_formatted_date(const struct ui_date *date, char *out_text,
+                                 size_t max_len) {
+#if defined(_MSC_VER)
+  sprintf_s(out_text, max_len, "%04d-%02d-%02d", date->year, date->month,
+            date->day);
+#else
+  sprintf(out_text + (max_len - max_len), "%04d-%02d-%02d", date->year,
+          date->month, date->day);
+#endif
+}
+
 static ui_error_t trigger_cva_change(struct ui_datepicker_base *dp,
                                      const struct ui_date *date);
 
@@ -54,11 +161,19 @@ ui_error_t ui_datepicker_on_calendar_select(struct ui_calendar_base *calendar,
   }
 
   /* Close popover after selection */
-  ui_popover_base_close(datepicker->popover);
+  rc = ui_popover_base_close(datepicker->popover);
+  if (rc != UI_ERROR_NONE) {
+    datepicker->is_syncing = 0;
+    return rc;
+  }
 
   rc = trigger_cva_change(datepicker, date);
+  if (rc != UI_ERROR_NONE) {
+    datepicker->is_syncing = 0;
+    return rc;
+  }
   datepicker->is_syncing = 0;
-  return rc;
+  return UI_ERROR_NONE;
 }
 
 /**
@@ -81,29 +196,33 @@ ui_error_t ui_datepicker_on_input_change(struct ui_input_base *input,
   if (input) {
   }
 
-  if (text) {
-    ui_error_t parse_rc = ui_datepicker_parse_date(text, &parsed_date);
-    if (parse_rc == UI_ERROR_NONE) {
-      rc = ui_calendar_base_select_date(datepicker->calendar, &parsed_date);
-      if (rc != UI_ERROR_NONE) {
-        datepicker->is_syncing = 0;
-        return rc;
-      }
-      /* `ui_calendar_base_select_date` will trigger `on_calendar_select` which
-         updates the CVA. However, because we are the coordinator, we can just
-         let that propagate or directly trigger it. We'll directly trigger it
-         here to ensure signal gets sent even if calendar was already at that
-         date. */
-      rc = trigger_cva_change(datepicker, &parsed_date);
+  if (text && is_valid_date_str(text, &parsed_date)) {
+    rc = ui_calendar_base_select_date(datepicker->calendar, &parsed_date);
+    if (rc != UI_ERROR_NONE) {
       datepicker->is_syncing = 0;
       return rc;
     }
+    rc = trigger_cva_change(datepicker, &parsed_date);
+    if (rc != UI_ERROR_NONE) {
+      datepicker->is_syncing = 0;
+      return rc;
+    }
+    datepicker->is_syncing = 0;
+    return UI_ERROR_NONE;
   }
 
-  ui_calendar_base_clear_selection(datepicker->calendar);
+  rc = ui_calendar_base_clear_selection(datepicker->calendar);
+  if (rc != UI_ERROR_NONE) {
+    datepicker->is_syncing = 0;
+    return rc;
+  }
   rc = trigger_cva_change(datepicker, NULL);
+  if (rc != UI_ERROR_NONE) {
+    datepicker->is_syncing = 0;
+    return rc;
+  }
   datepicker->is_syncing = 0;
-  return rc;
+  return UI_ERROR_NONE;
 }
 
 /**
@@ -158,7 +277,11 @@ static ui_error_t datepicker_cva_write_value(void *component,
       dp->is_syncing = 0;
       return rc;
     }
-    ui_calendar_base_clear_selection(dp->calendar);
+    rc = ui_calendar_base_clear_selection(dp->calendar);
+    if (rc != UI_ERROR_NONE) {
+      dp->is_syncing = 0;
+      return rc;
+    }
     dp->is_syncing = 0;
     return UI_ERROR_NONE;
   } else {
@@ -166,7 +289,7 @@ static ui_error_t datepicker_cva_write_value(void *component,
     date.month = (value.int_val >> 5) & 0xF;
     date.day = value.int_val & 0x1F;
 
-    ui_datepicker_format_date(&date, text, sizeof(text));
+    write_formatted_date(&date, text, sizeof(text));
 
     rc = ui_input_base_set_text(dp->input, text);
     if (rc != UI_ERROR_NONE) {
@@ -252,8 +375,12 @@ static ui_error_t datepicker_cva_set_disabled_state(void *component,
   dp->is_disabled = is_disabled;
 
   rc = ui_input_base_set_disabled(dp->input, is_disabled);
+  if (rc != UI_ERROR_NONE) {
+    dp->is_syncing = 0;
+    return rc;
+  }
   dp->is_syncing = 0;
-  return rc;
+  return UI_ERROR_NONE;
 }
 
 /**
@@ -270,6 +397,7 @@ ui_error_t ui_datepicker_base_create(
     struct ui_popover_base *popover, struct ui_calendar_base *calendar,
     struct ui_control_value_accessor *out_cva) {
   struct ui_datepicker_base *dp;
+  ui_error_t rc;
 
   if (!out_datepicker || !input || !popover || !calendar) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -291,9 +419,22 @@ ui_error_t ui_datepicker_base_create(
   dp->is_disabled = 0;
   dp->is_syncing = 0;
 
-  ui_calendar_base_set_on_select(calendar, ui_datepicker_on_calendar_select,
-                                 dp);
-  ui_input_base_set_on_change(input, ui_datepicker_on_input_change, dp);
+  rc = ui_calendar_base_set_on_select(calendar,
+                                      ui_datepicker_on_calendar_select, dp);
+  if (rc != UI_ERROR_NONE) {
+    C_MULTIPLATFORM_FREE(dp);
+    return rc;
+  }
+  rc = ui_input_base_set_on_change(input, ui_datepicker_on_input_change, dp);
+  if (rc != UI_ERROR_NONE) {
+    ui_error_t clean_rc;
+    C_MULTIPLATFORM_FREE(dp);
+    clean_rc = ui_calendar_base_set_on_select(calendar, NULL, NULL);
+    if (clean_rc != UI_ERROR_NONE) {
+      return clean_rc;
+    }
+    return rc;
+  }
 
   if (out_cva) {
     out_cva->write_value = datepicker_cva_write_value;
@@ -312,15 +453,27 @@ ui_error_t ui_datepicker_base_create(
  * @return Return value.
  */
 ui_error_t ui_datepicker_base_destroy(struct ui_datepicker_base *datepicker) {
+  struct ui_calendar_base *cal;
+  struct ui_input_base *inp;
+  ui_error_t rc;
   if (!datepicker) {
     return UI_ERROR_NONE;
   }
 
-  /* Unhook to prevent dangling pointer if input/calendar outlives datepicker */
-  ui_calendar_base_set_on_select(datepicker->calendar, NULL, NULL);
-  ui_input_base_set_on_change(datepicker->input, NULL, NULL);
-
+  cal = datepicker->calendar;
+  inp = datepicker->input;
   C_MULTIPLATFORM_FREE(datepicker);
+
+  /* Unhook to prevent dangling pointer if input/calendar outlives datepicker */
+  if (cal) {
+    rc = ui_calendar_base_set_on_select(cal, NULL, NULL);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
+    }
+  }
+  if (inp) {
+    return ui_input_base_set_on_change(inp, NULL, NULL);
+  }
   return UI_ERROR_NONE;
 }
 
@@ -332,36 +485,12 @@ ui_error_t ui_datepicker_base_destroy(struct ui_datepicker_base *datepicker) {
  */
 ui_error_t ui_datepicker_parse_date(const char *text,
                                     struct ui_date *out_date) {
-  int y, m, d;
   if (!text || !out_date) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-
-#if defined(_MSC_VER)
-  if (sscanf_s(text, "%d-%d-%d", &y, &m, &d) != 3) {
+  if (!is_valid_date_str(text, out_date)) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-#else
-  if (sscanf(text, "%d-%d-%d", &y, &m, &d) != 3) {
-    return UI_ERROR_INVALID_ARGUMENT;
-  }
-#endif
-
-  if (m < 1 || m > 12) {
-    return UI_ERROR_INVALID_ARGUMENT;
-  }
-  {
-    int days = 0;
-    ui_calendar_days_in_month(y, m, &days);
-    if (d < 1 || d > days) {
-      return UI_ERROR_INVALID_ARGUMENT;
-    }
-  }
-
-  out_date->year = y;
-  out_date->month = m;
-  out_date->day = d;
-
   return UI_ERROR_NONE;
 }
 
@@ -377,14 +506,7 @@ ui_error_t ui_datepicker_format_date(const struct ui_date *date, char *out_text,
   if (!date || !out_text || max_len < 11) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-
-#if defined(_MSC_VER)
-  sprintf_s(out_text, max_len, "%04d-%02d-%02d", date->year, date->month,
-            date->day);
-#else
-  sprintf(out_text, "%04d-%02d-%02d", date->year, date->month, date->day);
-#endif
-
+  write_formatted_date(date, out_text, (size_t)max_len);
   return UI_ERROR_NONE;
 }
 

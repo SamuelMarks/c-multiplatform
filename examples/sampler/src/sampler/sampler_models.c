@@ -476,7 +476,11 @@ static const struct sampler_component
     *g_component_ptrs[SAMPLER_TOTAL_COMPONENTS];
 static int g_ptrs_initialized = 0;
 
-static void sampler_init_ptrs_if_needed(void) {
+/**
+ * @brief Lazily populates `g_component_ptrs` from `g_all_components`.
+ * @return SAMPLER_SUCCESS always.
+ */
+static sampler_error_t sampler_init_ptrs_if_needed(void) {
   size_t i;
   if (!g_ptrs_initialized) {
     for (i = 0; i < SAMPLER_TOTAL_COMPONENTS; ++i) {
@@ -484,26 +488,42 @@ static void sampler_init_ptrs_if_needed(void) {
     }
     g_ptrs_initialized = 1;
   }
+  return SAMPLER_SUCCESS;
 }
 
-static int sampler_case_insensitive_contains(const char *haystack,
-                                             const char *needle) {
+/**
+ * @brief Checks whether `haystack` contains `needle` case-insensitively.
+ * @param haystack Optional haystack string.
+ * @param needle Optional needle string.
+ * @param out_contains Non-NULL output receiving `1` if contained, `0`
+ * otherwise.
+ * @return SAMPLER_SUCCESS on success, or SAMPLER_ERROR_NULL_POINTER.
+ */
+static sampler_error_t sampler_case_insensitive_contains(const char *haystack,
+                                                         const char *needle,
+                                                         int *out_contains) {
   size_t needle_len;
   size_t haystack_len;
   size_t i;
   size_t j;
 
+  if (out_contains == NULL) {
+    return SAMPLER_ERROR_NULL_POINTER;
+  }
   if (needle == NULL || needle[0] == '\0') {
-    return 1;
+    *out_contains = 1;
+    return SAMPLER_SUCCESS;
   }
   if (haystack == NULL) {
-    return 0;
+    *out_contains = 0;
+    return SAMPLER_SUCCESS;
   }
 
   needle_len = strlen(needle);
   haystack_len = strlen(haystack);
   if (needle_len > haystack_len) {
-    return 0;
+    *out_contains = 0;
+    return SAMPLER_SUCCESS;
   }
 
   for (i = 0; i <= haystack_len - needle_len; ++i) {
@@ -517,20 +537,27 @@ static int sampler_case_insensitive_contains(const char *haystack,
       }
     }
     if (match) {
-      return 1;
+      *out_contains = 1;
+      return SAMPLER_SUCCESS;
     }
   }
 
-  return 0;
+  *out_contains = 0;
+  return SAMPLER_SUCCESS;
 }
 
 sampler_error_t sampler_catalog_get_components(
     const struct sampler_component *const **out_components, size_t *out_count) {
+  sampler_error_t rc;
+
   if (out_components == NULL || out_count == NULL) {
     return SAMPLER_ERROR_NULL_POINTER;
   }
 
-  sampler_init_ptrs_if_needed();
+  rc = sampler_init_ptrs_if_needed();
+  if (rc != SAMPLER_SUCCESS) {
+    return rc;
+  }
   *out_components = g_component_ptrs;
   *out_count = SAMPLER_TOTAL_COMPONENTS;
   return SAMPLER_SUCCESS;
@@ -599,13 +626,26 @@ sampler_catalog_filter(const char *search_query, int show_only_expressive,
   for (i = 0; i < SAMPLER_TOTAL_COMPONENTS; ++i) {
     const struct sampler_component *comp = &g_all_components[i];
     int matches_expressive;
-    int matches_search;
+    int matches_search = 0;
+    sampler_error_t rc;
 
     matches_expressive = !show_only_expressive || comp->has_expressive_examples;
-    matches_search =
-        (search_query == NULL || search_query[0] == '\0') ||
-        sampler_case_insensitive_contains(comp->name, search_query) ||
-        sampler_case_insensitive_contains(comp->description, search_query);
+    if (search_query == NULL || search_query[0] == '\0') {
+      matches_search = 1;
+    } else {
+      rc = sampler_case_insensitive_contains(comp->name, search_query,
+                                             &matches_search);
+      if (rc != SAMPLER_SUCCESS) {
+        return rc;
+      }
+      if (!matches_search) {
+        rc = sampler_case_insensitive_contains(comp->description, search_query,
+                                               &matches_search);
+        if (rc != SAMPLER_SUCCESS) {
+          return rc;
+        }
+      }
+    }
 
     if (matches_expressive && matches_search) {
       if (count < max_results) {

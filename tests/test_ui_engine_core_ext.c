@@ -13,7 +13,11 @@ struct ui_engine {
   struct ui_timer *timer;
 };
 
-int main() {
+/**
+ * @brief Entry point for extended ui_engine_core unit test.
+ * @return 0 on success, non-zero on failure.
+ */
+int main(void) {
   struct ui_engine engine;
   engine.tick_engine = NULL;
   engine.thread_pool = NULL;

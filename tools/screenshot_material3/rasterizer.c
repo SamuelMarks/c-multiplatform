@@ -399,23 +399,39 @@ ui_error_t canvas_clear(struct canvas *c, ui_color_t color) {
   return UI_ERROR_NONE;
 }
 
-static void blend_pixel(struct canvas *c, int x, int y, unsigned char sr,
-                        unsigned char sg, unsigned char sb, float cov,
-                        float alpha_mult) {
+/**
+ * @brief Alpha-blends a source pixel into the target canvas buffer.
+ *
+ * @param c Target canvas.
+ * @param x Destination X coordinate.
+ * @param y Destination Y coordinate.
+ * @param sr Source red component.
+ * @param sg Source green component.
+ * @param sb Source blue component.
+ * @param cov Coverage factor in [0, 1].
+ * @param alpha_mult Source alpha multiplier in [0, 1].
+ * @return UI_ERROR_NONE on success.
+ */
+static ui_error_t blend_pixel(struct canvas *c, int x, int y, unsigned char sr,
+                              unsigned char sg, unsigned char sb, float cov,
+                              float alpha_mult) {
   size_t idx;
   float sa;
   float inv_sa;
   float dr, dg, db, da;
 
-  if (x < 0 || x >= c->width || y < 0 || y >= c->height || cov <= 0.0f)
-    return;
+  if (x < 0 || x >= c->width || y < 0 || y >= c->height || cov <= 0.0f) {
+    return UI_ERROR_NONE;
+  }
 
   idx = ((size_t)y * (size_t)c->width + (size_t)x) * 4;
   sa = cov * alpha_mult;
-  if (sa <= 0.0f)
-    return;
-  if (sa > 1.0f)
+  if (sa <= 0.0f) {
+    return UI_ERROR_NONE;
+  }
+  if (sa > 1.0f) {
     sa = 1.0f;
+  }
 
   inv_sa = 1.0f - sa;
   dr = (float)c->pixels[idx + 0];
@@ -427,17 +443,33 @@ static void blend_pixel(struct canvas *c, int x, int y, unsigned char sr,
   c->pixels[idx + 1] = (unsigned char)((float)sg * sa + dg * inv_sa);
   c->pixels[idx + 2] = (unsigned char)((float)sb * sa + db * inv_sa);
   c->pixels[idx + 3] = (unsigned char)((sa + da * inv_sa) * 255.0f);
+  return UI_ERROR_NONE;
 }
 
-static float rounded_box_sdf(float px, float py, float cx, float cy,
-                             float half_w, float half_h, float r) {
+/**
+ * @brief Computes the signed distance from a point to a rounded box.
+ *
+ * @param px Sample X coordinate.
+ * @param py Sample Y coordinate.
+ * @param cx Box center X coordinate.
+ * @param cy Box center Y coordinate.
+ * @param half_w Half-width of the box.
+ * @param half_h Half-height of the box.
+ * @param r Corner radius.
+ * @return Signed distance in pixels (negative inside, positive outside).
+ */
+static float calc_rounded_box_sdf(float px, float py, float cx, float cy,
+                                  float half_w, float half_h, float r) {
   float qx, qy;
-  if (r > half_w)
+  if (r > half_w) {
     r = half_w;
-  if (r > half_h)
+  }
+  if (r > half_h) {
     r = half_h;
-  if (r < 0.0f)
+  }
+  if (r < 0.0f) {
     r = 0.0f;
+  }
 
   qx = (float)fabs((double)(px - cx)) - (half_w - r);
   qy = (float)fabs((double)(py - cy)) - (half_h - r);
@@ -448,6 +480,7 @@ static float rounded_box_sdf(float px, float py, float cx, float cy,
   return (qx > qy ? qx : qy) - r;
 }
 
+/** @brief Draws an anti-aliased solid rounded rectangle. */
 ui_error_t draw_rounded_rect(struct canvas *c, float x, float y, float w,
                              float h, float radius, ui_color_t color) {
   int min_x, max_x, min_y, max_y;
@@ -455,6 +488,7 @@ ui_error_t draw_rounded_rect(struct canvas *c, float x, float y, float w,
   float cx, cy, half_w, half_h;
   unsigned char r, g, b;
   float alpha_mult;
+  ui_error_t rc;
 
   if (!c || !c->pixels) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -492,19 +526,23 @@ ui_error_t draw_rounded_rect(struct canvas *c, float x, float y, float w,
 
   for (py = min_y; py < max_y; ++py) {
     for (px = min_x; px < max_x; ++px) {
-      float dist = rounded_box_sdf((float)px + 0.5f, (float)py + 0.5f, cx, cy,
-                                   half_w, half_h, radius);
+      float dist = calc_rounded_box_sdf((float)px + 0.5f, (float)py + 0.5f, cx,
+                                        cy, half_w, half_h, radius);
       float cov = 0.5f - dist;
       if (cov > 1.0f)
         cov = 1.0f;
       if (cov > 0.0f) {
-        blend_pixel(c, px, py, r, g, b, cov, alpha_mult);
+        rc = blend_pixel(c, px, py, r, g, b, cov, alpha_mult);
+        if (rc != UI_ERROR_NONE) {
+          return rc;
+        }
       }
     }
   }
   return UI_ERROR_NONE;
 }
 
+/** @brief Draws an anti-aliased stroked rounded rectangle. */
 ui_error_t draw_rounded_rect_stroke(struct canvas *c, float x, float y, float w,
                                     float h, float radius, float stroke_width,
                                     ui_color_t color) {
@@ -513,6 +551,7 @@ ui_error_t draw_rounded_rect_stroke(struct canvas *c, float x, float y, float w,
   float cx, cy, half_w, half_h;
   unsigned char r, g, b;
   float alpha_mult;
+  ui_error_t rc;
 
   if (!c || !c->pixels) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -550,20 +589,24 @@ ui_error_t draw_rounded_rect_stroke(struct canvas *c, float x, float y, float w,
 
   for (py = min_y; py < max_y; ++py) {
     for (px = min_x; px < max_x; ++px) {
-      float dist = rounded_box_sdf((float)px + 0.5f, (float)py + 0.5f, cx, cy,
-                                   half_w, half_h, radius);
+      float dist = calc_rounded_box_sdf((float)px + 0.5f, (float)py + 0.5f, cx,
+                                        cy, half_w, half_h, radius);
       float d_stroke = (float)fabs((double)dist) - stroke_width * 0.5f;
       float cov = 0.5f - d_stroke;
       if (cov > 1.0f)
         cov = 1.0f;
       if (cov > 0.0f) {
-        blend_pixel(c, px, py, r, g, b, cov, alpha_mult);
+        rc = blend_pixel(c, px, py, r, g, b, cov, alpha_mult);
+        if (rc != UI_ERROR_NONE) {
+          return rc;
+        }
       }
     }
   }
   return UI_ERROR_NONE;
 }
 
+/** @brief Draws an elevation drop shadow beneath a rounded rectangle. */
 ui_error_t draw_shadow(struct canvas *c, float x, float y, float w, float h,
                        float radius, int elevation) {
   float dy, blur, shadow_alpha;
@@ -571,6 +614,7 @@ ui_error_t draw_shadow(struct canvas *c, float x, float y, float w, float h,
   float cx, cy, half_w, half_h;
   int min_x, max_x, min_y, max_y;
   int px, py;
+  ui_error_t rc;
 
   if (!c || !c->pixels) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -632,8 +676,8 @@ ui_error_t draw_shadow(struct canvas *c, float x, float y, float w, float h,
 
   for (py = min_y; py < max_y; ++py) {
     for (px = min_x; px < max_x; ++px) {
-      float dist = rounded_box_sdf((float)px + 0.5f, (float)py + 0.5f, cx, cy,
-                                   half_w, half_h, radius);
+      float dist = calc_rounded_box_sdf((float)px + 0.5f, (float)py + 0.5f, cx,
+                                        cy, half_w, half_h, radius);
       float cov;
       if (dist <= 0.0f) {
         cov = 1.0f;
@@ -641,19 +685,24 @@ ui_error_t draw_shadow(struct canvas *c, float x, float y, float w, float h,
         cov = (float)exp((double)(-(dist * dist) / two_sigma_sq));
       }
       if (cov > 0.005f) {
-        blend_pixel(c, px, py, 0, 0, 0, cov, shadow_alpha);
+        rc = blend_pixel(c, px, py, 0, 0, 0, cov, shadow_alpha);
+        if (rc != UI_ERROR_NONE) {
+          return rc;
+        }
       }
     }
   }
   return UI_ERROR_NONE;
 }
 
+/** @brief Draws an anti-aliased solid circle. */
 ui_error_t draw_circle(struct canvas *c, float cx, float cy, float radius,
                        ui_color_t color) {
   int min_x, max_x, min_y, max_y;
   int px, py;
   unsigned char r, g, b;
   float alpha_mult;
+  ui_error_t rc;
 
   if (!c || !c->pixels) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -693,13 +742,17 @@ ui_error_t draw_circle(struct canvas *c, float cx, float cy, float radius,
       if (cov > 1.0f)
         cov = 1.0f;
       if (cov > 0.0f) {
-        blend_pixel(c, px, py, r, g, b, cov, alpha_mult);
+        rc = blend_pixel(c, px, py, r, g, b, cov, alpha_mult);
+        if (rc != UI_ERROR_NONE) {
+          return rc;
+        }
       }
     }
   }
   return UI_ERROR_NONE;
 }
 
+/** @brief Draws an anti-aliased stroked circle. */
 ui_error_t draw_circle_stroke(struct canvas *c, float cx, float cy,
                               float radius, float stroke_width,
                               ui_color_t color) {
@@ -707,6 +760,7 @@ ui_error_t draw_circle_stroke(struct canvas *c, float cx, float cy,
   int px, py;
   unsigned char r, g, b;
   float alpha_mult;
+  ui_error_t rc;
 
   if (!c || !c->pixels) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -749,13 +803,17 @@ ui_error_t draw_circle_stroke(struct canvas *c, float cx, float cy,
       if (cov > 1.0f)
         cov = 1.0f;
       if (cov > 0.0f) {
-        blend_pixel(c, px, py, r, g, b, cov, alpha_mult);
+        rc = blend_pixel(c, px, py, r, g, b, cov, alpha_mult);
+        if (rc != UI_ERROR_NONE) {
+          return rc;
+        }
       }
     }
   }
   return UI_ERROR_NONE;
 }
 
+/** @brief Draws an anti-aliased straight line segment. */
 ui_error_t draw_line(struct canvas *c, float x0, float y0, float x1, float y1,
                      float width, ui_color_t color) {
   int min_x, max_x, min_y, max_y;
@@ -763,6 +821,7 @@ ui_error_t draw_line(struct canvas *c, float x0, float y0, float x1, float y1,
   float vx, vy, len_sq;
   unsigned char r, g, b;
   float alpha_mult;
+  ui_error_t rc;
 
   if (!c || !c->pixels) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -822,7 +881,10 @@ ui_error_t draw_line(struct canvas *c, float x0, float y0, float x1, float y1,
         if (cov > 1.0f)
           cov = 1.0f;
         if (cov > 0.0f) {
-          blend_pixel(c, px, py, r, g, b, cov, alpha_mult);
+          rc = blend_pixel(c, px, py, r, g, b, cov, alpha_mult);
+          if (rc != UI_ERROR_NONE) {
+            return rc;
+          }
         }
       }
     }
@@ -919,12 +981,14 @@ ui_error_t measure_text_width(const char *text, float scale, float *out_width) {
   return UI_ERROR_NONE;
 }
 
+/** @brief Draws anti-aliased text. */
 ui_error_t draw_text(struct canvas *c, float x, float y, const char *text,
                      float scale, ui_color_t color) {
   unsigned char r, g, b;
   float alpha_mult;
   float cur_x;
   const char *p;
+  ui_error_t rc;
 
   if (!c || !c->pixels || !text) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -977,7 +1041,11 @@ ui_error_t draw_text(struct canvas *c, float x, float y, const char *text,
                     (int)floor((double)(cur_x + (float)x0 + (float)col));
                 int dst_y =
                     (int)floor((double)(baseline_y + (float)y0 + (float)row));
-                blend_pixel(c, dst_x, dst_y, r, g, b, cov, alpha_mult);
+                rc = blend_pixel(c, dst_x, dst_y, r, g, b, cov, alpha_mult);
+                if (rc != UI_ERROR_NONE) {
+                  C_MULTIPLATFORM_FREE(bitmap);
+                  return rc;
+                }
               }
             }
           }
@@ -1042,7 +1110,10 @@ ui_error_t draw_text(struct canvas *c, float x, float y, const char *text,
                 if (area_cov > 1.0f) {
                   area_cov = 1.0f;
                 }
-                blend_pixel(c, ix, iy, r, g, b, area_cov, alpha_mult);
+                rc = blend_pixel(c, ix, iy, r, g, b, area_cov, alpha_mult);
+                if (rc != UI_ERROR_NONE) {
+                  return rc;
+                }
               }
             }
           }
@@ -1069,6 +1140,7 @@ ui_error_t draw_text_centered(struct canvas *c, float cx, float y,
   return draw_text(c, cx - w * 0.5f, y, text, scale, color);
 }
 
+/** @brief Draws a vector icon centered at (cx, cy). */
 ui_error_t draw_icon(struct canvas *c, float cx, float cy, enum icon_type type,
                      float size, ui_color_t color) {
   float s, stroke;
@@ -1085,139 +1157,174 @@ ui_error_t draw_icon(struct canvas *c, float cx, float cy, enum icon_type type,
   stroke = size > 24.0f ? 2.5f : 2.0f;
 
   switch (type) {
-  case ICON_CHECK:
+  case ICON_CHECK: {
     rc = draw_line(c, cx - s * 0.7f, cy, cx - s * 0.2f, cy + s * 0.6f, stroke,
                    color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     return draw_line(c, cx - s * 0.2f, cy + s * 0.6f, cx + s * 0.8f,
                      cy - s * 0.6f, stroke, color);
+  }
 
-  case ICON_CLOSE:
+  case ICON_CLOSE: {
     rc = draw_line(c, cx - s * 0.6f, cy - s * 0.6f, cx + s * 0.6f,
                    cy + s * 0.6f, stroke, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     return draw_line(c, cx + s * 0.6f, cy - s * 0.6f, cx - s * 0.6f,
                      cy + s * 0.6f, stroke, color);
+  }
 
   case ICON_SEARCH: {
     float r = s * 0.55f;
     float scx = cx - s * 0.2f;
     float scy = cy - s * 0.2f;
     rc = draw_circle_stroke(c, scx, scy, r, stroke, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     return draw_line(c, scx + r * 0.7f, scy + r * 0.7f, cx + s * 0.8f,
                      cy + s * 0.8f, stroke + 0.5f, color);
   }
 
-  case ICON_CALENDAR:
+  case ICON_CALENDAR: {
     rc = draw_rounded_rect_stroke(c, cx - s * 0.8f, cy - s * 0.6f, s * 1.6f,
                                   s * 1.5f, 3.0f, stroke, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     rc = draw_line(c, cx - s * 0.8f, cy - s * 0.1f, cx + s * 0.8f,
                    cy - s * 0.1f, stroke, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     rc = draw_line(c, cx - s * 0.5f, cy - s * 0.9f, cx - s * 0.5f,
                    cy - s * 0.5f, stroke, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     rc = draw_line(c, cx + s * 0.5f, cy - s * 0.9f, cx + s * 0.5f,
                    cy - s * 0.5f, stroke, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     rc = draw_circle(c, cx - s * 0.3f, cy + s * 0.3f, 1.5f, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     return draw_circle(c, cx + s * 0.3f, cy + s * 0.3f, 1.5f, color);
+  }
 
-  case ICON_CLOCK:
+  case ICON_CLOCK: {
     rc = draw_circle_stroke(c, cx, cy, s * 0.85f, stroke, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     rc = draw_line(c, cx, cy, cx, cy - s * 0.5f, stroke, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     return draw_line(c, cx, cy, cx + s * 0.45f, cy, stroke, color);
+  }
 
-  case ICON_ARROW_DOWN:
+  case ICON_ARROW_DOWN: {
     rc = draw_line(c, cx - s * 0.6f, cy - s * 0.3f, cx, cy + s * 0.3f, stroke,
                    color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     return draw_line(c, cx, cy + s * 0.3f, cx + s * 0.6f, cy - s * 0.3f, stroke,
                      color);
+  }
 
-  case ICON_ARROW_UP:
+  case ICON_ARROW_UP: {
     rc = draw_line(c, cx - s * 0.6f, cy + s * 0.3f, cx, cy - s * 0.3f, stroke,
                    color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     return draw_line(c, cx, cy - s * 0.3f, cx + s * 0.6f, cy + s * 0.3f, stroke,
                      color);
+  }
 
-  case ICON_ARROW_LEFT:
+  case ICON_ARROW_LEFT: {
     rc = draw_line(c, cx + s * 0.7f, cy, cx - s * 0.7f, cy, stroke, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     rc = draw_line(c, cx - s * 0.7f, cy, cx - s * 0.1f, cy - s * 0.6f, stroke,
                    color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     return draw_line(c, cx - s * 0.7f, cy, cx - s * 0.1f, cy + s * 0.6f, stroke,
                      color);
+  }
 
-  case ICON_ARROW_RIGHT:
+  case ICON_ARROW_RIGHT: {
     rc = draw_line(c, cx - s * 0.7f, cy, cx + s * 0.7f, cy, stroke, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     rc = draw_line(c, cx + s * 0.7f, cy, cx + s * 0.1f, cy - s * 0.6f, stroke,
                    color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     return draw_line(c, cx + s * 0.7f, cy, cx + s * 0.1f, cy + s * 0.6f, stroke,
                      color);
+  }
 
-  case ICON_ADD:
+  case ICON_ADD: {
     rc = draw_line(c, cx - s * 0.7f, cy, cx + s * 0.7f, cy, stroke, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     return draw_line(c, cx, cy - s * 0.7f, cx, cy + s * 0.7f, stroke, color);
+  }
 
-  case ICON_EDIT:
+  case ICON_EDIT: {
     rc = draw_line(c, cx - s * 0.5f, cy + s * 0.5f, cx + s * 0.5f,
                    cy - s * 0.5f, stroke, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     rc = draw_line(c, cx - s * 0.7f, cy + s * 0.7f, cx - s * 0.4f,
                    cy + s * 0.7f, stroke, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     return draw_line(c, cx - s * 0.7f, cy + s * 0.7f, cx - s * 0.7f,
                      cy + s * 0.4f, stroke, color);
+  }
 
-  case ICON_MORE_VERT:
+  case ICON_MORE_VERT: {
     rc = draw_circle(c, cx, cy - s * 0.6f, 2.0f, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     rc = draw_circle(c, cx, cy, 2.0f, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     return draw_circle(c, cx, cy + s * 0.6f, 2.0f, color);
+  }
 
-  case ICON_MENU:
+  case ICON_MENU: {
     rc = draw_line(c, cx - s * 0.7f, cy - s * 0.5f, cx + s * 0.7f,
                    cy - s * 0.5f, stroke, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     rc = draw_line(c, cx - s * 0.7f, cy, cx + s * 0.7f, cy, stroke, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     return draw_line(c, cx - s * 0.7f, cy + s * 0.5f, cx + s * 0.7f,
                      cy + s * 0.5f, stroke, color);
+  }
 
   case ICON_STAR:
   case ICON_STAR_OUTLINE: {
@@ -1235,11 +1342,13 @@ ui_error_t draw_icon(struct canvas *c, float cx, float cy, enum icon_type type,
       float x2 = cx + (float)cos((double)a2) * r_out;
       float y2 = cy + (float)sin((double)a2) * r_out;
       rc = draw_line(c, x0, y0, x1, y1, stroke, color);
-      if (rc != UI_ERROR_NONE)
+      if (rc != UI_ERROR_NONE) {
         return rc;
+      }
       rc = draw_line(c, x1, y1, x2, y2, stroke, color);
-      if (rc != UI_ERROR_NONE)
+      if (rc != UI_ERROR_NONE) {
         return rc;
+      }
     }
     if (type == ICON_STAR) {
       return draw_circle(c, cx, cy, r_in, color);
@@ -1247,200 +1356,254 @@ ui_error_t draw_icon(struct canvas *c, float cx, float cy, enum icon_type type,
     return UI_ERROR_NONE;
   }
 
-  case ICON_HEART:
+  case ICON_HEART: {
     rc = draw_circle(c, cx - s * 0.35f, cy - s * 0.2f, s * 0.42f, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     rc = draw_circle(c, cx + s * 0.35f, cy - s * 0.2f, s * 0.42f, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     rc = draw_line(c, cx - s * 0.7f, cy - s * 0.1f, cx, cy + s * 0.75f, stroke,
                    color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     return draw_line(c, cx + s * 0.7f, cy - s * 0.1f, cx, cy + s * 0.75f,
                      stroke, color);
+  }
 
-  case ICON_PERSON:
+  case ICON_PERSON: {
     rc = draw_circle(c, cx, cy - s * 0.35f, s * 0.38f, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     return draw_rounded_rect(c, cx - s * 0.7f, cy + s * 0.15f, s * 1.4f,
                              s * 0.7f, s * 0.4f, color);
+  }
 
-  case ICON_SETTINGS:
+  case ICON_SETTINGS: {
     rc = draw_circle_stroke(c, cx, cy, s * 0.65f, stroke + 1.0f, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     rc = draw_circle(c, cx, cy, s * 0.3f, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     rc = draw_line(c, cx - s * 0.85f, cy, cx + s * 0.85f, cy, stroke + 1.5f,
                    color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     return draw_line(c, cx, cy - s * 0.85f, cx, cy + s * 0.85f, stroke + 1.5f,
                      color);
+  }
 
-  case ICON_HOME:
+  case ICON_HOME: {
     rc = draw_line(c, cx - s * 0.8f, cy, cx, cy - s * 0.7f, stroke, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     rc = draw_line(c, cx, cy - s * 0.7f, cx + s * 0.8f, cy, stroke, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     return draw_rounded_rect(c, cx - s * 0.55f, cy - s * 0.05f, s * 1.1f,
                              s * 0.75f, 2.0f, color);
+  }
 
-  case ICON_BELL:
+  case ICON_BELL: {
     rc = draw_rounded_rect(c, cx - s * 0.55f, cy - s * 0.5f, s * 1.1f, s * 0.8f,
                            s * 0.4f, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     rc = draw_line(c, cx - s * 0.75f, cy + s * 0.35f, cx + s * 0.75f,
                    cy + s * 0.35f, stroke, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     return draw_circle(c, cx, cy + s * 0.55f, 2.0f, color);
+  }
 
-  case ICON_INFO:
+  case ICON_INFO: {
     rc = draw_circle_stroke(c, cx, cy, s * 0.8f, stroke, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     rc = draw_circle(c, cx, cy - s * 0.4f, 1.8f, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     return draw_line(c, cx, cy - s * 0.1f, cx, cy + s * 0.45f, stroke, color);
+  }
 
-  case ICON_WARNING:
+  case ICON_WARNING: {
     rc = draw_line(c, cx, cy - s * 0.8f, cx - s * 0.8f, cy + s * 0.7f, stroke,
                    color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     rc = draw_line(c, cx, cy - s * 0.8f, cx + s * 0.8f, cy + s * 0.7f, stroke,
                    color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     rc = draw_line(c, cx - s * 0.8f, cy + s * 0.7f, cx + s * 0.8f,
                    cy + s * 0.7f, stroke, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     rc = draw_line(c, cx, cy - s * 0.2f, cx, cy + s * 0.25f, stroke, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     return draw_circle(c, cx, cy + s * 0.45f, 1.5f, color);
+  }
 
-  case ICON_DELETE:
+  case ICON_DELETE: {
     rc = draw_line(c, cx - s * 0.6f, cy - s * 0.5f, cx + s * 0.6f,
                    cy - s * 0.5f, stroke, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     rc = draw_rounded_rect_stroke(c, cx - s * 0.45f, cy - s * 0.4f, s * 0.9f,
                                   s * 1.1f, 2.0f, stroke, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     rc = draw_line(c, cx - s * 0.2f, cy - s * 0.2f, cx - s * 0.2f,
                    cy + s * 0.5f, stroke, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     return draw_line(c, cx + s * 0.2f, cy - s * 0.2f, cx + s * 0.2f,
                      cy + s * 0.5f, stroke, color);
+  }
 
-  case ICON_SHARE:
+  case ICON_SHARE: {
     rc = draw_circle(c, cx - s * 0.5f, cy, s * 0.25f, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     rc = draw_circle(c, cx + s * 0.5f, cy - s * 0.5f, s * 0.25f, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     rc = draw_circle(c, cx + s * 0.5f, cy + s * 0.5f, s * 0.25f, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     rc = draw_line(c, cx - s * 0.4f, cy, cx + s * 0.4f, cy - s * 0.45f, stroke,
                    color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     return draw_line(c, cx - s * 0.4f, cy, cx + s * 0.4f, cy + s * 0.45f,
                      stroke, color);
+  }
 
-  case ICON_CLOUD_UPLOAD:
+  case ICON_CLOUD_UPLOAD: {
     rc = draw_circle(c, cx - s * 0.35f, cy - s * 0.1f, s * 0.38f, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     rc = draw_circle(c, cx + s * 0.3f, cy - s * 0.2f, s * 0.48f, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     rc = draw_rounded_rect(c, cx - s * 0.7f, cy + s * 0.1f, s * 1.4f, s * 0.45f,
                            s * 0.2f, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     rc = draw_line(c, cx, cy + s * 0.35f, cx, cy - s * 0.3f, stroke,
                    UI_COLOR_ARGB(255, 255, 255, 255));
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     rc = draw_line(c, cx, cy - s * 0.3f, cx - s * 0.3f, cy, stroke,
                    UI_COLOR_ARGB(255, 255, 255, 255));
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     return draw_line(c, cx, cy - s * 0.3f, cx + s * 0.3f, cy, stroke,
                      UI_COLOR_ARGB(255, 255, 255, 255));
+  }
 
-  case ICON_PLAY:
+  case ICON_PLAY: {
     rc = draw_line(c, cx - s * 0.5f, cy - s * 0.6f, cx - s * 0.5f,
                    cy + s * 0.6f, stroke + 1.0f, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     rc = draw_line(c, cx - s * 0.5f, cy - s * 0.6f, cx + s * 0.6f, cy,
                    stroke + 1.0f, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     return draw_line(c, cx - s * 0.5f, cy + s * 0.6f, cx + s * 0.6f, cy,
                      stroke + 1.0f, color);
+  }
 
-  case ICON_PAUSE:
+  case ICON_PAUSE: {
     rc = draw_line(c, cx - s * 0.35f, cy - s * 0.6f, cx - s * 0.35f,
                    cy + s * 0.6f, stroke + 1.0f, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     return draw_line(c, cx + s * 0.35f, cy - s * 0.6f, cx + s * 0.35f,
                      cy + s * 0.6f, stroke + 1.0f, color);
+  }
 
-  case ICON_DRAG_HANDLE:
+  case ICON_DRAG_HANDLE: {
     return draw_rounded_rect(c, cx - s * 0.7f, cy - s * 0.15f, s * 1.4f,
                              s * 0.3f, s * 0.15f, color);
+  }
 
-  case ICON_FOLDER:
+  case ICON_FOLDER: {
     rc = draw_rounded_rect(c, cx - s * 0.8f, cy - s * 0.4f, s * 1.6f, s * 1.1f,
                            3.0f, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     return draw_rounded_rect(c, cx - s * 0.8f, cy - s * 0.7f, s * 0.8f,
                              s * 0.4f, 2.0f, color);
+  }
 
-  case ICON_FILTER:
+  case ICON_FILTER: {
     rc = draw_line(c, cx - s * 0.7f, cy - s * 0.5f, cx + s * 0.7f,
                    cy - s * 0.5f, stroke, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     rc = draw_line(c, cx - s * 0.4f, cy, cx + s * 0.4f, cy, stroke, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     return draw_line(c, cx - s * 0.15f, cy + s * 0.5f, cx + s * 0.15f,
                      cy + s * 0.5f, stroke, color);
+  }
 
-  case ICON_REFRESH:
+  case ICON_REFRESH: {
     rc = draw_circle_stroke(c, cx, cy, s * 0.65f, stroke, color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     rc = draw_line(c, cx + s * 0.65f, cy, cx + s * 0.95f, cy - s * 0.3f, stroke,
                    color);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
     return draw_line(c, cx + s * 0.65f, cy, cx + s * 0.35f, cy - s * 0.3f,
                      stroke, color);
+  }
 
-  default:
+  default: {
     return UI_ERROR_INVALID_ARGUMENT;
+  }
   }
 }
 

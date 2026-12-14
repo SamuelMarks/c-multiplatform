@@ -196,6 +196,7 @@ int main(void) {
   test_properties("speak", "never", verify_speak_never);
   test_properties("speak", "always", verify_speak_always);
   test_properties("speak", "auto", NULL);
+  test_properties("speak", "revert", NULL);
   test_properties("speak-as", "literal-punctuation no-punctuation",
                   verify_speak_as);
   test_properties("pause-before", "250ms", NULL);

@@ -182,7 +182,10 @@ ui_error_t ui_svg_path_parse(struct ui_svg_path *path, const char *d_attr) {
   last_cp.y = 0.0f;
 
   while (*ptr) {
-    skip_whitespace_and_commas(&ptr);
+    rc = skip_whitespace_and_commas(&ptr);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
     if (!*ptr) {
       break;
     }
@@ -792,8 +795,12 @@ ui_error_t ui_svg_path_flatten(struct ui_svg_flattened_path *flattened,
       start_point = current_point;
     } else if (current_subpath == NULL) {
       /* Path starts without a move_to. Implicitly move to 0,0. */
-      append_subpath(flattened, &current_subpath);
-      append_point(current_subpath, 0.0f, 0.0f);
+      rc = append_subpath(flattened, &current_subpath);
+      if (rc != UI_ERROR_NONE)
+        goto cleanup;
+      rc = append_point(current_subpath, 0.0f, 0.0f);
+      if (rc != UI_ERROR_NONE)
+        goto cleanup;
     }
 
     if (cmd->type == UI_SVG_CMD_LINE_TO) {
@@ -1212,6 +1219,20 @@ cleanup:
 }
 
 #ifdef UI_TEST_MOCK_ALLOC
+ui_error_t ui_test_svg_skip_ws(const char **ptr);
+ui_error_t ui_test_svg_parse_float(const char **ptr, float *out_val);
+ui_error_t ui_test_svg_reflect_point(struct ui_svg_point *out_p,
+                                     const struct ui_svg_point *p,
+                                     const struct ui_svg_point *ref);
+ui_error_t ui_test_svg_triangle_area(struct ui_svg_point a,
+                                     struct ui_svg_point b,
+                                     struct ui_svg_point c, float *out_area);
+ui_error_t ui_test_svg_is_point_in_triangle(struct ui_svg_point p,
+                                            struct ui_svg_point a,
+                                            struct ui_svg_point b,
+                                            struct ui_svg_point c,
+                                            int *out_match);
+
 ui_error_t ui_test_svg_skip_ws(const char **ptr) {
   return skip_whitespace_and_commas(ptr);
 }

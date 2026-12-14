@@ -3,19 +3,18 @@
  * @brief Input masking utilities for form fields.
  */
 
-/* clang-format off */
 #ifndef UI_INPUT_MASK_H
 #define UI_INPUT_MASK_H
+
+/* clang-format off */
+#include "ui_error.h"
+#include "ui_input_base.h"
+#include "ui_types.h"
+/* clang-format on */
 
 #ifdef __cplusplus
 extern "C" {
 #endif /* __cplusplus */
-
-#include "ui_error.h"
-#include "ui_input_base.h"
-#include "ui_types.h"
-
-/* clang-format on */
 
 struct ui_input_mask;
 

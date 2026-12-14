@@ -1,6 +1,7 @@
 /* clang-format off */
 #include "ui_section_index_base.h"
 #include "ui_component.h"
+#include "ui_dom_node.h"
 #include <assert.h>
 #include <stdio.h>
 /* clang-format on */
@@ -8,8 +9,8 @@
 extern int g_malloc_fail_countdown;
 extern int g_section_index_mock_set_style_fail;
 extern int g_section_index_mock_comp_destroy_fail;
-
-extern int g_malloc_fail_countdown;
+extern int g_section_index_mock_append_fail;
+extern int g_section_index_mock_remove_child_fail;
 
 static int test_ui_section_index_base_init(void) {
   struct ui_section_index_base *index = NULL;
@@ -327,6 +328,48 @@ void test_ui_section_index_remove_attr_err(void) {
     rc = ui_section_index_base_destroy(mock_idx);
     assert(rc == UI_ERROR_UNKNOWN);
     g_section_index_mock_comp_destroy_fail = 0;
+
+    {
+      const char *m_secs[] = {"A", "B"};
+
+      /* 1. append_child(node, text_node) failure */
+      rc = ui_section_index_base_create(&mock_idx);
+      assert(rc == UI_ERROR_NONE);
+      g_section_index_mock_append_fail = 1;
+      rc = ui_section_index_base_set_sections(mock_idx, m_secs, 2);
+      assert(rc == UI_ERROR_UNKNOWN);
+      g_section_index_mock_append_fail = 0;
+
+      /* 2. append_child(shadow_root, node) failure */
+      g_section_index_mock_append_fail = 2;
+      rc = ui_section_index_base_set_sections(mock_idx, m_secs, 2);
+      assert(rc == UI_ERROR_UNKNOWN);
+      g_section_index_mock_append_fail = 0;
+
+      /* 3. cleanup remove_child failure after 1st item appended */
+      g_section_index_mock_append_fail = 3;
+      g_section_index_mock_remove_child_fail = 1;
+      rc = ui_section_index_base_set_sections(mock_idx, m_secs, 2);
+      assert(rc == UI_ERROR_UNKNOWN);
+      g_section_index_mock_append_fail = 0;
+      g_section_index_mock_remove_child_fail = 0;
+      rc = ui_section_index_base_destroy(mock_idx);
+      assert(rc == UI_ERROR_NONE);
+
+      /* 4. Clear existing items remove_child failure on 2nd item */
+      rc = ui_section_index_base_create(&mock_idx);
+      assert(rc == UI_ERROR_NONE);
+      rc = ui_section_index_base_set_sections(mock_idx, m_secs, 2);
+      assert(rc == UI_ERROR_NONE);
+      g_section_index_mock_remove_child_fail = 2;
+      rc = ui_section_index_base_set_sections(mock_idx, m_secs, 2);
+      assert(rc == UI_ERROR_UNKNOWN);
+      g_section_index_mock_remove_child_fail = 0;
+      rc = ui_dom_node_destroy(mock_idx->item_nodes[0]);
+      assert(rc == UI_ERROR_NONE);
+      rc = ui_section_index_base_destroy(mock_idx);
+      assert(rc == UI_ERROR_NONE);
+    }
   }
 #endif
 }

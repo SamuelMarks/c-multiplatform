@@ -27,6 +27,10 @@
 #endif
 /* clang-format on */
 
+#ifdef UI_TEST_MOCK_ALLOC
+int g_tray_manager_mock_fail = 0;
+#endif
+
 /**
  * @struct ui_tray_manager
  * @struct ui_tray_manager
@@ -75,8 +79,12 @@ ui_error_t ui_tray_manager_destroy(struct ui_tray_manager *tray) {
 
   if (tray->is_visible) {
     rc = ui_tray_manager_hide(tray);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
   }
 
+cleanup:
   C_MULTIPLATFORM_FREE(tray);
   return rc;
 }
@@ -150,6 +158,12 @@ ui_error_t ui_tray_manager_hide(struct ui_tray_manager *tray) {
   if (!tray->is_visible) {
     return UI_ERROR_NONE; /* Already hidden */
   }
+
+#ifdef UI_TEST_MOCK_ALLOC
+  if (g_tray_manager_mock_fail == 1) {
+    return UI_ERROR_UNKNOWN;
+  }
+#endif
 
   tray->is_visible = 0;
 

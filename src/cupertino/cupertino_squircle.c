@@ -62,6 +62,7 @@ static ui_error_t ensure_path_capacity(struct ui_path *path) {
 }
 
 #ifdef UI_TEST_MOCK_ALLOC
+ui_error_t test_hook_ensure_path_capacity(struct ui_path *path);
 /**
  * @brief Test hook for testing capacity allocation logic directly.
  * @param path Pointer to the vector path.

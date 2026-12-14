@@ -62,19 +62,16 @@ static ui_error_t trigger_event(const struct ui_dom_node *node,
 }
 
 /**
- * @brief hit_test.
+ * @brief is_point_in_layout_node.
  * @param node Parameter node.
  * @param x Parameter x.
  * @param y Parameter y.
- * @param out_node Parameter out_node.
+ * @return Non-zero if point (x, y) is inside node bounds.
  */
-static void hit_test(const struct ui_layout_node *node, float x, float y,
-                     const struct ui_layout_node **out_node) {
-  *out_node = NULL;
-  if (x >= node->x && x <= node->x + node->width && y >= node->y &&
-      y <= node->y + node->height) {
-    *out_node = node;
-  }
+static int is_point_in_layout_node(const struct ui_layout_node *node, float x,
+                                   float y) {
+  return (x >= node->x && x <= node->x + node->width && y >= node->y &&
+          y <= node->y + node->height);
 }
 
 ui_error_t ui_event_dispatch(const struct ui_layout_node *layout_root,
@@ -100,9 +97,11 @@ ui_error_t ui_event_dispatch(const struct ui_layout_node *layout_root,
       event->type == UI_EVENT_MOUSE_DOWN || event->type == UI_EVENT_MOUSE_UP ||
       event->type == UI_EVENT_MOUSE_WHEEL) {
 
-    const struct ui_layout_node *hit = NULL;
-    hit_test(layout_root, (float)event->event_data.mouse.x,
-             (float)event->event_data.mouse.y, &hit);
+    const struct ui_layout_node *hit =
+        is_point_in_layout_node(layout_root, (float)event->event_data.mouse.x,
+                                (float)event->event_data.mouse.y)
+            ? layout_root
+            : NULL;
 
     if (event->type == UI_EVENT_MOUSE_MOVE) {
       if (hit != state->hovered_node) {

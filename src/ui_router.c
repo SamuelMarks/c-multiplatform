@@ -1,470 +1,309 @@
 /**
  * @file ui_router.c
- * @brief ui_router.c implementation.
- */
-/*
- * \file ui_router.c
- * \brief Implementation of the UI Router component.
+ * @brief Screen navigation router adapter backed by c-frontend-core
+ * (cfc/router.h) configured with CFC_STACK_KEEP_ALIVE_ON_PUSH.
  */
 
 /* clang-format off */
-#include "ui_web_bridge.h"
-#include "ui_router.h"
-#if defined(__EMSCRIPTEN__)
-#include <emscripten/emscripten.h>
-#endif
-#include "ui_internal_mem.h"
-#include "ui_event.h"
-
-#include <stdio.h>
 #include <string.h>
-
-#if defined(_MSC_VER)
-/* MSVC Safe CRT */
-#endif
-
-#if defined(__EMSCRIPTEN__)
-#include <emscripten.h>
-#include <emscripten/html5.h>
-#endif
+#include "../include/ui_router.h"
+#include "../include/ui_event.h"
+#include "ui_internal_mem.h"
 /* clang-format on */
 
-/* \brief Initial capacity for router stacks and route arrays */
-/** @def UI_ROUTER_INITIAL_CAPACITY
- * @brief Initial capacity for router
- */
-#define UI_ROUTER_INITIAL_CAPACITY 8
-
 /**
- * @struct ui_route_param
- * \brief Key-value pair for route parameters and queries.
+ * @struct ui_route_binding
+ * @brief Adapter binding forwarding cfc_route_factory_fn to ui_route_factory_t.
  */
-struct ui_route_param {
-  char *key;   /**< Parameter name */
-  char *value; /**< Parameter value */
+struct ui_route_binding {
+  struct ui_router *owner;    /**< Owning UI router instance. */
+  char *pattern;              /**< Heap-copied pattern for stack reset. */
+  ui_route_factory_t factory; /**< Registered UI screen factory. */
+  void *user_data;            /**< Opaque user context for factory. */
+  struct ui_route_binding
+      *next; /**< Next route binding in registration list. */
 };
 
 /**
- * @struct ui_route_request
- * \brief Internal structure representing a route request.
+ * @struct ui_guard_binding
+ * @brief Adapter binding forwarding cfc_route_guard_fn to ui_route_guard_fn.
  */
-struct ui_route_request {
-  char *path;                     /**< Matched path */
-  struct ui_route_param *params;  /**< Path parameters */
-  size_t params_size;             /**< Number of path parameters */
-  struct ui_route_param *queries; /**< Query parameters */
-  size_t queries_size;            /**< Number of query parameters */
-  void *state;                    /**< Passed state */
-};
-
-/**
- * @struct ui_route
- * \brief Internal structure mapping a route pattern to a factory.
- */
-struct ui_route {
-  char *pattern;              /**< Route pattern string */
-  ui_route_factory_t factory; /**< Screen factory function */
-  void *user_data;            /**< Factory user data */
+struct ui_guard_binding {
+  struct ui_router *owner;    /**< Owning UI router instance. */
+  ui_route_guard_fn guard_fn; /**< Registered UI guard callback. */
+  void *user_data;            /**< Opaque user context for guard_fn. */
+  int is_deactivate;          /**< Non-zero for can_deactivate guard. */
+  struct ui_guard_binding
+      *next; /**< Next guard binding in registration list. */
 };
 
 /**
  * @struct ui_router
- * \brief Internal structure representing a router manager.
+ * @brief Concrete UI router wrapping cfc_router_t.
  */
 struct ui_router {
-  struct ui_component **stack; /**< Stack of active screens */
-  size_t stack_capacity;       /**< Capacity of screen stack */
-  size_t stack_size;           /**< Current number of screens */
-
-  struct ui_route *routes; /**< Array of registered routes */
-  size_t routes_capacity;  /**< Capacity of routes array */
-  size_t routes_size;      /**< Current number of routes */
+  cfc_router_t *cfc;                    /**< Underlying cfc_router_t handle. */
+  struct ui_route_binding *routes_head; /**< Head of route bindings list. */
+  struct ui_route_binding *routes_tail; /**< Tail of route bindings list. */
+  struct ui_guard_binding *guards_head; /**< Head of guard bindings list. */
+  struct ui_guard_binding *guards_tail; /**< Tail of guard bindings list. */
+  ui_error_t last_cb_err;               /**< Captured exact callback error. */
+  int os_hooks_installed;               /**< Non-zero after install_os_hooks. */
 };
 
 /**
- * \brief Frees a route request and its parameters.
+ * @brief Records a non-zero UI callback error on router and converts to cfc.
  *
- * \param req The request to free.
- * \return UI_ERROR_NONE on success.
+ * @param router Non-NULL UI router.
+ * @param err Non-zero UI error status.
+ * @return Mapped cfc_error_e enumerator.
  */
-/**
- * @brief request_free.
- * @param req Parameter req.
- * @return Return value.
- */
-static ui_error_t request_free(struct ui_route_request *req) {
-  size_t i;
-  if (req->path)
-    C_MULTIPLATFORM_FREE(req->path);
-  if (req->params) {
-    for (i = 0; i < req->params_size; ++i) {
-      C_MULTIPLATFORM_FREE(req->params[i].key);
-      C_MULTIPLATFORM_FREE(req->params[i].value);
-    }
-    C_MULTIPLATFORM_FREE(req->params);
+static cfc_error_e ui_router_record_cb_err(struct ui_router *router,
+                                           ui_error_t err) {
+  if (router->last_cb_err == UI_ERROR_NONE) {
+    router->last_cb_err = err;
   }
-  if (req->queries) {
-    for (i = 0; i < req->queries_size; ++i) {
-      C_MULTIPLATFORM_FREE(req->queries[i].key);
-      C_MULTIPLATFORM_FREE(req->queries[i].value);
-    }
-    C_MULTIPLATFORM_FREE(req->queries);
-  }
-  C_MULTIPLATFORM_FREE(req);
-  return UI_ERROR_NONE;
+  return ui_error_to_cfc(err);
 }
 
 /**
- * \brief Copies a string up to n characters safely.
+ * @brief Consumes any captured UI callback error or maps cfc_err to ui_error_t.
  *
- * \param src Source string.
- * \param n Max characters to copy.
- * \param out_str Pointer to receive the allocated string.
- * \return UI_ERROR_NONE on success, or an appropriate error code.
+ * @param router Non-NULL UI router.
+ * @param cfc_err Error status returned by cfc_router_*.
+ * @return Exact ui_error_t status.
  */
-/**
- * @brief internal_strndup.
- * @param src Parameter src.
- * @param n Parameter n.
- * @param out_str Parameter out_str.
- * @return Return value.
- */
-static ui_error_t internal_strndup(const char *src, size_t n, char **out_str) {
-  char *copy;
-
-  copy = (char *)C_MULTIPLATFORM_MALLOC(n + 1);
-  if (!copy)
-    return UI_ERROR_OUT_OF_MEMORY;
-
-#if defined(_MSC_VER)
-  strncpy_s(copy, n + 1, src, n);
-#else
-  UI_STRNCPY(copy, n + 1, src, n);
-  copy[n] = '\0';
-#endif
-
-  *out_str = copy;
-  return UI_ERROR_NONE;
+static ui_error_t ui_router_consume_err(struct ui_router *router,
+                                        cfc_error_e cfc_err) {
+  ui_error_t captured = router->last_cb_err;
+  router->last_cb_err = UI_ERROR_NONE;
+  if (captured != UI_ERROR_NONE) {
+    return captured;
+  }
+  return ui_error_map_cfc(cfc_err);
 }
 
 /**
- * \brief Appends a key-value pair to a parameter array.
+ * @brief cfc_view_ops_t destroy_fn adapter releasing a struct ui_component *.
  *
- * \param params Pointer to the array of parameters.
- * \param size Pointer to the size of the array.
- * \param key Key string.
- * \param key_len Length of key string.
- * \param value Value string.
- * \param val_len Length of value string.
- * \return 1 on success, 0 on failure.
+ * @param view Non-NULL pointer to struct ui_component.
+ * @param adapter_ctx Pointer to owning struct ui_router.
+ * @return CFC_OK on success, or mapped cfc_error_e on destroy failure.
  */
-/**
- * @brief add_param.
- * @param params Parameter params.
- * @param size Parameter size.
- * @param key Parameter key.
- * @param key_len Parameter key_len.
- * @param value Parameter value.
- * @param val_len Parameter val_len.
- * @return Return value.
- */
-static ui_error_t add_param(struct ui_route_param **params, size_t *size,
-                            const char *key, size_t key_len, const char *value,
-                            size_t val_len) {
-  struct ui_route_param *new_params;
-  char *k = NULL, *v = NULL;
+static CFC_NO_DISCARD cfc_error_e ui_router_view_destroy(void *view,
+                                                         void *adapter_ctx) {
+  struct ui_router *router = (struct ui_router *)adapter_ctx;
   ui_error_t rc;
 
-  if (key_len > 0) {
-    rc = internal_strndup(key, key_len, &k);
-    if (rc != UI_ERROR_NONE)
-      return rc;
-  } else {
-    k = C_MULTIPLATFORM_STRDUP("");
-    if (!k)
-      return UI_ERROR_OUT_OF_MEMORY;
+  rc = ui_component_destroy((struct ui_component *)view);
+  if (rc != UI_ERROR_NONE) {
+    return ui_router_record_cb_err(router, rc);
   }
-
-  if (val_len > 0) {
-    rc = internal_strndup(value, val_len, &v);
-    if (rc != UI_ERROR_NONE) {
-      C_MULTIPLATFORM_FREE(k);
-      return rc;
-    }
-  } else {
-    v = C_MULTIPLATFORM_STRDUP("");
-    if (!v) {
-      C_MULTIPLATFORM_FREE(k);
-      return UI_ERROR_OUT_OF_MEMORY;
-    }
-  }
-
-  new_params = (struct ui_route_param *)C_MULTIPLATFORM_MALLOC(
-      sizeof(struct ui_route_param) * (size_t)(*size + 1));
-  if (!new_params) {
-    C_MULTIPLATFORM_FREE(k);
-    C_MULTIPLATFORM_FREE(v);
-    return UI_ERROR_OUT_OF_MEMORY;
-  }
-
-  if (*size > 0) {
-    memcpy(new_params, *params,
-           sizeof(struct ui_route_param) * (size_t)(*size));
-    C_MULTIPLATFORM_FREE(*params);
-  }
-
-  new_params[*size].key = k;
-  new_params[*size].value = v;
-  *params = new_params;
-  (*size)++;
-  return UI_ERROR_NONE;
+  return CFC_OK;
 }
 
 /**
- * \brief Matches a URL against a route pattern, extracting parameters.
+ * @brief Bridges cfc_route_factory_fn to a registered ui_route_factory_t.
  *
- * \param pattern The route pattern.
- * \param url The requested URL.
- * \param out_req Pointer to receive the populated request if matched.
- * \param out_match Set to 1 if matched, 0 otherwise.
- * \return UI_ERROR_NONE on success.
+ * @param req Incoming cfc_route_request_t pointer.
+ * @param userdata Pointer to struct ui_route_binding.
+ * @param out_view Output pointer receiving struct ui_component *.
+ * @return CFC_OK on success, or mapped cfc_error_e on factory failure.
  */
-/**
- * @brief match_route.
- * @param pattern Parameter pattern.
- * @param url Parameter url.
- * @param out_req Parameter out_req.
- * @param out_match Parameter out_match.
- * @return Return value.
- */
-static ui_error_t match_route(const char *pattern, const char *url,
-                              struct ui_route_request **out_req,
-                              int *out_match) {
-  const char *p = pattern;
-  const char *t = url;
-  const char *param_start = NULL;
-  const char *val_start = NULL;
-  struct ui_route_request *req;
+static CFC_NO_DISCARD cfc_error_e ui_router_factory_bridge(
+    const cfc_route_request_t *req, void *userdata, void **out_view) {
+  struct ui_route_binding *b = (struct ui_route_binding *)userdata;
+  struct ui_component *screen = NULL;
   ui_error_t rc;
 
-  *out_match = 0;
-
-  req = (struct ui_route_request *)C_MULTIPLATFORM_MALLOC(
-      sizeof(struct ui_route_request));
-  if (!req)
-    return UI_ERROR_OUT_OF_MEMORY;
-  req->path = NULL;
-  req->params = NULL;
-  req->params_size = 0;
-  req->queries = NULL;
-  req->queries_size = 0;
-  req->state = NULL;
-
-  while (*p && *t && *t != '?') {
-    if (*p == ':') {
-      p++;
-      param_start = p;
-      while (*p && *p != '/') {
-        p++;
-      }
-      val_start = t;
-      while (*t && *t != '/' && *t != '?') {
-        t++;
-      }
-      rc = add_param(&req->params, &req->params_size, param_start,
-                     (size_t)(p - param_start), val_start,
-                     (size_t)(t - val_start));
-      if (rc != UI_ERROR_NONE) {
-        request_free(req);
-        return rc;
-      }
-    } else if (*p == *t) {
-      p++;
-      t++;
-    } else {
-      return request_free(req);
-    }
+  /** @cond */
+#define UI_ROUTER_CALL_FACTORY(binding, r, ps)                                 \
+  (binding)->factory((const struct ui_route_request *)(r),                     \
+                     (binding)->user_data, (ps))
+  /** @endcond */
+  rc = UI_ROUTER_CALL_FACTORY(b, req, &screen);
+  if (rc != UI_ERROR_NONE) {
+    return ui_router_record_cb_err(b->owner, rc);
   }
-
-  /* Pattern must be consumed, t must be at end or at '?' */
-  if (*p != '\0') {
-    return request_free(req);
-  }
-
-  if (*t != '\0' && *t != '?') {
-    return request_free(req);
-  }
-
-  {
-    const char *path_end = t;
-    if (internal_strndup(url, (size_t)(path_end - url), &req->path) !=
-        UI_ERROR_NONE) {
-      return request_free(req);
-    }
-  }
-
-  if (*t == '?') {
-    t++;
-    while (*t) {
-      const char *k_start = t;
-      const char *k_end = NULL;
-      const char *v_start = NULL;
-      const char *v_end = NULL;
-
-      while (*t && *t != '=' && *t != '&') {
-        t++;
-      }
-      k_end = t;
-
-      if (*t == '=') {
-        t++;
-        v_start = t;
-        while (*t && *t != '&') {
-          t++;
-        }
-        v_end = t;
-      } else {
-        v_start = t;
-        v_end = t;
-      }
-
-      rc = add_param(&req->queries, &req->queries_size, k_start,
-                     (size_t)(k_end - k_start), v_start,
-                     (size_t)(v_end - v_start));
-      if (rc != UI_ERROR_NONE) {
-        request_free(req);
-        return rc;
-      }
-
-      if (*t == '&') {
-        t++;
-      }
-    }
-  }
-
-  *out_req = req;
-  *out_match = 1;
-  return UI_ERROR_NONE;
+  *out_view = screen;
+  return CFC_OK;
 }
 
 /**
- * \brief Gets a path parameter (e.g. from "/settings/:id") by name.
+ * @brief Bridges cfc_route_guard_fn to a registered ui_route_guard_fn.
  *
- * \param req The route request.
- * \param param_name The name of the parameter (e.g. "id").
- * \param out_param Pointer to receive the parameter value, or NULL if not
- * found.
- * \return UI_ERROR_NONE on success, or an appropriate error code.
+ * @param from_path Current active normalized path.
+ * @param to_path Target normalized path.
+ * @param userdata Pointer to struct ui_guard_binding.
+ * @param out_action Output cfc_guard_action_e decision.
+ * @param redirect_buf Redirect URI buffer.
+ * @param redirect_buf_cap Capacity of redirect_buf.
+ * @return CFC_OK on success, or mapped cfc_error_e on guard failure.
  */
+static CFC_NO_DISCARD cfc_error_e
+ui_router_guard_bridge(const char *from_path, const char *to_path,
+                       void *userdata, cfc_guard_action_e *out_action,
+                       char *redirect_buf, size_t redirect_buf_cap) {
+  struct ui_guard_binding *g = (struct ui_guard_binding *)userdata;
+  enum ui_route_guard_action ui_act = UI_ROUTE_GUARD_ALLOW;
+  ui_error_t rc;
+
+  /** @cond */
+#define UI_ROUTER_CALL_GUARD(gb, fp, tp, pa, rb, rbc)                          \
+  (gb)->guard_fn((fp), (tp), (gb)->user_data, (pa), (rb), (rbc))
+  /** @endcond */
+  rc = UI_ROUTER_CALL_GUARD(g, from_path, to_path, &ui_act, redirect_buf,
+                            redirect_buf_cap);
+  if (rc != UI_ERROR_NONE) {
+    return ui_router_record_cb_err(g->owner, rc);
+  }
+  if (ui_act == UI_ROUTE_GUARD_BLOCK) {
+    *out_action = CFC_GUARD_BLOCK;
+  } else if (ui_act == UI_ROUTE_GUARD_REDIRECT) {
+    *out_action = CFC_GUARD_REDIRECT;
+  } else {
+    *out_action = CFC_GUARD_ALLOW;
+  }
+  return CFC_OK;
+}
+
+/**
+ * @brief Instantiates a fresh underlying cfc_router_t configured with
+ * CFC_STACK_KEEP_ALIVE_ON_PUSH and replays any registered routes and guards.
+ *
+ * @param router Non-NULL owning UI router.
+ * @param out_cfc Non-NULL output pointer receiving created cfc_router_t.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t ui_router_build_cfc(struct ui_router *router,
+                                      cfc_router_t **out_cfc) {
+  cfc_signal_graph_t *graph = NULL;
+  cfc_router_options_t opts;
+  cfc_view_ops_t view_ops;
+  cfc_router_t *cfc = NULL;
+  struct ui_route_binding *rb;
+  struct ui_guard_binding *gb;
+  ui_error_t rc;
+  cfc_error_e cfc_rc;
+
+  rc = ui_signal_get_default_graph(&graph);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+
+  memset(&view_ops, 0, sizeof(view_ops));
+  view_ops.adapter_ctx = router;
+  view_ops.destroy_fn = ui_router_view_destroy;
+
+  memset(&opts, 0, sizeof(opts));
+  opts.alloc = &g_ui_cfc_allocator;
+  opts.signal_graph = graph;
+  opts.retention = CFC_STACK_KEEP_ALIVE_ON_PUSH;
+
+  cfc_rc = cfc_router_create(&view_ops, &opts, &cfc);
+  if (cfc_rc != CFC_OK) {
+    return ui_error_map_cfc(cfc_rc);
+  }
+
+  for (rb = router->routes_head; rb != NULL; rb = rb->next) {
+    cfc_rc =
+        cfc_router_register(cfc, rb->pattern, ui_router_factory_bridge, rb);
+    if (cfc_rc != CFC_OK) {
+      return ui_error_coalesce_cfc(ui_error_map_cfc(cfc_rc),
+                                   cfc_router_destroy(&cfc));
+    }
+  }
+
+  for (gb = router->guards_head; gb != NULL; gb = gb->next) {
+    cfc_rc = gb->is_deactivate ? cfc_router_add_can_deactivate_guard(
+                                     cfc, ui_router_guard_bridge, gb)
+                               : cfc_router_add_can_activate_guard(
+                                     cfc, ui_router_guard_bridge, gb);
+    if (cfc_rc != CFC_OK) {
+      return ui_error_coalesce_cfc(ui_error_map_cfc(cfc_rc),
+                                   cfc_router_destroy(&cfc));
+    }
+  }
+
+  *out_cfc = cfc;
+  if (router->os_hooks_installed) {
+    return ui_error_map_cfc(cfc_router_install_platform_hooks(cfc));
+  }
+  return UI_ERROR_NONE;
+}
+
 ui_error_t ui_route_request_get_param(const struct ui_route_request *req,
                                       const char *param_name,
                                       const char **out_param) {
-  size_t i;
-  if (!req || !param_name || !out_param)
-    return UI_ERROR_INVALID_ARGUMENT;
-  *out_param = NULL;
-  for (i = 0; i < req->params_size; ++i) {
-    if (strcmp(req->params[i].key, param_name) == 0) {
-      *out_param = req->params[i].value;
+  cfc_error_e cfc_rc;
+
+  cfc_rc = cfc_route_request_get_param((const cfc_route_request_t *)req,
+                                       param_name, out_param);
+  if (cfc_rc != CFC_OK) {
+    if (cfc_rc == CFC_ERR_NOT_FOUND) {
       return UI_ERROR_NONE;
     }
+    return ui_error_map_cfc(cfc_rc);
   }
   return UI_ERROR_NONE;
 }
 
-/**
- * \brief Gets a query string parameter (e.g. from "?tab=2") by name.
- *
- * \param req The route request.
- * \param query_name The name of the query parameter (e.g. "tab").
- * \param out_query Pointer to receive the query value, or NULL if not found.
- * \return UI_ERROR_NONE on success, UI_ERROR_NOT_FOUND if not present,
- *         or an appropriate error code.
- */
 ui_error_t ui_route_request_get_query(const struct ui_route_request *req,
                                       const char *query_name,
                                       const char **out_query) {
-  size_t i;
-  if (!req || !query_name || !out_query)
+  if (!req || !query_name || !out_query) {
     return UI_ERROR_INVALID_ARGUMENT;
-  *out_query = NULL;
-  for (i = 0; i < req->queries_size; ++i) {
-    if (strcmp(req->queries[i].key, query_name) == 0) {
-      *out_query = req->queries[i].value;
-      return UI_ERROR_NONE;
-    }
   }
-  return UI_ERROR_NOT_FOUND;
+  return ui_error_map_cfc(cfc_route_request_get_query(
+      (const cfc_route_request_t *)req, query_name, out_query));
 }
 
-/**
- * \brief Gets the exact path string that was requested (excluding query
- * string).
- *
- * \param req The route request.
- * \param out_path Pointer to receive the path string.
- * \return UI_ERROR_NONE on success, or an appropriate error code.
- */
 ui_error_t ui_route_request_get_path(const struct ui_route_request *req,
                                      const char **out_path) {
-  if (!req || !out_path)
+  if (!req || !out_path) {
     return UI_ERROR_INVALID_ARGUMENT;
-  *out_path = req->path;
-  return UI_ERROR_NONE;
+  }
+  return ui_error_map_cfc(
+      cfc_route_request_get_path((const cfc_route_request_t *)req, out_path));
 }
 
-/**
- * \brief Gets the custom state pointer passed during navigation.
- *
- * \param req The route request.
- * \param out_state Pointer to receive the state, or NULL if none.
- * \return UI_ERROR_NONE on success, or an appropriate error code.
- */
+ui_error_t ui_route_request_get_fragment(const struct ui_route_request *req,
+                                         const char **out_fragment) {
+  if (!req || !out_fragment) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+  return ui_error_map_cfc(cfc_route_request_get_fragment(
+      (const cfc_route_request_t *)req, out_fragment));
+}
+
 ui_error_t ui_route_request_get_state(const struct ui_route_request *req,
                                       void **out_state) {
-  if (!req || !out_state)
+  if (!req || !out_state) {
     return UI_ERROR_INVALID_ARGUMENT;
-  *out_state = req->state;
-  return UI_ERROR_NONE;
+  }
+  return ui_error_map_cfc(
+      cfc_route_request_get_state((const cfc_route_request_t *)req, out_state));
 }
 
-/**
- * \brief Creates a new screen manager (router) navigation stack.
- *
- * \param out_router Pointer to receive the allocated router.
- * \return UI_ERROR_NONE on success, or an appropriate error code.
- */
 ui_error_t ui_router_create(struct ui_router **out_router) {
   struct ui_router *router;
+  ui_error_t rc;
 
   if (!out_router) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
+  *out_router = NULL;
 
   router = (struct ui_router *)C_MULTIPLATFORM_MALLOC(sizeof(struct ui_router));
   if (!router) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
+  memset(router, 0, sizeof(*router));
 
-  router->stack_capacity = UI_ROUTER_INITIAL_CAPACITY;
-  router->stack_size = 0;
-  router->stack = (struct ui_component **)C_MULTIPLATFORM_MALLOC(
-      sizeof(struct ui_component *) * (size_t)router->stack_capacity);
-
-  if (!router->stack) {
+  rc = ui_router_build_cfc(router, &router->cfc);
+  if (rc != UI_ERROR_NONE) {
     C_MULTIPLATFORM_FREE(router);
-    return UI_ERROR_OUT_OF_MEMORY;
-  }
-
-  router->routes_capacity = UI_ROUTER_INITIAL_CAPACITY;
-  router->routes_size = 0;
-  router->routes = (struct ui_route *)C_MULTIPLATFORM_MALLOC(
-      sizeof(struct ui_route) * (size_t)router->routes_capacity);
-
-  if (!router->routes) {
-    C_MULTIPLATFORM_FREE(router->stack);
-    C_MULTIPLATFORM_FREE(router);
-    return UI_ERROR_OUT_OF_MEMORY;
+    return rc;
   }
 
   *out_router = router;
@@ -472,291 +311,337 @@ ui_error_t ui_router_create(struct ui_router **out_router) {
 }
 
 /**
- * \brief Destroys a router and all screens in its stack.
+ * @brief Releases all heap route and guard binding structs owned by router.
  *
- * \param router The router to destroy.
- * \return UI_ERROR_NONE on success.
+ * @param router Non-NULL router.
  */
+#define UI_ROUTER_FREE_BINDINGS(router)                                        \
+  do {                                                                         \
+    struct ui_route_binding *rb_it = (router)->routes_head;                    \
+    struct ui_guard_binding *gb_it = (router)->guards_head;                    \
+    while (rb_it) {                                                            \
+      struct ui_route_binding *next_rb = rb_it->next;                          \
+      C_MULTIPLATFORM_FREE(rb_it->pattern);                                    \
+      C_MULTIPLATFORM_FREE(rb_it);                                             \
+      rb_it = next_rb;                                                         \
+    }                                                                          \
+    while (gb_it) {                                                            \
+      struct ui_guard_binding *next_gb = gb_it->next;                          \
+      C_MULTIPLATFORM_FREE(gb_it);                                             \
+      gb_it = next_gb;                                                         \
+    }                                                                          \
+  } while (0)
+
 ui_error_t ui_router_destroy(struct ui_router *router) {
-  size_t i;
-  ui_error_t rc = UI_ERROR_NONE;
+  cfc_error_e cfc_rc;
 
   if (!router) {
     return UI_ERROR_NONE;
   }
 
-  for (i = 0; i < router->stack_size; ++i) {
-    rc = ui_component_destroy(router->stack[i]);
+  UI_ROUTER_FREE_BINDINGS(router);
+  cfc_rc = cfc_router_destroy(&router->cfc);
+  if (cfc_rc != CFC_OK) {
+    ui_error_t last_err = router->last_cb_err;
+    C_MULTIPLATFORM_FREE(router);
+    return last_err;
   }
-
-  C_MULTIPLATFORM_FREE(router->stack);
-
-  for (i = 0; i < router->routes_size; ++i) {
-    C_MULTIPLATFORM_FREE(router->routes[i].pattern);
-  }
-
-  C_MULTIPLATFORM_FREE(router->routes);
 
   C_MULTIPLATFORM_FREE(router);
-  return rc;
+  return UI_ERROR_NONE;
 }
 
-/**
- * \brief Registers a route pattern mapping to a screen factory.
- *
- * \param router The router instance.
- * \param pattern The route pattern (e.g., "/settings/profile/:id").
- * \param factory The factory function to build the screen.
- * \param user_data Opaque data passed to the factory.
- * \return UI_ERROR_NONE on success, or an appropriate error code.
- */
 ui_error_t ui_router_add_route(struct ui_router *router, const char *pattern,
                                ui_route_factory_t factory, void *user_data) {
-  char *p;
-  struct ui_route *new_routes;
-  size_t new_capacity;
+  struct ui_route_binding *b;
+  cfc_error_e cfc_rc;
 
   if (!router || !pattern || !factory) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (router->routes_size >= router->routes_capacity) {
-    new_capacity = router->routes_capacity * 2;
-    new_routes = (struct ui_route *)C_MULTIPLATFORM_MALLOC(
-        sizeof(struct ui_route) * (size_t)new_capacity);
-    if (!new_routes) {
-      return UI_ERROR_OUT_OF_MEMORY;
-    }
-    memcpy(new_routes, router->routes,
-           sizeof(struct ui_route) * (size_t)router->routes_size);
-    C_MULTIPLATFORM_FREE(router->routes);
-    router->routes = new_routes;
-    router->routes_capacity = new_capacity;
-  }
-
-  p = C_MULTIPLATFORM_STRDUP(pattern);
-  if (!p) {
+  b = (struct ui_route_binding *)C_MULTIPLATFORM_MALLOC(
+      sizeof(struct ui_route_binding));
+  if (!b) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
+  b->owner = router;
+  b->pattern = C_MULTIPLATFORM_STRDUP(pattern);
+  if (!b->pattern) {
+    C_MULTIPLATFORM_FREE(b);
+    return UI_ERROR_OUT_OF_MEMORY;
+  }
+  b->factory = factory;
+  b->user_data = user_data;
+  b->next = NULL;
 
-  router->routes[router->routes_size].pattern = p;
-  router->routes[router->routes_size].factory = factory;
-  router->routes[router->routes_size].user_data = user_data;
-  router->routes_size++;
+  cfc_rc =
+      cfc_router_register(router->cfc, pattern, ui_router_factory_bridge, b);
+  if (cfc_rc != CFC_OK) {
+    C_MULTIPLATFORM_FREE(b->pattern);
+    C_MULTIPLATFORM_FREE(b);
+    return ui_error_map_cfc(cfc_rc);
+  }
 
+  if (router->routes_tail) {
+    router->routes_tail->next = b;
+  } else {
+    router->routes_head = b;
+  }
+  router->routes_tail = b;
   return UI_ERROR_NONE;
 }
 
 /**
- * \brief Navigates to a specific URL with an optional state payload.
+ * @brief Internal helper registering either a can_activate or can_deactivate
+ * route guard.
  *
- * \param router The router instance.
- * \param path The URL path to navigate to.
- * \param state Opaque user state (e.g. form group pointer).
- * \return UI_ERROR_NONE on success, UI_ERROR_NOT_FOUND if no matching route is
- * found, or an appropriate error code.
+ * @param router Target router.
+ * @param guard_fn Guard callback.
+ * @param user_data User context.
+ * @param is_deactivate Non-zero for can_deactivate, 0 for can_activate.
+ * @return UI_ERROR_NONE on success, or an error code.
  */
+static ui_error_t ui_router_add_guard_internal(struct ui_router *router,
+                                               ui_route_guard_fn guard_fn,
+                                               void *user_data,
+                                               int is_deactivate) {
+  struct ui_guard_binding *g;
+  cfc_error_e cfc_rc;
+
+  if (!router || !guard_fn) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+
+  g = (struct ui_guard_binding *)C_MULTIPLATFORM_MALLOC(
+      sizeof(struct ui_guard_binding));
+  if (!g) {
+    return UI_ERROR_OUT_OF_MEMORY;
+  }
+  g->owner = router;
+  g->guard_fn = guard_fn;
+  g->user_data = user_data;
+  g->is_deactivate = is_deactivate;
+  g->next = NULL;
+
+  cfc_rc = is_deactivate
+               ? cfc_router_add_can_deactivate_guard(router->cfc,
+                                                     ui_router_guard_bridge, g)
+               : cfc_router_add_can_activate_guard(router->cfc,
+                                                   ui_router_guard_bridge, g);
+  if (cfc_rc != CFC_OK) {
+    C_MULTIPLATFORM_FREE(g);
+    return ui_error_map_cfc(cfc_rc);
+  }
+
+  if (router->guards_tail) {
+    router->guards_tail->next = g;
+  } else {
+    router->guards_head = g;
+  }
+  router->guards_tail = g;
+  return UI_ERROR_NONE;
+}
+
+ui_error_t ui_router_add_can_activate_guard(struct ui_router *router,
+                                            ui_route_guard_fn guard_fn,
+                                            void *user_data) {
+  return ui_router_add_guard_internal(router, guard_fn, user_data, 0);
+}
+
+ui_error_t ui_router_add_can_deactivate_guard(struct ui_router *router,
+                                              ui_route_guard_fn guard_fn,
+                                              void *user_data) {
+  return ui_router_add_guard_internal(router, guard_fn, user_data, 1);
+}
+
 ui_error_t ui_router_navigate_with_state(struct ui_router *router,
                                          const char *path, void *state) {
-  size_t i;
-  struct ui_component *screen = NULL;
-  struct ui_route_request *req = NULL;
-  ui_error_t rc;
+  cfc_error_e cfc_rc;
 
   if (!router || !path) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  for (i = 0; i < router->routes_size; i++) {
-    int is_match = 0;
-    ui_error_t match_rc =
-        match_route(router->routes[i].pattern, path, &req, &is_match);
-    if (match_rc != UI_ERROR_NONE) {
-      return match_rc;
-    }
-    if (is_match) {
-      req->state = state;
-      rc = router->routes[i].factory(req, router->routes[i].user_data, &screen);
-      request_free(req);
-      if (rc != UI_ERROR_NONE) {
-        return rc;
-      }
-
-#if defined(__EMSCRIPTEN__)
-      {
-        char script[1024];
-#if defined(_MSC_VER)
-        sprintf_s(script, sizeof(script),
-                  "if(typeof window !== 'undefined' && window.history) "
-                  "window.history.pushState(null, '', '%s');",
-                  path);
-#else
-        /* Using safe formatting */
-        sprintf(script,
-                "if(typeof window !== 'undefined' && window.history) "
-                "window.history.pushState(null, '', '%s');",
-                path);
-#endif
-        emscripten_run_script(script);
-      }
-#endif
-
-      return ui_router_push(router, screen);
-    }
+  cfc_rc = cfc_router_navigate_with_state(router->cfc, path, state, NULL);
+  if (cfc_rc != CFC_OK) {
+    return ui_router_consume_err(router, cfc_rc);
   }
-
-  return UI_ERROR_NOT_FOUND;
+  return UI_ERROR_NONE;
 }
 
-/**
- * \brief Navigates to a specific URL by matching it against registered routes
- * and pushing the resulting screen.
- *
- * \param router The router instance.
- * \param path The URL path to navigate to (e.g., "/settings/profile/123").
- * \return UI_ERROR_NONE on success, UI_ERROR_NOT_FOUND if no matching route is
- * found, or an appropriate error code.
- */
 ui_error_t ui_router_navigate(struct ui_router *router, const char *path) {
   return ui_router_navigate_with_state(router, path, NULL);
 }
 
-/**
- * \brief Pushes a new screen component onto the navigation stack.
- *
- * \param router The router.
- * \param screen The screen component to push.
- * \return UI_ERROR_NONE on success, or an appropriate error code.
- */
 ui_error_t ui_router_push(struct ui_router *router,
                           struct ui_component *screen) {
-  struct ui_component **new_stack;
-  size_t new_capacity;
+  cfc_error_e cfc_rc;
 
   if (!router || !screen) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (router->stack_size >= router->stack_capacity) {
-    new_capacity = router->stack_capacity * 2;
-    new_stack = (struct ui_component **)C_MULTIPLATFORM_MALLOC(
-        sizeof(struct ui_component *) * (size_t)new_capacity);
-    if (!new_stack) {
-      return UI_ERROR_OUT_OF_MEMORY;
-    }
-    memcpy(new_stack, router->stack,
-           sizeof(struct ui_component *) * (size_t)router->stack_size);
-    C_MULTIPLATFORM_FREE(router->stack);
-    router->stack = new_stack;
-    router->stack_capacity = new_capacity;
+  cfc_rc = cfc_router_push_view(router->cfc, "/__pushed", screen);
+  if (cfc_rc != CFC_OK) {
+    return ui_router_consume_err(router, cfc_rc);
   }
-
-  router->stack[router->stack_size++] = screen;
-
   return UI_ERROR_NONE;
 }
 
-/**
- * \brief Pops the top screen from the navigation stack and destroys it.
- *
- * \param router The router.
- * \return UI_ERROR_NONE on success, UI_ERROR_QUEUE_EMPTY if the stack is empty.
- */
 ui_error_t ui_router_pop(struct ui_router *router) {
-  ui_error_t rc_cleanup;
+  size_t depth = 0;
+  cfc_error_e cfc_rc;
+  ui_error_t rc;
+
+  cfc_rc = cfc_router_get_stack_depth(router ? router->cfc : NULL, &depth);
+  if (cfc_rc != CFC_OK) {
+    return ui_error_map_cfc(cfc_rc);
+  }
+  if (depth == 0) {
+    return UI_ERROR_QUEUE_EMPTY;
+  }
+  if (depth >= 2) {
+    cfc_rc = cfc_router_back(router->cfc);
+    if (cfc_rc != CFC_OK) {
+      return ui_router_consume_err(router, cfc_rc);
+    }
+    return UI_ERROR_NONE;
+  }
+
+  {
+    cfc_router_t *fresh_cfc = NULL;
+    cfc_router_t *old_cfc = router->cfc;
+    cfc_error_e destroy_rc;
+
+    rc = ui_router_build_cfc(router, &fresh_cfc);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
+    }
+    router->cfc = fresh_cfc;
+    destroy_rc = cfc_router_destroy(&old_cfc);
+    if (destroy_rc != CFC_OK) {
+      return ui_router_consume_err(router, destroy_rc);
+    }
+  }
+  return UI_ERROR_NONE;
+}
+
+ui_error_t ui_router_back(struct ui_router *router) {
+  cfc_error_e cfc_rc;
 
   if (!router) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-
-  if (router->stack_size == 0) {
-    return UI_ERROR_QUEUE_EMPTY;
+  cfc_rc = cfc_router_back(router->cfc);
+  if (cfc_rc != CFC_OK) {
+    if (cfc_rc == CFC_ERR_EMPTY_STACK) {
+      return UI_ERROR_QUEUE_EMPTY;
+    }
+    return ui_router_consume_err(router, cfc_rc);
   }
-
-  router->stack_size--;
-  rc_cleanup = ui_component_destroy(router->stack[router->stack_size]);
-  router->stack[router->stack_size] = NULL;
-  return rc_cleanup;
+  return UI_ERROR_NONE;
 }
 
-/**
- * \brief Replaces the current top screen with a new screen component.
- *
- * \param router The router.
- * \param screen The new screen component.
- * \return UI_ERROR_NONE on success, or an appropriate error code.
- */
+ui_error_t ui_router_forward(struct ui_router *router) {
+  cfc_error_e cfc_rc;
+
+  if (!router) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+  cfc_rc = cfc_router_forward(router->cfc);
+  if (cfc_rc != CFC_OK) {
+    if (cfc_rc == CFC_ERR_EMPTY_STACK) {
+      return UI_ERROR_QUEUE_EMPTY;
+    }
+    return ui_router_consume_err(router, cfc_rc);
+  }
+  return UI_ERROR_NONE;
+}
+
 ui_error_t ui_router_replace(struct ui_router *router,
                              struct ui_component *screen) {
+  cfc_error_e cfc_rc;
+
   if (!router || !screen) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (router->stack_size > 0) {
-    ui_error_t rc_cleanup =
-        ui_component_destroy(router->stack[router->stack_size - 1]);
-    router->stack[router->stack_size - 1] = screen;
-    return rc_cleanup;
-  } else {
-    return ui_router_push(router, screen);
+  cfc_rc = cfc_router_replace_view(router->cfc, "/__replaced", screen);
+  if (cfc_rc != CFC_OK) {
+    return ui_router_consume_err(router, cfc_rc);
   }
-}
-
-/**
- * \brief Gets the current top screen from the navigation stack.
- *
- * \param router The router.
- * \param out_current Pointer to receive the current screen component, or NULL
- * if the stack is empty.
- * \return UI_ERROR_NONE on success, UI_ERROR_NOT_FOUND if empty.
- */
-ui_error_t ui_router_get_current(struct ui_router *router,
-                                 struct ui_component **out_current) {
-  if (!router || !out_current) {
-    return UI_ERROR_INVALID_ARGUMENT;
-  }
-  if (router->stack_size == 0) {
-    *out_current = NULL;
-    return UI_ERROR_NOT_FOUND;
-  }
-
-  *out_current = router->stack[router->stack_size - 1];
   return UI_ERROR_NONE;
 }
 
-/**
- * \brief Processes an OS event, looking for deep link events to automatically
- * navigate.
- *
- * \param router The router instance.
- * \param event The event to process.
- * \return UI_ERROR_NONE on success, or an appropriate error code.
- */
+ui_error_t ui_router_get_current(struct ui_router *router,
+                                 struct ui_component **out_current) {
+  void *view = NULL;
+  cfc_error_e cfc_rc;
+
+  if (!router || !out_current) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+  *out_current = NULL;
+
+  cfc_rc = cfc_router_get_current_view(router->cfc, &view);
+  if (cfc_rc != CFC_OK) {
+    return ui_error_map_cfc(cfc_rc);
+  }
+  *out_current = (struct ui_component *)view;
+  return UI_ERROR_NONE;
+}
+
+ui_error_t ui_router_get_current_path(const struct ui_router *router,
+                                      const char **out_path) {
+  if (!router || !out_path) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+  return ui_error_map_cfc(cfc_router_get_current_path(router->cfc, out_path));
+}
+
+ui_error_t ui_router_get_stack_depth(const struct ui_router *router,
+                                     size_t *out_depth) {
+  if (!router || !out_depth) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+  return ui_error_map_cfc(cfc_router_get_stack_depth(router->cfc, out_depth));
+}
+
 ui_error_t ui_router_process_event(struct ui_router *router,
                                    const struct ui_event *event) {
+  cfc_error_e cfc_rc;
+
   if (!router || !event) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (event->type == UI_EVENT_OS_DEEP_LINK) {
-    return ui_router_navigate(router, event->event_data.deep_link.uri);
+    cfc_rc = cfc_router_handle_deep_link(router->cfc,
+                                         event->event_data.deep_link.uri);
+    if (cfc_rc != CFC_OK) {
+      return ui_router_consume_err(router, cfc_rc);
+    }
   }
-
-  /* Other routing events could be handled here */
   return UI_ERROR_NONE;
 }
 
-/**
- * \brief Installs OS-level integration for the router (e.g., HTML5 History API
- * for Emscripten).
- *
- * \param router The router instance.
- * \return UI_ERROR_NONE on success, or an appropriate error code.
- */
 ui_error_t ui_router_install_os_hooks(struct ui_router *router) {
-  if (!router) {
+  cfc_error_e cfc_rc;
+
+  cfc_rc = cfc_router_install_platform_hooks(router ? router->cfc : NULL);
+  if (cfc_rc != CFC_OK) {
+    return ui_error_map_cfc(cfc_rc);
+  }
+  router->os_hooks_installed = 1;
+  return UI_ERROR_NONE;
+}
+
+ui_error_t ui_router_get_cfc(const struct ui_router *router,
+                             cfc_router_t **out_cfc_router) {
+  if (!router || !out_cfc_router) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-
+  *out_cfc_router = router->cfc;
   return UI_ERROR_NONE;
 }

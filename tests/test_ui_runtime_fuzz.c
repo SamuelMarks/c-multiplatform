@@ -89,7 +89,7 @@ int main(void) {
     struct ui_dom_node *out_dom = NULL;
 
     memset(&bad_node, 0, sizeof(bad_node));
-    bad_node.type = "nonexistent_widget_type_xyz";
+    bad_node.type = (char *)"nonexistent_widget_type_xyz";
 
     rc = ui_runtime_build_tree(&bad_node, registry, NULL, NULL, NULL, NULL,
                                &out_dom);

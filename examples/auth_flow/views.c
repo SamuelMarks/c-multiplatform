@@ -578,12 +578,25 @@ ui_error_t secrets_view_factory(const struct ui_route_request *req,
                               &msg_welcome_secret_str);
   if (err != UI_ERROR_NONE)
     goto cleanup_comp;
+  {
+    const char *pct = strstr(msg_welcome_secret_str, "%s");
+    if (pct) {
+      int prefix_len = (int)(pct - msg_welcome_secret_str);
 #if defined(_MSC_VER)
-  sprintf_s(welcome_msg, sizeof(welcome_msg), msg_welcome_secret_str,
-            state->current_user);
+      sprintf_s(welcome_msg, sizeof(welcome_msg), "%.*s%s%s", prefix_len,
+                msg_welcome_secret_str, state->current_user, pct + 2);
 #else
-  sprintf(welcome_msg, msg_welcome_secret_str, state->current_user);
+      sprintf(welcome_msg, "%.*s%s%s", prefix_len, msg_welcome_secret_str,
+              state->current_user, pct + 2);
 #endif
+    } else {
+#if defined(_MSC_VER)
+      sprintf_s(welcome_msg, sizeof(welcome_msg), "%s", msg_welcome_secret_str);
+#else
+      sprintf(welcome_msg, "%s", msg_welcome_secret_str);
+#endif
+    }
+  }
   err = set_element_text(msg, welcome_msg);
   if (err != UI_ERROR_NONE)
     goto cleanup_comp;

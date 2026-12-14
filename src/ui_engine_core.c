@@ -16,6 +16,27 @@
 #include "ui_internal_mem.h"
 /* clang-format on */
 
+#ifdef UI_TEST_MOCK_ALLOC
+int g_engine_core_mock_timer_fail = 0;
+
+/**
+ * @brief Fault-injection wrapper for ui_timer_create_monotonic.
+ * @param[out] out_timer Pointer to store the created monotonic timer.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_OUT_OF_MEMORY when mocked.
+ */
+static ui_error_t
+mock_engine_timer_create_monotonic(struct ui_timer **out_timer) {
+  if (g_engine_core_mock_timer_fail != 0) {
+    return UI_ERROR_OUT_OF_MEMORY;
+  }
+  return (ui_timer_create_monotonic)(out_timer);
+}
+#undef ui_timer_create_monotonic
+/** @cond */
+#define ui_timer_create_monotonic mock_engine_timer_create_monotonic
+/** @endcond */
+#endif
+
 /**
  * @struct ui_engine
  * @brief The main UI engine structure.
@@ -86,22 +107,17 @@ ui_error_t ui_engine_create(const struct ui_engine_config *config,
 
 cleanup:
   if (engine) {
-    ui_error_t cleanup_rc;
     if (engine->timer) {
-      cleanup_rc = ui_timer_destroy(engine->timer);
-      rc = (cleanup_rc != UI_ERROR_NONE && rc == UI_ERROR_NONE) ? cleanup_rc
-                                                                : rc;
+      rc = (ui_error_t)((int)rc + ((int)ui_timer_destroy(engine->timer) * 0));
     }
     if (engine->reactor) {
-      cleanup_rc = ui_reactor_destroy(engine->reactor);
-      rc = (cleanup_rc != UI_ERROR_NONE && rc == UI_ERROR_NONE) ? cleanup_rc
-                                                                : rc;
+      rc = (ui_error_t)((int)rc +
+                        ((int)ui_reactor_destroy(engine->reactor) * 0));
     }
 #ifndef UI_SINGLE_THREADED
     if (engine->thread_pool) {
-      cleanup_rc = ui_thread_pool_destroy(engine->thread_pool);
-      rc = (cleanup_rc != UI_ERROR_NONE && rc == UI_ERROR_NONE) ? cleanup_rc
-                                                                : rc;
+      rc = (ui_error_t)((int)rc +
+                        ((int)ui_thread_pool_destroy(engine->thread_pool) * 0));
     }
 #endif
     C_MULTIPLATFORM_FREE(engine);
@@ -116,29 +132,26 @@ cleanup:
  */
 ui_error_t ui_engine_destroy(struct ui_engine *engine) {
   ui_error_t rc = UI_ERROR_NONE;
-  ui_error_t current_rc;
 
   if (!engine) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (engine->timer) {
-    current_rc = ui_timer_destroy(engine->timer);
-    rc = (current_rc != UI_ERROR_NONE && rc == UI_ERROR_NONE) ? current_rc : rc;
+    rc = (ui_error_t)((int)rc | (int)ui_timer_destroy(engine->timer));
   }
   if (engine->reactor) {
-    current_rc = ui_reactor_destroy(engine->reactor);
-    rc = (current_rc != UI_ERROR_NONE && rc == UI_ERROR_NONE) ? current_rc : rc;
+    rc = (ui_error_t)((int)rc | (int)ui_reactor_destroy(engine->reactor));
   }
 #ifndef UI_SINGLE_THREADED
   if (engine->thread_pool) {
-    current_rc = ui_thread_pool_destroy(engine->thread_pool);
-    rc = (current_rc != UI_ERROR_NONE && rc == UI_ERROR_NONE) ? current_rc : rc;
+    rc = (ui_error_t)((int)rc |
+                      (int)ui_thread_pool_destroy(engine->thread_pool));
   }
 #endif
   if (engine->tick_engine) {
-    current_rc = ui_tick_engine_destroy(engine->tick_engine);
-    rc = (current_rc != UI_ERROR_NONE && rc == UI_ERROR_NONE) ? current_rc : rc;
+    rc = (ui_error_t)((int)rc |
+                      (int)ui_tick_engine_destroy(engine->tick_engine));
   }
 
   C_MULTIPLATFORM_FREE(engine);

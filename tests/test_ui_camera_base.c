@@ -294,6 +294,15 @@ static void test_camera_coverage(void) {
     rc_cleanup = ui_camera_base_mock_frame(cam);
     assert(rc_cleanup == UI_ERROR_UNKNOWN);
   }
+#ifdef UI_TEST_MOCK_ALLOC
+  {
+    ui_error_t rc_cleanup;
+    g_camera_mock_fail = 2;
+    rc_cleanup = ui_camera_base_destroy(cam);
+    assert(rc_cleanup == UI_ERROR_UNKNOWN);
+    g_camera_mock_fail = 0;
+  }
+#endif
   {
     ui_error_t rc_cleanup = ui_camera_base_destroy(cam);
     assert(rc_cleanup == UI_ERROR_NONE);

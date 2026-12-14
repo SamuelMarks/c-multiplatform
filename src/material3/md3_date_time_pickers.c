@@ -312,11 +312,14 @@ md3_date_range_picker_create(struct ui_engine *engine,
   }
   memset(picker, 0, sizeof(*picker));
 
-  rc = ui_component_create(&picker->component);
   picker->is_dual_month = 1;
-  if (rc == UI_ERROR_NONE) {
-    rc = ui_date_range_picker_base_create(&picker->base);
+  rc = ui_component_create(&picker->component);
+  if (rc != UI_ERROR_NONE) {
+    md3_date_range_picker_destroy(picker);
+    return rc;
   }
+
+  rc = ui_date_range_picker_base_create(&picker->base);
   if (rc != UI_ERROR_NONE) {
     md3_date_range_picker_destroy(picker);
     return rc;

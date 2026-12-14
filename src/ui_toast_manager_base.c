@@ -245,7 +245,7 @@ ui_toast_manager_base_create(struct ui_toast_manager_base **out_manager) {
  * @param entry The entry to free.
  * @return UI_ERROR_NONE on success.
  */
-static ui_error_t free_toast_entry(struct ui_toast_entry *entry) {
+static ui_error_t toast_entry_free(struct ui_toast_entry *entry) {
   ui_error_t rc = UI_ERROR_NONE;
   if (!entry) {
     return UI_ERROR_NONE;
@@ -280,7 +280,7 @@ ui_toast_manager_base_destroy(struct ui_toast_manager_base *manager) {
 
   for (i = 0; i < UI_TOAST_REGION_COUNT; i++) {
     for (j = 0; j < manager->regions[i].count; j++) {
-      free_toast_entry(manager->regions[i].toasts[j]);
+      toast_entry_free(manager->regions[i].toasts[j]);
     }
     if (manager->regions[i].toasts) {
       C_MULTIPLATFORM_FREE(manager->regions[i].toasts);
@@ -328,7 +328,7 @@ ui_error_t ui_toast_manager_base_show(struct ui_toast_manager_base *manager,
   if (config->message) {
     entry->message = C_MULTIPLATFORM_STRDUP(config->message);
     if (!entry->message) {
-      rc_cleanup = free_toast_entry(entry);
+      rc_cleanup = toast_entry_free(entry);
       if (rc_cleanup != UI_ERROR_NONE) {
         return rc_cleanup;
       }
@@ -338,7 +338,7 @@ ui_error_t ui_toast_manager_base_show(struct ui_toast_manager_base *manager,
 
   rc = ui_component_create(&entry->overlay_component);
   if (rc != UI_ERROR_NONE) {
-    rc_cleanup = free_toast_entry(entry);
+    rc_cleanup = toast_entry_free(entry);
     if (rc_cleanup != UI_ERROR_NONE) {
       return rc_cleanup;
     }
@@ -352,7 +352,7 @@ ui_error_t ui_toast_manager_base_show(struct ui_toast_manager_base *manager,
         (struct ui_toast_entry **)C_MULTIPLATFORM_REALLOC(
             stack->toasts, (size_t)new_cap * sizeof(struct ui_toast_entry *));
     if (!new_arr) {
-      rc_cleanup = free_toast_entry(entry);
+      rc_cleanup = toast_entry_free(entry);
       if (rc_cleanup != UI_ERROR_NONE) {
         return rc_cleanup;
       }
@@ -451,7 +451,7 @@ ui_error_t ui_toast_manager_base_tick(struct ui_toast_manager_base *manager,
            to just free it and let the director drop it during the next render,
            OR we pass director to tick. For now, just free it. */
 
-        free_toast_entry(entry);
+        toast_entry_free(entry);
 
         /* Shift array */
         for (k = j; k < stack->count - 1; k++) {
@@ -599,7 +599,7 @@ ui_error_t ui_toast_manager_base_render(struct ui_toast_manager_base *manager,
 
       rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &root_node);
       if (rc != UI_ERROR_NONE)
-        continue;
+        return rc;
 
       rc = ui_dom_node_set_attribute(
           root_node, "role", entry->config.is_error ? "alert" : "status");

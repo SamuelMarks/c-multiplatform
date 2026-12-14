@@ -13,7 +13,7 @@
 extern int g_malloc_fail_countdown;
 extern int g_malloc_called;
 
-void test_oom(void) {
+static void test_oom(void) {
   int i;
   char css[1024];
   const char *css_p1 =

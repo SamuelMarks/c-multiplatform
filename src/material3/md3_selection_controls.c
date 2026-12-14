@@ -11,6 +11,25 @@
 #include <string.h>
 /* clang-format on */
 
+#ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock failure flag for ui_spin_button_base_set_step. */
+int g_md3_spin_mock_set_step_fail = 0;
+
+/** @brief Mock wrapper for ui_spin_button_base_set_step. */
+static ui_error_t
+mock_md3_spin_button_base_set_step(struct ui_spin_button_base *spin_button,
+                                   double step) {
+  if (g_md3_spin_mock_set_step_fail) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+  return (ui_spin_button_base_set_step)(spin_button, step);
+}
+#undef ui_spin_button_base_set_step
+/** @cond */
+#define ui_spin_button_base_set_step mock_md3_spin_button_base_set_step
+/** @endcond */
+#endif
+
 /* ========================================================================= */
 /* md3_autocomplete                                                          */
 /* ========================================================================= */
@@ -142,10 +161,6 @@ ui_error_t md3_select_create(struct ui_engine *engine,
     return rc;
   }
 
-  if (out_cva) {
-    rc = ui_select_base_get_cva(sel->base, out_cva);
-  }
-
   sel->variant = variant;
   sel->is_multi = 0;
   sel->is_open = 0;
@@ -155,6 +170,9 @@ ui_error_t md3_select_create(struct ui_engine *engine,
   sel->placeholder[0] = '\0';
 
   *out_select = sel;
+  if (out_cva) {
+    return ui_select_base_get_cva(sel->base, out_cva);
+  }
   return UI_ERROR_NONE;
 }
 
@@ -428,8 +446,6 @@ ui_error_t md3_rating_create(struct ui_engine *engine, int max_rating,
     return rc;
   }
 
-  rc = ui_rating_base_set_max(rating->base, (unsigned int)max_rating);
-
   rating->max_rating = max_rating;
   rating->value = 0.0f;
   rating->hover_preview_value = 0.0f;
@@ -437,7 +453,7 @@ ui_error_t md3_rating_create(struct ui_engine *engine, int max_rating,
   rating->allow_half_stars = 1;
 
   *out_rating = rating;
-  return rc;
+  return ui_rating_base_set_max(rating->base, (unsigned int)max_rating);
 }
 
 /** @brief md3_rating_destroy function. */
@@ -535,9 +551,23 @@ ui_error_t md3_spin_button_create(struct ui_engine *engine, double min,
   }
 
   rc = ui_spin_button_base_set_min(spin->base, min);
+  if (rc != UI_ERROR_NONE) {
+    ui_spin_button_base_destroy(spin->base);
+    C_MULTIPLATFORM_FREE(spin);
+    return rc;
+  }
   rc = ui_spin_button_base_set_max(spin->base, max);
+  if (rc != UI_ERROR_NONE) {
+    ui_spin_button_base_destroy(spin->base);
+    C_MULTIPLATFORM_FREE(spin);
+    return rc;
+  }
   rc = ui_spin_button_base_set_step(spin->base, step);
-  rc = ui_spin_button_base_set_value(spin->base, min);
+  if (rc != UI_ERROR_NONE) {
+    ui_spin_button_base_destroy(spin->base);
+    C_MULTIPLATFORM_FREE(spin);
+    return rc;
+  }
 
   spin->min_val = min;
   spin->max_val = max;
@@ -549,7 +579,7 @@ ui_error_t md3_spin_button_create(struct ui_engine *engine, double min,
   spin->is_horizontal = 0;
 
   *out_spin_button = spin;
-  return rc;
+  return ui_spin_button_base_set_value(spin->base, min);
 }
 
 /** @brief md3_spin_button_destroy function. */

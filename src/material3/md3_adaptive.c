@@ -15,6 +15,34 @@ extern int g_md3_adaptive_mock_comp_null;
 #include <string.h>
 /* clang-format on */
 
+#ifdef UI_TEST_MOCK_ALLOC
+static struct ui_component g_md3_adaptive_dummy_comp;
+
+/** @brief Mock wrapper for ui_adaptive_pane_scaffold_base_get_component. */
+static ui_error_t mock_adaptive_scaffold_get_component(
+    struct ui_adaptive_pane_scaffold_base *base,
+    struct ui_component **out_comp) {
+  if (g_md3_adaptive_mock_comp_null == 1) {
+    return UI_ERROR_UNKNOWN;
+  }
+  if (g_md3_adaptive_mock_comp_null == 2) {
+    *out_comp = NULL;
+    return UI_ERROR_NONE;
+  }
+  if (g_md3_adaptive_mock_comp_null == 3) {
+    memset(&g_md3_adaptive_dummy_comp, 0, sizeof(g_md3_adaptive_dummy_comp));
+    *out_comp = &g_md3_adaptive_dummy_comp;
+    return UI_ERROR_NONE;
+  }
+  return ui_adaptive_pane_scaffold_base_get_component(base, out_comp);
+}
+#undef ui_adaptive_pane_scaffold_base_get_component
+/** @cond */
+#define ui_adaptive_pane_scaffold_base_get_component                           \
+  mock_adaptive_scaffold_get_component
+/** @endcond */
+#endif
+
 /** @brief md3_list_detail_pane_scaffold structure. */
 struct md3_list_detail_pane_scaffold {
   struct ui_adaptive_pane_scaffold_base *base; /**< base field. */
@@ -63,25 +91,19 @@ ui_error_t md3_list_detail_pane_scaffold_create(
   }
 
   rc = ui_adaptive_pane_scaffold_base_get_component(s->base, &comp);
-#ifdef UI_TEST_MOCK_ALLOC
-  if (g_md3_adaptive_mock_comp_null == 1)
-    rc = UI_ERROR_UNKNOWN;
-  if (g_md3_adaptive_mock_comp_null == 2)
-    comp = NULL;
-  if (g_md3_adaptive_mock_comp_null == 3) {
-    comp->shadow_root = NULL;
+  if (rc != UI_ERROR_NONE) {
+    ui_adaptive_pane_scaffold_base_destroy(s->base);
+    C_MULTIPLATFORM_FREE(s);
+    return rc;
   }
-#endif
-  if (rc == UI_ERROR_NONE) {
-    if (comp != NULL) {
-      if (comp->shadow_root != NULL) {
-        rc = ui_dom_node_set_attribute(comp->shadow_root, "class",
-                                       "md3-list-detail-pane-scaffold");
-        if (rc != UI_ERROR_NONE) {
-          ui_adaptive_pane_scaffold_base_destroy(s->base);
-          C_MULTIPLATFORM_FREE(s);
-          return rc;
-        }
+  if (comp != NULL) {
+    if (comp->shadow_root != NULL) {
+      rc = ui_dom_node_set_attribute(comp->shadow_root, "class",
+                                     "md3-list-detail-pane-scaffold");
+      if (rc != UI_ERROR_NONE) {
+        ui_adaptive_pane_scaffold_base_destroy(s->base);
+        C_MULTIPLATFORM_FREE(s);
+        return rc;
       }
     }
   }
@@ -181,25 +203,19 @@ ui_error_t md3_supporting_pane_scaffold_create(
   }
 
   rc = ui_adaptive_pane_scaffold_base_get_component(s->base, &comp);
-#ifdef UI_TEST_MOCK_ALLOC
-  if (g_md3_adaptive_mock_comp_null == 1)
-    rc = UI_ERROR_UNKNOWN;
-  if (g_md3_adaptive_mock_comp_null == 2)
-    comp = NULL;
-  if (g_md3_adaptive_mock_comp_null == 3) {
-    comp->shadow_root = NULL;
+  if (rc != UI_ERROR_NONE) {
+    ui_adaptive_pane_scaffold_base_destroy(s->base);
+    C_MULTIPLATFORM_FREE(s);
+    return rc;
   }
-#endif
-  if (rc == UI_ERROR_NONE) {
-    if (comp != NULL) {
-      if (comp->shadow_root != NULL) {
-        rc = ui_dom_node_set_attribute(comp->shadow_root, "class",
-                                       "md3-supporting-pane-scaffold");
-        if (rc != UI_ERROR_NONE) {
-          ui_adaptive_pane_scaffold_base_destroy(s->base);
-          C_MULTIPLATFORM_FREE(s);
-          return rc;
-        }
+  if (comp != NULL) {
+    if (comp->shadow_root != NULL) {
+      rc = ui_dom_node_set_attribute(comp->shadow_root, "class",
+                                     "md3-supporting-pane-scaffold");
+      if (rc != UI_ERROR_NONE) {
+        ui_adaptive_pane_scaffold_base_destroy(s->base);
+        C_MULTIPLATFORM_FREE(s);
+        return rc;
       }
     }
   }

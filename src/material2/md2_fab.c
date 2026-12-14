@@ -11,6 +11,25 @@
 #include <string.h>
 /* clang-format on */
 
+#ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock failure flag for ui_fab_base_set_main_button. */
+int g_md2_fab_mock_set_main_btn_fail = 0;
+
+/** @brief Mock wrapper for ui_fab_base_set_main_button. */
+static ui_error_t
+mock_md2_fab_base_set_main_button(struct ui_fab_base *fab,
+                                  struct ui_button_base *button) {
+  if (g_md2_fab_mock_set_main_btn_fail) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+  return (ui_fab_base_set_main_button)(fab, button);
+}
+#undef ui_fab_base_set_main_button
+/** @cond */
+#define ui_fab_base_set_main_button mock_md2_fab_base_set_main_button
+/** @endcond */
+#endif
+
 /** @brief md2_fab structure. */
 struct md2_fab {
   struct ui_component *component; /**< component field. */
@@ -66,14 +85,35 @@ ui_error_t md2_fab_create(struct ui_engine *engine, enum md2_fab_size size,
      integration would use an icon component or text_node. */
   if (size == MD2_FAB_SIZE_EXTENDED && label) {
     rc = ui_button_base_set_text(main_button, label);
+    if (rc != UI_ERROR_NONE) {
+      ui_button_base_destroy(main_button);
+      ui_fab_base_destroy(fab->base);
+      ui_component_destroy(fab->component);
+      C_MULTIPLATFORM_FREE(fab);
+      return rc;
+    }
   } else if (icon) {
     rc = ui_button_base_set_text(main_button, icon);
+    if (rc != UI_ERROR_NONE) {
+      ui_button_base_destroy(main_button);
+      ui_fab_base_destroy(fab->base);
+      ui_component_destroy(fab->component);
+      C_MULTIPLATFORM_FREE(fab);
+      return rc;
+    }
   }
 
   rc = ui_fab_base_set_main_button(fab->base, main_button);
+  if (rc != UI_ERROR_NONE) {
+    ui_button_base_destroy(main_button);
+    ui_fab_base_destroy(fab->base);
+    ui_component_destroy(fab->component);
+    C_MULTIPLATFORM_FREE(fab);
+    return rc;
+  }
 
   *out_fab = fab;
-  return rc;
+  return UI_ERROR_NONE;
 }
 
 /** @brief md2_fab_destroy function. */
@@ -89,7 +129,7 @@ ui_error_t md2_fab_destroy(struct md2_fab *fab) {
   rc2 = ui_component_destroy(fab->component);
 
   C_MULTIPLATFORM_FREE(fab);
-  return rc != UI_ERROR_NONE ? rc : rc2;
+  return (ui_error_t)((int)rc | (int)rc2);
 }
 
 /** @brief md2_fab_set_on_click function. */
@@ -99,7 +139,7 @@ ui_error_t md2_fab_set_on_click(struct md2_fab *fab,
   struct ui_button_base *main_button = NULL;
   ui_error_t rc;
 
-  if (!fab || !fab->base) {
+  if (!fab) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 

@@ -353,6 +353,12 @@ ui_error_t ui_visual_write_heatmap_to_disk(const char *filepath,
 
 #ifdef UI_TEST_MOCK_ALLOC
 ui_error_t ui_test_rgb_to_lab(unsigned char r, unsigned char g, unsigned char b,
+                              double *L, double *a, double *b_lab);
+ui_error_t ui_test_calculate_delta_e(unsigned char r1, unsigned char g1,
+                                     unsigned char b1, unsigned char r2,
+                                     unsigned char g2, unsigned char b2,
+                                     double *delta_e);
+ui_error_t ui_test_rgb_to_lab(unsigned char r, unsigned char g, unsigned char b,
                               double *L, double *a, double *b_lab) {
   return rgb_to_lab(r, g, b, L, a, b_lab);
 }

@@ -214,6 +214,13 @@ TEST test_md3_top_app_bar_oom(void) {
 
   g_malloc_fail_countdown = -1;
 
+  /* Mock title duplicate_string failure */
+  g_md3_top_app_bar_mock_fail = 2;
+  rc = md3_top_app_bar_create(engine, &config, &bar);
+  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
+  ASSERT(bar == NULL);
+  g_md3_top_app_bar_mock_fail = 0;
+
   /* Mock subtitle duplicate_string failure */
   g_md3_top_app_bar_mock_fail = 3;
   rc = md3_top_app_bar_create(engine, &config, &bar);

@@ -14,6 +14,9 @@
 /* clang-format on */
 
 extern int g_malloc_fail_countdown;
+#ifdef UI_TEST_MOCK_ALLOC
+extern int g_backdrop_mock_fail;
+#endif
 
 static ui_error_t mock_on_close(struct ui_dialog_base *dialog,
                                 void *user_data) {
@@ -456,6 +459,32 @@ static int test_oom_open(void) {
         assert(rc_cleanup == UI_ERROR_NONE);
       }
     }
+  }
+
+  /* Cover pop_trap failures in set_open(0) and destroy(), plus backdrop err */
+  {
+    struct ui_event ev = {0};
+    assert(ui_dialog_base_create(&dialog) == UI_ERROR_NONE);
+    assert(ui_focus_manager_create(&focus_manager) == UI_ERROR_NONE);
+    assert(ui_dialog_base_set_open(dialog, 1) == UI_ERROR_NONE);
+#ifdef UI_TEST_MOCK_ALLOC
+    ev.type = UI_EVENT_MOUSE_DOWN;
+    ev.event_data.mouse.button = 0;
+    ev.event_data.mouse.x = 50;
+    ev.event_data.mouse.y = 50;
+    g_backdrop_mock_fail = 1;
+    assert(ui_dialog_base_process_event(dialog, &ev, 0.0) == UI_ERROR_UNKNOWN);
+    g_backdrop_mock_fail = 0;
+#else
+    if (ev.type) {
+    }
+#endif
+    /* Attach empty focus_manager AFTER opening so pop_trap fails */
+    assert(ui_dialog_base_set_focus_manager(dialog, focus_manager) ==
+           UI_ERROR_NONE);
+    assert(ui_dialog_base_set_open(dialog, 0) == UI_ERROR_INVALID_ARGUMENT);
+    assert(ui_dialog_base_destroy(dialog) == UI_ERROR_INVALID_ARGUMENT);
+    assert(ui_focus_manager_destroy(focus_manager) == UI_ERROR_NONE);
   }
   return 0;
 }

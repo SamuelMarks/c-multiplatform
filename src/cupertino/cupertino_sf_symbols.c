@@ -11,7 +11,7 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
-static void evaluate_symbol_layers(struct cupertino_symbol *sym);
+static ui_error_t evaluate_symbol_layers(struct cupertino_symbol *sym);
 void test_cupertino_symbol_evaluate_layers(struct cupertino_symbol *sym);
 void test_cupertino_symbol_evaluate_layers(struct cupertino_symbol *sym) {
   evaluate_symbol_layers(sym);
@@ -32,7 +32,7 @@ static const float s_weight_multipliers[CUPERTINO_SYMBOL_WEIGHT_COUNT] = {
 };
 
 /** @brief evaluate_symbol_layers function. */
-static void evaluate_symbol_layers(struct cupertino_symbol *sym) {
+static ui_error_t evaluate_symbol_layers(struct cupertino_symbol *sym) {
   float base_thickness;
   int i;
 
@@ -94,6 +94,7 @@ static void evaluate_symbol_layers(struct cupertino_symbol *sym) {
     sym->layers[2].opacity = 1.0f;
     break;
   }
+  return UI_ERROR_NONE;
 }
 
 /** @brief cupertino_symbol_create function. */
@@ -155,10 +156,8 @@ cupertino_symbol_create(struct ui_engine *engine,
 #endif
   }
 
-  evaluate_symbol_layers(sym);
-
   *out_symbol = sym;
-  return UI_ERROR_NONE;
+  return evaluate_symbol_layers(sym);
 }
 
 /** @brief cupertino_symbol_destroy function. */
@@ -197,8 +196,7 @@ cupertino_symbol_set_rendering_mode(struct cupertino_symbol *symbol,
   }
 
   symbol->rendering_mode = mode;
-  evaluate_symbol_layers(symbol);
-  return UI_ERROR_NONE;
+  return evaluate_symbol_layers(symbol);
 }
 
 /** @brief cupertino_symbol_set_weight function. */
@@ -210,8 +208,7 @@ ui_error_t cupertino_symbol_set_weight(struct cupertino_symbol *symbol,
   }
 
   symbol->weight = weight;
-  evaluate_symbol_layers(symbol);
-  return UI_ERROR_NONE;
+  return evaluate_symbol_layers(symbol);
 }
 
 /** @brief cupertino_symbol_set_size function. */
@@ -222,8 +219,7 @@ ui_error_t cupertino_symbol_set_size(struct cupertino_symbol *symbol,
   }
 
   symbol->size = size;
-  evaluate_symbol_layers(symbol);
-  return UI_ERROR_NONE;
+  return evaluate_symbol_layers(symbol);
 }
 
 /** @brief cupertino_symbol_set_palette function. */
@@ -238,8 +234,7 @@ ui_error_t cupertino_symbol_set_palette(struct cupertino_symbol *symbol,
   symbol->primary_color = primary;
   symbol->secondary_color = secondary;
   symbol->tertiary_color = tertiary;
-  evaluate_symbol_layers(symbol);
-  return UI_ERROR_NONE;
+  return evaluate_symbol_layers(symbol);
 }
 
 /** @brief cupertino_symbol_get_layer function. */

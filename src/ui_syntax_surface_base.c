@@ -96,6 +96,11 @@ static ui_error_t void_equality(union ui_signal_payload a,
  */
 ui_error_t ui_test_ssb_void_equality(union ui_signal_payload a,
                                      union ui_signal_payload b,
+                                     ui_bool_t *out_equal);
+ui_error_t ui_test_ssb_clear_signals(struct ui_syntax_surface_base *surface);
+
+ui_error_t ui_test_ssb_void_equality(union ui_signal_payload a,
+                                     union ui_signal_payload b,
                                      ui_bool_t *out_equal) {
   return void_equality(a, b, out_equal);
 }

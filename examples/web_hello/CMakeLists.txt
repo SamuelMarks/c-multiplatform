@@ -1,38 +1,27 @@
-cmake_minimum_required(VERSION 3.15)
+cmake_minimum_required(VERSION 3.15...4.0)
+project(c-multiplatform-web-hello C)
 
 if(EMSCRIPTEN)
-
-# Locate and include PlatformLinkages.cmake
-set(PLATFORM_LINKAGES_FILE "${CMAKE_CURRENT_BINARY_DIR}/cmake/PlatformLinkages.cmake")
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/PlatformLinkages.cmake")
-    # 0. In-tree relative path
-    include("${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/PlatformLinkages.cmake")
-elseif(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../c-multiplatform/cmake/PlatformLinkages.cmake")
-    # 1. Sibling directory relative path
-    include("${CMAKE_CURRENT_SOURCE_DIR}/../c-multiplatform/cmake/PlatformLinkages.cmake")
-else()
-    # 2. Download fallback
-    if(NOT EXISTS "${PLATFORM_LINKAGES_FILE}")
-        message(STATUS "PlatformLinkages.cmake not found locally, downloading...")
-        file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/cmake")
-        file(DOWNLOAD "https://raw.githubusercontent.com/SamuelMarks/c-multiplatform/master/cmake/PlatformLinkages.cmake" "${PLATFORM_LINKAGES_FILE}")
+    if(NOT COMMAND ui_add_example)
+        if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/CMultiplatformExample.cmake")
+            include("${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/CMultiplatformExample.cmake")
+        elseif(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../c-multiplatform/cmake/CMultiplatformExample.cmake")
+            include("${CMAKE_CURRENT_SOURCE_DIR}/../c-multiplatform/cmake/CMultiplatformExample.cmake")
+        else()
+            include(FetchContent)
+            FetchContent_Declare(c_multiplatform GIT_REPOSITORY https://github.com/SamuelMarks/c-multiplatform.git GIT_TAG master)
+            FetchContent_MakeAvailable(c_multiplatform)
+        endif()
     endif()
-    include("${PLATFORM_LINKAGES_FILE}")
-endif()
 
-add_executable(web_hello main.c)
-    target_link_libraries(web_hello PRIVATE c-multiplatform-cdk c-multiplatform-material2 c-multiplatform-material3 c-multiplatform-cupertino)
-target_link_platform_libraries(web_hello PRIVATE)
+    ui_add_example(web_hello SOURCES main.c)
 
-    # We output .js. Our web/index.html will load it.
-    # To use our shell template from web/index.html, we could also output .html.
-    # For now, let's copy index.html to the output directory so we can easily test.
     add_custom_command(TARGET web_hello POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy
-            ${CMAKE_SOURCE_DIR}/web/index.html
-            ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/index.html
-        COMMAND ${CMAKE_COMMAND} -E rename
-            $<TARGET_FILE:web_hello>
-            ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/c-multiplatform-engine.js
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${C_MULTIPLATFORM_SOURCE_DIR}/web/index.html"
+            "$<TARGET_FILE_DIR:web_hello>/index.html"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "$<TARGET_FILE:web_hello>"
+            "$<TARGET_FILE_DIR:web_hello>/c-multiplatform-engine.js"
     )
 endif()

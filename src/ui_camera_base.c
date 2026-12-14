@@ -97,11 +97,15 @@ cleanup:
 
 /** @brief ui_camera_base_destroy function. */
 ui_error_t ui_camera_base_destroy(struct ui_camera_base *camera) {
+  ui_error_t rc;
   if (!camera) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
   if (camera->state == UI_CAMERA_STATE_STREAMING) {
-    ui_camera_base_stop_stream(camera);
+    rc = ui_camera_base_stop_stream(camera);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
+    }
   }
   if (camera->component) {
     ui_component_destroy(camera->component);
@@ -152,6 +156,11 @@ ui_error_t ui_camera_base_stop_stream(struct ui_camera_base *camera) {
   if (!camera) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
+#ifdef UI_TEST_MOCK_ALLOC
+  if (g_camera_mock_fail == 2) {
+    return UI_ERROR_UNKNOWN;
+  }
+#endif
   if (camera->state == UI_CAMERA_STATE_STREAMING) {
     camera->state = UI_CAMERA_STATE_READY;
   }

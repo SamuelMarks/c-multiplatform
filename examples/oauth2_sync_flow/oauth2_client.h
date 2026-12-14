@@ -1,19 +1,21 @@
 /**
  * @file oauth2_client.h
- * @brief OAuth2 and REST client communicating with c-rest-framework server.
+ * @brief OAuth2 and REST client backed by c-abstract-http HttpClient transport
+ * and cdd-c JSON codecs for Room synchronization.
  */
 
 #ifndef OAUTH2_CLIENT_H
 #define OAUTH2_CLIENT_H
 
+/* clang-format off */
+#include <stddef.h>
+#include "c_abstract_http/http_types.h"
+#include "oauth2_types.h"
+/* clang-format on */
+
 #ifdef __cplusplus
 extern "C" {
 #endif /* __cplusplus */
-
-/* clang-format off */
-#include <stddef.h>
-#include "oauth2_types.h"
-/* clang-format on */
 
 /**
  * @brief Maximum users simulated or cached in client directory.
@@ -21,17 +23,24 @@ extern "C" {
 #define OAUTH2_CLIENT_MAX_USERS 32
 
 /**
- * @brief OAuth2 and REST client instance structure.
+ * @brief OAuth2 and REST client instance structure with embedded
+ * `c-abstract-http` `HttpClient` transport.
  */
 struct oauth2_client {
-  char base_url[128];
-  int simulate_network_failure;
-  struct oauth2_user server_users[OAUTH2_CLIENT_MAX_USERS];
-  size_t server_user_count;
+  char base_url[128];             /**< Base REST endpoint URL. */
+  int simulate_network_failure;   /**< Non-zero simulates transport outage. */
+  int simulate_unauthorized_once; /**< Non-zero emits HTTP 401 once. */
+  int simulate_conflict_once;     /**< Non-zero emits HTTP 409 once. */
+  int token_refresh_count;        /**< Number of OAuth2 refresh calls seen. */
+  struct HttpClient http;         /**< c-abstract-http transport handle. */
+  struct oauth2_user
+      server_users[OAUTH2_CLIENT_MAX_USERS]; /**< Simulated server rows. */
+  size_t server_user_count;                  /**< Active server row count. */
 };
 
 /**
- * @brief Initializes an OAuth2 REST client instance.
+ * @brief Initializes an OAuth2 REST client instance and its `HttpClient`
+ * transport.
  *
  * @param base_url The endpoint URL for the c-rest-framework server.
  * @param out_client Pointer to receive the allocated client.
@@ -57,6 +66,40 @@ enum oauth2_app_error oauth2_client_destroy(struct oauth2_client *client);
  */
 enum oauth2_app_error
 oauth2_client_set_network_failure(struct oauth2_client *client, int enable);
+
+/**
+ * @brief Arms a one-shot HTTP 401 response on the next REST sync request to
+ * exercise `cfc_room_sync_t` OAuth2 401 auto-refresh.
+ *
+ * @param client Pointer to client instance.
+ * @param enable Non-zero to return HTTP 401 on the next non-token request.
+ * @return OAUTH2_APP_OK on success, or OAUTH2_APP_ERROR_INVALID_PARAM.
+ */
+enum oauth2_app_error
+oauth2_client_set_unauthorized_once(struct oauth2_client *client, int enable);
+
+/**
+ * @brief Arms a one-shot HTTP 409 Conflict response on the next REST mutation
+ * to exercise `cfc_room_sync_t` conflict resolution policies.
+ *
+ * @param client Pointer to client instance.
+ * @param enable Non-zero to return HTTP 409 on the next write request.
+ * @return OAUTH2_APP_OK on success, or OAUTH2_APP_ERROR_INVALID_PARAM.
+ */
+enum oauth2_app_error
+oauth2_client_set_conflict_once(struct oauth2_client *client, int enable);
+
+/**
+ * @brief Retrieves the underlying `c-abstract-http` `HttpClient` pointer for
+ * `cfc_room_sync_t` integration.
+ *
+ * @param client Non-NULL client instance.
+ * @param out_http Non-NULL output pointer receiving `&client->http`.
+ * @return OAUTH2_APP_OK on success, or OAUTH2_APP_ERROR_INVALID_PARAM.
+ */
+enum oauth2_app_error
+oauth2_client_get_http_client(struct oauth2_client *client,
+                              struct HttpClient **out_http);
 
 /**
  * @brief Sets or updates the base URL for the backend server.

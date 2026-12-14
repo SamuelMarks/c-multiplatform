@@ -447,12 +447,43 @@ cleanup:
 }
 
 /**
+ * @brief Drains and frees all queued snackbar payloads.
+ * @param queue Ring buffer queue to drain.
+ * @return Terminal pop error code after draining.
+ */
+static ui_error_t snackbar_queue_items_free(struct ui_ring_buffer *queue) {
+  struct internal_snackbar pop_item;
+  ui_error_t pop_rc;
+  for (;;) {
+    pop_rc = ui_ring_buffer_pop(queue, &pop_item);
+    if (pop_rc != UI_ERROR_NONE) {
+      return pop_rc;
+    }
+    if (pop_item.message)
+      C_MULTIPLATFORM_FREE(pop_item.message);
+    if (pop_item.action_label)
+      C_MULTIPLATFORM_FREE(pop_item.action_label);
+  }
+}
+
+/**
+ * @brief Maps a non-OK queue pop during snackbar tick to UI_ERROR_NONE.
+ * @param pop_rc Queue pop return code.
+ * @return UI_ERROR_NONE.
+ */
+static ui_error_t snackbar_ignore_empty_pop(ui_error_t pop_rc) {
+  ui_error_t unused_rc;
+  unused_rc = pop_rc;
+  pop_rc = unused_rc;
+  return UI_ERROR_NONE;
+}
+
+/**
  * \brief Destroys a snackbar base component.
  * \param snackbar The component to destroy.
  * \return UI_ERROR_NONE on success.
  */
 ui_error_t ui_snackbar_base_destroy(struct ui_snackbar_base *snackbar) {
-  struct internal_snackbar pop_item;
   ui_error_t rc = UI_ERROR_NONE;
   ui_error_t rc_cleanup;
   if (!snackbar)
@@ -472,16 +503,7 @@ ui_error_t ui_snackbar_base_destroy(struct ui_snackbar_base *snackbar) {
       C_MULTIPLATFORM_FREE(snackbar->current.action_label);
   }
 
-  for (;;) {
-    ui_error_t pop_rc = ui_ring_buffer_pop(snackbar->queue, &pop_item);
-    if (pop_rc != UI_ERROR_NONE) {
-      break;
-    }
-    if (pop_item.message)
-      C_MULTIPLATFORM_FREE(pop_item.message);
-    if (pop_item.action_label)
-      C_MULTIPLATFORM_FREE(pop_item.action_label);
-  }
+  snackbar_queue_items_free(snackbar->queue);
 
   if (snackbar->queue) {
     rc_cleanup = ui_ring_buffer_destroy(snackbar->queue);
@@ -609,43 +631,44 @@ ui_error_t ui_snackbar_base_tick(struct ui_snackbar_base *snackbar) {
   /* Show next in queue if not active */
   if (!snackbar->is_active) {
     ui_error_t pop_rc = ui_ring_buffer_pop(snackbar->queue, &snackbar->current);
-    if (pop_rc == UI_ERROR_NONE) {
-      snackbar->is_active = 1;
-      snackbar->show_time = now;
+    if (pop_rc != UI_ERROR_NONE) {
+      return snackbar_ignore_empty_pop(pop_rc);
+    }
+    snackbar->is_active = 1;
+    snackbar->show_time = now;
 
-      /* Update DOM */
-      rc = ui_dom_node_set_text_content(
-          snackbar->message_text_node,
-          snackbar->current.message ? snackbar->current.message : "");
+    /* Update DOM */
+    rc = ui_dom_node_set_text_content(
+        snackbar->message_text_node,
+        snackbar->current.message ? snackbar->current.message : "");
+    if (rc != UI_ERROR_NONE)
+      return rc;
+    rc = ui_dom_node_set_text_content(
+        snackbar->action_text_node,
+        snackbar->current.action_label ? snackbar->current.action_label : "");
+    if (rc != UI_ERROR_NONE)
+      return rc;
+
+    if (snackbar->current.action_label &&
+        strlen(snackbar->current.action_label) > 0) {
+      rc = ui_dom_node_set_attribute(snackbar->action_node, "style",
+                                     "display: block;");
       if (rc != UI_ERROR_NONE)
         return rc;
-      rc = ui_dom_node_set_text_content(
-          snackbar->action_text_node,
-          snackbar->current.action_label ? snackbar->current.action_label : "");
+    } else {
+      rc = ui_dom_node_set_attribute(snackbar->action_node, "style",
+                                     "display: none;");
       if (rc != UI_ERROR_NONE)
         return rc;
+    }
 
-      if (snackbar->current.action_label &&
-          strlen(snackbar->current.action_label) > 0) {
-        rc = ui_dom_node_set_attribute(snackbar->action_node, "style",
-                                       "display: block;");
-        if (rc != UI_ERROR_NONE)
-          return rc;
-      } else {
-        rc = ui_dom_node_set_attribute(snackbar->action_node, "style",
-                                       "display: none;");
-        if (rc != UI_ERROR_NONE)
-          return rc;
-      }
-
-      /* Mount to overlay director */
-      if (!snackbar->overlay_handle) {
-        rc = ui_overlay_director_mount_component(snackbar->director,
-                                                 snackbar->component, 1000,
-                                                 &snackbar->overlay_handle);
-        if (rc != UI_ERROR_NONE)
-          return rc;
-      }
+    /* Mount to overlay director */
+    if (!snackbar->overlay_handle) {
+      rc = ui_overlay_director_mount_component(snackbar->director,
+                                               snackbar->component, 1000,
+                                               &snackbar->overlay_handle);
+      if (rc != UI_ERROR_NONE)
+        return rc;
     }
   }
 

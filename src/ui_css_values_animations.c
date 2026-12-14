@@ -2,6 +2,10 @@
  * @file ui_css_values_animations.c
  * @brief ui_css_values_animations.c implementation.
  */
+/* clang-format off */
+#include "ui_error.h"
+/* clang-format on */
+
 /**
  * @brief Parses a CSS transition property value.
  * @param str The string to parse.
@@ -17,7 +21,7 @@ ui_error_t ui_css_parse_transition(const char *str,
     return UI_ERROR_INVALID_ARGUMENT;
 
   *out_transitions = NULL;
-  { skip_whitespace(&str); }
+  trim_whitespace(&str);
 
   if (strcmp(str, "none") == 0) {
     return UI_ERROR_NONE; /* NULL list represents none */
@@ -71,9 +75,7 @@ ui_error_t ui_css_parse_transition(const char *str,
 
     p = segment;
     while (*p) {
-      {
-        skip_whitespace(&p);
-      }
+      trim_whitespace(&p);
       if (!*p)
         break;
 
@@ -201,7 +203,7 @@ ui_error_t ui_css_parse_animation(const char *str,
     return UI_ERROR_INVALID_ARGUMENT;
 
   *out_animations = NULL;
-  { skip_whitespace(&str); }
+  trim_whitespace(&str);
 
   if (strcmp(str, "none") == 0) {
     return UI_ERROR_NONE;
@@ -259,9 +261,7 @@ ui_error_t ui_css_parse_animation(const char *str,
 
     p = segment;
     while (*p) {
-      {
-        skip_whitespace(&p);
-      }
+      trim_whitespace(&p);
       if (!*p)
         break;
 

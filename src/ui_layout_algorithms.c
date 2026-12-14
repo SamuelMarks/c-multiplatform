@@ -2,6 +2,10 @@
  * @file ui_layout_algorithms.c
  * @brief ui_layout_algorithms.c implementation.
  */
+/* clang-format off */
+#include "ui_error.h"
+/* clang-format on */
+
 /**
  * @brief layout_block.
  * @param node Parameter node.
@@ -149,6 +153,9 @@ static ui_error_t layout_block(struct ui_layout_node *node,
       child->y = current_y + child->margin[0];
 
       rc = ui_layout_compute(child, child_available_width, 0.0f);
+      if (rc != UI_ERROR_NONE) {
+        return rc;
+      }
 
       current_y = child->y + child->height + child->margin[2];
     } else if (child->display_outside == UI_LAYOUT_DISPLAY_OUTSIDE_INLINE) {
@@ -157,6 +164,9 @@ static ui_error_t layout_block(struct ui_layout_node *node,
       child->y = current_y + child->margin[0];
 
       rc = ui_layout_compute(child, child_available_width, 0.0f);
+      if (rc != UI_ERROR_NONE) {
+        return rc;
+      }
 
       current_x = child->x + child->width + child->margin[1];
       /* If child exceeds width, should wrap, but simplistic for now */
@@ -301,6 +311,9 @@ static ui_error_t layout_flex(struct ui_layout_node *node,
     struct ui_flex_line *current_line = &lines[line_count - 1];
 
     rc = ui_layout_compute(child, node->content_width, 0.0f);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
+    }
 
     if (child->flex_basis_type == UI_LAYOUT_SIZE_PIXELS) {
       basis = child->flex_basis;
@@ -369,6 +382,9 @@ static ui_error_t layout_flex(struct ui_layout_node *node,
           child->width += extra;
           child->content_width += extra;
           rc = ui_layout_compute(child, child->content_width, 0.0f);
+          if (rc != UI_ERROR_NONE) {
+            return rc;
+          }
         } else {
           child->height += extra;
           child->content_height += extra;
@@ -389,6 +405,9 @@ static ui_error_t layout_flex(struct ui_layout_node *node,
           child->width -= shrink;
           child->content_width -= shrink;
           rc = ui_layout_compute(child, child->content_width, 0.0f);
+          if (rc != UI_ERROR_NONE) {
+            return rc;
+          }
         } else {
           child->height -= shrink;
           child->content_height -= shrink;
@@ -562,11 +581,3 @@ static ui_error_t layout_flex(struct ui_layout_node *node,
 
   return rc;
 }
-
-/**
- * \brief Solves the layout for the entire viewport starting from the root.
- * \param[in,out] root The root layout node.
- * \param[in] window_width The width of the viewport window.
- * \param[in] window_height The height of the viewport window.
- * \return UI_ERROR_NONE on success.
- */

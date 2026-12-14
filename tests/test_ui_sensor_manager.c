@@ -78,12 +78,28 @@ static int test_sensor_manager_basic(void) {
 
 #ifdef UI_TEST_MOCK_ALLOC
   {
+    struct ui_sensor_manager *mgr_stop_fail = NULL;
     g_sensor_manager_mock_fail = 1;
     rc = ui_sensor_manager_tick_mock(manager);
     if (rc != UI_ERROR_UNKNOWN) {
       return 1;
     }
     g_sensor_manager_mock_fail = 0;
+
+    rc = ui_sensor_manager_create(&mgr_stop_fail);
+    if (rc != UI_ERROR_NONE) {
+      return 1;
+    }
+    rc = ui_sensor_manager_start(mgr_stop_fail);
+    if (rc != UI_ERROR_NONE) {
+      return 1;
+    }
+    g_sensor_manager_mock_fail = 2;
+    rc = ui_sensor_manager_destroy(mgr_stop_fail);
+    g_sensor_manager_mock_fail = 0;
+    if (rc != UI_ERROR_UNKNOWN) {
+      return 1;
+    }
   }
 #endif
 
@@ -263,7 +279,7 @@ static void test_sensor_manager_signal_err(void) {
   g_malloc_fail_countdown = 0;
   {
     ui_error_t rc_cleanup = ui_sensor_manager_tick_mock(manager);
-    assert(rc_cleanup == UI_ERROR_NONE);
+    assert(rc_cleanup == UI_ERROR_OUT_OF_MEMORY);
   }
   g_malloc_fail_countdown = -1;
 

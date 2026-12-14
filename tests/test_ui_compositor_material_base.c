@@ -52,7 +52,17 @@ int main(void) {
 
 #ifdef UI_TEST_MOCK_ALLOC
   {
+    struct ui_arena *tight_arena = NULL;
     int i;
+    if (ui_arena_create(4, &tight_arena) == UI_ERROR_NONE) {
+      g_malloc_fail_countdown = 0;
+      if (ui_compositor_material_base_create(tight_arena, &config, &material) ==
+          UI_ERROR_NONE) {
+        ui_compositor_material_base_destroy(material);
+      }
+      g_malloc_fail_countdown = -1;
+      ui_arena_destroy(tight_arena);
+    }
     for (i = 0; i < 10; i++) {
       g_malloc_fail_countdown = i;
       if (ui_compositor_material_base_create(arena, &config, &material) ==

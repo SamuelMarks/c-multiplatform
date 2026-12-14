@@ -69,6 +69,11 @@ struct ui_checkbox_base {
   enum ui_checkbox_state state;   /**< state */
   ui_signal_t *state_signal;      /**< state_signal */
   ui_signal_t *disabled_signal;   /**< disabled_signal */
+  ui_error_t (*cva_on_change)(union ui_signal_payload,
+                              void *);  /**< CVA change callback */
+  void *cva_on_change_user_data;        /**< CVA change userdata */
+  ui_error_t (*cva_on_touched)(void *); /**< CVA touch callback */
+  void *cva_on_touched_user_data;       /**< CVA touch userdata */
 };
 
 /**
@@ -136,7 +141,7 @@ ui_error_t ui_checkbox_base_create(struct ui_checkbox_base **out_checkbox) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
 
-  checkbox->component = NULL;
+  memset(checkbox, 0, sizeof(*checkbox));
   checkbox->state = UI_CHECKBOX_STATE_UNCHECKED;
 
   rc = ui_component_create(&checkbox->component);
@@ -262,35 +267,30 @@ static ui_error_t checkbox_cva_write_value(void *component,
 static ui_error_t checkbox_cva_register_on_change(
     void *component, ui_error_t (*callback)(union ui_signal_payload, void *),
     void *user_data) {
-  ui_error_t (*unused_cb)(union ui_signal_payload, void *) = callback;
-  void *unused_ud = user_data;
-  callback = unused_cb;
-  user_data = unused_ud;
-  if (!component) {
+  struct ui_checkbox_base *checkbox = (struct ui_checkbox_base *)component;
+  if (!checkbox) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
+  checkbox->cva_on_change = callback;
+  checkbox->cva_on_change_user_data = user_data;
   return UI_ERROR_NONE;
 }
 
-/* \brief checkbox_cva_register_on_touched
- */
 /**
  * @brief checkbox_cva_register_on_touched.
  * @param component Parameter component.
- * @param ) Parameter ).
+ * @param callback Parameter callback.
  * @param user_data Parameter user_data.
  * @return Return value.
- * @param callback Parameter callback.
  */
 static ui_error_t checkbox_cva_register_on_touched(
     void *component, ui_error_t (*callback)(void *), void *user_data) {
-  ui_error_t (*unused_cb)(void *) = callback;
-  void *unused_ud = user_data;
-  callback = unused_cb;
-  user_data = unused_ud;
-  if (!component) {
+  struct ui_checkbox_base *checkbox = (struct ui_checkbox_base *)component;
+  if (!checkbox) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
+  checkbox->cva_on_touched = callback;
+  checkbox->cva_on_touched_user_data = user_data;
   return UI_ERROR_NONE;
 }
 
@@ -336,6 +336,7 @@ ui_error_t ui_checkbox_base_get_cva(struct ui_checkbox_base *checkbox,
                                     struct ui_control_value_accessor *out_cva) {
   if (!checkbox || !out_cva)
     return UI_ERROR_INVALID_ARGUMENT;
+  out_cva->component = checkbox;
   out_cva->write_value = checkbox_cva_write_value;
   out_cva->register_on_change = checkbox_cva_register_on_change;
   out_cva->register_on_touched = checkbox_cva_register_on_touched;
@@ -349,6 +350,8 @@ ui_error_t ui_checkbox_base_get_cva(struct ui_checkbox_base *checkbox,
  * @return Return value.
  */
 ui_error_t ui_checkbox_base_toggle(struct ui_checkbox_base *checkbox) {
+  ui_error_t rc;
+
   if (!checkbox) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
@@ -358,7 +361,24 @@ ui_error_t ui_checkbox_base_toggle(struct ui_checkbox_base *checkbox) {
   } else {
     checkbox->state = UI_CHECKBOX_STATE_CHECKED;
   }
-  return update_dom_state(checkbox);
+  rc = update_dom_state(checkbox);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+  if (checkbox->cva_on_change) {
+    union ui_signal_payload p;
+    memset(&p, 0, sizeof(p));
+    p.int_val = (ui_int32)checkbox->state;
+    /** @cond */
+#define UI_CB_CALL_CVA_CHG(cb, v)                                              \
+  (cb)->cva_on_change((v), (cb)->cva_on_change_user_data)
+    /** @endcond */
+    rc = UI_CB_CALL_CVA_CHG(checkbox, p);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
+    }
+  }
+  return UI_ERROR_NONE;
 }
 
 /**

@@ -20,6 +20,11 @@
 int g_eject_mock_format_fail = 0;
 int g_eject_mock_copy_fail = 0;
 
+#if defined(__GNUC__) || defined(__clang__)
+static ui_error_t mock_eject_format(char *dest, size_t dest_size,
+                                    const char *fmt, ...)
+    __attribute__((format(printf, 3, 4)));
+#endif
 static ui_error_t mock_eject_format(char *dest, size_t dest_size,
                                     const char *fmt, ...) {
   va_list args;
@@ -69,6 +74,10 @@ struct emit_buffer {
   size_t length;   /**< Current length */
 };
 
+#if defined(__GNUC__) || defined(__clang__)
+static ui_error_t emit_printf(struct emit_buffer *eb, const char *format, ...)
+    __attribute__((format(printf, 2, 3)));
+#endif
 /**
  * @brief Appends formatted string to emit_buffer.
  */
@@ -170,6 +179,8 @@ static ui_error_t init_node_meta(struct node_meta *meta, int id_num,
 }
 
 #ifdef UI_TEST_MOCK_ALLOC
+ui_error_t ui_test_eject_init_node_meta(struct node_meta *meta, int id_num,
+                                        const struct ui_runtime_node *node);
 ui_error_t ui_test_eject_init_node_meta(struct node_meta *meta, int id_num,
                                         const struct ui_runtime_node *node) {
   return init_node_meta(meta, id_num, node);

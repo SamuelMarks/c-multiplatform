@@ -72,6 +72,10 @@ static int mock_pthread_cond_init(pthread_cond_t *cond,
 #endif
 #endif
 
+#if defined(UI_TEST_MOCK_ALLOC) && !defined(UI_SINGLE_THREADED)
+extern int g_mock_thread_fail;
+#endif
+
 /**
  * @struct ui_task_node
  * @struct ui_task_node
@@ -121,6 +125,18 @@ struct ui_thread_pool {
 };
 
 #ifndef UI_SINGLE_THREADED
+/**
+ * @brief Executes a dequeued worker task and frees its node.
+ * @param task Dequeued task node.
+ * @return Task callback return code.
+ */
+static ui_error_t worker_task_execute_free(struct ui_task_node *task) {
+  ui_error_t (*cb)(void *) = task->callback;
+  void *ud = task->user_data;
+  C_MULTIPLATFORM_FREE(task);
+  return cb(ud);
+}
+
 #ifdef _WIN32
 /**
  * @brief Thread worker function for Windows.
@@ -131,7 +147,6 @@ static unsigned long UI_WINAPI ui_worker_thread(void *arg) {
   /* EM_JS */
   struct ui_thread_pool *pool = (struct ui_thread_pool *)arg;
   struct ui_task_node *task = NULL;
-  ui_error_t cb_rc;
 
   for (;;) {
     WaitForSingleObject(pool->semaphore, UI_INFINITE);
@@ -152,11 +167,7 @@ static unsigned long UI_WINAPI ui_worker_thread(void *arg) {
     ReleaseMutex(pool->mutex);
 
     if (task) {
-      cb_rc = task->callback(task->user_data);
-      if (cb_rc != UI_ERROR_NONE) {
-        /* Best effort in background thread */
-      }
-      C_MULTIPLATFORM_FREE(task);
+      worker_task_execute_free(task);
       task = NULL;
     } else {
       if (pool->shutdown) {
@@ -176,7 +187,6 @@ static void *ui_worker_thread(void *arg) {
   /* EM_JS */
   struct ui_thread_pool *pool = (struct ui_thread_pool *)arg;
   struct ui_task_node *task = NULL;
-  ui_error_t cb_rc;
 
   for (;;) {
     pthread_mutex_lock(&pool->mutex);
@@ -196,11 +206,7 @@ static void *ui_worker_thread(void *arg) {
     }
     pthread_mutex_unlock(&pool->mutex);
 
-    cb_rc = task->callback(task->user_data);
-    if (cb_rc != UI_ERROR_NONE) {
-      /* Best effort in background thread */
-    }
-    C_MULTIPLATFORM_FREE(task);
+    worker_task_execute_free(task);
     task = NULL;
   }
   return NULL;
@@ -211,23 +217,21 @@ static void *ui_worker_thread(void *arg) {
 /** @brief ui_thread_pool_create function. */
 ui_error_t ui_thread_pool_create(int num_threads,
                                  struct ui_thread_pool **out_pool) {
-  ui_error_t rc = UI_ERROR_NONE;
   struct ui_thread_pool *pool = NULL;
 #ifndef UI_SINGLE_THREADED
+  ui_error_t rc = UI_ERROR_NONE;
   int i;
   int threads_started = 0;
 #endif
 
   if (!out_pool || num_threads <= 0) {
-    rc = UI_ERROR_INVALID_ARGUMENT;
-    goto cleanup;
+    return UI_ERROR_INVALID_ARGUMENT;
   }
 
   pool = (struct ui_thread_pool *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_thread_pool));
   if (!pool) {
-    rc = UI_ERROR_OUT_OF_MEMORY;
-    goto cleanup;
+    return UI_ERROR_OUT_OF_MEMORY;
   }
 
   pool->head = NULL;
@@ -265,7 +269,6 @@ ui_error_t ui_thread_pool_create(int num_threads,
 
   for (i = 0; i < num_threads; i++) {
 #ifdef UI_TEST_MOCK_ALLOC
-    extern int g_mock_thread_fail;
     if (g_mock_thread_fail == i + 1) {
       pool->threads[i] = NULL;
     } else
@@ -302,7 +305,6 @@ ui_error_t ui_thread_pool_create(int num_threads,
   for (i = 0; i < num_threads; i++) {
     int prc;
 #ifdef UI_TEST_MOCK_ALLOC
-    extern int g_mock_thread_fail;
     if (g_mock_thread_fail == i + 1) {
       prc = -1;
     } else
@@ -320,49 +322,45 @@ ui_error_t ui_thread_pool_create(int num_threads,
 #endif
 
   *out_pool = pool;
-  pool = NULL;
+  return UI_ERROR_NONE;
 
-cleanup:
-  if (pool) {
 #ifndef UI_SINGLE_THREADED
+cleanup:
 #ifdef _WIN32
-    pool->shutdown = 1;
-    if (pool->semaphore && threads_started > 0) {
-      ReleaseSemaphore(pool->semaphore, threads_started, NULL);
-    }
-    if (pool->threads) {
-      for (i = 0; i < threads_started; i++) {
-        if (pool->threads[i]) {
-          WaitForSingleObject(pool->threads[i], UI_INFINITE);
-          CloseHandle(pool->threads[i]);
-        }
-      }
-      C_MULTIPLATFORM_FREE(pool->threads);
-    }
-    if (pool->semaphore)
-      CloseHandle(pool->semaphore);
-    if (pool->mutex)
-      CloseHandle(pool->mutex);
-#else
-    pool->shutdown = 1;
-    if (1) {
-      pthread_mutex_lock(&pool->mutex);
-      pthread_cond_broadcast(&pool->cond);
-      pthread_mutex_unlock(&pool->mutex);
-    }
-    if (pool->threads) {
-      for (i = 0; i < threads_started; i++) {
-        pthread_join(pool->threads[i], NULL);
-      }
-      C_MULTIPLATFORM_FREE(pool->threads);
-    }
-    pthread_cond_destroy(&pool->cond);
-    pthread_mutex_destroy(&pool->mutex);
-#endif
-#endif
-    C_MULTIPLATFORM_FREE(pool);
+  pool->shutdown = 1;
+  if (pool->semaphore && threads_started > 0) {
+    ReleaseSemaphore(pool->semaphore, threads_started, NULL);
   }
+  if (pool->threads) {
+    for (i = 0; i < threads_started; i++) {
+      if (pool->threads[i]) {
+        WaitForSingleObject(pool->threads[i], UI_INFINITE);
+        CloseHandle(pool->threads[i]);
+      }
+    }
+    C_MULTIPLATFORM_FREE(pool->threads);
+  }
+  if (pool->semaphore)
+    CloseHandle(pool->semaphore);
+  if (pool->mutex)
+    CloseHandle(pool->mutex);
+#else
+  pool->shutdown = 1;
+  pthread_mutex_lock(&pool->mutex);
+  pthread_cond_broadcast(&pool->cond);
+  pthread_mutex_unlock(&pool->mutex);
+  if (pool->threads) {
+    for (i = 0; i < threads_started; i++) {
+      pthread_join(pool->threads[i], NULL);
+    }
+    C_MULTIPLATFORM_FREE(pool->threads);
+  }
+  pthread_cond_destroy(&pool->cond);
+  pthread_mutex_destroy(&pool->mutex);
+#endif
+  C_MULTIPLATFORM_FREE(pool);
   return rc;
+#endif
 }
 
 /** @brief ui_thread_pool_destroy function. */
@@ -480,12 +478,11 @@ ui_error_t ui_thread_pool_tick(struct ui_thread_pool *pool) {
     pool->tail = NULL;
 
     while (current) {
+      ui_error_t cb_rc;
       next = current->next;
-      if (current->callback) {
-        ui_error_t cb_rc = current->callback(current->user_data);
-        if (tick_rc == UI_ERROR_NONE && cb_rc != UI_ERROR_NONE)
-          tick_rc = cb_rc;
-      }
+      cb_rc = current->callback(current->user_data);
+      if (tick_rc == UI_ERROR_NONE && cb_rc != UI_ERROR_NONE)
+        tick_rc = cb_rc;
       C_MULTIPLATFORM_FREE(current);
       current = next;
     }

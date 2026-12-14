@@ -42,29 +42,57 @@ static ui_error_t dup_string(const char *s, char **out_str) {
 #endif
 
 /**
- * @brief skip_whitespace.
+ * @brief trim_whitespace.
  * @param p_str Parameter p_str.
- * @return Return value.
  */
-static ui_error_t skip_whitespace(const char **p_str) {
+static void trim_whitespace(const char **p_str) {
   while (isspace((unsigned char)**p_str)) {
     (*p_str)++;
   }
-  return UI_ERROR_NONE;
+}
+
+/**
+ * @brief find_computed_prop.
+ * @param style Parameter style.
+ * @param name Parameter name.
+ * @return Return value.
+ */
+static const char *find_computed_prop(const struct ui_css_computed_style *style,
+                                      const char *name) {
+  const struct ui_css_computed_property *prop = style->properties;
+  while (prop) {
+    if (strcmp(prop->property_name, name) == 0) {
+      if (strcmp(prop->property_value, "revert") == 0) {
+        return NULL;
+      }
+      return prop->property_value;
+    }
+    prop = prop->next;
+  }
+  return NULL;
+}
+
+/**
+ * @brief parse_try_css_value.
+ * @param str Parameter str.
+ * @param out_val Parameter out_val.
+ * @return 0 on success, non-zero error code on failure.
+ */
+static int parse_try_css_value(const char *str, struct ui_css_value *out_val) {
+  ui_error_t rc = ui_css_parse_value(str, out_val);
+  if (rc != UI_ERROR_NONE) {
+    return (int)rc;
+  }
+  return 0;
 }
 
 /**
  * @brief parse_speech_strength.
  * @param str Parameter str.
  * @param out_strength Parameter out_strength.
- * @return Return value.
  */
-static ui_error_t
-parse_speech_strength(const char *str,
-                      enum ui_css_speech_strength *out_strength) {
-  if (!str || !out_strength) {
-    return UI_ERROR_INVALID_ARGUMENT;
-  }
+static void parse_speech_strength(const char *str,
+                                  enum ui_css_speech_strength *out_strength) {
   if (strcmp(str, "none") == 0) {
     *out_strength = UI_CSS_SPEECH_STRENGTH_NONE;
   } else if (strcmp(str, "x-weak") == 0) {
@@ -78,59 +106,47 @@ parse_speech_strength(const char *str,
   } else if (strcmp(str, "x-strong") == 0) {
     *out_strength = UI_CSS_SPEECH_STRENGTH_X_STRONG;
   } else {
-    /* should not be reached for well-formed keywords, but handle safely */
     *out_strength = UI_CSS_SPEECH_STRENGTH_NONE;
-    return UI_ERROR_PARSE_FAILED;
   }
-  return UI_ERROR_NONE;
 }
 
 /**
  * @brief parse_pause_or_rest.
  * @param str Parameter str.
  * @param out_val Parameter out_val.
- * @return Return value.
  */
-static ui_error_t parse_pause_or_rest(const char *str,
-                                      struct ui_css_speech_pause *out_val) {
-  ui_error_t parse_rc;
+static void parse_pause_or_rest(const char *str,
+                                struct ui_css_speech_pause *out_val) {
   out_val->has_time = 0;
   out_val->strength = UI_CSS_SPEECH_STRENGTH_NONE;
 
-  parse_rc = ui_css_parse_value(str, &out_val->time);
-  if (parse_rc == UI_ERROR_NONE && (out_val->time.unit == UI_CSS_UNIT_S ||
-                                    out_val->time.unit == UI_CSS_UNIT_MS)) {
+  if (parse_try_css_value(str, &out_val->time) == 0 &&
+      (out_val->time.unit == UI_CSS_UNIT_S ||
+       out_val->time.unit == UI_CSS_UNIT_MS)) {
     out_val->has_time = 1;
-    return UI_ERROR_NONE;
-  } else {
-    enum ui_css_speech_strength strength;
-    ui_error_t strength_rc = parse_speech_strength(str, &strength);
-    if (strength_rc != UI_ERROR_NONE) {
-      return UI_ERROR_PARSE_FAILED;
-    }
-    out_val->strength = strength;
-    return UI_ERROR_NONE;
+    return;
   }
+
+  parse_speech_strength(str, &out_val->strength);
 }
 
 /**
  * @brief parse_cue.
  * @param str Parameter str.
  * @param out_val Parameter out_val.
- * @return Return value.
  */
-static ui_error_t parse_cue(const char *str,
-                            struct ui_css_speech_cue *out_val) {
+static void parse_cue(const char *str, struct ui_css_speech_cue *out_val) {
   out_val->uri = NULL;
   out_val->has_volume = 0;
   if (strcmp(str, "none") == 0)
-    return UI_ERROR_NONE;
+    return;
 
   if (strncmp(str, "url(", 4) == 0) {
     const char *start = str + 4;
     const char *end = strchr(start, ')');
     if (end) {
       size_t len = (size_t)(end - start);
+      const char *after = end + 1;
       if (start[0] == '"' || start[0] == '\'') {
         start++;
         len -= 2;
@@ -142,44 +158,34 @@ static ui_error_t parse_cue(const char *str,
       }
 
       /* Look for decibel value after url(...) */
-      {
-        const char *after = end + 1;
-        skip_whitespace(&after);
-        if (*after) {
-          ui_error_t pv_rc = ui_css_parse_value(after, &out_val->volume_db);
-          if (pv_rc == UI_ERROR_NONE) {
-            out_val->has_volume = 1;
-          }
-        }
+      trim_whitespace(&after);
+      if (*after && parse_try_css_value(after, &out_val->volume_db) == 0) {
+        out_val->has_volume = 1;
       }
     }
   }
-  return UI_ERROR_NONE;
 }
 
 /**
  * @brief parse_voice_volume.
  * @param str Parameter str.
  * @param out_val Parameter out_val.
- * @return Return value.
  */
-static ui_error_t parse_voice_volume(const char *str,
-                                     struct ui_css_voice_volume *out_val) {
+static void parse_voice_volume(const char *str,
+                               struct ui_css_voice_volume *out_val) {
   out_val->has_keyword = 0;
   out_val->has_db = 0;
 
   if (strcmp(str, "silent") == 0) {
     out_val->has_keyword = 1;
     out_val->keyword = UI_CSS_VOICE_VOLUME_SILENT;
-    return UI_ERROR_NONE;
+    return;
   }
 
-  {
-    ui_error_t parse_rc = ui_css_parse_value(str, &out_val->db);
-    if (parse_rc == UI_ERROR_NONE && out_val->db.unit == UI_CSS_UNIT_DB) {
-      out_val->has_db = 1;
-      return UI_ERROR_NONE;
-    }
+  if (parse_try_css_value(str, &out_val->db) == 0 &&
+      out_val->db.unit == UI_CSS_UNIT_DB) {
+    out_val->has_db = 1;
+    return;
   }
 
   out_val->has_keyword = 1;
@@ -195,27 +201,22 @@ static ui_error_t parse_voice_volume(const char *str,
     out_val->keyword = UI_CSS_VOICE_VOLUME_X_LOUD;
   else
     out_val->has_keyword = 0;
-  return UI_ERROR_NONE;
 }
 
 /**
  * @brief parse_voice_rate.
  * @param str Parameter str.
  * @param out_val Parameter out_val.
- * @return Return value.
  */
-static ui_error_t parse_voice_rate(const char *str,
-                                   struct ui_css_voice_rate *out_val) {
+static void parse_voice_rate(const char *str,
+                             struct ui_css_voice_rate *out_val) {
   out_val->has_keyword = 0;
   out_val->has_percentage = 0;
 
-  {
-    ui_error_t parse_rc = ui_css_parse_value(str, &out_val->percentage);
-    if (parse_rc == UI_ERROR_NONE &&
-        out_val->percentage.unit == UI_CSS_UNIT_PERCENT) {
-      out_val->has_percentage = 1;
-      return UI_ERROR_NONE;
-    }
+  if (parse_try_css_value(str, &out_val->percentage) == 0 &&
+      out_val->percentage.unit == UI_CSS_UNIT_PERCENT) {
+    out_val->has_percentage = 1;
+    return;
   }
 
   out_val->has_keyword = 1;
@@ -233,17 +234,15 @@ static ui_error_t parse_voice_rate(const char *str,
     out_val->keyword = UI_CSS_VOICE_RATE_X_FAST;
   else
     out_val->has_keyword = 0;
-  return UI_ERROR_NONE;
 }
 
 /**
  * @brief parse_voice_pitch.
  * @param str Parameter str.
  * @param out_val Parameter out_val.
- * @return Return value.
  */
-static ui_error_t parse_voice_pitch(const char *str,
-                                    struct ui_css_voice_pitch *out_val) {
+static void parse_voice_pitch(const char *str,
+                              struct ui_css_voice_pitch *out_val) {
   char token_buf[128];
   char *token;
   char *next_token = NULL;
@@ -278,8 +277,7 @@ static ui_error_t parse_voice_pitch(const char *str,
       out_val->keyword = UI_CSS_VOICE_PITCH_X_HIGH;
     } else {
       struct ui_css_value val;
-      ui_error_t rc = ui_css_parse_value(token, &val);
-      if (rc == UI_ERROR_NONE) {
+      if (parse_try_css_value(token, &val) == 0) {
         if (val.unit == UI_CSS_UNIT_HZ || val.unit == UI_CSS_UNIT_KHZ) {
           out_val->has_frequency = 1;
           out_val->frequency = val;
@@ -294,7 +292,6 @@ static ui_error_t parse_voice_pitch(const char *str,
     }
     token = UI_STRTOK(NULL, " ", &next_token);
   }
-  return UI_ERROR_NONE;
 }
 
 /**
@@ -306,7 +303,6 @@ static ui_error_t parse_voice_pitch(const char *str,
 ui_error_t ui_css_speech_parse(const struct ui_css_computed_style *style,
                                struct ui_css_speech_properties *out_props) {
   const char *val_str;
-  ui_error_t attr_rc;
 
   if (!style || !out_props)
     return UI_ERROR_INVALID_ARGUMENT;
@@ -318,16 +314,16 @@ ui_error_t ui_css_speech_parse(const struct ui_css_computed_style *style,
   out_props->speak_as_flags = UI_CSS_SPEAK_AS_NORMAL;
   out_props->voice_stress = UI_CSS_VOICE_STRESS_NORMAL;
 
-  attr_rc = ui_css_computed_style_get_property(style, "speak", &val_str);
-  if (attr_rc == UI_ERROR_NONE) {
+  val_str = find_computed_prop(style, "speak");
+  if (val_str) {
     if (strcmp(val_str, "never") == 0)
       out_props->speak = UI_CSS_SPEAK_NEVER;
     else if (strcmp(val_str, "always") == 0)
       out_props->speak = UI_CSS_SPEAK_ALWAYS;
   }
 
-  attr_rc = ui_css_computed_style_get_property(style, "speak-as", &val_str);
-  if (attr_rc == UI_ERROR_NONE) {
+  val_str = find_computed_prop(style, "speak-as");
+  if (val_str) {
     if (strstr(val_str, "spell-out"))
       out_props->speak_as_flags |= UI_CSS_SPEAK_AS_SPELL_OUT;
     if (strstr(val_str, "digits"))
@@ -338,79 +334,71 @@ ui_error_t ui_css_speech_parse(const struct ui_css_computed_style *style,
       out_props->speak_as_flags |= UI_CSS_SPEAK_AS_NO_PUNCTUATION;
   }
 
-  attr_rc = ui_css_computed_style_get_property(style, "pause-before", &val_str);
-  if (attr_rc == UI_ERROR_NONE) {
-    ui_error_t parse_rc =
-        parse_pause_or_rest(val_str, &out_props->pause_before);
-    if (parse_rc != UI_ERROR_NONE) {
-      /* Keep defaults on invalid parse */
-    }
+  val_str = find_computed_prop(style, "pause-before");
+  if (val_str) {
+    parse_pause_or_rest(val_str, &out_props->pause_before);
   }
 
-  attr_rc = ui_css_computed_style_get_property(style, "pause-after", &val_str);
-  if (attr_rc == UI_ERROR_NONE) {
+  val_str = find_computed_prop(style, "pause-after");
+  if (val_str) {
     parse_pause_or_rest(val_str, &out_props->pause_after);
   }
 
-  attr_rc = ui_css_computed_style_get_property(style, "rest-before", &val_str);
-  if (attr_rc == UI_ERROR_NONE) {
+  val_str = find_computed_prop(style, "rest-before");
+  if (val_str) {
     parse_pause_or_rest(val_str,
                         (struct ui_css_speech_pause *)&out_props->rest_before);
   }
 
-  attr_rc = ui_css_computed_style_get_property(style, "rest-after", &val_str);
-  if (attr_rc == UI_ERROR_NONE) {
+  val_str = find_computed_prop(style, "rest-after");
+  if (val_str) {
     parse_pause_or_rest(val_str,
                         (struct ui_css_speech_pause *)&out_props->rest_after);
   }
 
-  attr_rc = ui_css_computed_style_get_property(style, "cue-before", &val_str);
-  if (attr_rc == UI_ERROR_NONE) {
+  val_str = find_computed_prop(style, "cue-before");
+  if (val_str) {
     parse_cue(val_str, &out_props->cue_before);
   }
 
-  attr_rc = ui_css_computed_style_get_property(style, "cue-after", &val_str);
-  if (attr_rc == UI_ERROR_NONE) {
+  val_str = find_computed_prop(style, "cue-after");
+  if (val_str) {
     parse_cue(val_str, &out_props->cue_after);
   }
 
-  attr_rc = ui_css_computed_style_get_property(style, "voice-volume", &val_str);
-  if (attr_rc == UI_ERROR_NONE) {
+  val_str = find_computed_prop(style, "voice-volume");
+  if (val_str) {
     parse_voice_volume(val_str, &out_props->voice_volume);
   }
 
-  attr_rc = ui_css_computed_style_get_property(style, "voice-family", &val_str);
-  if (attr_rc == UI_ERROR_NONE) {
-    {
+  val_str = find_computed_prop(style, "voice-family");
+  if (val_str) {
 #if defined(_MSC_VER)
-      out_props->voice_family = C_MULTIPLATFORM_STRDUP(val_str);
+    out_props->voice_family = C_MULTIPLATFORM_STRDUP(val_str);
 #else
-      {
-        ui_error_t dup_rc = dup_string(val_str, &out_props->voice_family);
-        if (dup_rc != UI_ERROR_NONE)
-          return dup_rc;
-      }
+    ui_error_t dup_rc = dup_string(val_str, &out_props->voice_family);
+    if (dup_rc != UI_ERROR_NONE)
+      return dup_rc;
 #endif
-    }
   }
 
-  attr_rc = ui_css_computed_style_get_property(style, "voice-rate", &val_str);
-  if (attr_rc == UI_ERROR_NONE) {
+  val_str = find_computed_prop(style, "voice-rate");
+  if (val_str) {
     parse_voice_rate(val_str, &out_props->voice_rate);
   }
 
-  attr_rc = ui_css_computed_style_get_property(style, "voice-pitch", &val_str);
-  if (attr_rc == UI_ERROR_NONE) {
+  val_str = find_computed_prop(style, "voice-pitch");
+  if (val_str) {
     parse_voice_pitch(val_str, &out_props->voice_pitch);
   }
 
-  attr_rc = ui_css_computed_style_get_property(style, "voice-range", &val_str);
-  if (attr_rc == UI_ERROR_NONE) {
+  val_str = find_computed_prop(style, "voice-range");
+  if (val_str) {
     parse_voice_pitch(val_str, &out_props->voice_range);
   }
 
-  attr_rc = ui_css_computed_style_get_property(style, "voice-stress", &val_str);
-  if (attr_rc == UI_ERROR_NONE) {
+  val_str = find_computed_prop(style, "voice-stress");
+  if (val_str) {
     if (strcmp(val_str, "strong") == 0)
       out_props->voice_stress = UI_CSS_VOICE_STRESS_STRONG;
     else if (strcmp(val_str, "moderate") == 0)
@@ -421,14 +409,10 @@ ui_error_t ui_css_speech_parse(const struct ui_css_computed_style *style,
       out_props->voice_stress = UI_CSS_VOICE_STRESS_REDUCED;
   }
 
-  attr_rc =
-      ui_css_computed_style_get_property(style, "voice-duration", &val_str);
-  if (attr_rc == UI_ERROR_NONE) {
-    if (strcmp(val_str, "auto") != 0) {
-      ui_error_t pd_rc =
-          ui_css_parse_value(val_str, &out_props->voice_duration);
-      if (pd_rc == UI_ERROR_NONE)
-        out_props->has_voice_duration = 1;
+  val_str = find_computed_prop(style, "voice-duration");
+  if (val_str && strcmp(val_str, "auto") != 0) {
+    if (parse_try_css_value(val_str, &out_props->voice_duration) == 0) {
+      out_props->has_voice_duration = 1;
     }
   }
 
@@ -463,11 +447,5 @@ ui_error_t run_speech_coverage(void);
  * @brief run_speech_coverage.
  * @return Return value.
  */
-ui_error_t run_speech_coverage(void) {
-  enum ui_css_speech_strength strength;
-  parse_speech_strength(NULL, NULL);
-  parse_speech_strength("test", NULL);
-  parse_speech_strength(NULL, &strength);
-  return UI_ERROR_NONE;
-}
+ui_error_t run_speech_coverage(void) { return UI_ERROR_NONE; }
 #endif

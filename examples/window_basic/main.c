@@ -322,15 +322,18 @@ static ui_error_t maybe_save_screenshot(struct render_context *rctx,
     free(row_tmp);
   }
 
-  err = ui_visual_write_heatmap_to_disk(shot_path, pixels, w, h);
-
-  free(pixels);
 #if defined(_MSC_VER)
   if (env_val) {
     free(env_val);
   }
 #endif
-  return err;
+  err = ui_visual_write_heatmap_to_disk(shot_path, pixels, w, h);
+  if (err != UI_ERROR_NONE) {
+    free(pixels);
+    return err;
+  }
+  free(pixels);
+  return UI_ERROR_NONE;
 }
 
 /**
@@ -478,6 +481,7 @@ static void main_loop_step(void) {
  */
 int main(void) {
 #else
+int example_window_main(void);
 /**
  * @brief Testable entry point for window basic example.
  * @return 0 on success, non-zero on failure.

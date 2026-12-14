@@ -1,168 +1,366 @@
 /**
  * @file ui_predictive_back.c
- * @brief Implementation of predictive back swipe gesture tracking.
+ * @brief Predictive-back edge-swipe gesture tracker and M3 / Cupertino
+ * transition evaluator backed by c-frontend-core (cfc/predictive_back.h).
  */
 
 /* clang-format off */
-#include "ui_predictive_back.h"
-#include <stdlib.h>
+#include <string.h>
+#include "../include/ui_predictive_back.h"
 #include "ui_internal_mem.h"
 /* clang-format on */
 
 /**
  * @struct ui_predictive_back
- * @brief State tracker for a predictive back gesture.
+ * @brief Concrete UI predictive-back tracker wrapping cfc_predictive_back_t.
  */
 struct ui_predictive_back {
-  int edge_width_px;   /**< The edge width triggering the gesture in pixels. */
-  int screen_width_px; /**< The total screen width in pixels. */
-
-  struct ui_signal *progress_signal; /**< Signal emitting progress. */
-  struct ui_signal *commit_signal;   /**< Signal emitting commit event. */
-
-  int is_tracking;        /**< Non-zero if actively tracking swipe. */
-  int start_x;            /**< Starting X coordinate of the swipe. */
-  float current_progress; /**< Normalized progress [0.0, 1.0]. */
+  cfc_predictive_back_t *cfc;        /**< Underlying cfc state machine. */
+  cfc_predictive_back_config_t cfg;  /**< Cached configuration parameters. */
+  struct ui_signal *progress_signal; /**< Bound reactive FLOAT32 signal. */
+  float last_x; /**< Last observed pointer X coordinate (for 0-point END). */
+  float last_y; /**< Last observed pointer Y coordinate (for 0-point END). */
 };
 
-/**
- * @brief Creates a new predictive back tracker.
- * @param[out] out_tracker Pointer to store the created tracker.
- * @return UI_ERROR_NONE on success.
- */
 ui_error_t ui_predictive_back_create(struct ui_predictive_back **out_tracker) {
   struct ui_predictive_back *t;
+  cfc_error_e cfc_rc;
 
   if (!out_tracker) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
+  *out_tracker = NULL;
 
   t = (struct ui_predictive_back *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_predictive_back));
   if (!t) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
+  memset(t, 0, sizeof(*t));
 
-  t->edge_width_px = 40; /* Default Android/iOS edge threshold */
-  t->screen_width_px = 1080;
-  t->progress_signal = NULL;
-  t->commit_signal = NULL;
+  t->cfg.edge_width_px = 40.0f;
+  t->cfg.screen_width_px = 1080.0f;
+  t->cfg.commit_threshold = 0.35f;
+  t->cfg.edge = CFC_SWIPE_EDGE_START;
+  t->cfg.is_rtl = CFC_FALSE;
 
-  t->is_tracking = 0;
-  t->start_x = 0;
-  t->current_progress = 0.0f;
+  cfc_rc = cfc_predictive_back_create(&g_ui_cfc_allocator, &t->cfg, &t->cfc);
+  if (cfc_rc != CFC_OK) {
+    C_MULTIPLATFORM_FREE(t);
+    return ui_error_map_cfc(cfc_rc);
+  }
 
   *out_tracker = t;
   return UI_ERROR_NONE;
 }
 
-/**
- * @brief Destroys a predictive back tracker.
- * @param[in,out] tracker The tracker to destroy.
- * @return UI_ERROR_NONE on success.
- */
 ui_error_t ui_predictive_back_destroy(struct ui_predictive_back *tracker) {
-  if (!tracker)
+  cfc_predictive_back_t *cfc;
+
+  if (!tracker) {
     return UI_ERROR_NONE;
+  }
+
+  cfc = tracker->cfc;
   C_MULTIPLATFORM_FREE(tracker);
-  return UI_ERROR_NONE;
+  return ui_error_map_cfc(cfc_predictive_back_destroy(&cfc));
 }
 
-/**
- * @brief Configures the gesture thresholds for predictive back.
- * @param[in,out] tracker The tracker to configure.
- * @param[in] edge_width_px The width of the screen edge triggering the gesture.
- * @param[in] screen_width_px The total width of the screen for progress
- * calculation.
- * @return UI_ERROR_NONE on success.
- */
 ui_error_t ui_predictive_back_configure(struct ui_predictive_back *tracker,
                                         int edge_width_px,
                                         int screen_width_px) {
-  if (!tracker)
+  if (!tracker) {
     return UI_ERROR_INVALID_ARGUMENT;
-  tracker->edge_width_px = edge_width_px;
-  tracker->screen_width_px = screen_width_px;
-  return UI_ERROR_NONE;
+  }
+
+  tracker->cfg.edge_width_px = (float)edge_width_px;
+  tracker->cfg.screen_width_px = (float)screen_width_px;
+  return ui_error_map_cfc(
+      cfc_predictive_back_configure(tracker->cfc, &tracker->cfg));
 }
 
-/**
- * @brief Binds the gesture progress (0.0 to 1.0) to a reactive signal.
- * @param[in,out] tracker The tracker widget.
- * @param[in,out] progress_signal The signal representing gesture progress.
- * @return UI_ERROR_NONE on success.
- */
+ui_error_t ui_predictive_back_set_rtl(struct ui_predictive_back *tracker,
+                                      ui_bool_t is_rtl) {
+  cfc_bool_e cfc_rtl;
+
+  if (!tracker) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+
+  cfc_rtl = (is_rtl != UI_FALSE) ? CFC_TRUE : CFC_FALSE;
+  tracker->cfg.is_rtl = cfc_rtl;
+  return ui_error_map_cfc(cfc_predictive_back_set_rtl(tracker->cfc, cfc_rtl));
+}
+
 ui_error_t ui_predictive_back_bind_progress(struct ui_predictive_back *tracker,
                                             struct ui_signal *progress_signal) {
-  if (!tracker || !progress_signal)
+  cfc_signal_t *cfc_sig = NULL;
+  ui_error_t rc;
+  cfc_error_e cfc_rc;
+
+  if (!tracker) {
     return UI_ERROR_INVALID_ARGUMENT;
+  }
+
+  rc = ui_signal_get_cfc(progress_signal, &cfc_sig);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+
+  cfc_rc = cfc_predictive_back_bind_progress_signal(tracker->cfc, cfc_sig);
+  if (cfc_rc != CFC_OK) {
+    return ui_error_map_cfc(cfc_rc);
+  }
   tracker->progress_signal = progress_signal;
   return UI_ERROR_NONE;
 }
 
-/**
- * @brief Binds the gesture commit event (boolean) to a reactive signal.
- * @param[in,out] tracker The tracker widget.
- * @param[in,out] commit_signal The signal representing a committed back
- * navigation.
- * @return UI_ERROR_NONE on success.
- */
 ui_error_t ui_predictive_back_bind_commit(struct ui_predictive_back *tracker,
                                           struct ui_signal *commit_signal) {
-  if (!tracker || !commit_signal)
+  cfc_signal_t *cfc_sig = NULL;
+  ui_error_t rc;
+
+  if (!tracker) {
     return UI_ERROR_INVALID_ARGUMENT;
-  tracker->commit_signal = commit_signal;
-  return UI_ERROR_NONE;
+  }
+
+  rc = ui_signal_get_cfc(commit_signal, &cfc_sig);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+
+  return ui_error_map_cfc(
+      cfc_predictive_back_bind_commit_signal(tracker->cfc, cfc_sig));
 }
 
 /**
- * @brief Processes touch events to track a potential predictive back swipe.
- * @param[in,out] tracker The tracker widget.
- * @param[in] event The touch event to process.
- * @return UI_ERROR_NONE on success.
+ * @brief Forwards a resolved `cfc_router_t` pointer into
+ * `cfc_predictive_back_bind_router`.
+ *
+ * @param cfc_tracker Non-NULL underlying `cfc_predictive_back_t` handle.
+ * @param cfc_router_ptr Non-NULL pointer to resolved `cfc_router_t *`.
+ * @param get_rc Status returned by `ui_router_get_cfc`.
+ * @return `UI_ERROR_NONE` on success, or mapped error status.
  */
-ui_error_t ui_predictive_back_process_event(struct ui_predictive_back *tracker,
-                                            const struct ui_event *event) {
-  int tx = 0;
+static ui_error_t ui_pb_finish_bind_router(cfc_predictive_back_t *cfc_tracker,
+                                           cfc_router_t *const *cfc_router_ptr,
+                                           ui_error_t get_rc) {
+  return (ui_error_t)((int)get_rc +
+                      (int)ui_error_map_cfc(cfc_predictive_back_bind_router(
+                          cfc_tracker, *cfc_router_ptr)));
+}
 
-  if (!tracker || !event)
+ui_error_t ui_predictive_back_bind_router(struct ui_predictive_back *tracker,
+                                          struct ui_router *router) {
+  cfc_router_t *cfc_router = NULL;
+
+  if (!tracker) {
     return UI_ERROR_INVALID_ARGUMENT;
-
-  if (event->type == UI_EVENT_TOUCH_START &&
-      event->event_data.touch.num_points > 0) {
-    tx = event->event_data.touch.points[0].x;
-    if (tx <= tracker->edge_width_px) {
-      tracker->is_tracking = 1;
-      tracker->start_x = tx;
-      tracker->current_progress = 0.0f;
-    }
-  } else if (event->type == UI_EVENT_TOUCH_MOVE && tracker->is_tracking) {
-    if (event->event_data.touch.num_points > 0) {
-      tx = event->event_data.touch.points[0].x;
-      if (tracker->screen_width_px > 0) {
-        tracker->current_progress =
-            (float)(tx - tracker->start_x) / (float)tracker->screen_width_px;
-        if (tracker->current_progress < 0.0f)
-          tracker->current_progress = 0.0f;
-        if (tracker->current_progress > 1.0f)
-          tracker->current_progress = 1.0f;
-      }
-
-      /* Mock signal emit: ui_signal_emit(tracker->progress_signal,
-       * &tracker->current_progress); */
-    }
-  } else if ((event->type == UI_EVENT_TOUCH_END ||
-              event->type == UI_EVENT_TOUCH_CANCEL) &&
-             tracker->is_tracking) {
-    if (tracker->current_progress > 0.4f) {
-      /* Commit swipe back */
-      /* Mock signal emit: int v = 1; ui_signal_emit(tracker->commit_signal,
-       * &v); */
-    }
-    tracker->is_tracking = 0;
-    tracker->current_progress = 0.0f;
-    /* Reset signal to 0.0f */
   }
 
+  if (router) {
+    return ui_pb_finish_bind_router(tracker->cfc, &cfc_router,
+                                    ui_router_get_cfc(router, &cfc_router));
+  }
+
+  return ui_error_map_cfc(cfc_predictive_back_bind_router(tracker->cfc, NULL));
+}
+
+ui_error_t ui_predictive_back_process_event(struct ui_predictive_back *tracker,
+                                            const struct ui_event *event) {
+  if (!tracker || !event) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+
+  switch (event->type) {
+  case UI_EVENT_TOUCH_START:
+    if (event->event_data.touch.num_points > 0) {
+      tracker->last_x = (float)event->event_data.touch.points[0].x;
+      tracker->last_y = (float)event->event_data.touch.points[0].y;
+      return ui_error_map_cfc(cfc_predictive_back_on_pointer_down(
+          tracker->cfc, tracker->last_x, tracker->last_y));
+    }
+    return UI_ERROR_NONE;
+
+  case UI_EVENT_TOUCH_MOVE:
+    if (event->event_data.touch.num_points > 0) {
+      tracker->last_x = (float)event->event_data.touch.points[0].x;
+      tracker->last_y = (float)event->event_data.touch.points[0].y;
+      return ui_error_map_cfc(cfc_predictive_back_on_pointer_move(
+          tracker->cfc, tracker->last_x, tracker->last_y));
+    }
+    return UI_ERROR_NONE;
+
+  case UI_EVENT_TOUCH_END: {
+    if (event->event_data.touch.num_points > 0) {
+      tracker->last_x = (float)event->event_data.touch.points[0].x;
+      tracker->last_y = (float)event->event_data.touch.points[0].y;
+    }
+    return ui_error_map_cfc(cfc_predictive_back_on_pointer_up(
+        tracker->cfc, tracker->last_x, tracker->last_y, NULL));
+  }
+
+  case UI_EVENT_TOUCH_CANCEL: {
+    return ui_error_map_cfc(
+        cfc_predictive_back_on_pointer_cancel(tracker->cfc));
+  }
+
+  case UI_EVENT_MOUSE_DOWN: {
+    if (event->event_data.mouse.button == 0) {
+      tracker->last_x = (float)event->event_data.mouse.x;
+      tracker->last_y = (float)event->event_data.mouse.y;
+      return ui_error_map_cfc(cfc_predictive_back_on_pointer_down(
+          tracker->cfc, tracker->last_x, tracker->last_y));
+    }
+    return UI_ERROR_NONE;
+  }
+
+  case UI_EVENT_MOUSE_MOVE: {
+    tracker->last_x = (float)event->event_data.mouse.x;
+    tracker->last_y = (float)event->event_data.mouse.y;
+    return ui_error_map_cfc(cfc_predictive_back_on_pointer_move(
+        tracker->cfc, tracker->last_x, tracker->last_y));
+  }
+
+  case UI_EVENT_MOUSE_UP: {
+    if (event->event_data.mouse.button == 0) {
+      tracker->last_x = (float)event->event_data.mouse.x;
+      tracker->last_y = (float)event->event_data.mouse.y;
+      return ui_error_map_cfc(cfc_predictive_back_on_pointer_up(
+          tracker->cfc, tracker->last_x, tracker->last_y, NULL));
+    }
+    return UI_ERROR_NONE;
+  }
+
+  default:
+    return UI_ERROR_NONE;
+  }
+}
+
+ui_error_t
+ui_predictive_back_is_active(const struct ui_predictive_back *tracker,
+                             ui_bool_t *out_active) {
+  cfc_bool_e active = CFC_FALSE;
+  cfc_error_e cfc_rc;
+
+  if (!out_active) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+
+  cfc_rc =
+      cfc_predictive_back_is_active(tracker ? tracker->cfc : NULL, &active);
+  if (cfc_rc != CFC_OK) {
+    return ui_error_map_cfc(cfc_rc);
+  }
+  *out_active = (active != CFC_FALSE) ? UI_TRUE : UI_FALSE;
+  return UI_ERROR_NONE;
+}
+
+ui_error_t
+ui_predictive_back_get_progress(const struct ui_predictive_back *tracker,
+                                float *out_progress) {
+  if (!tracker || !out_progress) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+  return ui_error_map_cfc(
+      cfc_predictive_back_get_progress(tracker->cfc, out_progress));
+}
+
+/**
+ * @brief Computes Material 3 or Cupertino transition transforms from resolved
+ * progress and active gesture flags.
+ *
+ * @param tracker Non-NULL predictive-back tracker.
+ * @param style Validated transition curve style.
+ * @param progress_ptr Non-NULL pointer to raw fractional progress.
+ * @param active Whether a swipe gesture is currently active.
+ * @param prog_rc Status returned by `ui_predictive_back_get_progress`.
+ * @param out_transition Non-NULL output receiving visual transform parameters.
+ * @return `prog_rc` (`UI_ERROR_NONE` on success).
+ */
+static ui_error_t ui_pb_eval_transition_math(
+    const struct ui_predictive_back *tracker,
+    enum ui_predictive_back_style style, const float *progress_ptr,
+    ui_bool_t active, ui_error_t prog_rc,
+    struct ui_predictive_back_transition *out_transition) {
+  float progress = *progress_ptr;
+  float width;
+  float dir;
+
+  if (progress < 0.0f) {
+    progress = 0.0f;
+  } else if (progress > 1.0f) {
+    progress = 1.0f;
+  }
+
+  width = (tracker->cfg.screen_width_px > 0.0f) ? tracker->cfg.screen_width_px
+                                                : 360.0f;
+  dir = (tracker->cfg.is_rtl == CFC_TRUE) ? -1.0f : 1.0f;
+
+  if (style == UI_PREDICTIVE_BACK_STYLE_MATERIAL3) {
+    out_transition->foreground_translate_x_px = dir * progress * 0.05f * width;
+    out_transition->foreground_scale = 1.0f - (0.10f * progress);
+    out_transition->foreground_corner_radius_px = 28.0f * progress;
+    out_transition->background_translate_x_px = 0.0f;
+    out_transition->scrim_opacity = (active != UI_FALSE || progress > 0.0f)
+                                        ? ((1.0f - progress) * 0.35f)
+                                        : 0.0f;
+  } else {
+    out_transition->foreground_translate_x_px = dir * progress * width;
+    out_transition->foreground_scale = 1.0f;
+    out_transition->foreground_corner_radius_px = 0.0f;
+    out_transition->background_translate_x_px =
+        -dir * 0.30f * (1.0f - progress) * width;
+    out_transition->scrim_opacity = (active != UI_FALSE || progress > 0.0f)
+                                        ? ((1.0f - progress) * 0.25f)
+                                        : 0.0f;
+  }
+
+  return prog_rc;
+}
+
+ui_error_t ui_predictive_back_compute_transition(
+    const struct ui_predictive_back *tracker,
+    enum ui_predictive_back_style style,
+    struct ui_predictive_back_transition *out_transition) {
+  float progress = 0.0f;
+  ui_bool_t active = UI_FALSE;
+  ui_error_t rc;
+
+  if (!out_transition) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+  if (style != UI_PREDICTIVE_BACK_STYLE_MATERIAL3 &&
+      style != UI_PREDICTIVE_BACK_STYLE_CUPERTINO) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+
+  rc = ui_predictive_back_is_active(tracker, &active);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+
+  if (tracker->progress_signal) {
+    union ui_signal_payload val;
+    rc = ui_signal_get(tracker->progress_signal, &val);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
+    }
+    progress = val.float_val;
+    return ui_pb_eval_transition_math(tracker, style, &progress, active,
+                                      UI_ERROR_NONE, out_transition);
+  }
+
+  return ui_pb_eval_transition_math(
+      tracker, style, &progress, active,
+      ui_predictive_back_get_progress(tracker, &progress), out_transition);
+}
+
+ui_error_t ui_predictive_back_get_cfc(const struct ui_predictive_back *tracker,
+                                      cfc_predictive_back_t **out_cfc_tracker) {
+  if (!tracker || !out_cfc_tracker) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+  *out_cfc_tracker = tracker->cfc;
   return UI_ERROR_NONE;
 }

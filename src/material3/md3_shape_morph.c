@@ -20,7 +20,7 @@
  * @brief Helper to generate parametric radial shapes with modulated radius
  * r(theta).
  */
-static void
+static ui_error_t
 generate_radial_shape(size_t vertex_count,
                       float (*radius_fn)(float angle_rad, void *ctx), void *ctx,
                       struct md3_shape_vertex *vertices) {
@@ -36,10 +36,11 @@ generate_radial_shape(size_t vertex_count,
     vertices[i].x = r * (float)cos(theta);
     vertices[i].y = r * (float)sin(theta);
   }
+  return UI_ERROR_NONE;
 }
 
-/** @brief circle_radius function. */
-static float circle_radius(float angle, void *ctx) {
+/** @brief calc_circle_radius function. */
+static float calc_circle_radius(float angle, void *ctx) {
   float unused_angle = angle;
   void *unused_ctx = ctx;
   angle = unused_angle;
@@ -47,8 +48,8 @@ static float circle_radius(float angle, void *ctx) {
   return 1.0f;
 }
 
-/** @brief star_radius function. */
-static float star_radius(float angle, void *ctx) {
+/** @brief calc_star_radius function. */
+static float calc_star_radius(float angle, void *ctx) {
   int points;
   float p;
   float mod;
@@ -61,64 +62,64 @@ static float star_radius(float angle, void *ctx) {
   return 0.45f + 0.55f * (1.0f - (mod / p));
 }
 
-/** @brief scallop_radius function. */
-static float scallop_radius(float angle, void *ctx) {
+/** @brief calc_scallop_radius function. */
+static float calc_scallop_radius(float angle, void *ctx) {
   int lobes;
   lobes = *(int *)ctx;
   return 0.8f + 0.2f * (float)cos(lobes * angle);
 }
 
-/** @brief clover_radius function. */
-static float clover_radius(float angle, void *ctx) {
+/** @brief calc_clover_radius function. */
+static float calc_clover_radius(float angle, void *ctx) {
   int leaves;
   leaves = *(int *)ctx;
   return 0.7f + 0.3f * (float)cos(leaves * angle);
 }
 
-/** @brief flower_radius function. */
-static float flower_radius(float angle, void *ctx) {
+/** @brief calc_flower_radius function. */
+static float calc_flower_radius(float angle, void *ctx) {
   int petals;
   petals = *(int *)ctx;
   return (float)(0.6f + 0.4f * fabs(cos(0.5 * petals * angle)));
 }
 
-/** @brief burst_radius function. */
-static float burst_radius(float angle, void *ctx) {
+/** @brief calc_burst_radius function. */
+static float calc_burst_radius(float angle, void *ctx) {
   void *unused_ctx = ctx;
   ctx = unused_ctx;
   return 0.75f + 0.25f * (float)sin(16.0f * angle);
 }
 
-/** @brief sunny_radius function. */
-static float sunny_radius(float angle, void *ctx) {
+/** @brief calc_sunny_radius function. */
+static float calc_sunny_radius(float angle, void *ctx) {
   void *unused_ctx = ctx;
   ctx = unused_ctx;
   return 0.7f + 0.3f * (float)cos(8.0f * angle);
 }
 
-/** @brief cookie_radius function. */
-static float cookie_radius(float angle, void *ctx) {
+/** @brief calc_cookie_radius function. */
+static float calc_cookie_radius(float angle, void *ctx) {
   void *unused_ctx = ctx;
   ctx = unused_ctx;
   return 0.85f + 0.15f * (float)sin(9.0f * angle);
 }
 
-/** @brief puff_radius function. */
-static float puff_radius(float angle, void *ctx) {
+/** @brief calc_puff_radius function. */
+static float calc_puff_radius(float angle, void *ctx) {
   void *unused_ctx = ctx;
   ctx = unused_ctx;
   return 0.8f + 0.2f * (float)cos(5.0f * angle);
 }
 
-/** @brief wave_radius function. */
-static float wave_radius(float angle, void *ctx) {
+/** @brief calc_wave_radius function. */
+static float calc_wave_radius(float angle, void *ctx) {
   void *unused_ctx = ctx;
   ctx = unused_ctx;
   return 0.85f + 0.15f * (float)sin(3.0f * angle);
 }
 
-/** @brief regular_polygon_radius function. */
-static float regular_polygon_radius(float angle, void *ctx) {
+/** @brief calc_regular_polygon_radius function. */
+static float calc_regular_polygon_radius(float angle, void *ctx) {
   int sides;
   float alpha;
   float mod;
@@ -172,88 +173,97 @@ ui_error_t md3_shape_create_expressive(enum md3_expressive_shape_type type,
     }
     break;
 
-  case MD3_EXPRESSIVE_SHAPE_CIRCLE:
-    generate_radial_shape(vertex_count, circle_radius, NULL,
-                          out_shape->vertices);
-    break;
+  case MD3_EXPRESSIVE_SHAPE_CIRCLE: {
+    return generate_radial_shape(vertex_count, calc_circle_radius, NULL,
+                                 out_shape->vertices);
+  }
 
   case MD3_EXPRESSIVE_SHAPE_PILL:
-  case MD3_EXPRESSIVE_SHAPE_OVAL:
-    generate_radial_shape(vertex_count, circle_radius, NULL,
-                          out_shape->vertices);
+  case MD3_EXPRESSIVE_SHAPE_OVAL: {
+    float step;
+    step = (float)(2.0 * M_PI / (double)vertex_count);
     for (i = 0; i < vertex_count; i++) {
-      out_shape->vertices[i].y *= 0.55f;
+      float theta;
+      theta = (float)i * step;
+      out_shape->vertices[i].x = (float)cos(theta);
+      out_shape->vertices[i].y = (float)sin(theta) * 0.55f;
     }
     break;
+  }
 
-  case MD3_EXPRESSIVE_SHAPE_ARCH:
-    generate_radial_shape(vertex_count, circle_radius, NULL,
-                          out_shape->vertices);
+  case MD3_EXPRESSIVE_SHAPE_ARCH: {
+    float step;
+    step = (float)(2.0 * M_PI / (double)vertex_count);
     for (i = 0; i < vertex_count; i++) {
+      float theta;
+      theta = (float)i * step;
+      out_shape->vertices[i].x = (float)cos(theta);
+      out_shape->vertices[i].y = (float)sin(theta);
       if (out_shape->vertices[i].y > 0.0f) {
         out_shape->vertices[i].y = 0.8f;
       }
     }
     break;
+  }
 
-  case MD3_EXPRESSIVE_SHAPE_CLOVER_4:
+  case MD3_EXPRESSIVE_SHAPE_CLOVER_4: {
     param = 4;
-    generate_radial_shape(vertex_count, clover_radius, &param,
-                          out_shape->vertices);
-    break;
+    return generate_radial_shape(vertex_count, calc_clover_radius, &param,
+                                 out_shape->vertices);
+  }
 
-  case MD3_EXPRESSIVE_SHAPE_CLOVER_8:
+  case MD3_EXPRESSIVE_SHAPE_CLOVER_8: {
     param = 8;
-    generate_radial_shape(vertex_count, clover_radius, &param,
-                          out_shape->vertices);
-    break;
+    return generate_radial_shape(vertex_count, calc_clover_radius, &param,
+                                 out_shape->vertices);
+  }
 
-  case MD3_EXPRESSIVE_SHAPE_SCALLOP_6:
+  case MD3_EXPRESSIVE_SHAPE_SCALLOP_6: {
     param = 6;
-    generate_radial_shape(vertex_count, scallop_radius, &param,
-                          out_shape->vertices);
-    break;
+    return generate_radial_shape(vertex_count, calc_scallop_radius, &param,
+                                 out_shape->vertices);
+  }
 
-  case MD3_EXPRESSIVE_SHAPE_SCALLOP_12:
+  case MD3_EXPRESSIVE_SHAPE_SCALLOP_12: {
     param = 12;
-    generate_radial_shape(vertex_count, scallop_radius, &param,
-                          out_shape->vertices);
-    break;
+    return generate_radial_shape(vertex_count, calc_scallop_radius, &param,
+                                 out_shape->vertices);
+  }
 
-  case MD3_EXPRESSIVE_SHAPE_STAR_4:
+  case MD3_EXPRESSIVE_SHAPE_STAR_4: {
     param = 4;
-    generate_radial_shape(vertex_count, star_radius, &param,
-                          out_shape->vertices);
-    break;
+    return generate_radial_shape(vertex_count, calc_star_radius, &param,
+                                 out_shape->vertices);
+  }
 
-  case MD3_EXPRESSIVE_SHAPE_STAR_8:
+  case MD3_EXPRESSIVE_SHAPE_STAR_8: {
     param = 8;
-    generate_radial_shape(vertex_count, star_radius, &param,
-                          out_shape->vertices);
-    break;
+    return generate_radial_shape(vertex_count, calc_star_radius, &param,
+                                 out_shape->vertices);
+  }
 
-  case MD3_EXPRESSIVE_SHAPE_STAR_12:
+  case MD3_EXPRESSIVE_SHAPE_STAR_12: {
     param = 12;
-    generate_radial_shape(vertex_count, star_radius, &param,
-                          out_shape->vertices);
-    break;
+    return generate_radial_shape(vertex_count, calc_star_radius, &param,
+                                 out_shape->vertices);
+  }
 
-  case MD3_EXPRESSIVE_SHAPE_BURST:
-    generate_radial_shape(vertex_count, burst_radius, NULL,
-                          out_shape->vertices);
-    break;
+  case MD3_EXPRESSIVE_SHAPE_BURST: {
+    return generate_radial_shape(vertex_count, calc_burst_radius, NULL,
+                                 out_shape->vertices);
+  }
 
-  case MD3_EXPRESSIVE_SHAPE_FLOWER_4:
+  case MD3_EXPRESSIVE_SHAPE_FLOWER_4: {
     param = 4;
-    generate_radial_shape(vertex_count, flower_radius, &param,
-                          out_shape->vertices);
-    break;
+    return generate_radial_shape(vertex_count, calc_flower_radius, &param,
+                                 out_shape->vertices);
+  }
 
-  case MD3_EXPRESSIVE_SHAPE_FLOWER_8:
+  case MD3_EXPRESSIVE_SHAPE_FLOWER_8: {
     param = 8;
-    generate_radial_shape(vertex_count, flower_radius, &param,
-                          out_shape->vertices);
-    break;
+    return generate_radial_shape(vertex_count, calc_flower_radius, &param,
+                                 out_shape->vertices);
+  }
 
   case MD3_EXPRESSIVE_SHAPE_CUT_CORNER_RECTANGLE:
   case MD3_EXPRESSIVE_SHAPE_CUT_CORNER_TOP_RIGHT:
@@ -277,35 +287,35 @@ ui_error_t md3_shape_create_expressive(enum md3_expressive_shape_type type,
     }
     break;
 
-  case MD3_EXPRESSIVE_SHAPE_OCTAGON:
+  case MD3_EXPRESSIVE_SHAPE_OCTAGON: {
     param = 8;
-    generate_radial_shape(vertex_count, regular_polygon_radius, &param,
-                          out_shape->vertices);
-    break;
+    return generate_radial_shape(vertex_count, calc_regular_polygon_radius,
+                                 &param, out_shape->vertices);
+  }
 
-  case MD3_EXPRESSIVE_SHAPE_HEXAGON:
+  case MD3_EXPRESSIVE_SHAPE_HEXAGON: {
     param = 6;
-    generate_radial_shape(vertex_count, regular_polygon_radius, &param,
-                          out_shape->vertices);
-    break;
+    return generate_radial_shape(vertex_count, calc_regular_polygon_radius,
+                                 &param, out_shape->vertices);
+  }
 
-  case MD3_EXPRESSIVE_SHAPE_PENTAGON:
+  case MD3_EXPRESSIVE_SHAPE_PENTAGON: {
     param = 5;
-    generate_radial_shape(vertex_count, regular_polygon_radius, &param,
-                          out_shape->vertices);
-    break;
+    return generate_radial_shape(vertex_count, calc_regular_polygon_radius,
+                                 &param, out_shape->vertices);
+  }
 
-  case MD3_EXPRESSIVE_SHAPE_DIAMOND:
+  case MD3_EXPRESSIVE_SHAPE_DIAMOND: {
     param = 4;
-    generate_radial_shape(vertex_count, regular_polygon_radius, &param,
-                          out_shape->vertices);
-    break;
+    return generate_radial_shape(vertex_count, calc_regular_polygon_radius,
+                                 &param, out_shape->vertices);
+  }
 
-  case MD3_EXPRESSIVE_SHAPE_TRIANGLE:
+  case MD3_EXPRESSIVE_SHAPE_TRIANGLE: {
     param = 3;
-    generate_radial_shape(vertex_count, regular_polygon_radius, &param,
-                          out_shape->vertices);
-    break;
+    return generate_radial_shape(vertex_count, calc_regular_polygon_radius,
+                                 &param, out_shape->vertices);
+  }
 
   case MD3_EXPRESSIVE_SHAPE_HEART:
     for (i = 0; i < vertex_count; i++) {
@@ -330,31 +340,33 @@ ui_error_t md3_shape_create_expressive(enum md3_expressive_shape_type type,
     break;
 
   case MD3_EXPRESSIVE_SHAPE_BUNNY_EARS:
-  case MD3_EXPRESSIVE_SHAPE_SUNNY:
-    generate_radial_shape(vertex_count, sunny_radius, NULL,
-                          out_shape->vertices);
-    break;
+  case MD3_EXPRESSIVE_SHAPE_SUNNY: {
+    return generate_radial_shape(vertex_count, calc_sunny_radius, NULL,
+                                 out_shape->vertices);
+  }
 
-  case MD3_EXPRESSIVE_SHAPE_COOKIE:
-    generate_radial_shape(vertex_count, cookie_radius, NULL,
-                          out_shape->vertices);
-    break;
+  case MD3_EXPRESSIVE_SHAPE_COOKIE: {
+    return generate_radial_shape(vertex_count, calc_cookie_radius, NULL,
+                                 out_shape->vertices);
+  }
 
   case MD3_EXPRESSIVE_SHAPE_PUFF:
-  case MD3_EXPRESSIVE_SHAPE_CLOUD:
-    generate_radial_shape(vertex_count, puff_radius, NULL, out_shape->vertices);
-    break;
+  case MD3_EXPRESSIVE_SHAPE_CLOUD: {
+    return generate_radial_shape(vertex_count, calc_puff_radius, NULL,
+                                 out_shape->vertices);
+  }
 
-  case MD3_EXPRESSIVE_SHAPE_WAVE:
-    generate_radial_shape(vertex_count, wave_radius, NULL, out_shape->vertices);
-    break;
+  case MD3_EXPRESSIVE_SHAPE_WAVE: {
+    return generate_radial_shape(vertex_count, calc_wave_radius, NULL,
+                                 out_shape->vertices);
+  }
 
   case MD3_EXPRESSIVE_SHAPE_GEM:
-  case MD3_EXPRESSIVE_SHAPE_SHIELD:
+  case MD3_EXPRESSIVE_SHAPE_SHIELD: {
     param = 6;
-    generate_radial_shape(vertex_count, regular_polygon_radius, &param,
-                          out_shape->vertices);
-    break;
+    return generate_radial_shape(vertex_count, calc_regular_polygon_radius,
+                                 &param, out_shape->vertices);
+  }
 
   default:
     return UI_ERROR_INVALID_ARGUMENT;
@@ -459,7 +471,7 @@ ui_error_t md3_shape_to_svg_path(const struct md3_shape *shape, float width,
 #else
     written = sprintf(seg, "%c%.1f,%.1f ", cmd, px, py);
 #endif
-    if (written < 0 || (size_t)written >= (buffer_capacity - offset)) {
+    if ((size_t)written >= (buffer_capacity - offset)) {
       return UI_ERROR_OUT_OF_BOUNDS;
     }
     memcpy(out_buffer + offset, seg, (size_t)written + 1);

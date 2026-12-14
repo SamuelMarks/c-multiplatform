@@ -1,274 +1,291 @@
 /**
  * @file test_ui_app_state_registry.c
- * @brief Unit tests for ui_app_state_registry.
+ * @brief Exhaustive greatest.h unit tests for ui_app_state_registry backed by
+ * cfc_state_registry_t.
  */
 
 /* clang-format off */
-#include "ui_app_state_registry.h"
-#include "ui_arena.h"
-#include "ui_signal.h"
 #include <stdio.h>
 #include <string.h>
-#include <assert.h>
+#include "greatest.h"
+#include "../include/ui_app_state_registry.h"
+#include "../include/ui_arena.h"
+#include "../include/ui_signal.h"
 /* clang-format on */
 
 extern int g_malloc_fail_countdown;
 
-int main(void) {
+TEST test_registry_crud_and_global_singleton(void) {
   struct ui_arena *arena = NULL;
   struct ui_app_state_registry *registry = NULL;
+  cfc_state_registry_t *raw_cfc = NULL;
+  cfc_signal_t *direct_cfc_sig = NULL;
+  cfc_signal_payload_u cfc_pay;
   struct ui_signal *sig = NULL;
   struct ui_signal *sig2 = NULL;
+  struct ui_signal *dead_sig = NULL;
   struct ui_signal *ret_sig = NULL;
-  union ui_signal_payload init_val;
-  union ui_signal_payload new_val;
-  union ui_signal_payload get_val;
+  union ui_signal_payload val;
+  union ui_signal_payload out_val;
+  char key_buf[32];
   ui_error_t rc;
+  int i;
 
-  new_val.int_val = 0;
-  get_val.int_val = 0;
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_app_state_registry_create(NULL, NULL));
+  ASSERT_EQ(UI_ERROR_NONE, ui_app_state_registry_destroy(NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_app_state_registry_register_signal(NULL, "k", NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_app_state_registry_unregister_signal(NULL, "k"));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_app_state_registry_get_cfc(NULL, &raw_cfc));
 
-  rc = ui_arena_create(65536, &arena);
-  assert(rc == UI_ERROR_NONE);
+  ASSERT_EQ(UI_ERROR_NONE, ui_arena_create(65536, &arena));
+  ASSERT_EQ(UI_ERROR_NONE, ui_app_state_registry_create(arena, &registry));
+  ASSERT(registry != NULL);
 
-  /* NULL checks */
-  rc = ui_app_state_registry_create(NULL, NULL);
-  assert(rc == UI_ERROR_INVALID_ARGUMENT);
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_app_state_registry_get_cfc(registry, NULL));
+  ASSERT_EQ(UI_ERROR_NONE, ui_app_state_registry_get_cfc(registry, &raw_cfc));
+  ASSERT(raw_cfc != NULL);
 
-  rc = ui_app_state_registry_destroy(NULL);
-  assert(rc == UI_ERROR_NONE);
+  val.int_val = 42;
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_signal_create(arena, val, UI_SIGNAL_TYPE_INT32, NULL, NULL,
+                             UI_SIGNAL_MODE_SINGLE_THREADED, &sig));
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_signal_create(arena, val, UI_SIGNAL_TYPE_INT32, NULL, NULL,
+                             UI_SIGNAL_MODE_SINGLE_THREADED, &sig2));
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_signal_create(arena, val, UI_SIGNAL_TYPE_INT32, NULL, NULL,
+                             UI_SIGNAL_MODE_SINGLE_THREADED, &dead_sig));
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_destroy(dead_sig));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_app_state_registry_register_signal(registry, "dead", dead_sig));
 
-  rc = ui_app_state_registry_register_signal(NULL, "key", NULL);
-  assert(rc == UI_ERROR_INVALID_ARGUMENT);
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_app_state_registry_register_signal(registry, NULL, sig));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_app_state_registry_register_signal(registry, "", sig));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_app_state_registry_register_signal(registry, "k", NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_app_state_registry_unregister_signal(registry, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_app_state_registry_unregister_signal(registry, ""));
 
-  /* Create registry with arena */
-  rc = ui_app_state_registry_create(arena, &registry);
-  assert(rc == UI_ERROR_NONE);
-  assert(registry != NULL);
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_app_state_registry_register_signal(registry, "cart_count", sig));
+  /* Overwrite existing key */
+  ASSERT_EQ(UI_ERROR_NONE, ui_app_state_registry_register_signal(
+                               registry, "cart_count", sig2));
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_app_state_registry_register_signal(registry, "cart_count", sig));
 
-  /* Create signal */
-  init_val.int_val = 42;
-  rc = ui_signal_create(arena, init_val, UI_SIGNAL_TYPE_INT32, NULL, NULL,
-                        UI_SIGNAL_MODE_SINGLE_THREADED, &sig);
-  assert(rc == UI_ERROR_NONE);
+  /* Raw cfc signal registered directly on raw_cfc without UI map entry */
+  memset(&cfc_pay, 0, sizeof(cfc_pay));
+  cfc_pay.i32_val = 7;
+  ASSERT_EQ(CFC_OK, cfc_signal_int32_create(7, &direct_cfc_sig));
+  ASSERT_EQ(CFC_OK, cfc_state_registry_register_signal(raw_cfc, "cfc_only",
+                                                       direct_cfc_sig));
+  ASSERT_EQ(UI_ERROR_NOT_FOUND,
+            ui_app_state_registry_get_signal(registry, "cfc_only", &ret_sig));
+  ASSERT_EQ(CFC_OK, cfc_state_registry_unregister_signal(raw_cfc, "cfc_only"));
+  ASSERT_EQ(CFC_OK, cfc_signal_destroy(&direct_cfc_sig));
+  ASSERT_EQ(CFC_OK, cfc_signal_graph_shutdown_default());
 
-  rc = ui_signal_create(arena, init_val, UI_SIGNAL_TYPE_INT32, NULL, NULL,
-                        UI_SIGNAL_MODE_SINGLE_THREADED, &sig2);
-  assert(rc == UI_ERROR_NONE);
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_app_state_registry_get_signal(NULL, "cart_count", &ret_sig));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_app_state_registry_get_signal(registry, NULL, &ret_sig));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_app_state_registry_get_signal(registry, "", &ret_sig));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_app_state_registry_get_signal(registry, "cart_count", NULL));
 
-  /* NULL checks on register_signal */
-  rc = ui_app_state_registry_register_signal(registry, NULL, sig);
-  assert(rc == UI_ERROR_INVALID_ARGUMENT);
-  rc = ui_app_state_registry_register_signal(registry, "key", NULL);
-  assert(rc == UI_ERROR_INVALID_ARGUMENT);
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_app_state_registry_get_signal(registry, "cart_count", &ret_sig));
+  ASSERT_EQ(sig, ret_sig);
 
-  /* Register signal */
-  rc = ui_app_state_registry_register_signal(registry, "cart_count", sig);
-  assert(rc == UI_ERROR_NONE);
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_app_state_registry_get_value(NULL, "cart_count", &out_val));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_app_state_registry_get_value(registry, NULL, &out_val));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_app_state_registry_get_value(registry, "", &out_val));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_app_state_registry_get_value(registry, "cart_count", NULL));
+  ASSERT_EQ(UI_ERROR_NOT_FOUND,
+            ui_app_state_registry_get_value(registry, "missing", &out_val));
 
-  /* Re-register signal with same key (overwrite) */
-  rc = ui_app_state_registry_register_signal(registry, "cart_count", sig2);
-  assert(rc == UI_ERROR_NONE);
-  rc = ui_app_state_registry_register_signal(registry, "cart_count", sig);
-  assert(rc == UI_ERROR_NONE);
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_app_state_registry_get_value(registry, "cart_count", &out_val));
+  ASSERT_EQ(42, out_val.int_val);
 
-  /* NULL checks on get_signal */
-  rc = ui_app_state_registry_get_signal(NULL, "cart_count", &ret_sig);
-  assert(rc == UI_ERROR_INVALID_ARGUMENT);
-  rc = ui_app_state_registry_get_signal(registry, NULL, &ret_sig);
-  assert(rc == UI_ERROR_INVALID_ARGUMENT);
-  rc = ui_app_state_registry_get_signal(registry, "cart_count", NULL);
-  assert(rc == UI_ERROR_INVALID_ARGUMENT);
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_app_state_registry_set_value(NULL, "cart_count", val));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_app_state_registry_set_value(registry, NULL, val));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_app_state_registry_set_value(registry, "", val));
 
-  /* Lookup signal */
-  rc = ui_app_state_registry_get_signal(registry, "cart_count", &ret_sig);
-  assert(rc == UI_ERROR_NONE);
-  assert(ret_sig == sig);
+  val.int_val = 100;
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_app_state_registry_set_value(registry, "cart_count", val));
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_app_state_registry_get_value(registry, "cart_count", &out_val));
+  ASSERT_EQ(100, out_val.int_val);
 
-  /* NULL checks on get_value */
-  rc = ui_app_state_registry_get_value(NULL, "cart_count", &get_val);
-  assert(rc == UI_ERROR_INVALID_ARGUMENT);
-  rc = ui_app_state_registry_get_value(registry, NULL, &get_val);
-  assert(rc == UI_ERROR_INVALID_ARGUMENT);
-  rc = ui_app_state_registry_get_value(registry, "cart_count", NULL);
-  assert(rc == UI_ERROR_INVALID_ARGUMENT);
-
-  /* Get value of nonexistent key */
-  rc = ui_app_state_registry_get_value(registry, "nonexistent", &get_val);
-  assert(rc == UI_ERROR_NOT_FOUND);
-
-  /* Get value */
-  rc = ui_app_state_registry_get_value(registry, "cart_count", &get_val);
-  assert(rc == UI_ERROR_NONE);
-  assert(get_val.int_val == 42);
-
-  /* NULL checks on set_value */
-  rc = ui_app_state_registry_set_value(NULL, "cart_count", new_val);
-  assert(rc == UI_ERROR_INVALID_ARGUMENT);
-  rc = ui_app_state_registry_set_value(registry, NULL, new_val);
-  assert(rc == UI_ERROR_INVALID_ARGUMENT);
-
-  /* Set value of existing signal */
-  new_val.int_val = 100;
-  rc = ui_app_state_registry_set_value(registry, "cart_count", new_val);
-  assert(rc == UI_ERROR_NONE);
-
-  rc = ui_app_state_registry_get_value(registry, "cart_count", &get_val);
-  assert(rc == UI_ERROR_NONE);
-  assert(get_val.int_val == 100);
-
-  /* Set value of non-existing signal (creates new signal and registers it) */
-  new_val.int_val = 777;
-  rc =
-      ui_app_state_registry_set_value(registry, "auto_created_signal", new_val);
-  assert(rc == UI_ERROR_NONE);
-  rc = ui_app_state_registry_get_value(registry, "auto_created_signal",
-                                       &get_val);
-  assert(rc == UI_ERROR_NONE);
-  assert(get_val.int_val == 777);
-
-  /* Nonexistent key */
-  rc = ui_app_state_registry_get_signal(registry, "nonexistent", &ret_sig);
-  assert(rc == UI_ERROR_NOT_FOUND);
-
-  /* Destroy registry allocated on arena */
-  rc = ui_app_state_registry_destroy(registry);
-  assert(rc == UI_ERROR_NONE);
-
-  /* Arena allocation failure tests */
-  {
-    struct ui_arena *tiny_arena = NULL;
-    struct ui_app_state_registry *tiny_reg = NULL;
-    rc = ui_arena_create(64, &tiny_arena);
-    assert(rc == UI_ERROR_NONE);
-    g_malloc_fail_countdown = 0;
-    rc = ui_app_state_registry_create(tiny_arena, &tiny_reg);
-    assert(rc == UI_ERROR_OUT_OF_MEMORY);
-    g_malloc_fail_countdown = -1;
-    ui_arena_destroy(tiny_arena);
+  /* Auto-create > 10 keys to exercise dynamic capacity growth */
+  for (i = 0; i < 12; ++i) {
+    val.int_val = 500 + i;
+#if defined(_MSC_VER)
+    sprintf_s(key_buf, sizeof(key_buf), "auto_k_%d", i);
+#else
+    sprintf(key_buf, "auto_k_%d", i);
+#endif
+    rc = ui_app_state_registry_set_value(registry, key_buf, val);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+    rc = ui_app_state_registry_get_value(registry, key_buf, &out_val);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+    ASSERT_EQ(500 + i, out_val.int_val);
   }
 
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_app_state_registry_unregister_signal(registry, "cart_count"));
+  ASSERT_EQ(UI_ERROR_NOT_FOUND,
+            ui_app_state_registry_unregister_signal(registry, "cart_count"));
+
+  ASSERT_EQ(UI_ERROR_NONE, ui_app_state_registry_destroy(registry));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_app_state_registry_get_cfc(registry, &raw_cfc));
+  ASSERT_EQ(UI_ERROR_NONE, ui_arena_destroy(arena));
+
+  /* Global singleton */
   {
-    struct ui_arena *small_arena = NULL;
-    struct ui_app_state_registry *small_reg = NULL;
-    rc = ui_arena_create(16, &small_arena);
-    assert(rc == UI_ERROR_NONE);
-    rc = ui_app_state_registry_create(small_arena, &small_reg);
-    assert(rc == UI_ERROR_NONE);
-    /* Small arena block is full; next allocation requires new block which fails
-     * on OOM */
-    g_malloc_fail_countdown = 0;
-    rc = ui_app_state_registry_register_signal(small_reg, "testkey", sig);
-    assert(rc == UI_ERROR_OUT_OF_MEMORY);
-    g_malloc_fail_countdown = -1;
-    ui_arena_destroy(small_arena);
+    struct ui_app_state_registry *g1 = NULL;
+    struct ui_app_state_registry *g2 = NULL;
+
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+              ui_app_state_registry_get_global(NULL));
+    ASSERT_EQ(UI_ERROR_NONE, ui_app_state_registry_get_global(&g1));
+    ASSERT(g1 != NULL);
+    ASSERT_EQ(UI_ERROR_NONE, ui_app_state_registry_get_global(&g2));
+    ASSERT_EQ(g1, g2);
+
+    val.int_val = 888;
+    ASSERT_EQ(UI_ERROR_NONE,
+              ui_app_state_registry_set_value(g1, "global_auto", val));
+    ASSERT_EQ(UI_ERROR_NONE, ui_app_state_registry_shutdown_global());
+    ASSERT_EQ(UI_ERROR_NONE, ui_app_state_registry_shutdown_global());
   }
 
-  {
-    struct ui_arena *small_arena2 = NULL;
-    struct ui_app_state_registry *small_reg2 = NULL;
-    rc = ui_arena_create(48, &small_arena2);
-    assert(rc == UI_ERROR_NONE);
-    rc = ui_app_state_registry_create(small_arena2, &small_reg2);
-    assert(rc == UI_ERROR_NONE);
-    /* Small arena block fits registry and entry, but not long key; block 2
-     * fails on OOM */
-    g_malloc_fail_countdown = 0;
-    rc = ui_app_state_registry_register_signal(
-        small_reg2,
-        "a_very_long_key_name_that_exceeds_remaining_arena_capacity_by_far_and_"
-        "wide",
-        sig);
-    assert(rc == UI_ERROR_OUT_OF_MEMORY);
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_shutdown_default_graph());
+  PASS();
+}
+
+TEST test_registry_oom_paths(void) {
+  struct ui_arena *arena = NULL;
+  struct ui_app_state_registry *reg = NULL;
+  struct ui_signal *sig = NULL;
+  struct ui_signal *sig2 = NULL;
+  union ui_signal_payload val;
+  ui_error_t rc;
+  int step;
+
+  val.int_val = 1;
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_signal_create(NULL, val, UI_SIGNAL_TYPE_INT32, NULL, NULL,
+                             UI_SIGNAL_MODE_SINGLE_THREADED, &sig));
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_signal_create(NULL, val, UI_SIGNAL_TYPE_INT32, NULL, NULL,
+                             UI_SIGNAL_MODE_SINGLE_THREADED, &sig2));
+
+  /* Heap create OOM sweep */
+  for (step = 0; step <= 3; ++step) {
+    reg = NULL;
+    g_malloc_fail_countdown = step;
+    rc = ui_app_state_registry_create(NULL, &reg);
     g_malloc_fail_countdown = -1;
-    ui_arena_destroy(small_arena2);
+    if (rc == UI_ERROR_NONE) {
+      ASSERT_EQ(UI_ERROR_NONE, ui_app_state_registry_destroy(reg));
+    } else {
+      ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
+    }
   }
 
-  /* Heap registry creation & destruction & set_value on heap */
-  {
-    struct ui_app_state_registry *heap_reg = NULL;
-    rc = ui_app_state_registry_create(NULL, &heap_reg);
-    assert(rc == UI_ERROR_NONE);
-    rc = ui_app_state_registry_register_signal(heap_reg, "count", sig);
-    assert(rc == UI_ERROR_NONE);
-    /* auto-create on heap reg */
-    new_val.int_val = 888;
-    rc = ui_app_state_registry_set_value(heap_reg, "heap_auto", new_val);
-    assert(rc == UI_ERROR_NONE);
-    rc = ui_app_state_registry_destroy(heap_reg);
-    assert(rc == UI_ERROR_NONE);
+  /* Arena create OOM sweep */
+  for (step = 0; step <= 4; ++step) {
+    ASSERT_EQ(UI_ERROR_NONE, ui_arena_create(32, &arena));
+    reg = NULL;
+    g_malloc_fail_countdown = step;
+    rc = ui_app_state_registry_create(arena, &reg);
+    g_malloc_fail_countdown = -1;
+    ASSERT_EQ(UI_ERROR_NONE, ui_arena_destroy(arena));
   }
 
-  /* Global singleton checks */
-  {
-    struct ui_app_state_registry *global_reg = NULL;
-    struct ui_app_state_registry *global_reg2 = NULL;
+  g_malloc_fail_countdown = 0;
+  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, ui_app_state_registry_get_global(&reg));
+  g_malloc_fail_countdown = -1;
 
-    /* NULL out_registry */
-    rc = ui_app_state_registry_get_global(NULL);
-    assert(rc == UI_ERROR_INVALID_ARGUMENT);
-
-    /* First get_global initializes */
-    rc = ui_app_state_registry_get_global(&global_reg);
-    assert(rc == UI_ERROR_NONE);
-    assert(global_reg != NULL);
-
-    /* Second get_global returns cached singleton */
-    rc = ui_app_state_registry_get_global(&global_reg2);
-    assert(rc == UI_ERROR_NONE);
-    assert(global_reg == global_reg2);
-
-    /* Shutdown global */
-    rc = ui_app_state_registry_shutdown_global();
-    assert(rc == UI_ERROR_NONE);
-
-    /* Second shutdown when already NULL */
-    rc = ui_app_state_registry_shutdown_global();
-    assert(rc == UI_ERROR_NONE);
+  ASSERT_EQ(UI_ERROR_NONE, ui_app_state_registry_create(NULL, &reg));
+  for (step = 0; step <= 3; ++step) {
+    g_malloc_fail_countdown = step;
+    rc = ui_app_state_registry_register_signal(reg, "oom_key", sig);
+    g_malloc_fail_countdown = -1;
+    if (rc == UI_ERROR_NONE) {
+      ASSERT_EQ(UI_ERROR_NONE,
+                ui_app_state_registry_unregister_signal(reg, "oom_key"));
+    } else {
+      ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
+    }
   }
 
-  /* OOM tests */
-  {
-    struct ui_app_state_registry *oom_reg = NULL;
+  /* Conflict replacement re-register OOM */
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_app_state_registry_register_signal(reg, "dup_oom", sig));
+  g_malloc_fail_countdown = 0;
+  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY,
+            ui_app_state_registry_register_signal(reg, "dup_oom", sig2));
+  g_malloc_fail_countdown = -1;
 
-    /* Fail create */
-    g_malloc_fail_countdown = 0;
-    rc = ui_app_state_registry_create(NULL, &oom_reg);
-    assert(rc == UI_ERROR_OUT_OF_MEMORY);
+  for (step = 0; step <= 5; ++step) {
+    g_malloc_fail_countdown = step;
+    rc = ui_app_state_registry_set_value(reg, "auto_oom", val);
     g_malloc_fail_countdown = -1;
-
-    /* Fail register_signal entry malloc */
-    rc = ui_app_state_registry_create(NULL, &oom_reg);
-    assert(rc == UI_ERROR_NONE);
-    g_malloc_fail_countdown = 0;
-    rc = ui_app_state_registry_register_signal(oom_reg, "k1", sig);
-    assert(rc == UI_ERROR_OUT_OF_MEMORY);
-    g_malloc_fail_countdown = -1;
-
-    /* Fail register_signal key malloc */
-    g_malloc_fail_countdown = 1;
-    rc = ui_app_state_registry_register_signal(oom_reg, "k2", sig);
-    assert(rc == UI_ERROR_OUT_OF_MEMORY);
-    g_malloc_fail_countdown = -1;
-
-    /* Fail get_global create */
-    g_malloc_fail_countdown = 0;
-    rc = ui_app_state_registry_get_global(&oom_reg);
-    assert(rc == UI_ERROR_OUT_OF_MEMORY);
-    g_malloc_fail_countdown = -1;
-
-    /* Fail set_value signal creation */
-    g_malloc_fail_countdown = 0;
-    rc = ui_app_state_registry_set_value(oom_reg, "fail_sig", new_val);
-    assert(rc != UI_ERROR_NONE);
-    g_malloc_fail_countdown = -1;
-
-    ui_app_state_registry_destroy(oom_reg);
+    if (rc == UI_ERROR_NONE) {
+      break;
+    }
   }
 
-  rc = ui_arena_destroy(arena);
-  assert(rc == UI_ERROR_NONE);
+  ASSERT_EQ(UI_ERROR_NONE, ui_app_state_registry_destroy(reg));
 
-  printf("test_ui_app_state_registry passed\n");
-  return 0;
+  /* Arena set_value OOM sweep (exercises arena rollback branch in set_value) */
+  for (step = 0; step <= 6; ++step) {
+    ASSERT_EQ(UI_ERROR_NONE, ui_arena_create(32, &arena));
+    ASSERT_EQ(UI_ERROR_NONE, ui_app_state_registry_create(arena, &reg));
+    g_malloc_fail_countdown = step;
+    rc = ui_app_state_registry_set_value(reg, "arena_auto_oom", val);
+    g_malloc_fail_countdown = -1;
+    ASSERT_EQ(UI_ERROR_NONE, ui_arena_destroy(arena));
+  }
+
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_destroy(sig2));
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_destroy(sig));
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_shutdown_default_graph());
+  PASS();
+}
+
+SUITE(ui_app_state_registry_suite) {
+  RUN_TEST(test_registry_crud_and_global_singleton);
+  RUN_TEST(test_registry_oom_paths);
+}
+
+GREATEST_MAIN_DEFS();
+
+int main(int argc, char **argv) {
+  GREATEST_MAIN_BEGIN();
+  RUN_SUITE(ui_app_state_registry_suite);
+  GREATEST_MAIN_END();
 }

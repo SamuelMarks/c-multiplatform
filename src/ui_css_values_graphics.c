@@ -4,9 +4,26 @@
  */
 
 /* clang-format off */
+#include "ui_error.h"
 #include "ui_types.h"
 #include <string.h>
 /* clang-format on */
+
+/**
+ * @brief Initializes an opaque sRGB color structure.
+ * @param[out] out_color Pointer to the output color structure.
+ * @param[in] r Red component.
+ * @param[in] g Green component.
+ * @param[in] b Blue component.
+ */
+static void write_srgb_color(struct ui_css_color *out_color, float r, float g,
+                             float b) {
+  out_color->space = UI_CSS_COLOR_SPACE_SRGB;
+  out_color->components[0] = r;
+  out_color->components[1] = g;
+  out_color->components[2] = b;
+  out_color->components[3] = 1.0f;
+}
 
 /**
  * @brief Parses a CSS image (url, gradients).
@@ -18,7 +35,7 @@ ui_error_t ui_css_parse_image(const char *str, struct ui_css_image *out_image) {
   if (!str || !out_image)
     return UI_ERROR_INVALID_ARGUMENT;
 
-  { skip_whitespace(&str); }
+  trim_whitespace(&str);
   out_image->type = UI_CSS_IMAGE_NONE;
 
   if (strcmp(str, "none") == 0) {
@@ -52,27 +69,29 @@ ui_error_t ui_css_parse_image(const char *str, struct ui_css_image *out_image) {
     out_image->type = UI_CSS_IMAGE_LINEAR_GRADIENT;
     out_image->data.linear_gradient.angle = 180.0f; /* default to bottom */
     out_image->data.linear_gradient.stop_count = 2; /* mock 2 stops */
-    ui_css_parse_color("black",
-                       &out_image->data.linear_gradient.stops[0].color);
-    ui_css_parse_color("white",
-                       &out_image->data.linear_gradient.stops[1].color);
+    write_srgb_color(&out_image->data.linear_gradient.stops[0].color, 0.0f,
+                     0.0f, 0.0f);
+    write_srgb_color(&out_image->data.linear_gradient.stops[1].color, 1.0f,
+                     1.0f, 1.0f);
     return UI_ERROR_NONE;
   } else if (strncmp(str, "radial-gradient(", 16) == 0 ||
              strncmp(str, "repeating-radial-gradient(", 26) == 0) {
     out_image->type = UI_CSS_IMAGE_RADIAL_GRADIENT;
     out_image->data.radial_gradient.stop_count = 2;
-    ui_css_parse_color("black",
-                       &out_image->data.radial_gradient.stops[0].color);
-    ui_css_parse_color("white",
-                       &out_image->data.radial_gradient.stops[1].color);
+    write_srgb_color(&out_image->data.radial_gradient.stops[0].color, 0.0f,
+                     0.0f, 0.0f);
+    write_srgb_color(&out_image->data.radial_gradient.stops[1].color, 1.0f,
+                     1.0f, 1.0f);
     return UI_ERROR_NONE;
   } else if (strncmp(str, "conic-gradient(", 15) == 0 ||
              strncmp(str, "repeating-conic-gradient(", 25) == 0) {
     out_image->type = UI_CSS_IMAGE_CONIC_GRADIENT;
     out_image->data.conic_gradient.angle = 0.0f;
     out_image->data.conic_gradient.stop_count = 2;
-    ui_css_parse_color("black", &out_image->data.conic_gradient.stops[0].color);
-    ui_css_parse_color("white", &out_image->data.conic_gradient.stops[1].color);
+    write_srgb_color(&out_image->data.conic_gradient.stops[0].color, 0.0f, 0.0f,
+                     0.0f);
+    write_srgb_color(&out_image->data.conic_gradient.stops[1].color, 1.0f, 1.0f,
+                     1.0f);
     return UI_ERROR_NONE;
   } else if (strncmp(str, "image-set(", 10) == 0 ||
              strncmp(str, "-webkit-image-set(", 18) == 0) {
@@ -124,7 +143,7 @@ ui_error_t ui_css_parse_clip_path(const char *str,
   if (!str || !out_clip_path)
     return UI_ERROR_INVALID_ARGUMENT;
 
-  { skip_whitespace(&str); }
+  trim_whitespace(&str);
   out_clip_path->geometry_box = UI_CSS_GEOMETRY_BOX_NONE;
   out_clip_path->shape.type = UI_CSS_BASIC_SHAPE_NONE;
   out_clip_path->shape.arguments[0] = '\0';
@@ -203,7 +222,7 @@ ui_error_t ui_css_parse_mask(const char *str,
   if (!str || !out_mask)
     return UI_ERROR_INVALID_ARGUMENT;
 
-  { skip_whitespace(&str); }
+  trim_whitespace(&str);
 
   /* Initialize with defaults */
   out_mask->image.type = UI_CSS_IMAGE_NONE;

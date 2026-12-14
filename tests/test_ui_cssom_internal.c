@@ -142,25 +142,15 @@ static void test_cascade_internal(void) {
 }
 
 static void test_node_has_class_whitespace(void) {
-  int matched = 0;
-
-  class_list_contains("\t\r\nfoo\t\r\nbar\t\r\n", "foo", &matched);
-  TEST_ASSERT(matched == 1);
-  class_list_contains("\t\r\nfoo\t\r\nbar\t\r\n", "bar", &matched);
-  TEST_ASSERT(matched == 1);
-  class_list_contains("\t\r\nfoo\t\r\nbar\t\r\n", "baz", &matched);
-  TEST_ASSERT(matched == 0);
+  TEST_ASSERT(is_class_in_list("\t\r\nfoo\t\r\nbar\t\r\n", "foo") == 1);
+  TEST_ASSERT(is_class_in_list("\t\r\nfoo\t\r\nbar\t\r\n", "bar") == 1);
+  TEST_ASSERT(is_class_in_list("\t\r\nfoo\t\r\nbar\t\r\n", "baz") == 0);
 }
 
 static void test_cond_is_word_whitespace(void) {
-  int matched = 0;
-
-  cond_is_word("word\t", "word", &matched);
-  TEST_ASSERT(matched == 1);
-  cond_is_word("word\r", "word", &matched);
-  TEST_ASSERT(matched == 1);
-  cond_is_word("word\n", "word", &matched);
-  TEST_ASSERT(matched == 1);
+  TEST_ASSERT(is_cond_word("word\t", "word") == 1);
+  TEST_ASSERT(is_cond_word("word\r", "word") == 1);
+  TEST_ASSERT(is_cond_word("word\n", "word") == 1);
 }
 
 static void test_specificity_extra(void) {

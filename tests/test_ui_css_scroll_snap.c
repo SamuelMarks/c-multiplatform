@@ -91,6 +91,17 @@ static void test_scroll_snap_cases(void) {
                         UI_CSS_SCROLL_SNAP_STRICTNESS_NONE);
           });
 
+      /* snap-type: revert */
+      TEST_SCROLL_SNAP(
+          {
+            ui_css_rule_append_declaration(r, "scroll-snap-type", "revert", 0);
+          },
+          {
+            TEST_ASSERT(p.type.axis == UI_CSS_SCROLL_SNAP_AXIS_NONE);
+            TEST_ASSERT(p.type.strictness ==
+                        UI_CSS_SCROLL_SNAP_STRICTNESS_NONE);
+          });
+
       /* snap-type: x mandatory */
       TEST_SCROLL_SNAP(
           {

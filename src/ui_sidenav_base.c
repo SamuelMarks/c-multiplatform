@@ -551,7 +551,11 @@ ui_error_t ui_sidenav_base_destroy(struct ui_sidenav_base *sidenav) {
     return UI_ERROR_NONE;
 
   rc = unmount_backdrop(sidenav);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
 
+cleanup:
   if (sidenav->backdrop_component) {
     rc_cleanup = ui_component_destroy(sidenav->backdrop_component);
     if (rc_cleanup != UI_ERROR_NONE) {

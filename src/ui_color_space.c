@@ -14,16 +14,17 @@
 
 /* Standard sRGB to XYZ matrix */
 /**
- * @brief srgb_to_xyz.
+ * @brief calc_srgb_to_xyz.
  * @param r Parameter r.
  * @param g Parameter g.
  * @param b Parameter b.
  * @param x Parameter x.
  * @param y Parameter y.
  * @param z Parameter z.
+ * @return 0 on completion.
  */
-static void srgb_to_xyz(float r, float g, float b, float *x, float *y,
-                        float *z) {
+static int calc_srgb_to_xyz(float r, float g, float b, float *x, float *y,
+                            float *z) {
   /* Linearize */
   r = (r <= 0.04045f) ? (r / 12.92f) : (float)pow((r + 0.055) / 1.055, 2.4);
   g = (g <= 0.04045f) ? (g / 12.92f) : (float)pow((g + 0.055) / 1.055, 2.4);
@@ -32,19 +33,21 @@ static void srgb_to_xyz(float r, float g, float b, float *x, float *y,
   *x = r * 0.4124f + g * 0.3576f + b * 0.1805f;
   *y = r * 0.2126f + g * 0.7152f + b * 0.0722f;
   *z = r * 0.0193f + g * 0.1192f + b * 0.9505f;
+  return 0;
 }
 
 /**
- * @brief xyz_to_srgb.
+ * @brief calc_xyz_to_srgb.
  * @param x Parameter x.
  * @param y Parameter y.
  * @param z Parameter z.
  * @param r Parameter r.
  * @param g Parameter g.
  * @param b Parameter b.
+ * @return 0 on completion.
  */
-static void xyz_to_srgb(float x, float y, float z, float *r, float *g,
-                        float *b) {
+static int calc_xyz_to_srgb(float x, float y, float z, float *r, float *g,
+                            float *b) {
   float r_lin, g_lin, b_lin;
 
   r_lin = x * 3.2406f + y * -1.5372f + z * -0.4986f;
@@ -57,6 +60,7 @@ static void xyz_to_srgb(float x, float y, float z, float *r, float *g,
                              : (1.055f * (float)pow(g_lin, 1.0 / 2.4) - 0.055f);
   *b = (b_lin <= 0.0031308f) ? (12.92f * b_lin)
                              : (1.055f * (float)pow(b_lin, 1.0 / 2.4) - 0.055f);
+  return 0;
 }
 
 /**
@@ -85,16 +89,17 @@ static float calc_lab_f_inv(float t) {
 }
 
 /**
- * @brief xyz_to_lab.
+ * @brief calc_xyz_to_lab.
  * @param x Parameter x.
  * @param y Parameter y.
  * @param z Parameter z.
  * @param l Parameter l.
  * @param a Parameter a.
  * @param b_out Parameter b_out.
+ * @return 0 on completion.
  */
-static void xyz_to_lab(float x, float y, float z, float *l, float *a,
-                       float *b_out) {
+static int calc_xyz_to_lab(float x, float y, float z, float *l, float *a,
+                           float *b_out) {
   /* D65 standard illuminant */
   float xn = 0.95047f;
   float yn = 1.00000f;
@@ -108,19 +113,21 @@ static void xyz_to_lab(float x, float y, float z, float *l, float *a,
   *l = 116.0f * fy - 16.0f;
   *a = 500.0f * (fx - fy);
   *b_out = 200.0f * (fy - fz);
+  return 0;
 }
 
 /**
- * @brief lab_to_xyz.
+ * @brief calc_lab_to_xyz.
  * @param l Parameter l.
  * @param a Parameter a.
  * @param b_in Parameter b_in.
  * @param x Parameter x.
  * @param y Parameter y.
  * @param z Parameter z.
+ * @return 0 on completion.
  */
-static void lab_to_xyz(float l, float a, float b_in, float *x, float *y,
-                       float *z) {
+static int calc_lab_to_xyz(float l, float a, float b_in, float *x, float *y,
+                           float *z) {
   float xn = 0.95047f;
   float yn = 1.00000f;
   float zn = 1.08883f;
@@ -133,44 +140,49 @@ static void lab_to_xyz(float l, float a, float b_in, float *x, float *y,
   *x = xn * calc_lab_f_inv(fx);
   *y = yn * calc_lab_f_inv(fy);
   *z = zn * calc_lab_f_inv(fz);
+  return 0;
 }
 
 /**
- * @brief lab_to_lch.
+ * @brief calc_lab_to_lch.
  * @param l Parameter l.
  * @param a Parameter a.
  * @param b_in Parameter b_in.
  * @param l_out Parameter l_out.
  * @param c Parameter c.
  * @param h Parameter h.
+ * @return 0 on completion.
  */
-static void lab_to_lch(float l, float a, float b_in, float *l_out, float *c,
-                       float *h) {
+static int calc_lab_to_lch(float l, float a, float b_in, float *l_out, float *c,
+                           float *h) {
   *l_out = l;
   *c = (float)sqrt(a * a + b_in * b_in);
   *h = (float)(atan2(b_in, a) * 180.0 / M_PI);
   if (*h < 0.0f) {
     *h += 360.0f;
   }
+  return 0;
 }
 
 /**
- * @brief lch_to_lab.
+ * @brief calc_lch_to_lab.
  * @param l Parameter l.
  * @param c Parameter c.
  * @param h Parameter h.
  * @param l_out Parameter l_out.
  * @param a Parameter a.
  * @param b_out Parameter b_out.
+ * @return 0 on completion.
  */
-static void lch_to_lab(float l, float c, float h, float *l_out, float *a,
-                       float *b_out) {
+static int calc_lch_to_lab(float l, float c, float h, float *l_out, float *a,
+                           float *b_out) {
   float h_rad;
 
   h_rad = h * (float)M_PI / 180.0f;
   *l_out = l;
   *a = c * (float)cos(h_rad);
   *b_out = c * (float)sin(h_rad);
+  return 0;
 }
 
 /**
@@ -206,9 +218,9 @@ ui_error_t ui_color_argb_to_cam16(ui_color_t argb,
   g = UI_COLOR_GREEN(argb) / 255.0f;
   b = UI_COLOR_BLUE(argb) / 255.0f;
 
-  srgb_to_xyz(r, g, b, &x, &y, &z);
-  xyz_to_lab(x, y, z, &l, &a_val, &b_val);
-  lab_to_lch(l, a_val, b_val, &l_ch, &c, &h);
+  calc_srgb_to_xyz(r, g, b, &x, &y, &z);
+  calc_xyz_to_lab(x, y, z, &l, &a_val, &b_val);
+  calc_lab_to_lch(l, a_val, b_val, &l_ch, &c, &h);
 
   out_cam16->hue = h;
   out_cam16->chroma = c;
@@ -235,9 +247,9 @@ ui_error_t ui_color_cam16_to_argb(const struct ui_color_cam16 *cam16,
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  lch_to_lab(cam16->j, cam16->chroma, cam16->hue, &l_ch, &a_val, &b_val);
-  lab_to_xyz(l_ch, a_val, b_val, &x, &y, &z);
-  xyz_to_srgb(x, y, z, &r, &g, &b);
+  calc_lch_to_lab(cam16->j, cam16->chroma, cam16->hue, &l_ch, &a_val, &b_val);
+  calc_lab_to_xyz(l_ch, a_val, b_val, &x, &y, &z);
+  calc_xyz_to_srgb(x, y, z, &r, &g, &b);
 
   r8 = (ui_uint8)(math_clamp(r, 0.0f, 1.0f) * 255.0f + 0.5f);
   g8 = (ui_uint8)(math_clamp(g, 0.0f, 1.0f) * 255.0f + 0.5f);
@@ -265,9 +277,9 @@ ui_error_t ui_color_argb_to_hct(ui_color_t argb, struct ui_color_hct *out_hct) {
   b = UI_COLOR_BLUE(argb) / 255.0f;
 
   /* Use LCh as a close surrogate for HCT */
-  srgb_to_xyz(r, g, b, &x, &y, &z);
-  xyz_to_lab(x, y, z, &l, &a_val, &b_val);
-  lab_to_lch(l, a_val, b_val, &l_ch, &c, &h);
+  calc_srgb_to_xyz(r, g, b, &x, &y, &z);
+  calc_xyz_to_lab(x, y, z, &l, &a_val, &b_val);
+  calc_lab_to_lch(l, a_val, b_val, &l_ch, &c, &h);
 
   out_hct->hue = h;
   out_hct->chroma = c;
@@ -291,9 +303,9 @@ ui_error_t ui_color_hct_to_argb(const struct ui_color_hct *hct,
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  lch_to_lab(hct->tone, hct->chroma, hct->hue, &l_ch, &a_val, &b_val);
-  lab_to_xyz(l_ch, a_val, b_val, &x, &y, &z);
-  xyz_to_srgb(x, y, z, &r, &g, &b);
+  calc_lch_to_lab(hct->tone, hct->chroma, hct->hue, &l_ch, &a_val, &b_val);
+  calc_lab_to_xyz(l_ch, a_val, b_val, &x, &y, &z);
+  calc_xyz_to_srgb(x, y, z, &r, &g, &b);
 
   r8 = (ui_uint8)(math_clamp(r, 0.0f, 1.0f) * 255.0f + 0.5f);
   g8 = (ui_uint8)(math_clamp(g, 0.0f, 1.0f) * 255.0f + 0.5f);

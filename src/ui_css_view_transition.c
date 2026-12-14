@@ -22,15 +22,13 @@
 #endif
 
 /**
- * @brief skip_whitespace.
+ * @brief trim_whitespace.
  * @param p_str Parameter p_str.
- * @return Return value.
  */
-static ui_error_t skip_whitespace(const char **p_str) {
+static void trim_whitespace(const char **p_str) {
   while (isspace((unsigned char)**p_str)) {
     (*p_str)++;
   }
-  return UI_ERROR_NONE;
 }
 
 /* \brief ui_css_parse_view_transition_name
@@ -41,7 +39,7 @@ ui_error_t ui_css_parse_view_transition_name(
   if (!str || !out_name)
     return UI_ERROR_INVALID_ARGUMENT;
 
-  skip_whitespace(&str);
+  trim_whitespace(&str);
 
   out_name->is_none = 0;
   out_name->name[0] = '\0';
@@ -98,7 +96,7 @@ ui_error_t ui_css_parse_view_transition_class(
   out_class->is_none = 0;
   out_class->names = NULL;
 
-  skip_whitespace(&str);
+  trim_whitespace(&str);
 
   if (strcmp(str, "none") == 0) {
     out_class->is_none = 1;

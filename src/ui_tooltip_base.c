@@ -465,8 +465,9 @@ ui_error_t ui_tooltip_base_render(struct ui_tooltip_base *tooltip,
 
   if (!is_visible) {
     if (tooltip->active_overlay) {
-      rc = ui_overlay_director_unmount(director, tooltip->active_overlay);
+      struct ui_overlay *old_overlay = tooltip->active_overlay;
       tooltip->active_overlay = NULL;
+      rc = ui_overlay_director_unmount(director, old_overlay);
       if (rc != UI_ERROR_NONE)
         return rc;
     }

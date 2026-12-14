@@ -345,6 +345,13 @@ TEST test_badge_oom_mock(void) {
   rc = cupertino_badge_destroy(badge);
   ASSERT_EQ(UI_ERROR_NONE, rc);
 
+  /* Mock cupertino_get_system_color OOM */
+  g_cupertino_badge_mock_get_system_color_fail = 2;
+  rc = cupertino_badge_create(dummy_engine, &desc, &badge);
+  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
+  ASSERT_EQ(NULL, badge);
+  g_cupertino_badge_mock_get_system_color_fail = 0;
+
   /* Mock badge_base_create failure */
   g_cupertino_badge_mock_create_fail = 1;
   rc = cupertino_badge_create(dummy_engine, &desc, &badge);

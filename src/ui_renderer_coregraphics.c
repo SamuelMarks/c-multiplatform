@@ -156,6 +156,7 @@ static ui_error_t cg_draw_text(void *ctx, const char *text,
   CGFloat components[4];
   CGColorRef cgColor = NULL;
   float scale_factor;
+  ui_error_t rc;
 
   if (!cgc || !cgc->context || !text || !r)
     return UI_ERROR_INVALID_ARGUMENT;
@@ -163,7 +164,10 @@ static ui_error_t cg_draw_text(void *ctx, const char *text,
   text_color = cgc->text_color;
   scale_factor = cgc->scale_factor > 0.0f ? cgc->scale_factor : 1.0f;
 
-  ui_font_get_data((struct ui_font *)f, &font_data, &font_size_bytes);
+  rc = ui_font_get_data((struct ui_font *)f, &font_data, &font_size_bytes);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
   if (!font_data || font_size_bytes == 0)
     return UI_ERROR_INVALID_ARGUMENT;
 

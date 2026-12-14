@@ -193,9 +193,7 @@ ui_error_t ui_dom_node_remove_child(struct ui_dom_node *parent,
   child->previous_sibling = NULL;
   child->next_sibling = NULL;
 
-  ui_mutation_observer_notify_child_list(parent, NULL, child);
-
-  return UI_ERROR_NONE;
+  return ui_mutation_observer_notify_child_list(parent, NULL, child);
 }
 
 /**

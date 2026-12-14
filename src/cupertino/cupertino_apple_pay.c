@@ -21,10 +21,11 @@ static ui_error_t mock_button_base_create(struct ui_button_base **out_base) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
   rc = ui_button_base_create(out_base);
-  if (rc == UI_ERROR_NONE) {
-    g_cupertino_apple_pay_last_created_base = *out_base;
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
-  return rc;
+  g_cupertino_apple_pay_last_created_base = *out_base;
+  return UI_ERROR_NONE;
 }
 #undef ui_button_base_create
 /** @cond */
@@ -102,6 +103,11 @@ get_apple_id_label(enum cupertino_apple_id_button_type type) {
 
 #ifdef UI_TEST_MOCK_ALLOC
 const char *
+test_cupertino_get_apple_pay_label(enum cupertino_apple_pay_type type);
+const char *
+test_cupertino_get_apple_id_label(enum cupertino_apple_id_button_type type);
+
+const char *
 test_cupertino_get_apple_pay_label(enum cupertino_apple_pay_type type) {
   return get_apple_pay_label(type);
 }
@@ -113,9 +119,9 @@ test_cupertino_get_apple_id_label(enum cupertino_apple_id_button_type type) {
 #endif
 
 /** @brief apply_style_colors function. */
-static void apply_style_colors(enum cupertino_apple_pay_style style,
-                               ui_color_t *out_bg, ui_color_t *out_fg,
-                               ui_color_t *out_border) {
+static ui_error_t apply_style_colors(enum cupertino_apple_pay_style style,
+                                     ui_color_t *out_bg, ui_color_t *out_fg,
+                                     ui_color_t *out_border) {
   if (style == CUPERTINO_APPLE_PAY_STYLE_WHITE) {
     *out_bg = UI_COLOR_ARGB(255, 255, 255, 255);
     *out_fg = UI_COLOR_ARGB(255, 0, 0, 0);
@@ -129,6 +135,7 @@ static void apply_style_colors(enum cupertino_apple_pay_style style,
     *out_fg = UI_COLOR_ARGB(255, 255, 255, 255);
     *out_border = 0;
   }
+  return UI_ERROR_NONE;
 }
 
 /** @brief cupertino_apple_pay_create function. */
@@ -173,9 +180,6 @@ cupertino_apple_pay_create(struct ui_engine *engine,
   btn->opacity = 1.0f;
   btn->is_pressed = 0;
 
-  apply_style_colors(btn->style, &btn->background_color, &btn->foreground_color,
-                     &btn->border_color);
-
   lbl_text = get_apple_pay_label(btn->type);
 #if defined(_MSC_VER)
   strncpy_s(btn->label, sizeof(btn->label), lbl_text, _TRUNCATE);
@@ -202,7 +206,8 @@ cupertino_apple_pay_create(struct ui_engine *engine,
   }
 
   *out_button = btn;
-  return UI_ERROR_NONE;
+  return apply_style_colors(btn->style, &btn->background_color,
+                            &btn->foreground_color, &btn->border_color);
 }
 
 /** @brief cupertino_apple_pay_destroy function. */
@@ -332,9 +337,6 @@ ui_error_t cupertino_apple_id_button_create(
   btn->opacity = 1.0f;
   btn->is_pressed = 0;
 
-  apply_style_colors(btn->style, &btn->background_color, &btn->foreground_color,
-                     &btn->border_color);
-
   lbl_text = get_apple_id_label(btn->type);
 #if defined(_MSC_VER)
   strncpy_s(btn->label, sizeof(btn->label), lbl_text, _TRUNCATE);
@@ -361,7 +363,8 @@ ui_error_t cupertino_apple_id_button_create(
   }
 
   *out_button = btn;
-  return UI_ERROR_NONE;
+  return apply_style_colors(btn->style, &btn->background_color,
+                            &btn->foreground_color, &btn->border_color);
 }
 
 /** @brief cupertino_apple_id_button_destroy function. */

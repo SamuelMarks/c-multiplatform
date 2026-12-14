@@ -219,6 +219,23 @@ int main(void) {
     assert(rc == UI_ERROR_NOT_FOUND);
   }
 
+  /* Resolve without dot when matching entry is a nested group, not control */
+  {
+    ui_form_group_t *nested_grp = NULL;
+    ui_form_node_t sub_node;
+    memset(&sub_node, 0, sizeof(sub_node));
+    rc = ui_form_group_create(arena, UI_SIGNAL_MODE_SINGLE_THREADED,
+                              &nested_grp);
+    assert(rc == UI_ERROR_NONE);
+    sub_node.type = UI_FORM_NODE_GROUP;
+    sub_node.node.group = nested_grp;
+    rc = ui_form_group_add_node(user_group, "nested_sub", sub_node);
+    assert(rc == UI_ERROR_NONE);
+    rc = ui_dynamic_context_resolve_form_control(ctx, "nested_sub",
+                                                 &resolved_ctrl);
+    assert(rc == UI_ERROR_INVALID_ARGUMENT);
+  }
+
   /* 6. Computed Registration & Lookup */
   rc = ui_dynamic_context_register_computed(ctx, "comp_val", dummy_comp);
   assert(rc == UI_ERROR_NONE);

@@ -16,6 +16,7 @@
 #endif
 
 #ifdef UI_TEST_MOCK_ALLOC
+extern int g_malloc_fail_countdown;
 int g_toggle_mock_fail = 0;
 int g_toggle_mock_remove_attr_fail_target = 0;
 int g_toggle_mock_set_attr_fail_target = 0;
@@ -242,7 +243,6 @@ enforce_radio_exclusion(struct ui_toggle_base *checked_radio) {
             rc = update_dom_state(current);
 #ifdef UI_TEST_MOCK_ALLOC
             {
-              extern int g_malloc_fail_countdown;
               if (g_malloc_fail_countdown == 0) {
                 rc = UI_ERROR_OUT_OF_MEMORY;
                 g_malloc_fail_countdown = -1;
@@ -610,7 +610,6 @@ ui_error_t ui_toggle_base_process_event(struct ui_toggle_base *toggle,
       rc = update_dom_state(toggle);
 #ifdef UI_TEST_MOCK_ALLOC
       {
-        extern int g_malloc_fail_countdown;
         if (g_malloc_fail_countdown == 0) {
           rc = UI_ERROR_OUT_OF_MEMORY;
           g_malloc_fail_countdown = -1;
@@ -632,14 +631,10 @@ ui_error_t ui_toggle_base_process_event(struct ui_toggle_base *toggle,
         }
       }
 
-      {
-        int has_oc = toggle->on_change != NULL;
-        ui_error_t oc_rc = UI_ERROR_NONE;
-        if (has_oc) {
-          oc_rc = toggle->on_change(toggle, toggle->checked, toggle->user_data);
-        }
-        if (has_oc && oc_rc != UI_ERROR_NONE) {
-          return oc_rc;
+      if (toggle->on_change) {
+        rc = toggle->on_change(toggle, toggle->checked, toggle->user_data);
+        if (rc != UI_ERROR_NONE) {
+          return rc;
         }
       }
       if (toggle->cva_on_change) {
@@ -741,6 +736,7 @@ ui_error_t ui_toggle_base_get_cva(struct ui_toggle_base *toggle,
   if (!toggle || !out_cva) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
+  out_cva->component = toggle;
   out_cva->write_value = toggle_cva_write_value;
   out_cva->register_on_change = toggle_cva_register_on_change;
   out_cva->register_on_touched = toggle_cva_register_on_touched;

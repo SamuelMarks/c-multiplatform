@@ -149,28 +149,47 @@ cleanup:
 }
 
 /**
+ * @brief Unmounts the dialog overlay if mounted.
+ * @param dialog Parameter dialog.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t dialog_overlay_free(struct ui_dialog_base *dialog) {
+  if (dialog->director) {
+    struct ui_overlay *ov = dialog->overlay;
+    dialog->overlay = NULL;
+    return ui_overlay_director_unmount(dialog->director, ov);
+  }
+  return UI_ERROR_NONE;
+}
+
+/**
  * @brief ui_dialog_base_destroy.
  * @param dialog Parameter dialog.
  * @return Return value.
  */
 ui_error_t ui_dialog_base_destroy(struct ui_dialog_base *dialog) {
+  ui_error_t rc = UI_ERROR_NONE;
   if (!dialog) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (dialog->is_open && dialog->director) {
-    ui_overlay_director_unmount(dialog->director, dialog->overlay);
+    dialog_overlay_free(dialog);
   }
 
   if (dialog->is_open && dialog->focus_manager) {
-    ui_focus_manager_pop_trap(dialog->focus_manager);
+    rc = ui_focus_manager_pop_trap(dialog->focus_manager);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
   }
 
+cleanup:
   ui_backdrop_destroy(dialog->backdrop);
   ui_component_destroy(dialog->component);
 
   C_MULTIPLATFORM_FREE(dialog);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**
@@ -258,21 +277,19 @@ ui_error_t ui_dialog_base_set_open(struct ui_dialog_base *dialog, int is_open) {
                                       dialog->component->shadow_root);
       if (rc != UI_ERROR_NONE) {
         /* Rollback mount */
-        if (dialog->director) {
-          ui_overlay_director_unmount(dialog->director, dialog->overlay);
-          dialog->overlay = NULL;
-        }
+        dialog_overlay_free(dialog);
         return rc;
       }
     }
   } else {
     if (dialog->focus_manager) {
-      ui_focus_manager_pop_trap(dialog->focus_manager);
+      rc = ui_focus_manager_pop_trap(dialog->focus_manager);
+      if (rc != UI_ERROR_NONE) {
+        dialog_overlay_free(dialog);
+        return rc;
+      }
     }
-    if (dialog->director) {
-      ui_overlay_director_unmount(dialog->director, dialog->overlay);
-      dialog->overlay = NULL;
-    }
+    dialog_overlay_free(dialog);
   }
 
   dialog->is_open = is_open;
@@ -339,8 +356,11 @@ ui_error_t ui_dialog_base_process_event(struct ui_dialog_base *dialog,
   /* In a real engine, content dimensions would come from the layout tree.
      For headless testing, we pass dummy bounds (0,0,0,0) or rely on Escape key.
    */
-  ui_backdrop_process_event(dialog->backdrop, event, 0.0f, 0.0f, 0.0f, 0.0f,
-                            &should_dismiss);
+  rc = ui_backdrop_process_event(dialog->backdrop, event, 0.0f, 0.0f, 0.0f,
+                                 0.0f, &should_dismiss);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
 
   if (should_dismiss) {
     if (dialog->on_close) {
@@ -350,7 +370,7 @@ ui_error_t ui_dialog_base_process_event(struct ui_dialog_base *dialog,
       }
     } else {
       /* Default behavior if no listener is attached: close it */
-      ui_dialog_base_set_open(dialog, 0);
+      return ui_dialog_base_set_open(dialog, 0);
     }
   }
 

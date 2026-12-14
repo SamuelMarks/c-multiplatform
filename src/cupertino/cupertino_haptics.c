@@ -54,11 +54,11 @@ ui_error_t cupertino_haptic_impact(enum cupertino_haptic_impact_style style,
   }
 
   rc = ui_haptics_trigger(cdk_type);
-  if (rc == UI_ERROR_UNSUPPORTED) {
+  if (rc != UI_ERROR_NONE && rc != UI_ERROR_UNSUPPORTED) {
     /* Apple HIG: Silently no-op when haptic engine is unavailable */
-    return UI_ERROR_NONE;
+    return rc;
   }
-  return rc;
+  return UI_ERROR_NONE;
 }
 
 /** @brief cupertino_haptic_notification function. */
@@ -82,10 +82,10 @@ cupertino_haptic_notification(enum cupertino_haptic_notification_type type) {
   }
 
   rc = ui_haptics_trigger(cdk_type);
-  if (rc == UI_ERROR_UNSUPPORTED) {
-    return UI_ERROR_NONE;
+  if (rc != UI_ERROR_NONE && rc != UI_ERROR_UNSUPPORTED) {
+    return rc;
   }
-  return rc;
+  return UI_ERROR_NONE;
 }
 
 /** @brief cupertino_haptic_selection function. */
@@ -93,10 +93,10 @@ ui_error_t cupertino_haptic_selection(void) {
   ui_error_t rc;
 
   rc = ui_haptics_trigger(UI_HAPTIC_FEEDBACK_SELECTION);
-  if (rc == UI_ERROR_UNSUPPORTED) {
-    return UI_ERROR_NONE;
+  if (rc != UI_ERROR_NONE && rc != UI_ERROR_UNSUPPORTED) {
+    return rc;
   }
-  return rc;
+  return UI_ERROR_NONE;
 }
 
 /** @brief cupertino_haptic_prepare function. */

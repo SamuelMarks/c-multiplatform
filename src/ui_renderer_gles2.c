@@ -168,6 +168,8 @@ typedef ptrdiff_t GLintptr;
 #define HAS_GLES2_MOCK 1
 
 #ifdef UI_TEST_MOCK_ALLOC
+extern int g_mock_gles2_flush_fail;
+extern int g_mock_gles2_destroy_fail;
 int g_mock_gles2_create_shader_fail = 0;
 int g_mock_gles2_compile_status_fail = 0;
 int g_mock_gles2_create_program_fail = 0;
@@ -677,7 +679,6 @@ static ui_error_t compile_shader(unsigned int type, const char *source,
 static ui_error_t gles2_flush(struct ui_renderer_backend *backend) {
   struct gles2_renderer_data *data;
 #ifdef UI_TEST_MOCK_ALLOC
-  extern int g_mock_gles2_flush_fail;
   if (g_mock_gles2_flush_fail == 1) {
     return UI_ERROR_UNKNOWN;
   }
@@ -1024,7 +1025,6 @@ static ui_error_t gles2_init(struct ui_renderer_backend *backend,
 static ui_error_t gles2_destroy(struct ui_renderer_backend *backend) {
   struct gles2_renderer_data *data;
 #ifdef UI_TEST_MOCK_ALLOC
-  extern int g_mock_gles2_destroy_fail;
   if (g_mock_gles2_destroy_fail) {
     return UI_ERROR_UNKNOWN;
   }
@@ -1407,7 +1407,7 @@ static ui_error_t gles2_draw_text(struct ui_renderer_backend *backend,
     rc = ui_font_get_glyph_metrics((struct ui_font *)f, codepoint, font_size,
                                    &metrics);
     if (rc != UI_ERROR_NONE) {
-      continue;
+      goto next_glyph;
     }
 
     if (metrics.width > 0 && metrics.height > 0) {
@@ -1420,6 +1420,7 @@ static ui_error_t gles2_draw_text(struct ui_renderer_backend *backend,
       }
     }
     cur_x += (float)metrics.advance;
+  next_glyph:;
   }
 
   return UI_ERROR_NONE;
@@ -1504,7 +1505,6 @@ ui_error_t ui_renderer_gles2_create(struct ui_renderer_backend **out_backend) {
  */
 ui_error_t ui_renderer_gles2_destroy(struct ui_renderer_backend *backend) {
 #ifdef UI_TEST_MOCK_ALLOC
-  extern int g_mock_gles2_destroy_fail;
   if (g_mock_gles2_destroy_fail) {
     return UI_ERROR_UNKNOWN;
   }
@@ -1518,6 +1518,8 @@ ui_error_t ui_renderer_gles2_destroy(struct ui_renderer_backend *backend) {
 }
 
 #ifdef UI_TEST_MOCK_ALLOC
+ui_error_t ui_test_gles2_compile_shader(unsigned int type, const char *source,
+                                        unsigned int *out_shader);
 ui_error_t ui_test_gles2_compile_shader(unsigned int type, const char *source,
                                         unsigned int *out_shader) {
   return compile_shader(type, source, out_shader);

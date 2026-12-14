@@ -10,6 +10,12 @@
 #include <stdio.h>
 /* clang-format on */
 
+/**
+ * @brief Renders all Material 3 screenshot suites using the configured options.
+ *
+ * @param opts Design system rendering options.
+ * @return UI_ERROR_NONE on success, or a rendering error code.
+ */
 static ui_error_t
 material3_render_all_driver(const struct design_system_options *opts) {
   struct md3_color_scheme scheme;
@@ -26,18 +32,44 @@ material3_render_all_driver(const struct design_system_options *opts) {
     return rc;
   }
 
-  render_all_buttons(&scheme, &m3_opts);
-  render_all_pickers(&scheme, &m3_opts);
-  render_all_selection_controls(&scheme, &m3_opts);
-  render_all_containment_and_cards(&scheme, &m3_opts);
-  render_all_navigation(&scheme, &m3_opts);
-  render_all_overlays_and_dialogs(&scheme, &m3_opts);
-  render_all_data_and_hierarchy(&scheme, &m3_opts);
-  render_all_media_and_workspace(&scheme, &m3_opts);
-  render_all_progress_and_shapes(&scheme, &m3_opts);
-  render_catalog_overview(&scheme, &m3_opts);
+  rc = render_all_buttons(&scheme, &m3_opts);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+  rc = render_all_pickers(&scheme, &m3_opts);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+  rc = render_all_selection_controls(&scheme, &m3_opts);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+  rc = render_all_containment_and_cards(&scheme, &m3_opts);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+  rc = render_all_navigation(&scheme, &m3_opts);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+  rc = render_all_overlays_and_dialogs(&scheme, &m3_opts);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+  rc = render_all_data_and_hierarchy(&scheme, &m3_opts);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+  rc = render_all_media_and_workspace(&scheme, &m3_opts);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+  rc = render_all_progress_and_shapes(&scheme, &m3_opts);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
 
-  return UI_ERROR_NONE;
+  return render_catalog_overview(&scheme, &m3_opts);
 }
 
 const struct design_system_driver g_driver_material3 = {

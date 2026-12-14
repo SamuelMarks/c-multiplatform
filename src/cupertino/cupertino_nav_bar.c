@@ -103,7 +103,8 @@ cupertino_nav_bar_compute_base_expanded(const struct cupertino_nav_bar *bar) {
 }
 
 /** @brief cupertino_nav_bar_update_metrics function. */
-static void cupertino_nav_bar_update_metrics(struct cupertino_nav_bar *bar) {
+static ui_error_t
+cupertino_nav_bar_update_metrics(struct cupertino_nav_bar *bar) {
   float collapsed;
   float expanded;
   float scroll;
@@ -136,7 +137,7 @@ static void cupertino_nav_bar_update_metrics(struct cupertino_nav_bar *bar) {
     }
     bar->inline_title_opacity = 1.0f;
     bar->large_title_opacity = 0.0f;
-    return;
+    return UI_ERROR_NONE;
   }
 
   if (scroll <= 0.0f) {
@@ -162,6 +163,7 @@ static void cupertino_nav_bar_update_metrics(struct cupertino_nav_bar *bar) {
     bar->inline_title_opacity = 1.0f;
     bar->large_title_opacity = 0.0f;
   }
+  return UI_ERROR_NONE;
 }
 
 /** @brief cupertino_nav_bar_create function. */
@@ -242,10 +244,8 @@ cupertino_nav_bar_create(struct ui_engine *engine,
     return rc;
   }
 
-  cupertino_nav_bar_update_metrics(bar);
-
   *out_bar = bar;
-  return UI_ERROR_NONE;
+  return cupertino_nav_bar_update_metrics(bar);
 }
 
 /** @brief cupertino_nav_bar_destroy function. */
@@ -323,8 +323,7 @@ ui_error_t cupertino_nav_bar_set_prompt(struct cupertino_nav_bar *bar,
     bar->prompt[0] = '\0';
   }
 
-  cupertino_nav_bar_update_metrics(bar);
-  return UI_ERROR_NONE;
+  return cupertino_nav_bar_update_metrics(bar);
 }
 
 /** @brief cupertino_nav_bar_get_prompt function. */
@@ -382,8 +381,7 @@ cupertino_nav_bar_set_large_title_enabled(struct cupertino_nav_bar *bar,
   }
 
   bar->is_large_title_enabled = enabled ? 1 : 0;
-  cupertino_nav_bar_update_metrics(bar);
-  return UI_ERROR_NONE;
+  return cupertino_nav_bar_update_metrics(bar);
 }
 
 /** @brief cupertino_nav_bar_is_large_title_enabled function. */
@@ -408,7 +406,6 @@ ui_error_t cupertino_nav_bar_handle_scroll(struct cupertino_nav_bar *bar,
   }
 
   bar->scroll_offset = scroll_y;
-  cupertino_nav_bar_update_metrics(bar);
 
   if (bar->base) {
     rc = ui_top_app_bar_base_handle_scroll(bar->base, scroll_y, delta_y);
@@ -417,7 +414,7 @@ ui_error_t cupertino_nav_bar_handle_scroll(struct cupertino_nav_bar *bar,
     }
   }
 
-  return UI_ERROR_NONE;
+  return cupertino_nav_bar_update_metrics(bar);
 }
 
 /** @brief cupertino_nav_bar_get_height function. */
@@ -514,9 +511,7 @@ cupertino_nav_bar_set_search_controller(struct cupertino_nav_bar *bar,
   bar->search_bar = search_bar;
   bar->has_search_controller = search_bar ? 1 : 0;
   bar->hides_search_when_scrolling = hides_when_scrolling ? 1 : 0;
-  cupertino_nav_bar_update_metrics(bar);
-
-  return UI_ERROR_NONE;
+  return cupertino_nav_bar_update_metrics(bar);
 }
 
 /** @brief cupertino_nav_bar_get_search_controller function. */

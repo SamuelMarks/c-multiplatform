@@ -25,7 +25,7 @@ static ui_error_t mock_ui_font_manager_find_font(struct ui_font_manager *m,
   f = unused_f;
   w = unused_w;
   i = unused_i;
-  if (g_mock_font_fail == 1)
+  if (g_mock_font_fail == 1 && strcmp(f, "system-ui") != 0)
     return UI_ERROR_NOT_FOUND;
   if (g_mock_font_fail == 7)
     return UI_ERROR_NOT_FOUND;
@@ -261,51 +261,43 @@ ui_error_t ui_text_node_base_create(struct ui_text_node_base **out_node) {
 
   rc = ui_component_create(&node->component);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(node);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &dom_node);
   if (rc != UI_ERROR_NONE) {
-    rc_cleanup = ui_component_destroy(node->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
-    C_MULTIPLATFORM_FREE(node);
-    return rc;
+    goto cleanup;
   }
   rc = ui_dom_node_set_tag_name(dom_node, "span");
   if (rc != UI_ERROR_NONE) {
-    rc_cleanup = ui_dom_node_destroy(dom_node);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
-    rc_cleanup = ui_component_destroy(node->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
-    C_MULTIPLATFORM_FREE(node);
-    return rc;
+    goto cleanup;
   }
   node->component->shadow_root = dom_node;
 
   rc = ui_text_layout_create(&node->layout);
   if (rc != UI_ERROR_NONE) {
-    rc_cleanup = ui_dom_node_destroy(dom_node);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
     node->component->shadow_root = NULL;
-    rc_cleanup = ui_component_destroy(node->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
-    C_MULTIPLATFORM_FREE(node);
-    return rc;
+    goto cleanup;
   }
 
   *out_node = node;
   return UI_ERROR_NONE;
+
+cleanup:
+  if (dom_node) {
+    rc_cleanup = ui_dom_node_destroy(dom_node);
+    if (rc_cleanup != UI_ERROR_NONE) {
+      rc = rc_cleanup;
+    }
+  }
+  if (node->component) {
+    rc_cleanup = ui_component_destroy(node->component);
+    if (rc_cleanup != UI_ERROR_NONE) {
+      rc = rc_cleanup;
+    }
+  }
+  C_MULTIPLATFORM_FREE(node);
+  return rc;
 }
 
 /** @brief ui_text_node_base_destroy function. */
@@ -461,6 +453,26 @@ static ui_error_t update_dom_text(struct ui_text_node_base *node,
   return ui_dom_node_set_text_content(text_node, text);
 }
 
+/**
+ * @brief Clears computed layout bounds and DOM text when no font can be
+ * resolved.
+ * @param node Text node base instance.
+ * @param f_rc Primary font lookup error code.
+ * @param fb_rc Fallback font lookup error code.
+ * @return Result of update_dom_text.
+ */
+static ui_error_t clear_dom_text_on_missing_font(struct ui_text_node_base *node,
+                                                 ui_error_t f_rc,
+                                                 ui_error_t fb_rc) {
+  ui_error_t unused_f = f_rc;
+  ui_error_t unused_fb = fb_rc;
+  f_rc = unused_f;
+  fb_rc = unused_fb;
+  node->computed_width = 0.0f;
+  node->computed_height = 0.0f;
+  return update_dom_text(node, "");
+}
+
 /** @brief ui_text_node_base_update_layout function. */
 ui_error_t ui_text_node_base_update_layout(struct ui_text_node_base *node) {
   struct ui_font *font = NULL;
@@ -474,12 +486,14 @@ ui_error_t ui_text_node_base_update_layout(struct ui_text_node_base *node) {
   if (node->font_manager) {
     const char *primary_font =
         node->font_family ? node->font_family : "sans-serif";
-    rc = ui_font_manager_find_font(node->font_manager, primary_font, 400, 0,
-                                   &font);
-    if (rc != UI_ERROR_NONE) {
-      /* Fallback to system-ui */
-      rc = ui_font_manager_find_font(node->font_manager, "system-ui", 400, 0,
-                                     &font);
+    ui_error_t f_rc = ui_font_manager_find_font(node->font_manager,
+                                                primary_font, 400, 0, &font);
+    if (f_rc != UI_ERROR_NONE) {
+      ui_error_t fb_rc = ui_font_manager_find_font(node->font_manager,
+                                                   "system-ui", 400, 0, &font);
+      if (fb_rc != UI_ERROR_NONE) {
+        return clear_dom_text_on_missing_font(node, f_rc, fb_rc);
+      }
     }
   }
 

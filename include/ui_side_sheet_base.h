@@ -3,14 +3,10 @@
  * @brief Base component for sliding side sheets and drawers.
  */
 
-/* clang-format off */
 #ifndef UI_SIDE_SHEET_BASE_H
 #define UI_SIDE_SHEET_BASE_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
+/* clang-format off */
 #include "ui_error.h"
 #include "ui_component.h"
 #include "ui_overlay_director.h"
@@ -18,8 +14,11 @@ extern "C" {
 #include "ui_spring.h"
 #include "ui_signal.h"
 #include "ui_computed.h"
-
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief Represents the side sheet's anchored edge.

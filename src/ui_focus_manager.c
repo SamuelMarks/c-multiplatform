@@ -108,28 +108,20 @@ ui_focus_manager_get_focused_node(const struct ui_focus_manager *manager,
 /**
  * @brief Checks if a DOM node is focusable based on tabindex.
  * @param[in] node The DOM node to check.
- * @param[out] out_focusable Set to UI_TRUE if focusable, UI_FALSE otherwise.
- * @return UI_ERROR_NONE on success, or an appropriate error code.
+ * @return Non-zero if focusable, 0 otherwise.
  */
-static ui_error_t is_focusable(struct ui_dom_node *node,
-                               ui_bool_t *out_focusable) {
-  const char *tabindex_val = NULL;
-
-  *out_focusable = UI_FALSE;
+static int is_focusable(const struct ui_dom_node *node) {
+  const struct ui_dom_attribute *attr;
 
   if (node->type != UI_DOM_NODE_TYPE_ELEMENT) {
-    return UI_ERROR_NONE;
+    return 0;
   }
-  {
-    ui_error_t rc = ui_dom_node_get_attribute(node, "tabindex", &tabindex_val);
-    if (rc == UI_ERROR_NONE) {
-      int index = atoi(tabindex_val);
-      if (index >= 0) {
-        *out_focusable = UI_TRUE;
-      }
+  for (attr = node->attributes; attr != NULL; attr = attr->next) {
+    if (strcmp(attr->name, "tabindex") == 0) {
+      return (atoi(attr->value) >= 0) ? 1 : 0;
     }
   }
-  return UI_ERROR_NONE;
+  return 0;
 }
 
 /**
@@ -146,11 +138,8 @@ static ui_error_t gather_focusable_nodes(struct ui_dom_node *root,
                                          size_t *out_count,
                                          size_t *out_capacity) {
   struct ui_dom_node *child;
-  ui_bool_t focusable = UI_FALSE;
 
-  is_focusable(root, &focusable);
-
-  if (focusable) {
+  if (is_focusable(root)) {
     if (*out_count >= *out_capacity) {
       size_t new_cap = (*out_capacity == 0) ? 16 : (*out_capacity * 2);
       struct ui_dom_node **new_arr =
@@ -259,9 +248,9 @@ gather_focusable_layout_nodes(struct ui_layout_node *node,
                               struct ui_layout_node ***out_nodes,
                               size_t *out_count, size_t *out_capacity) {
   struct ui_layout_node *child;
-  ui_bool_t focusable = UI_FALSE;
+  int focusable = 0;
   if (node->dom_node) {
-    is_focusable((struct ui_dom_node *)node->dom_node, &focusable);
+    focusable = is_focusable((const struct ui_dom_node *)node->dom_node);
   }
 
   if (focusable) {
@@ -300,12 +289,11 @@ gather_focusable_layout_nodes(struct ui_layout_node *node,
  * @param[in] a The starting layout node.
  * @param[in] b The target layout node.
  * @param[in] dir The direction of navigation.
- * @param[out] out_distance Computed distance penalty. -1.0f if invalid.
+ * @return Computed distance penalty, or -1.0f if invalid.
  */
-static ui_error_t get_distance(struct ui_layout_node *a,
-                               struct ui_layout_node *b,
-                               enum ui_focus_direction dir,
-                               float *out_distance) {
+static float calc_focus_distance(struct ui_layout_node *a,
+                                 struct ui_layout_node *b,
+                                 enum ui_focus_direction dir) {
   float dx = 0.0f, dy = 0.0f;
   float center_ax, center_ay, center_bx, center_by;
 
@@ -314,33 +302,31 @@ static ui_error_t get_distance(struct ui_layout_node *a,
   center_bx = b->x + b->width * 0.5f;
   center_by = b->y + b->height * 0.5f;
 
-  *out_distance = -1.0f;
-
   switch (dir) {
   case UI_FOCUS_DIRECTION_UP:
     if (center_by >= center_ay) {
-      return UI_ERROR_NONE; /* Must be strictly above */
+      return -1.0f; /* Must be strictly above */
     }
     dx = center_ax - center_bx;
     dy = center_ay - center_by;
     break;
   case UI_FOCUS_DIRECTION_DOWN:
     if (center_by <= center_ay) {
-      return UI_ERROR_NONE; /* Must be strictly below */
+      return -1.0f; /* Must be strictly below */
     }
     dx = center_ax - center_bx;
     dy = center_by - center_ay;
     break;
   case UI_FOCUS_DIRECTION_LEFT:
     if (center_bx >= center_ax) {
-      return UI_ERROR_NONE; /* Must be strictly left */
+      return -1.0f; /* Must be strictly left */
     }
     dx = center_ax - center_bx;
     dy = center_ay - center_by;
     break;
   case UI_FOCUS_DIRECTION_RIGHT:
     if (center_bx <= center_ax) {
-      return UI_ERROR_NONE; /* Must be strictly right */
+      return -1.0f; /* Must be strictly right */
     }
     dx = center_bx - center_ax;
     dy = center_ay - center_by;
@@ -350,8 +336,7 @@ static ui_error_t get_distance(struct ui_layout_node *a,
   }
 
   /* Give heavy penalty to perpendicular distance */
-  *out_distance = dy * dy + dx * dx * 4.0f;
-  return UI_ERROR_NONE;
+  return dy * dy + dx * dx * 4.0f;
 }
 
 /**
@@ -426,7 +411,7 @@ ui_error_t ui_focus_manager_navigate(struct ui_focus_manager *manager,
       }
     }
 
-    get_distance(current_layout_node, nodes[i], direction, &dist);
+    dist = calc_focus_distance(current_layout_node, nodes[i], direction);
 
     if (dist >= 0.0f) {
       if (best_distance < 0.0f || dist < best_distance) {

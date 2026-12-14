@@ -250,10 +250,9 @@ ui_error_t ui_scroll_dispatcher_notify(struct ui_scroll_dispatcher *dispatcher,
   }
 
   for (i = 0; i < dispatcher->count; ++i) {
-    ui_error_t cb_rc = dispatcher->subscribers[i].callback(
+    rc = dispatcher->subscribers[i].callback(
         dispatcher, info, dispatcher->subscribers[i].user_data);
-    if (cb_rc != UI_ERROR_NONE) {
-      rc = cb_rc;
+    if (rc != UI_ERROR_NONE) {
       goto cleanup;
     }
   }

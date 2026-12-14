@@ -9,6 +9,10 @@
 /* clang-format on */
 
 extern int g_malloc_fail_countdown;
+#ifdef UI_TEST_MOCK_ALLOC
+extern int g_form_field_mock_fail;
+extern int g_form_field_mock_err_sig_fail;
+#endif
 
 struct test_field_effect_data {
   struct ui_form_field_base *field;
@@ -302,12 +306,17 @@ static ui_error_t run_binding_tests(void) {
 
   /* Cover error_effect_runner rc != UI_ERROR_NONE */
   {
-    struct test_field_mirror *tf = (struct test_field_mirror *)field;
-    ui_signal_t *saved_sig = tf->binding_data->errors_signal;
-    tf->binding_data->errors_signal = NULL;
-    ui_form_control_set_error(control, "Trigger runner error");
+    struct ui_form_field_base *field2 = NULL;
+    struct test_field_mirror *tf2 = NULL;
+    ui_signal_t *saved_sig = NULL;
+    ui_form_field_base_create(&field2);
+    ui_form_field_base_bind_form_control(field2, control, reactor);
+    tf2 = (struct test_field_mirror *)field2;
+    saved_sig = tf2->binding_data->errors_signal;
+    tf2->binding_data->errors_signal = NULL;
     ui_reactor_poll(reactor, 100);
-    tf->binding_data->errors_signal = saved_sig;
+    tf2->binding_data->errors_signal = saved_sig;
+    ui_form_field_base_destroy(field2);
   }
 
   {
@@ -434,6 +443,47 @@ static ui_error_t run_oom_tests_form_field_base(void) {
     if (bind_rc == UI_ERROR_NONE)
       break;
   }
+
+#ifdef UI_TEST_MOCK_ALLOC
+  {
+    struct ui_form_field_base *mock_field = NULL;
+    for (i = 0; i < 20; i++) {
+      g_form_field_mock_fail = i;
+      rc = ui_form_field_base_create(&mock_field);
+      g_form_field_mock_fail = -1;
+      if (rc == UI_ERROR_NONE) {
+        ui_error_t rc_cleanup = ui_form_field_base_destroy(mock_field);
+        if (rc_cleanup != UI_ERROR_NONE) {
+          return rc_cleanup;
+        }
+        break;
+      }
+    }
+
+    rc = ui_form_field_base_create(&mock_field);
+    assert(rc == UI_ERROR_NONE);
+
+    /* Fail remove_attribute("class") and remove_attribute("data-error") */
+    g_form_field_mock_fail = 0;
+    rc = ui_form_field_base_set_focused(mock_field, 0);
+    g_form_field_mock_fail = -1;
+    assert(rc == UI_ERROR_UNKNOWN);
+
+    g_form_field_mock_fail = 1;
+    rc = ui_form_field_base_set_focused(mock_field, 0);
+    g_form_field_mock_fail = -1;
+    assert(rc == UI_ERROR_UNKNOWN);
+
+    /* Fail ui_form_control_get_errors_signal in bind_form_control */
+    g_form_field_mock_err_sig_fail = 1;
+    rc = ui_form_field_base_bind_form_control(mock_field, control, reactor);
+    g_form_field_mock_err_sig_fail = 0;
+    assert(rc == UI_ERROR_UNKNOWN);
+
+    rc = ui_form_field_base_destroy(mock_field);
+    assert(rc == UI_ERROR_NONE);
+  }
+#endif
 
   {
     ui_error_t rc_cleanup = ui_form_field_base_destroy(field);

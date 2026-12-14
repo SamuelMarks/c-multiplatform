@@ -37,6 +37,11 @@ static void test_more_branches_5(void);
 static void test_more_branches_6(void);
 static void test_coverage_gaps(void);
 static void test_missing_branches(void);
+int test_css_values_animation(void);
+int test_css_values_clip_math(void);
+int test_css_values_colors_easing(void);
+int test_css_values_scalar_calc(void);
+int test_css_values_shape_outside(void);
 
 #include "test_ui_css_values_animation.c"
 #include "test_ui_css_values_clip_math.c"
@@ -94,6 +99,10 @@ static void test_colors_extended(void) {
   rc = ui_css_parse_color("red", &color);
   EXPECT_EQ(UI_ERROR_NONE, rc);
   rc = ui_css_parse_color("blue", &color);
+  EXPECT_EQ(UI_ERROR_NONE, rc);
+  rc = ui_css_parse_color("black", &color);
+  EXPECT_EQ(UI_ERROR_NONE, rc);
+  rc = ui_css_parse_color("white", &color);
   EXPECT_EQ(UI_ERROR_NONE, rc);
 
   /* invalid args */

@@ -214,8 +214,8 @@ mock_form_field_base_set_control(struct ui_form_field_base *f,
 
 #endif /* UI_TEST_MOCK_ALLOC */
 
-/** @brief copy_string function. */
-static void copy_string(char *dst, size_t sz, const char *src) {
+/** @brief write_copied_string function. */
+static void write_copied_string(char *dst, size_t sz, const char *src) {
 #if defined(_MSC_VER)
   strcpy_s(dst, sz, src);
 #else
@@ -336,7 +336,8 @@ cupertino_form_section_set_header(struct cupertino_form_section *section,
   }
 
   if (header) {
-    copy_string(section->header_text, sizeof(section->header_text), header);
+    write_copied_string(section->header_text, sizeof(section->header_text),
+                        header);
   } else {
     section->header_text[0] = '\0';
   }
@@ -362,7 +363,8 @@ cupertino_form_section_set_footer(struct cupertino_form_section *section,
   }
 
   if (footer) {
-    copy_string(section->footer_text, sizeof(section->footer_text), footer);
+    write_copied_string(section->footer_text, sizeof(section->footer_text),
+                        footer);
   } else {
     section->footer_text[0] = '\0';
   }
@@ -464,7 +466,7 @@ ui_error_t cupertino_form_row_set_prefix_label(struct cupertino_form_row *row,
   }
 
   if (label) {
-    copy_string(row->prefix_label, sizeof(row->prefix_label), label);
+    write_copied_string(row->prefix_label, sizeof(row->prefix_label), label);
   } else {
     row->prefix_label[0] = '\0';
   }
@@ -489,7 +491,7 @@ ui_error_t cupertino_form_row_set_helper_text(struct cupertino_form_row *row,
   }
 
   if (helper) {
-    copy_string(row->helper_text, sizeof(row->helper_text), helper);
+    write_copied_string(row->helper_text, sizeof(row->helper_text), helper);
   } else {
     row->helper_text[0] = '\0';
   }
@@ -514,7 +516,7 @@ ui_error_t cupertino_form_row_set_error_text(struct cupertino_form_row *row,
   }
 
   if (error_text) {
-    copy_string(row->error_text, sizeof(row->error_text), error_text);
+    write_copied_string(row->error_text, sizeof(row->error_text), error_text);
   } else {
     row->error_text[0] = '\0';
   }
@@ -679,7 +681,8 @@ ui_error_t cupertino_text_form_field_row_set_text(
   }
 
   if (text) {
-    copy_string(field_row->text_value, sizeof(field_row->text_value), text);
+    write_copied_string(field_row->text_value, sizeof(field_row->text_value),
+                        text);
   } else {
     field_row->text_value[0] = '\0';
   }
@@ -724,8 +727,8 @@ ui_error_t cupertino_text_form_field_row_set_placeholder(
   }
 
   if (placeholder) {
-    copy_string(field_row->placeholder, sizeof(field_row->placeholder),
-                placeholder);
+    write_copied_string(field_row->placeholder, sizeof(field_row->placeholder),
+                        placeholder);
   } else {
     field_row->placeholder[0] = '\0';
   }

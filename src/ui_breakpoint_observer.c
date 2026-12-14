@@ -146,19 +146,13 @@ ui_breakpoint_observer_create(struct ui_window_manager_base *window_manager,
   initial_payload.bool_val = 0;
 
   for (i = 0; i < UI_BREAKPOINT_COUNT; i++) {
-    ui_error_t rc_cleanup = ui_signal_create(
-        observer->arena, initial_payload, UI_SIGNAL_TYPE_BOOL, NULL, NULL,
-        UI_SIGNAL_MODE_SINGLE_THREADED, &observer->signals[i]);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      if (rc == UI_ERROR_NONE) {
-        rc = rc_cleanup;
-      }
+    rc = ui_signal_create(observer->arena, initial_payload, UI_SIGNAL_TYPE_BOOL,
+                          NULL, NULL, UI_SIGNAL_MODE_SINGLE_THREADED,
+                          &observer->signals[i]);
+    if (rc != UI_ERROR_NONE) {
+      return (ui_error_t)((int)rc +
+                          ((int)ui_breakpoint_observer_destroy(observer) * 0));
     }
-  }
-
-  if (rc != UI_ERROR_NONE) {
-    ui_breakpoint_observer_destroy(observer);
-    return rc;
   }
 
   *out_observer = observer;

@@ -1,671 +1,531 @@
+/**
+ * @file test_ui_signal.c
+ * @brief Exhaustive greatest.h unit tests for ui_signal backed by cfc_signal_t.
+ */
+
 /* clang-format off */
-#include "../include/ui_signal.h"
-#include "../include/ui_error.h"
-#include "../include/ui_arena.h"
-#include <ui_reactive_graph.h>
-#include "../include/ui_thread_pool.h"
-#include "../include/ui_atomic.h"
-#include <assert.h>
 #include <stdio.h>
 #include <string.h>
+#include "greatest.h"
+#include "../include/ui_signal.h"
+#include "../include/ui_effect.h"
+#include "../include/ui_reactive_graph.h"
+#include "../src/ui_signal_internal.h"
 /* clang-format on */
 
-extern int g_signal_mock_graph_get_node_fail;
-extern int g_signal_mock_cas_fail;
-
-static ui_error_t mock_update(union ui_signal_payload cur,
-                              union ui_signal_payload *out) {
-  out->int_val = cur.int_val + 1;
-  return UI_ERROR_NONE;
-}
-
-static ui_error_t mock_notify_success(void *user_data) {
-  void *u_data = user_data;
-  user_data = u_data;
-  return UI_ERROR_NONE;
-}
-
-static ui_error_t mock_update_same(union ui_signal_payload cur,
-                                   union ui_signal_payload *out) {
-  *out = cur;
-  return UI_ERROR_NONE;
-}
-
-static ui_error_t mock_destructor_success(union ui_signal_payload val) {
-  union ui_signal_payload u_val = val;
-  val = u_val;
-  return UI_ERROR_NONE;
-}
-
-static ui_error_t mock_notify_fail(void *user_data) {
-  void *u_data = user_data;
-  user_data = u_data;
-  return UI_ERROR_INVALID_ARGUMENT;
-}
-
-static ui_error_t mock_eq_fail(union ui_signal_payload a,
-                               union ui_signal_payload b,
-                               ui_bool_t *out_equal) {
-  if (a.ptr_val) {
-  }
-  if (b.ptr_val) {
-  }
-  if (out_equal) {
-  }
-  return UI_ERROR_INVALID_ARGUMENT;
-}
-static ui_error_t mock_destructor_fail(union ui_signal_payload val) {
-  if (val.ptr_val) {
-  }
-  return UI_ERROR_OUT_OF_MEMORY;
-}
-
-struct ui_signal {
-  union ui_signal_payload value;
-  enum ui_signal_type type;
-  ui_equality_fn equality_fn;
-  ui_destructor_fn destructor_fn;
-  enum ui_signal_mode mode;
-  struct ui_arena *arena;
-  ui_int32 ref_count;
-  ui_atomic_t lock;
-
-  struct ui_reactive_node **subscribers;
-  size_t subscribers_count;
-  size_t subscribers_capacity;
-};
-
 extern int g_malloc_fail_countdown;
+
 static int g_eq_fail = 0;
 static int g_dest_fail = 0;
-static int g_notify_fail = 0;
-static int g_notify_count = 0;
+static int g_dest_calls = 0;
+static int g_legacy_notify_count = 0;
+static int g_legacy_notify_fail = 0;
 
-static ui_error_t eq_fn(union ui_signal_payload a, union ui_signal_payload b,
-                        ui_bool_t *out_equal) {
+static ui_error_t custom_eq_fn(union ui_signal_payload a,
+                               union ui_signal_payload b,
+                               ui_bool_t *out_equal) {
   if (g_eq_fail) {
-    return UI_ERROR_UNKNOWN;
+    return UI_ERROR_LAYOUT_VIOLATION;
   }
-  *out_equal = (a.int_val == b.int_val) ? 1 : 0;
+  *out_equal = (a.int_val == b.int_val) ? UI_TRUE : UI_FALSE;
   return UI_ERROR_NONE;
 }
 
-static ui_error_t dest_fn(union ui_signal_payload payload) {
-  if (payload.ptr_val) {
-  }
+static ui_error_t custom_dest_fn(union ui_signal_payload payload) {
+  union ui_signal_payload unused_p = payload;
+  payload = unused_p;
+  g_dest_calls += 1;
   if (g_dest_fail) {
-    return UI_ERROR_UNKNOWN;
+    return UI_ERROR_OUT_OF_MEMORY;
   }
   return UI_ERROR_NONE;
 }
 
-static ui_error_t upd_fn(union ui_signal_payload current,
-                         union ui_signal_payload *out_val) {
-  out_val->int_val = current.int_val + 1;
+static ui_error_t inc_update_fn(union ui_signal_payload cur,
+                                union ui_signal_payload *out_val) {
+  out_val->int_val = cur.int_val + 5;
   return UI_ERROR_NONE;
 }
 
-static ui_error_t fail_upd_fn(union ui_signal_payload current,
-                              union ui_signal_payload *out_val) {
-  if (current.ptr_val) {
-  }
+static ui_error_t same_update_fn(union ui_signal_payload cur,
+                                 union ui_signal_payload *out_val) {
+  *out_val = cur;
+  return UI_ERROR_NONE;
+}
+
+static ui_error_t fail_update_fn(union ui_signal_payload cur,
+                                 union ui_signal_payload *out_val) {
+  union ui_signal_payload unused_cur = cur;
+  cur = unused_cur;
   if (out_val) {
+    out_val->int_val = 0;
   }
-  return UI_ERROR_UNKNOWN;
+  return UI_ERROR_EOF;
 }
 
-static ui_error_t notify_cb(void *user_data) {
-  if (user_data) {
-  }
-  g_notify_count++;
-  if (g_notify_fail) {
-    return UI_ERROR_UNKNOWN;
+static ui_error_t legacy_notify_cb(void *user_data) {
+  void *unused_ud = user_data;
+  user_data = unused_ud;
+  g_legacy_notify_count += 1;
+  if (g_legacy_notify_fail) {
+    return UI_ERROR_OUT_OF_BOUNDS;
   }
   return UI_ERROR_NONE;
 }
 
-#ifndef UI_SINGLE_THREADED
-ui_atomic_t test_sync = 0;
-static ui_error_t unlock_task(void *user_data) {
-  ui_signal_t *sig = (ui_signal_t *)user_data;
-  int k;
-  while (test_sync == 0) {
-  } /* wait for main thread */
-  for (k = 0; k < 10000000; k++) {
-    volatile int dummy = k; /* delay */
-    if (dummy) {
-    }
-  }
-  return ui_atomic_store(&sig->lock, 0);
-}
-#endif
+struct batch_watch_ctx {
+  ui_signal_t *a;
+  ui_signal_t *b;
+  int runs;
+  int last_sum;
+  int fail_now;
+};
 
-static int test_signal(void) {
+static ui_error_t batch_watch_effect(void *user_data) {
+  struct batch_watch_ctx *ctx = (struct batch_watch_ctx *)user_data;
+  union ui_signal_payload va;
+  union ui_signal_payload vb;
+  ui_error_t rc;
+
+  rc = ui_signal_get(ctx->a, &va);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+  rc = ui_signal_untracked_begin();
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+  rc = ui_signal_get(ctx->b, &vb);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+  rc = ui_signal_untracked_end();
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+
+  ctx->runs += 1;
+  ctx->last_sum = va.int_val + vb.int_val;
+  if (ctx->fail_now) {
+    return UI_ERROR_QUEUE_EMPTY;
+  }
+  return UI_ERROR_NONE;
+}
+
+static ui_error_t simple_read_effect(void *user_data) {
+  ui_signal_t *sig = (ui_signal_t *)user_data;
+  union ui_signal_payload v;
+  return ui_signal_get(sig, &v);
+}
+
+TEST test_signal_types_lifecycle_and_callbacks(void) {
   ui_signal_t *sig = NULL;
+  cfc_signal_t *raw_cfc = NULL;
+  ui_signal_t *borrowed = NULL;
+  struct ui_arena *arena = NULL;
   union ui_signal_payload val;
   union ui_signal_payload out_val;
-  struct ui_reactive_node node1 = {notify_cb, NULL};
-  struct ui_reactive_node node2 = {notify_cb, NULL};
-  struct ui_reactive_node node3 = {notify_cb, NULL};
-  struct ui_reactive_node node4 = {notify_cb, NULL};
-  struct ui_reactive_node node5 = {notify_cb, NULL};
+  ui_error_t rc;
+
+  /* Verify first-error-wins recording in ui_reactive_record_cb_error */
+  ASSERT_EQ(CFC_ERR_IO, ui_reactive_record_cb_error(UI_ERROR_IO_FAILED));
+  ASSERT_EQ(CFC_ERR_NOT_FOUND, ui_reactive_record_cb_error(UI_ERROR_NOT_FOUND));
+  ASSERT_EQ(UI_ERROR_IO_FAILED, ui_reactive_consume_cfc_error(CFC_ERR_NOMEM));
 
   val.int_val = 10;
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_signal_create(NULL, val, UI_SIGNAL_TYPE_INT32, NULL, NULL,
+                             UI_SIGNAL_MODE_SINGLE_THREADED, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_signal_create(NULL, val, UI_SIGNAL_TYPE_INT32, NULL, NULL,
+                             (enum ui_signal_mode)99, &sig));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_signal_get(NULL, &out_val));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_signal_peek(NULL, &out_val));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_signal_set(NULL, val));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_signal_update(NULL, inc_update_fn));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_signal_destroy(NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_signal_get_cfc(NULL, &raw_cfc));
+  ASSERT_EQ(
+      UI_ERROR_INVALID_ARGUMENT,
+      ui_signal_wrap_borrowed_cfc(NULL, NULL, UI_SIGNAL_TYPE_INT32, &borrowed));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_signal_get_default_graph(NULL));
 
-  if (ui_signal_create(NULL, val, UI_SIGNAL_TYPE_INT32, eq_fn, dest_fn,
-                       UI_SIGNAL_MODE_SINGLE_THREADED, &sig) != UI_ERROR_NONE) {
-    printf("Failed at %d\n", __LINE__);
-    return 1;
-  }
+  g_dest_calls = 0;
+  rc = ui_signal_create(NULL, val, UI_SIGNAL_TYPE_INT32, custom_eq_fn,
+                        custom_dest_fn, UI_SIGNAL_MODE_SINGLE_THREADED, &sig);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  ASSERT(sig != NULL);
 
-  if (ui_signal_get(sig, &out_val) != UI_ERROR_NONE) {
-    printf("Failed at %d\n", __LINE__);
-    return 1;
-  }
-  if (out_val.int_val != 10) {
-    printf("Failed at %d\n", __LINE__);
-    return 1;
-  }
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_signal_get(sig, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_signal_peek(sig, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_signal_update(sig, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_signal_get_cfc(sig, NULL));
 
-  val.int_val = 15;
-  if (ui_signal_set(sig, val) != UI_ERROR_NONE) {
-    printf("Failed at %d\n", __LINE__);
-    return 1;
-  }
-  if (ui_signal_get(sig, &out_val) != UI_ERROR_NONE) {
-    printf("Failed at %d\n", __LINE__);
-    return 1;
-  }
-  if (out_val.int_val != 15) {
-    printf("Failed at %d\n", __LINE__);
-    return 1;
-  }
+  /* Graph cannot shut down while live signal exists */
+  ASSERT_EQ(UI_ERROR_CONFLICT, ui_signal_shutdown_default_graph());
 
-  val.int_val = 15; /* currently 15 after previous test */
-  ui_signal_set(sig, val);
+  rc = ui_signal_get_cfc(sig, &raw_cfc);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  ASSERT(raw_cfc != NULL);
 
-  if (ui_signal_update(sig, upd_fn) != UI_ERROR_NONE) {
-    printf("Failed at %d\n", __LINE__);
-    return 1;
-  }
-  if (ui_signal_get(sig, &out_val) != UI_ERROR_NONE) {
-    printf("Failed at %d\n", __LINE__);
-    return 1;
-  }
-  if (out_val.int_val != 16) {
-    printf("Failed at %d\n", __LINE__);
-    return 1;
-  }
+  /* Wrap borrowed cfc_signal_t on heap and arena (including OOM paths) */
+  ASSERT_EQ(
+      UI_ERROR_INVALID_ARGUMENT,
+      ui_signal_wrap_borrowed_cfc(NULL, raw_cfc, UI_SIGNAL_TYPE_INT32, NULL));
+  g_malloc_fail_countdown = 0;
+  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY,
+            ui_signal_wrap_borrowed_cfc(NULL, raw_cfc, UI_SIGNAL_TYPE_INT32,
+                                        &borrowed));
+  g_malloc_fail_countdown = -1;
 
-  /* Reactive graph subscribers test */
-  ui_reactive_graph_set_current_node(&node1, NULL);
-  ui_signal_get(sig, &out_val);
-  /* Double subscribe node1 should just return */
-  ui_signal_get(sig, &out_val);
+  rc = ui_signal_wrap_borrowed_cfc(NULL, raw_cfc, UI_SIGNAL_TYPE_INT32,
+                                   &borrowed);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  rc = ui_signal_peek(borrowed, &out_val);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  ASSERT_EQ(10, out_val.int_val);
+  rc = ui_signal_destroy(borrowed);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
 
-  ui_reactive_graph_set_current_node(&node2, NULL);
-  ui_signal_get(sig, &out_val);
-
-  ui_reactive_graph_set_current_node(&node3, NULL);
-  ui_signal_get(sig, &out_val);
-
-  ui_reactive_graph_set_current_node(&node4, NULL);
-  ui_signal_get(sig, &out_val);
-
-  /* node5 causes capacity expansion */
-  ui_reactive_graph_set_current_node(&node5, NULL);
-  ui_signal_get(sig, &out_val);
-
-  ui_reactive_graph_set_current_node(NULL, NULL);
+  rc = ui_arena_create(512, &arena);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  rc = ui_signal_wrap_borrowed_cfc(arena, raw_cfc, UI_SIGNAL_TYPE_INT32,
+                                   &borrowed);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  rc = ui_arena_destroy(arena);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
 
   {
-    struct ui_reactive_node node_null = {NULL, NULL};
-    ui_reactive_graph_set_current_node(&node_null, NULL);
-    ui_signal_get(sig, &out_val);
-    ui_reactive_graph_set_current_node(NULL, NULL);
+    int bstep;
+    for (bstep = 0; bstep <= 2; ++bstep) {
+      ASSERT_EQ(UI_ERROR_NONE, ui_arena_create(16, &arena));
+      g_malloc_fail_countdown = bstep;
+      rc = ui_signal_wrap_borrowed_cfc(arena, raw_cfc, UI_SIGNAL_TYPE_INT32,
+                                       &borrowed);
+      g_malloc_fail_countdown = -1;
+      ASSERT_EQ(UI_ERROR_NONE, ui_arena_destroy(arena));
+    }
   }
 
-  /* Set value to trigger notifications */
-  g_notify_count = 0;
-  val.int_val = 20;
-  ui_signal_set(sig, val);
-  if (g_notify_count != 5) {
-    printf("Failed at %d\n", __LINE__);
-    return 1;
-  }
+  /* Equal set skips destructor */
+  rc = ui_signal_set(sig, val);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  ASSERT_EQ(0, g_dest_calls);
 
-  /* Notify failure */
-  val.int_val = 21;
-  g_notify_fail = 1;
-  if (ui_signal_set(sig, val) != UI_ERROR_UNKNOWN) {
-    printf("Failed at %d\n", __LINE__);
-    return 1;
-  }
-  if (ui_signal_update(sig, upd_fn) != UI_ERROR_UNKNOWN) {
-    printf("Failed at %d\n", __LINE__);
-    return 1;
-  }
-  g_notify_fail = 0;
+  /* Unequal set runs destructor on old value */
+  val.int_val = 25;
+  rc = ui_signal_set(sig, val);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  ASSERT_EQ(1, g_dest_calls);
 
-  /* Subscriber copy malloc failure */
-  val.int_val = 22;
-  g_malloc_fail_countdown = 0;
-  ui_signal_set(sig, val);
-  g_malloc_fail_countdown = -1;
+  rc = ui_signal_get(sig, &out_val);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  ASSERT_EQ(25, out_val.int_val);
 
-  /* Subscriber copy malloc failure in ui_signal_update */
-  g_malloc_fail_countdown = 0;
-  ui_signal_update(sig, upd_fn);
-  g_malloc_fail_countdown = -1;
+  /* Functional update */
+  rc = ui_signal_update(sig, inc_update_fn);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  rc = ui_signal_peek(sig, &out_val);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  ASSERT_EQ(30, out_val.int_val);
 
-  /* eq_fn failure */
-  val.int_val = 23;
+  /* Callback error fidelity */
   g_eq_fail = 1;
-  if (ui_signal_set(sig, val) != UI_ERROR_UNKNOWN) {
-    printf("Failed at %d\n", __LINE__);
-    return 1;
-  }
+  val.int_val = 99;
+  ASSERT_EQ(UI_ERROR_LAYOUT_VIOLATION, ui_signal_set(sig, val));
+  ASSERT_EQ(UI_ERROR_LAYOUT_VIOLATION, ui_signal_update(sig, inc_update_fn));
   g_eq_fail = 0;
 
-  /* dest_fn failure */
-  val.int_val = 24;
   g_dest_fail = 1;
-  if (ui_signal_set(sig, val) != UI_ERROR_UNKNOWN) {
-    printf("Failed at %d\n", __LINE__);
-    return 1;
-  }
+  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, ui_signal_set(sig, val));
+  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, ui_signal_update(sig, inc_update_fn));
   g_dest_fail = 0;
 
-  /* Subscriber addition OOM */
-  {
-    struct ui_reactive_node dummies[20];
-    int di;
-    ui_error_t rc_get;
-    for (di = 0; di < 20; di++) {
-      dummies[di].notify_fn = notify_cb;
-      dummies[di].user_data = NULL;
-      ui_reactive_graph_set_current_node(&dummies[di], NULL);
-      g_malloc_fail_countdown = 0;
-      rc_get = ui_signal_get(sig, &out_val);
-      g_malloc_fail_countdown = -1;
-      if (rc_get == UI_ERROR_OUT_OF_MEMORY) {
-        break;
-      }
-    }
+  ASSERT_EQ(UI_ERROR_EOF, ui_signal_update(sig, fail_update_fn));
 
-    ui_reactive_graph_set_current_node(NULL, NULL);
+  g_dest_fail = 1;
+  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, ui_signal_destroy(sig));
+  g_dest_fail = 0;
+
+  /* FLOAT32, BOOL (TRUE & FALSE), POINTER, and unknown fallback types */
+  {
+    ui_signal_t *sf = NULL;
+    ui_signal_t *sb = NULL;
+    ui_signal_t *sp = NULL;
+    ui_signal_t *su = NULL;
+
+    val.float_val = 1.5f;
+    rc = ui_signal_create(NULL, val, UI_SIGNAL_TYPE_FLOAT32, NULL, NULL,
+                          UI_SIGNAL_MODE_MULTI_THREADED, &sf);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+    val.float_val = 3.25f;
+    ASSERT_EQ(UI_ERROR_NONE, ui_signal_set(sf, val));
+    ASSERT_EQ(UI_ERROR_NONE, ui_signal_get(sf, &out_val));
+    ASSERT(out_val.float_val > 3.24f && out_val.float_val < 3.26f);
+    ASSERT_EQ(UI_ERROR_NONE, ui_signal_peek(sf, &out_val));
+    ASSERT_EQ(UI_ERROR_NONE, ui_signal_destroy(sf));
+
+    val.bool_val = UI_TRUE;
+    rc = ui_signal_create(NULL, val, UI_SIGNAL_TYPE_BOOL, NULL, NULL,
+                          UI_SIGNAL_MODE_SINGLE_THREADED, &sb);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+    ASSERT_EQ(UI_ERROR_NONE, ui_signal_get(sb, &out_val));
+    ASSERT_EQ(UI_TRUE, out_val.bool_val);
+    val.bool_val = UI_FALSE;
+    ASSERT_EQ(UI_ERROR_NONE, ui_signal_set(sb, val));
+    ASSERT_EQ(UI_ERROR_NONE, ui_signal_get(sb, &out_val));
+    ASSERT_EQ(UI_FALSE, out_val.bool_val);
+    val.bool_val = UI_TRUE;
+    ASSERT_EQ(UI_ERROR_NONE, ui_signal_set(sb, val));
+    ASSERT_EQ(UI_ERROR_NONE, ui_signal_peek(sb, &out_val));
+    ASSERT_EQ(UI_TRUE, out_val.bool_val);
+    ASSERT_EQ(UI_ERROR_NONE, ui_signal_destroy(sb));
+
+    val.ptr_val = (void *)0x1234;
+    rc = ui_signal_create(NULL, val, UI_SIGNAL_TYPE_POINTER, NULL, NULL,
+                          UI_SIGNAL_MODE_SINGLE_THREADED, &sp);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+    val.ptr_val = (void *)0x5678;
+    ASSERT_EQ(UI_ERROR_NONE, ui_signal_set(sp, val));
+    ASSERT_EQ(UI_ERROR_NONE, ui_signal_get(sp, &out_val));
+    ASSERT_EQ((void *)0x5678, out_val.ptr_val);
+    ASSERT_EQ(UI_ERROR_NONE, ui_signal_peek(sp, &out_val));
+    ASSERT_EQ(UI_ERROR_NONE, ui_signal_destroy(sp));
+
+    val.ptr_val = (void *)0x9999;
+    rc = ui_signal_create(NULL, val, (enum ui_signal_type)99, NULL, NULL,
+                          UI_SIGNAL_MODE_SINGLE_THREADED, &su);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+    val.ptr_val = (void *)0x7777;
+    ASSERT_EQ(UI_ERROR_NONE, ui_signal_set(su, val));
+    ASSERT_EQ(UI_ERROR_NONE, ui_signal_get(su, &out_val));
+    ASSERT_EQ((void *)0x7777, out_val.ptr_val);
+    ASSERT_EQ(UI_ERROR_NONE, ui_signal_peek(su, &out_val));
+    ASSERT_EQ((void *)0x7777, out_val.ptr_val);
+    ASSERT_EQ(UI_ERROR_NONE, ui_signal_destroy(su));
   }
 
-  {
-    ui_error_t rc_cleanup = ui_signal_destroy(sig);
-    assert(rc_cleanup == UI_ERROR_NONE);
-  }
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_shutdown_default_graph());
+  PASS();
+}
 
-  /* Update with failure fn */
-  {
-    ui_signal_create(NULL, val, UI_SIGNAL_TYPE_INT32, eq_fn, dest_fn,
-                     UI_SIGNAL_MODE_SINGLE_THREADED, &sig);
-    if (ui_signal_update(sig, fail_upd_fn) != UI_ERROR_UNKNOWN) {
-      printf("Failed at %d\n", __LINE__);
-      return 1;
-    }
-    {
-      ui_error_t rc_cleanup = ui_signal_destroy(sig);
-      assert(rc_cleanup == UI_ERROR_NONE);
-    }
-  }
+TEST test_signal_batching_untracked_and_legacy_bridge(void) {
+  struct batch_watch_ctx ctx;
+  ui_effect_t *eff = NULL;
+  union ui_signal_payload val;
+  union ui_signal_payload out_val;
+  struct ui_reactive_node nodes[6];
+  struct ui_reactive_node null_node;
+  ui_error_t rc;
+  int i;
 
-  /* Fallback eq_fn test (NULL eq_fn) */
-  {
-    ui_signal_create(NULL, val, UI_SIGNAL_TYPE_INT32, NULL, NULL,
-                     UI_SIGNAL_MODE_SINGLE_THREADED, &sig);
-    val.int_val = 25;
-    ui_signal_set(sig, val);
-    {
-      ui_error_t rc_cleanup = ui_signal_destroy(sig);
-      assert(rc_cleanup == UI_ERROR_NONE);
-    }
-  }
-
-#ifndef UI_SINGLE_THREADED
-  /* Multithreaded mode */
-  {
-    ui_signal_t *mtsig = NULL;
-    struct ui_thread_pool *pool;
-    val.int_val = 1;
-    ui_signal_create(NULL, val, UI_SIGNAL_TYPE_INT32, eq_fn, dest_fn,
-                     UI_SIGNAL_MODE_MULTI_THREADED, &mtsig);
-    ui_signal_get(mtsig, &out_val);
-    val.int_val = 2;
-    ui_signal_set(mtsig, val);
-
-    if (ui_thread_pool_create(1, &pool) == UI_ERROR_NONE) {
-
-      ui_atomic_store(&mtsig->lock, 1);
-      ui_thread_pool_schedule(pool, unlock_task, mtsig);
-      ui_atomic_store(&test_sync, 1);
-      ui_signal_get(mtsig, &out_val); /* will spin until thread unlocks */
-                                      /* will spin until thread unlocks */
-      ui_thread_pool_destroy(pool);
-    }
-
-    {
-      ui_error_t rc_cleanup = ui_signal_destroy(mtsig);
-      assert(rc_cleanup == UI_ERROR_NONE);
-    }
-  }
-#endif
-
-  /* Nulls */
-  ui_signal_create(NULL, val, UI_SIGNAL_TYPE_INT32, NULL, NULL, 0, NULL);
-  ui_signal_get(NULL, NULL);
-  {
-    struct ui_signal valid_sig;
-    memset(&valid_sig, 0, sizeof(valid_sig));
-    assert(ui_signal_get(&valid_sig, NULL) == UI_ERROR_INVALID_ARGUMENT);
-  }
-
-  ui_signal_set(NULL, val);
-  ui_signal_update(NULL, NULL);
-
-  ui_signal_update(sig, NULL);
-
-  {
-    ui_error_t rc_cleanup = ui_signal_destroy(NULL);
-    assert(rc_cleanup == UI_ERROR_INVALID_ARGUMENT);
-  }
-
-  /* malloc fails */
+  /* Graph lazy-init OOM on batch/untracked scope functions */
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_shutdown_default_graph());
   g_malloc_fail_countdown = 0;
-  if (ui_signal_create(NULL, val, UI_SIGNAL_TYPE_INT32, eq_fn, dest_fn,
-                       UI_SIGNAL_MODE_SINGLE_THREADED,
-                       &sig) != UI_ERROR_OUT_OF_MEMORY) {
-    printf("Failed at %d\n", __LINE__);
-    return 1;
-  }
+  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, ui_signal_batch_begin());
+  g_malloc_fail_countdown = 0;
+  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, ui_signal_batch_end());
+  g_malloc_fail_countdown = 0;
+  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, ui_signal_untracked_begin());
+  g_malloc_fail_countdown = 0;
+  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, ui_signal_untracked_end());
   g_malloc_fail_countdown = -1;
 
-  /* arena alloc */
-  {
-    struct ui_arena *arena = NULL;
-    ui_arena_create(256, &arena);
-    ui_signal_create(arena, val, UI_SIGNAL_TYPE_INT32, eq_fn, dest_fn,
-                     UI_SIGNAL_MODE_SINGLE_THREADED, &sig);
-    {
-      ui_error_t rc_cleanup = ui_signal_destroy(sig);
-      assert(rc_cleanup == UI_ERROR_NONE);
-    }
-    {
-      ui_error_t rc_cleanup = ui_arena_destroy(arena);
-      assert(rc_cleanup == UI_ERROR_NONE);
-    }
-  }
+  ASSERT_EQ(UI_ERROR_EMPTY_STACK, ui_signal_batch_end());
+  ASSERT_EQ(UI_ERROR_EMPTY_STACK, ui_signal_untracked_end());
 
-  /* Arena alloc fail test */
-  {
-    struct ui_arena *arena = NULL;
-    ui_arena_create(256, &arena);
-    g_malloc_fail_countdown = 0;
-    ui_signal_create(arena, val, UI_SIGNAL_TYPE_INT32, eq_fn, dest_fn,
-                     UI_SIGNAL_MODE_SINGLE_THREADED, &sig);
-    g_malloc_fail_countdown = -1;
-    {
-      ui_error_t rc_cleanup = ui_arena_destroy(arena);
-      assert(rc_cleanup == UI_ERROR_NONE);
-    }
-  }
+  memset(&ctx, 0, sizeof(ctx));
+  val.int_val = 1;
+  rc = ui_signal_create(NULL, val, UI_SIGNAL_TYPE_INT32, NULL, NULL,
+                        UI_SIGNAL_MODE_SINGLE_THREADED, &ctx.a);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  val.int_val = 10;
+  rc = ui_signal_create(NULL, val, UI_SIGNAL_TYPE_INT32, NULL, NULL,
+                        UI_SIGNAL_MODE_SINGLE_THREADED, &ctx.b);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
 
-  /* Test ui_signal_update failure from set_value */
-  {
-    struct ui_signal *sig_upd = NULL;
-    union ui_signal_payload pv;
-    pv.int_val = 1;
-    ui_signal_create(NULL, pv, UI_SIGNAL_TYPE_INT32, mock_eq_fail, NULL,
-                     UI_SIGNAL_MODE_SINGLE_THREADED, &sig_upd);
-    {
-      ui_error_t rc_cleanup = ui_signal_update(sig_upd, mock_update);
-      assert(rc_cleanup == UI_ERROR_INVALID_ARGUMENT);
-    }
-    {
-      ui_error_t rc_cleanup = ui_signal_destroy(sig_upd);
-      assert(rc_cleanup == UI_ERROR_NONE);
-    }
-  }
+  /* OOM inside cfc_signal_get dependent allocation during effect tracking */
+  g_malloc_fail_countdown = 1;
+  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY,
+            ui_effect_create(NULL, simple_read_effect, ctx.a, NULL, &eff));
+  g_malloc_fail_countdown = -1;
 
-  /* Test both eq_fn and dest_fn failing together */
-  {
-    struct ui_signal *sig_both = NULL;
-    union ui_signal_payload pv;
-    pv.int_val = 1;
-    ui_signal_create(NULL, pv, UI_SIGNAL_TYPE_INT32, mock_eq_fail,
-                     mock_destructor_fail, UI_SIGNAL_MODE_SINGLE_THREADED,
-                     &sig_both);
-    pv.int_val = 2;
-    {
-      ui_error_t rc_cleanup = ui_signal_set(sig_both, pv);
-      assert(rc_cleanup == UI_ERROR_INVALID_ARGUMENT);
-    }
-    {
-      ui_error_t rc_cleanup = ui_signal_destroy(sig_both);
-      assert(rc_cleanup == UI_ERROR_OUT_OF_MEMORY);
-    }
-  }
+  rc = ui_effect_create(NULL, batch_watch_effect, &ctx, NULL, &eff);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  ASSERT_EQ(1, ctx.runs);
+  ASSERT_EQ(11, ctx.last_sum);
 
-#include "snippet.c"
-#include "snippet_more.c"
-#include "snippet_more2.c"
-#include "snippet_more3.c"
-#include "snippet_more4.c"
-#include "snippet_more5.c"
-  return 0;
+  /* Mutating untracked b does NOT re-run effect */
+  val.int_val = 20;
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_set(ctx.b, val));
+  ASSERT_EQ(1, ctx.runs);
+
+  /* Coalesced batch: 3 updates to a produce 1 effect run at batch_end */
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_batch_begin());
+  val.int_val = 2;
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_set(ctx.a, val));
+  val.int_val = 3;
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_set(ctx.a, val));
+  val.int_val = 4;
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_set(ctx.a, val));
+  ASSERT_EQ(1, ctx.runs);
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_batch_end());
+  ASSERT_EQ(2, ctx.runs);
+  ASSERT_EQ(24, ctx.last_sum);
+
+  /* Error inside batch flush percolates exact ui_error_t */
+  ctx.fail_now = 1;
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_batch_begin());
+  val.int_val = 5;
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_set(ctx.a, val));
+  ASSERT_EQ(UI_ERROR_QUEUE_EMPTY, ui_signal_batch_end());
+  ctx.fail_now = 0;
+
+  ASSERT_EQ(UI_ERROR_NONE, ui_effect_destroy(eff));
+
+  /* Legacy ui_reactive_graph subscriber bridge + realloc OOM */
+  null_node.notify_fn = NULL;
+  null_node.user_data = NULL;
+  rc = ui_reactive_graph_set_current_node(&null_node, NULL);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  g_malloc_fail_countdown = 0;
+  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, ui_signal_get(ctx.a, &out_val));
+  g_malloc_fail_countdown = -1;
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_get(ctx.a, &out_val));
+
+  for (i = 0; i < 6; ++i) {
+    nodes[i].notify_fn = legacy_notify_cb;
+    nodes[i].user_data = NULL;
+    rc = ui_reactive_graph_set_current_node(&nodes[i], NULL);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+    ASSERT_EQ(UI_ERROR_NONE, ui_signal_get(ctx.a, &out_val));
+    /* Duplicate subscribe */
+    ASSERT_EQ(UI_ERROR_NONE, ui_signal_get(ctx.a, &out_val));
+  }
+  rc = ui_reactive_graph_set_current_node(NULL, NULL);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+
+  g_legacy_notify_count = 0;
+  /* Same value set and update do not notify legacy subs */
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_peek(ctx.a, &out_val));
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_set(ctx.a, out_val));
+  ASSERT_EQ(0, g_legacy_notify_count);
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_update(ctx.a, same_update_fn));
+  ASSERT_EQ(0, g_legacy_notify_count);
+
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_update(ctx.a, inc_update_fn));
+  ASSERT_EQ(6, g_legacy_notify_count);
+
+  g_legacy_notify_fail = 1;
+  val.int_val = 999;
+  ASSERT_EQ(UI_ERROR_OUT_OF_BOUNDS, ui_signal_set(ctx.a, val));
+  ASSERT_EQ(UI_ERROR_OUT_OF_BOUNDS, ui_signal_update(ctx.a, inc_update_fn));
+  g_legacy_notify_fail = 0;
+
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_destroy(ctx.a));
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_destroy(ctx.b));
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_shutdown_default_graph());
+  PASS();
 }
 
-static int test_other_types(void) {
-  ui_signal_t *sig_ptr = NULL;
-  ui_signal_t *sig_float = NULL;
-  ui_signal_t *sig_bool = NULL;
-  ui_signal_t *sig_def = NULL;
+TEST test_signal_arena_and_oom(void) {
+  struct ui_arena *arena = NULL;
+  ui_signal_t *sig = NULL;
+  cfc_signal_t *raw_cfc = NULL;
   union ui_signal_payload val;
+  union ui_signal_payload out_val;
+  ui_error_t rc;
+  int step;
 
-  val.ptr_val = (void *)0x1234;
-  ui_signal_create(NULL, val, UI_SIGNAL_TYPE_POINTER, NULL, NULL,
-                   UI_SIGNAL_MODE_SINGLE_THREADED, &sig_ptr);
-  val.ptr_val = (void *)0x5678;
-  ui_signal_set(sig_ptr, val);
-  ui_signal_update(sig_ptr, upd_fn);
-  {
-    ui_error_t rc_cleanup = ui_signal_destroy(sig_ptr);
-    assert(rc_cleanup == UI_ERROR_NONE);
-  }
-
-  /* Test destructor failure in set_value */
-  {
-    struct ui_signal *sig_fail = NULL;
-    union ui_signal_payload pv;
-    pv.int_val = 1;
-    ui_signal_create(NULL, pv, UI_SIGNAL_TYPE_INT32, NULL, mock_destructor_fail,
-                     UI_SIGNAL_MODE_SINGLE_THREADED, &sig_fail);
-    pv.int_val = 2;
-    ui_signal_set(sig_fail, pv);
-    /* Test destructor failure in ui_signal_update */
-    ui_signal_update(sig_fail, upd_fn);
-    {
-      ui_error_t rc_cleanup = ui_signal_destroy(sig_fail);
-      assert(rc_cleanup == UI_ERROR_OUT_OF_MEMORY);
+  val.int_val = 7;
+  for (step = 0; step <= 4; ++step) {
+    sig = NULL;
+    g_malloc_fail_countdown = step;
+    rc = ui_signal_create(NULL, val, UI_SIGNAL_TYPE_INT32, NULL, NULL,
+                          UI_SIGNAL_MODE_SINGLE_THREADED, &sig);
+    g_malloc_fail_countdown = -1;
+    if (rc == UI_ERROR_NONE) {
+      ASSERT_EQ(UI_ERROR_NONE, ui_signal_destroy(sig));
+    } else {
+      ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
     }
+    rc = ui_signal_shutdown_default_graph();
+    ASSERT_EQ(UI_ERROR_NONE, rc);
   }
 
-  val.float_val = 1.0f;
-  ui_signal_create(NULL, val, UI_SIGNAL_TYPE_FLOAT32, NULL, NULL,
-                   UI_SIGNAL_MODE_SINGLE_THREADED, &sig_float);
-  val.float_val = 2.0f;
-  ui_signal_set(sig_float, val);
-  ui_signal_update(sig_float, upd_fn);
-  {
-    ui_error_t rc_cleanup = ui_signal_destroy(sig_float);
-    assert(rc_cleanup == UI_ERROR_NONE);
+  /* Arena-owned signals cleaned up automatically on ui_arena_destroy */
+  rc = ui_arena_create(512, &arena);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  rc = ui_signal_create(arena, val, UI_SIGNAL_TYPE_INT32, NULL, custom_dest_fn,
+                        UI_SIGNAL_MODE_SINGLE_THREADED, &sig);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  g_dest_calls = 0;
+  rc = ui_arena_destroy(arena);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  ASSERT_EQ(1, g_dest_calls);
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_shutdown_default_graph());
+
+  /* Arena signal explicit destroy (failing & succeeding) + post-destroy guards
+   */
+  rc = ui_arena_create(512, &arena);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  rc = ui_signal_create(arena, val, UI_SIGNAL_TYPE_INT32, NULL, custom_dest_fn,
+                        UI_SIGNAL_MODE_SINGLE_THREADED, &sig);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  g_dest_fail = 1;
+  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, ui_signal_destroy(sig));
+  g_dest_fail = 0;
+
+  /* Now sig->cfc_sig is NULL inside live arena storage */
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_signal_get(sig, &out_val));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_signal_peek(sig, &out_val));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_signal_set(sig, val));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_signal_update(sig, inc_update_fn));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_signal_get_cfc(sig, &raw_cfc));
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_destroy(sig));
+  ASSERT_EQ(UI_ERROR_NONE, ui_arena_destroy(arena));
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_shutdown_default_graph());
+
+  /* Arena OOM loop (with both succeeding and failing destructor rollback) */
+  for (step = 0; step <= 5; ++step) {
+    rc = ui_arena_create(32, &arena);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+    sig = NULL;
+    g_malloc_fail_countdown = step;
+    rc = ui_signal_create(arena, val, UI_SIGNAL_TYPE_INT32, NULL, NULL,
+                          UI_SIGNAL_MODE_SINGLE_THREADED, &sig);
+    g_malloc_fail_countdown = -1;
+    ASSERT_EQ(UI_ERROR_NONE, ui_arena_destroy(arena));
+    ASSERT_EQ(UI_ERROR_NONE, ui_signal_shutdown_default_graph());
   }
 
-  val.bool_val = 1;
-  ui_signal_create(NULL, val, UI_SIGNAL_TYPE_BOOL, NULL, NULL,
-                   UI_SIGNAL_MODE_SINGLE_THREADED, &sig_bool);
-  val.bool_val = 0;
-  ui_signal_set(sig_bool, val);
-  ui_signal_update(sig_bool, upd_fn);
-  {
-    ui_error_t rc_cleanup = ui_signal_destroy(sig_bool);
-    assert(rc_cleanup == UI_ERROR_NONE);
+  for (step = 0; step <= 5; ++step) {
+    rc = ui_arena_create(32, &arena);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+    sig = NULL;
+    g_dest_fail = 1;
+    g_malloc_fail_countdown = step;
+    rc = ui_signal_create(arena, val, UI_SIGNAL_TYPE_INT32, NULL,
+                          custom_dest_fn, UI_SIGNAL_MODE_SINGLE_THREADED, &sig);
+    g_malloc_fail_countdown = -1;
+    g_dest_fail = 0;
+    ASSERT_EQ(UI_ERROR_NONE, ui_arena_destroy(arena));
+    ASSERT_EQ(UI_ERROR_NONE, ui_signal_shutdown_default_graph());
   }
 
-  val.ptr_val = (void *)0x1111;
-  ui_signal_create(NULL, val, 999 /* unknown type */, NULL, NULL,
-                   UI_SIGNAL_MODE_SINGLE_THREADED, &sig_def);
-  val.ptr_val = (void *)0x2222;
-  ui_signal_set(sig_def, val);
-  ui_signal_update(sig_def, upd_fn);
-  {
-    ui_error_t rc_cleanup = ui_signal_destroy(sig_def);
-    assert(rc_cleanup == UI_ERROR_NONE);
-  }
-
-  /* Test ui_signal_update failure from set_value */
-  {
-    struct ui_signal *sig_upd = NULL;
-    union ui_signal_payload pv;
-    pv.int_val = 1;
-    ui_signal_create(NULL, pv, UI_SIGNAL_TYPE_INT32, mock_eq_fail, NULL,
-                     UI_SIGNAL_MODE_SINGLE_THREADED, &sig_upd);
-    {
-      ui_error_t rc_cleanup = ui_signal_update(sig_upd, mock_update);
-      assert(rc_cleanup == UI_ERROR_INVALID_ARGUMENT);
-    }
-    {
-      ui_error_t rc_cleanup = ui_signal_destroy(sig_upd);
-      assert(rc_cleanup == UI_ERROR_NONE);
-    }
-  }
-
-  /* Test both eq_fn and dest_fn failing together */
-  {
-    struct ui_signal *sig_both = NULL;
-    union ui_signal_payload pv;
-    pv.int_val = 1;
-    ui_signal_create(NULL, pv, UI_SIGNAL_TYPE_INT32, mock_eq_fail,
-                     mock_destructor_fail, UI_SIGNAL_MODE_SINGLE_THREADED,
-                     &sig_both);
-    pv.int_val = 2;
-    {
-      ui_error_t rc_cleanup = ui_signal_set(sig_both, pv);
-      assert(rc_cleanup == UI_ERROR_INVALID_ARGUMENT);
-    }
-    {
-      ui_error_t rc_cleanup = ui_signal_destroy(sig_both);
-      assert(rc_cleanup == UI_ERROR_OUT_OF_MEMORY);
-    }
-  }
-
-#include "snippet.c"
-#include "snippet_more.c"
-#include "snippet_more2.c"
-#include "snippet_more3.c"
-#include "snippet_more4.c"
-#include "snippet_more5.c"
-  return 0;
+  PASS();
 }
 
-int main(void) {
-  int failed = 0;
-  {
-    struct ui_signal valid_sig;
-    memset(&valid_sig, 0, sizeof(valid_sig));
-    assert(ui_signal_get(&valid_sig, NULL) == UI_ERROR_INVALID_ARGUMENT);
-  }
-  failed |= test_other_types();
-  failed |= test_signal();
-  if (failed) {
-    printf("Failed at %d\n", __LINE__);
-    return 1;
-  }
+SUITE(ui_signal_suite) {
+  RUN_TEST(test_signal_types_lifecycle_and_callbacks);
+  RUN_TEST(test_signal_batching_untracked_and_legacy_bridge);
+  RUN_TEST(test_signal_arena_and_oom);
+}
 
-  /* Test ui_signal_update failure from set_value */
-  {
-    struct ui_signal *sig_upd = NULL;
-    union ui_signal_payload pv;
-    pv.int_val = 1;
-    ui_signal_create(NULL, pv, UI_SIGNAL_TYPE_INT32, mock_eq_fail, NULL,
-                     UI_SIGNAL_MODE_SINGLE_THREADED, &sig_upd);
-    {
-      ui_error_t rc_cleanup = ui_signal_update(sig_upd, mock_update);
-      assert(rc_cleanup == UI_ERROR_INVALID_ARGUMENT);
-    }
-    {
-      ui_error_t rc_cleanup = ui_signal_destroy(sig_upd);
-      assert(rc_cleanup == UI_ERROR_NONE);
-    }
-  }
+GREATEST_MAIN_DEFS();
 
-  /* Test both eq_fn and dest_fn failing together */
-  {
-    struct ui_signal *sig_both = NULL;
-    union ui_signal_payload pv;
-    pv.int_val = 1;
-    ui_signal_create(NULL, pv, UI_SIGNAL_TYPE_INT32, mock_eq_fail,
-                     mock_destructor_fail, UI_SIGNAL_MODE_SINGLE_THREADED,
-                     &sig_both);
-    pv.int_val = 2;
-    {
-      ui_error_t rc_cleanup = ui_signal_set(sig_both, pv);
-      assert(rc_cleanup == UI_ERROR_INVALID_ARGUMENT);
-    }
-    {
-      ui_error_t rc_cleanup = ui_signal_destroy(sig_both);
-      assert(rc_cleanup == UI_ERROR_OUT_OF_MEMORY);
-    }
-  }
-
-#ifdef UI_TEST_MOCK_ALLOC
-  {
-    struct ui_signal *g_sig = NULL;
-    union ui_signal_payload val;
-    union ui_signal_payload out_val;
-    ui_error_t rc;
-
-    val.int_val = 42;
-    rc = ui_signal_create(NULL, val, UI_SIGNAL_TYPE_INT32, NULL, NULL,
-                          UI_SIGNAL_MODE_SINGLE_THREADED, &g_sig);
-    assert(rc == UI_ERROR_NONE);
-
-    g_signal_mock_graph_get_node_fail = 1;
-    rc = ui_signal_get(g_sig, &out_val);
-    assert(rc == UI_ERROR_UNKNOWN);
-    g_signal_mock_graph_get_node_fail = 0;
-
-    rc = ui_signal_destroy(g_sig);
-    assert(rc == UI_ERROR_NONE);
-
-    rc = ui_signal_create(NULL, val, UI_SIGNAL_TYPE_INT32, NULL, NULL,
-                          UI_SIGNAL_MODE_MULTI_THREADED, &g_sig);
-    assert(rc == UI_ERROR_NONE);
-
-    g_signal_mock_cas_fail = 1;
-    rc = ui_signal_get(g_sig, &out_val);
-    assert(rc == UI_ERROR_UNKNOWN);
-    rc = ui_signal_set(g_sig, val);
-    assert(rc == UI_ERROR_UNKNOWN);
-    rc = ui_signal_update(g_sig, upd_fn);
-    assert(rc == UI_ERROR_UNKNOWN);
-    g_signal_mock_cas_fail = 0;
-
-    rc = ui_signal_destroy(g_sig);
-    assert(rc == UI_ERROR_NONE);
-  }
-#endif
-
-#include "snippet.c"
-#include "snippet_more.c"
-#include "snippet_more2.c"
-#include "snippet_more3.c"
-#include "snippet_more4.c"
-#include "snippet_more5.c"
-  return 0;
+int main(int argc, char **argv) {
+  GREATEST_MAIN_BEGIN();
+  RUN_SUITE(ui_signal_suite);
+  GREATEST_MAIN_END();
 }

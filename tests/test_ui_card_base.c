@@ -127,6 +127,13 @@ static ui_error_t run_normal_tests(void) {
   rc = ui_card_base_set_title(card, "Card Title");
   if (rc != UI_ERROR_NONE)
     return rc;
+#ifdef UI_TEST_MOCK_ALLOC
+  g_malloc_fail_countdown = 0;
+  rc = ui_card_base_set_title(card, "OOM Card Title");
+  g_malloc_fail_countdown = -1;
+  if (rc != UI_ERROR_OUT_OF_MEMORY)
+    return rc == UI_ERROR_NONE ? UI_ERROR_UNKNOWN : rc;
+#endif
 
   rc = ui_card_base_set_subtitle(NULL, "Subtitle");
   if (rc != UI_ERROR_INVALID_ARGUMENT)

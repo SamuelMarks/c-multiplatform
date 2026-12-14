@@ -59,8 +59,8 @@ int main(void) {
   assert(rc == UI_ERROR_NONE);
 
   memset(&home_node, 0, sizeof(home_node));
-  home_node.id = "screen_home";
-  home_node.type = "row";
+  home_node.id = (char *)"screen_home";
+  home_node.type = (char *)"row";
   rc = ui_runtime_router_register_route(router, "/home", &home_node);
   assert(rc == UI_ERROR_NONE);
 
@@ -92,29 +92,29 @@ int main(void) {
 
   /* Step 1: increment cart_count */
   memset(&step1, 0, sizeof(step1));
-  step1.step_id = "step1";
+  step1.step_id = (char *)"step1";
   step1.action = UI_RUNTIME_ACTION_MUTATE_STATE;
-  step1.target = "app.cart_count";
-  step1.value = "increment";
+  step1.target = (char *)"app.cart_count";
+  step1.value = (char *)"increment";
   step1.next = &step2;
 
   /* Step 2: mutate state directly */
   memset(&step2, 0, sizeof(step2));
-  step2.step_id = "step2";
+  step2.step_id = (char *)"step2";
   step2.action = UI_RUNTIME_ACTION_MUTATE_STATE;
-  step2.target = "app.cart_count";
-  step2.value = "50";
+  step2.target = (char *)"app.cart_count";
+  step2.value = (char *)"50";
   step2.next = &step3;
 
   /* Step 3: simulated http step */
   memset(&step3, 0, sizeof(step3));
-  step3.step_id = "step3";
+  step3.step_id = (char *)"step3";
   step3.action = UI_RUNTIME_ACTION_HTTP;
-  step3.success_criteria = "$statusCode == 200";
+  step3.success_criteria = (char *)"$statusCode == 200";
   step3.next = NULL;
 
   memset(&wf, 0, sizeof(wf));
-  wf.event_name = "on_click";
+  wf.event_name = (char *)"on_click";
   wf.first_step = &step1;
 
   rc = ui_workflow_engine_execute(&wf, &wf_ctx);
@@ -127,21 +127,21 @@ int main(void) {
   /* Mutate local signal */
   memset(&step_extra, 0, sizeof(step_extra));
   step_extra.action = UI_RUNTIME_ACTION_MUTATE_STATE;
-  step_extra.target = "local_var";
-  step_extra.value = "99";
+  step_extra.target = (char *)"local_var";
+  step_extra.value = (char *)"99";
   wf.first_step = &step_extra;
   rc = ui_workflow_engine_execute(&wf, &wf_ctx);
   assert(rc == UI_ERROR_NONE);
 
   /* Mutate state with string value (fails integer coerce) */
-  step_extra.target = "app.mode";
-  step_extra.value = "dark_mode";
+  step_extra.target = (char *)"app.mode";
+  step_extra.value = (char *)"dark_mode";
   rc = ui_workflow_engine_execute(&wf, &wf_ctx);
   assert(rc == UI_ERROR_NONE);
 
   /* Mutate state with app. target when wf_ctx.app_state is NULL */
-  step_extra.target = "app.unsupported";
-  step_extra.value = "10";
+  step_extra.target = (char *)"app.unsupported";
+  step_extra.value = (char *)"10";
   wf_ctx.app_state = NULL;
   rc = ui_workflow_engine_execute(&wf, &wf_ctx);
   assert(rc != UI_ERROR_NONE);
@@ -155,8 +155,8 @@ int main(void) {
     assert(rc == UI_ERROR_NONE);
     memset(&heap_wf_ctx, 0, sizeof(heap_wf_ctx));
     heap_wf_ctx.app_state = heap_state;
-    step_extra.target = "app.fail_alloc_signal";
-    step_extra.value = "999";
+    step_extra.target = (char *)"app.fail_alloc_signal";
+    step_extra.value = (char *)"999";
     g_malloc_fail_countdown = 0;
     rc = ui_workflow_engine_execute(&wf, &heap_wf_ctx);
     assert(rc != UI_ERROR_NONE);
@@ -166,39 +166,39 @@ int main(void) {
 
   /* Mutate state with NULL target or value */
   step_extra.target = NULL;
-  step_extra.value = "10";
+  step_extra.value = (char *)"10";
   rc = ui_workflow_engine_execute(&wf, &wf_ctx);
   assert(rc == UI_ERROR_NONE);
-  step_extra.target = "app.mode";
+  step_extra.target = (char *)"app.mode";
   step_extra.value = NULL;
   rc = ui_workflow_engine_execute(&wf, &wf_ctx);
   assert(rc == UI_ERROR_NONE);
 
   /* Increment nonexistent signal */
-  step_extra.target = "app.nonexistent_sig";
-  step_extra.value = "increment";
+  step_extra.target = (char *)"app.nonexistent_sig";
+  step_extra.value = (char *)"increment";
   rc = ui_workflow_engine_execute(&wf, &wf_ctx);
   assert(rc != UI_ERROR_NONE);
 
   /* Mutate nonexistent local signal */
-  step_extra.target = "nonexistent_local_sig";
-  step_extra.value = "123";
+  step_extra.target = (char *)"nonexistent_local_sig";
+  step_extra.value = (char *)"123";
   rc = ui_workflow_engine_execute(&wf, &wf_ctx);
   assert(rc != UI_ERROR_NONE);
 
   /* Navigate action: success */
   step_extra.action = UI_RUNTIME_ACTION_NAVIGATE;
-  step_extra.target = "/home";
+  step_extra.target = (char *)"/home";
   rc = ui_workflow_engine_execute(&wf, &wf_ctx);
   assert(rc == UI_ERROR_NONE);
 
   /* Navigate action: failure (unregistered route) */
-  step_extra.target = "/nonexistent_route";
+  step_extra.target = (char *)"/nonexistent_route";
   rc = ui_workflow_engine_execute(&wf, &wf_ctx);
   assert(rc != UI_ERROR_NONE);
 
   /* Navigate action: NULL router or NULL mount_host or NULL target */
-  step_extra.target = "/home";
+  step_extra.target = (char *)"/home";
   wf_ctx.router = NULL;
   rc = ui_workflow_engine_execute(&wf, &wf_ctx);
   assert(rc == UI_ERROR_NONE);
@@ -215,7 +215,7 @@ int main(void) {
 
   /* HTTP action: empty criteria */
   step_extra.action = UI_RUNTIME_ACTION_HTTP;
-  step_extra.success_criteria = "";
+  step_extra.success_criteria = (char *)"";
   rc = ui_workflow_engine_execute(&wf, &wf_ctx);
   assert(rc == UI_ERROR_NONE);
 
@@ -225,12 +225,12 @@ int main(void) {
   assert(rc == UI_ERROR_NONE);
 
   /* HTTP action: criteria with no digits */
-  step_extra.success_criteria = "$status == OK";
+  step_extra.success_criteria = (char *)"$status == OK";
   rc = ui_workflow_engine_execute(&wf, &wf_ctx);
   assert(rc == UI_ERROR_NONE);
 
   /* HTTP action: failing criteria */
-  step_extra.success_criteria = "$statusCode == 500";
+  step_extra.success_criteria = (char *)"$statusCode == 500";
   rc = ui_workflow_engine_execute(&wf, &wf_ctx);
   assert(rc != UI_ERROR_NONE);
 
@@ -243,8 +243,8 @@ int main(void) {
 
     /* Test signal get failure during increment */
     step_extra.action = UI_RUNTIME_ACTION_MUTATE_STATE;
-    step_extra.target = "app.cart_count";
-    step_extra.value = "increment";
+    step_extra.target = (char *)"app.cart_count";
+    step_extra.value = (char *)"increment";
     g_workflow_mock_signal_fail = 1;
     rc = ui_workflow_engine_execute(&wf, &wf_ctx);
     assert(rc != UI_ERROR_NONE);
@@ -256,8 +256,8 @@ int main(void) {
     g_workflow_mock_signal_fail = 0;
 
     /* Test signal set failure during mutate */
-    step_extra.target = "local_var";
-    step_extra.value = "77";
+    step_extra.target = (char *)"local_var";
+    step_extra.value = (char *)"77";
     g_workflow_mock_signal_fail = 3;
     rc = ui_workflow_engine_execute(&wf, &wf_ctx);
     assert(rc != UI_ERROR_NONE);
@@ -265,7 +265,7 @@ int main(void) {
 
     /* Test criteria failure during HTTP */
     step_extra.action = UI_RUNTIME_ACTION_HTTP;
-    step_extra.success_criteria = "$statusCode == 200";
+    step_extra.success_criteria = (char *)"$statusCode == 200";
     g_workflow_mock_criteria_fail = 1;
     rc = ui_workflow_engine_execute(&wf, &wf_ctx);
     assert(rc != UI_ERROR_NONE);

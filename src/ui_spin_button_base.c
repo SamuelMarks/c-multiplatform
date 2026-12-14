@@ -456,7 +456,11 @@ ui_spin_button_base_destroy(struct ui_spin_button_base *spin_button) {
   }
   if (spin_button->continuous_dir != UI_SPIN_BUTTON_DIR_NONE) {
     rc = ui_spin_button_base_stop_continuous(spin_button);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
   }
+cleanup:
   ui_component_destroy(spin_button->component);
   C_MULTIPLATFORM_FREE(spin_button);
   return rc;
@@ -821,6 +825,7 @@ ui_spin_button_base_get_component(struct ui_spin_button_base *spin_button,
 }
 
 #ifdef UI_TEST_MOCK_ALLOC
+ui_error_t ui_test_sb_update_aria(struct ui_spin_button_base *sb);
 ui_error_t ui_test_sb_update_aria(struct ui_spin_button_base *sb) {
   return ui_spin_button_base_update_aria(sb);
 }

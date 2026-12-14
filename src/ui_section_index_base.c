@@ -17,6 +17,50 @@
 #ifdef UI_TEST_MOCK_ALLOC
 int g_section_index_mock_set_style_fail = 0;
 int g_section_index_mock_comp_destroy_fail = 0;
+int g_section_index_mock_append_fail = 0;
+int g_section_index_mock_remove_child_fail = 0;
+
+/**
+ * @brief mock_section_index_append_child.
+ * @param parent Parent DOM node.
+ * @param child Child DOM node.
+ * @return Return value.
+ */
+static ui_error_t mock_section_index_append_child(struct ui_dom_node *parent,
+                                                  struct ui_dom_node *child) {
+  if (g_section_index_mock_append_fail > 0) {
+    g_section_index_mock_append_fail--;
+    if (g_section_index_mock_append_fail == 0) {
+      return UI_ERROR_UNKNOWN;
+    }
+  }
+  return (ui_dom_node_append_child)(parent, child);
+}
+#undef ui_dom_node_append_child
+/** @cond */
+#define ui_dom_node_append_child mock_section_index_append_child
+/** @endcond */
+
+/**
+ * @brief mock_section_index_remove_child.
+ * @param parent Parent DOM node.
+ * @param child Child DOM node.
+ * @return Return value.
+ */
+static ui_error_t mock_section_index_remove_child(struct ui_dom_node *parent,
+                                                  struct ui_dom_node *child) {
+  if (g_section_index_mock_remove_child_fail > 0) {
+    g_section_index_mock_remove_child_fail--;
+    if (g_section_index_mock_remove_child_fail == 0) {
+      return UI_ERROR_UNKNOWN;
+    }
+  }
+  return (ui_dom_node_remove_child)(parent, child);
+}
+#undef ui_dom_node_remove_child
+/** @cond */
+#define ui_dom_node_remove_child mock_section_index_remove_child
+/** @endcond */
 
 /**
  * @brief mock_section_index_set_style.
@@ -215,8 +259,12 @@ ui_section_index_base_get_component(struct ui_section_index_base *index,
 ui_error_t
 ui_section_index_base_set_sections(struct ui_section_index_base *index,
                                    const char **sections, size_t count) {
-  size_t i;
+  size_t i = 0;
+  size_t j;
+  struct ui_dom_node *node = NULL;
+  struct ui_dom_node *text_node = NULL;
   ui_error_t rc;
+  ui_error_t rm_rc;
 
   if (!index || (!sections && count > 0)) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -225,8 +273,11 @@ ui_section_index_base_set_sections(struct ui_section_index_base *index,
   /* Clear existing items */
   if (index->item_nodes) {
     for (i = 0; i < index->count; ++i) {
-      ui_dom_node_remove_child(index->component->shadow_root,
-                               index->item_nodes[i]);
+      rc = ui_dom_node_remove_child(index->component->shadow_root,
+                                    index->item_nodes[i]);
+      if (rc != UI_ERROR_NONE) {
+        return rc;
+      }
     }
     C_MULTIPLATFORM_FREE(index->item_nodes);
     index->item_nodes = NULL;
@@ -245,44 +296,38 @@ ui_section_index_base_set_sections(struct ui_section_index_base *index,
   }
 
   for (i = 0; i < count; ++i) {
-    struct ui_dom_node *node = NULL;
-    struct ui_dom_node *text_node = NULL;
+    node = NULL;
+    text_node = NULL;
 
     rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &node);
-    if (rc == UI_ERROR_NONE) {
-      rc = ui_dom_node_set_tag_name(node, "div");
-    }
-    if (rc == UI_ERROR_NONE) {
-      rc = ui_dom_node_set_attribute(node, "class", "section-index-item");
-    }
-    if (rc == UI_ERROR_NONE) {
-      rc = ui_dom_node_create(UI_DOM_NODE_TYPE_TEXT, &text_node);
-    }
-    if (rc == UI_ERROR_NONE) {
-      rc = ui_dom_node_set_text_content(text_node, sections[i]);
-    }
-    if (rc == UI_ERROR_NONE) {
-      rc = ui_dom_node_append_child(node, text_node);
-    } else if (text_node) {
-      ui_dom_node_destroy(text_node);
-    }
-
-    if (rc == UI_ERROR_NONE) {
-      rc = ui_dom_node_append_child(index->component->shadow_root, node);
-    }
-
     if (rc != UI_ERROR_NONE) {
-      size_t j;
-      if (node) {
-        ui_dom_node_destroy(node);
-      }
-      for (j = 0; j < i; ++j) {
-        ui_dom_node_remove_child(index->component->shadow_root,
-                                 index->item_nodes[j]);
-      }
-      C_MULTIPLATFORM_FREE(index->item_nodes);
-      index->item_nodes = NULL;
-      return rc;
+      goto cleanup;
+    }
+    rc = ui_dom_node_set_tag_name(node, "div");
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
+    rc = ui_dom_node_set_attribute(node, "class", "section-index-item");
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
+    rc = ui_dom_node_create(UI_DOM_NODE_TYPE_TEXT, &text_node);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
+    rc = ui_dom_node_set_text_content(text_node, sections[i]);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
+    rc = ui_dom_node_append_child(node, text_node);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
+    text_node = NULL;
+
+    rc = ui_dom_node_append_child(index->component->shadow_root, node);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
     }
 
     index->item_nodes[i] = node;
@@ -290,6 +335,24 @@ ui_section_index_base_set_sections(struct ui_section_index_base *index,
 
   index->count = count;
   return UI_ERROR_NONE;
+
+cleanup:
+  if (text_node) {
+    ui_dom_node_destroy(text_node);
+  }
+  if (node) {
+    ui_dom_node_destroy(node);
+  }
+  for (j = 0; j < i; ++j) {
+    rm_rc = ui_dom_node_remove_child(index->component->shadow_root,
+                                     index->item_nodes[j]);
+    if (rm_rc != UI_ERROR_NONE) {
+      return rm_rc;
+    }
+  }
+  C_MULTIPLATFORM_FREE(index->item_nodes);
+  index->item_nodes = NULL;
+  return rc;
 }
 
 /**

@@ -423,21 +423,16 @@ ui_error_t md3_a11y_trap_focus(struct ui_focus_trap **out_trap,
     return rc;
   }
 
-  rc = ui_focus_trap_activate(trap, manager, root);
   *out_trap = trap;
-  return rc;
+  return ui_focus_trap_activate(trap, manager, root);
 }
 
 /** @brief md3_a11y_release_focus function. */
 ui_error_t md3_a11y_release_focus(struct ui_focus_trap *trap,
                                   struct ui_focus_manager *manager) {
-  ui_error_t rc;
-
   if (!trap || !manager) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_focus_trap_deactivate(trap, manager);
-  ui_focus_trap_destroy(trap);
-  return rc;
+  return ui_focus_trap_destroy(trap);
 }

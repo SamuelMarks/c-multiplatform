@@ -50,6 +50,11 @@ struct ui_window {
 #if defined(__APPLE__) && defined(__MACH__)
 #if TARGET_OS_MAC && !TARGET_OS_IPHONE
 
+#ifdef UI_TEST_MOCK_ALLOC
+extern void ui_test_macos_on_window_did_resize(id self, SEL _cmd, id notif);
+extern void ui_test_macos_on_window_will_close(id self, SEL _cmd, id notif);
+#endif
+
 static int g_test_resize_called = 0;
 
 static ui_error_t test_resize_callback(void *user_data, int w, int h) {
@@ -213,11 +218,6 @@ TEST test_macos_window_backend_suite(void) {
         ui_error_t rc_create;
 
 #ifdef UI_TEST_MOCK_ALLOC
-        extern void ui_test_macos_on_window_did_resize(id self, SEL _cmd,
-                                                       id notif);
-        extern void ui_test_macos_on_window_will_close(id self, SEL _cmd,
-                                                       id notif);
-
         /* Fail class allocation path */
         g_mock_macos_fail_allocate_class = 1;
         rc_create =

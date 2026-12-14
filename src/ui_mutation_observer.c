@@ -180,22 +180,18 @@ ui_mutation_observer_disconnect(struct ui_mutation_observer *observer) {
  * @brief Checks if a node is an ancestor of another node.
  * @param[in] ancestor The potential ancestor node.
  * @param[in] node The child node.
- * @param[out] out_is_ancestor Pointer to receive 1 if true, 0 otherwise.
- * @return UI_ERROR_NONE on success, or an error code.
+ * @return 1 if ancestor is an ancestor of node, 0 otherwise.
  */
-static ui_error_t is_ancestor(struct ui_dom_node *ancestor,
-                              struct ui_dom_node *node, int *out_is_ancestor) {
-  struct ui_dom_node *curr;
-  *out_is_ancestor = 0;
-  curr = node;
+static int is_ancestor(const struct ui_dom_node *ancestor,
+                       const struct ui_dom_node *node) {
+  const struct ui_dom_node *curr = node;
   while (curr != NULL) {
     if (curr == ancestor) {
-      *out_is_ancestor = 1;
-      return UI_ERROR_NONE;
+      return 1;
     }
     curr = curr->parent;
   }
-  return UI_ERROR_NONE;
+  return 0;
 }
 
 /**
@@ -241,7 +237,7 @@ ui_error_t ui_mutation_observer_notify_child_list(struct ui_dom_node *target,
       if (tinfo->target == target) {
         is_match = 1;
       } else if (tinfo->options.subtree) {
-        is_ancestor(tinfo->target, target, &is_match);
+        is_match = is_ancestor(tinfo->target, target);
       }
       if (is_match) {
         record.type = UI_MUTATION_TYPE_CHILD_LIST;
@@ -305,7 +301,7 @@ ui_error_t ui_mutation_observer_notify_attribute(struct ui_dom_node *target,
       if (tinfo->target == target) {
         is_match = 1;
       } else if (tinfo->options.subtree) {
-        is_ancestor(tinfo->target, target, &is_match);
+        is_match = is_ancestor(tinfo->target, target);
       }
       if (is_match) {
         record.type = UI_MUTATION_TYPE_ATTRIBUTES;
@@ -335,12 +331,14 @@ ui_error_t ui_mutation_observer_notify_attribute(struct ui_dom_node *target,
         }
 
         rc = dispatch_record(obs, &record);
+        if (rc != UI_ERROR_NONE) {
+          C_MULTIPLATFORM_FREE(record.attribute_name);
+          C_MULTIPLATFORM_FREE(record.old_value);
+          return rc;
+        }
 
         C_MULTIPLATFORM_FREE(record.attribute_name);
         C_MULTIPLATFORM_FREE(record.old_value);
-        if (rc != UI_ERROR_NONE) {
-          return rc;
-        }
         break;
       }
     }
@@ -381,7 +379,7 @@ ui_mutation_observer_notify_character_data(struct ui_dom_node *target,
       if (tinfo->target == target) {
         is_match = 1;
       } else if (tinfo->options.subtree) {
-        is_ancestor(tinfo->target, target, &is_match);
+        is_match = is_ancestor(tinfo->target, target);
       }
       if (is_match) {
         record.type = UI_MUTATION_TYPE_CHARACTER_DATA;
@@ -403,11 +401,12 @@ ui_mutation_observer_notify_character_data(struct ui_dom_node *target,
         }
 
         rc = dispatch_record(obs, &record);
-
-        C_MULTIPLATFORM_FREE(record.old_value);
         if (rc != UI_ERROR_NONE) {
+          C_MULTIPLATFORM_FREE(record.old_value);
           return rc;
         }
+
+        C_MULTIPLATFORM_FREE(record.old_value);
         break;
       }
     }

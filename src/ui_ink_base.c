@@ -123,50 +123,6 @@ ui_error_t ui_ink_base_get_component(struct ui_ink_base *ink,
 }
 
 /**
- * @brief Interpolates a point using Catmull-Rom splines.
- * @param[in] p0 First control point.
- * @param[in] p1 Second control point (start of segment).
- * @param[in] p2 Third control point (end of segment).
- * @param[in] p3 Fourth control point.
- * @param[in] t Interpolation parameter (0.0 to 1.0).
- * @param[out] out The interpolated point.
- * @return UI_ERROR_NONE on success.
- */
-/**
- * @brief interpolate_catmull_rom.
- * @param p0 Parameter p0.
- * @param p1 Parameter p1.
- * @param p2 Parameter p2.
- * @param p3 Parameter p3.
- * @param t Parameter t.
- * @param out Parameter out.
- * @return Return value.
- */
-static ui_error_t interpolate_catmull_rom(const struct ui_ink_event *p0,
-                                          const struct ui_ink_event *p1,
-                                          const struct ui_ink_event *p2,
-                                          const struct ui_ink_event *p3,
-                                          float t, struct ui_ink_event *out) {
-  float t2, t3;
-  t2 = t * t;
-  t3 = t2 * t;
-
-  out->x = 0.5f * ((2.0f * p1->x) + (-p0->x + p2->x) * t +
-                   (2.0f * p0->x - 5.0f * p1->x + 4.0f * p2->x - p3->x) * t2 +
-                   (-p0->x + 3.0f * p1->x - 3.0f * p2->x + p3->x) * t3);
-  out->y = 0.5f * ((2.0f * p1->y) + (-p0->y + p2->y) * t +
-                   (2.0f * p0->y - 5.0f * p1->y + 4.0f * p2->y - p3->y) * t2 +
-                   (-p0->y + 3.0f * p1->y - 3.0f * p2->y + p3->y) * t3);
-
-  out->pressure = p1->pressure + (p2->pressure - p1->pressure) * t;
-  out->tilt_x = p1->tilt_x + (p2->tilt_x - p1->tilt_x) * t;
-  out->tilt_y = p1->tilt_y + (p2->tilt_y - p1->tilt_y) * t;
-  out->azimuth = p1->azimuth + (p2->azimuth - p1->azimuth) * t;
-  out->timestamp = p1->timestamp + (p2->timestamp - p1->timestamp) * t;
-  return UI_ERROR_NONE;
-}
-
-/**
  * @brief Appends a smoothed curve segment between points to the ink context.
  * @param[in,out] ink The ink context.
  * @param[in] p0 First control point.
@@ -174,15 +130,6 @@ static ui_error_t interpolate_catmull_rom(const struct ui_ink_event *p0,
  * @param[in] p2 Third control point.
  * @param[in] p3 Fourth control point.
  * @return UI_ERROR_NONE on success.
- */
-/**
- * @brief append_smoothed_segment.
- * @param ink Parameter ink.
- * @param p0 Parameter p0.
- * @param p1 Parameter p1.
- * @param p2 Parameter p2.
- * @param p3 Parameter p3.
- * @return Return value.
  */
 static ui_error_t append_smoothed_segment(struct ui_ink_base *ink,
                                           const struct ui_ink_event *p0,
@@ -193,8 +140,23 @@ static ui_error_t append_smoothed_segment(struct ui_ink_base *ink,
   int steps = 4;
   for (i = 1; i <= steps; ++i) {
     float t = (float)i / (float)steps;
+    float t2 = t * t;
+    float t3 = t2 * t;
     struct ui_ink_event smoothed;
-    interpolate_catmull_rom(p0, p1, p2, p3, t, &smoothed);
+
+    smoothed.x =
+        0.5f * ((2.0f * p1->x) + (-p0->x + p2->x) * t +
+                (2.0f * p0->x - 5.0f * p1->x + 4.0f * p2->x - p3->x) * t2 +
+                (-p0->x + 3.0f * p1->x - 3.0f * p2->x + p3->x) * t3);
+    smoothed.y =
+        0.5f * ((2.0f * p1->y) + (-p0->y + p2->y) * t +
+                (2.0f * p0->y - 5.0f * p1->y + 4.0f * p2->y - p3->y) * t2 +
+                (-p0->y + 3.0f * p1->y - 3.0f * p2->y + p3->y) * t3);
+    smoothed.pressure = p1->pressure + (p2->pressure - p1->pressure) * t;
+    smoothed.tilt_x = p1->tilt_x + (p2->tilt_x - p1->tilt_x) * t;
+    smoothed.tilt_y = p1->tilt_y + (p2->tilt_y - p1->tilt_y) * t;
+    smoothed.azimuth = p1->azimuth + (p2->azimuth - p1->azimuth) * t;
+    smoothed.timestamp = p1->timestamp + (p2->timestamp - p1->timestamp) * t;
 
     if (ink->smoothed_count >= ink->smoothed_capacity) {
       size_t new_cap = ink->smoothed_capacity * 2;

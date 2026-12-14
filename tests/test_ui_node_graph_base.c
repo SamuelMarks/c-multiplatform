@@ -39,6 +39,8 @@ void test_extra_node_graph_error_matrix(void);
 void test_node_graph_oom_2(void);
 void test_node_graph_oom_3(void);
 void test_node_graph_update_camera_matrix_err(void);
+void test_node_graph_no_bounds(void);
+void test_extra_node_graph_update_camera(void);
 void test_node_graph_no_bounds(void) {
   struct ui_arena *arena;
   struct ui_node_graph_base *graph = NULL;

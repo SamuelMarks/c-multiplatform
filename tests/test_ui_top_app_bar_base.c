@@ -292,7 +292,7 @@ static int test_top_app_bar_edge_cases(void) {
     struct ui_top_app_bar_config config;
     memset(&config, 0, sizeof(config));
 
-    rc = ui_arena_create(2048, &arena);
+    rc = ui_arena_create(4, &arena);
     assert(rc == UI_ERROR_NONE);
 
     g_malloc_fail_countdown = i;

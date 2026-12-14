@@ -125,9 +125,7 @@ static ui_error_t update_camera_matrix(struct ui_node_graph_base *graph) {
   graph->camera_matrix.m42 = graph->pan_y;
 
   payload.ptr_val = &graph->camera_matrix;
-  /* Ignore error internally as this is synchronous state update */
-  rc = ui_signal_set(graph->camera_signal, payload);
-  return rc;
+  return ui_signal_set(graph->camera_signal, payload);
 }
 
 /**

@@ -10,7 +10,7 @@
 /* clang-format on */
 
 /** @brief cupertino_scrollbar_recalculate_geometry function. */
-static void cupertino_scrollbar_recalculate_geometry(
+static ui_error_t cupertino_scrollbar_recalculate_geometry(
     struct cupertino_scrollbar *scrollbar) {
   float track_h;
   float max_scroll;
@@ -27,7 +27,7 @@ static void cupertino_scrollbar_recalculate_geometry(
   if (scrollbar->content_length <= scrollbar->viewport_length) {
     scrollbar->thumb_length = track_h;
     scrollbar->thumb_offset = scrollbar->safe_area_top;
-    return;
+    return UI_ERROR_NONE;
   }
 
   ratio = scrollbar->viewport_length / scrollbar->content_length;
@@ -50,6 +50,7 @@ static void cupertino_scrollbar_recalculate_geometry(
   }
 
   scrollbar->thumb_offset = scrollbar->safe_area_top + (p * max_travel);
+  return UI_ERROR_NONE;
 }
 
 /** @brief cupertino_scrollbar_create function. */
@@ -105,8 +106,7 @@ cupertino_scrollbar_handle_scroll(struct cupertino_scrollbar *scrollbar,
   scrollbar->current_opacity = 1.0f;
   scrollbar->inactivity_timer_ms = 0.0f;
 
-  cupertino_scrollbar_recalculate_geometry(scrollbar);
-  return UI_ERROR_NONE;
+  return cupertino_scrollbar_recalculate_geometry(scrollbar);
 }
 
 /** @brief cupertino_scrollbar_tick function. */
@@ -217,6 +217,5 @@ cupertino_scrollbar_set_safe_area_insets(struct cupertino_scrollbar *scrollbar,
 
   scrollbar->safe_area_top = top;
   scrollbar->safe_area_bottom = bottom;
-  cupertino_scrollbar_recalculate_geometry(scrollbar);
-  return UI_ERROR_NONE;
+  return cupertino_scrollbar_recalculate_geometry(scrollbar);
 }

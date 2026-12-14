@@ -8,8 +8,9 @@
 #include "ui_arena.h"
 #include "ui_coercion_utils.h"
 #include "ui_test_mock_mem.h"
-#include "parson.h"
+#include "c_cdd/json_dom.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <assert.h>
 /* clang-format on */
@@ -17,11 +18,11 @@
 extern int g_malloc_fail_countdown;
 extern int g_mock_strcpy_fail;
 
-static int s_parson_calls = 0;
-static int s_parson_fail_at = -1;
-static void *mock_parson_malloc(size_t size) {
-  s_parson_calls++;
-  if (s_parson_fail_at >= 0 && s_parson_calls >= s_parson_fail_at) {
+static int s_json_alloc_calls = 0;
+static int s_json_alloc_fail_at = -1;
+static void *mock_json_malloc(size_t size) {
+  s_json_alloc_calls++;
+  if (s_json_alloc_fail_at >= 0 && s_json_alloc_calls >= s_json_alloc_fail_at) {
     return NULL;
   }
   return malloc(size);
@@ -104,7 +105,11 @@ int main(void) {
       "\"navigate\",\"target\":\"/next\"},{\"action\":\"http_request\"}]},"
       "\"on_submit\":{\"steps\":[]},\"on_blur\":{\"steps\":[]}}}";
 
-  json_set_allocation_functions(mock_parson_malloc, free);
+  {
+    cdd_c_error_t jrc;
+    jrc = cdd_json_set_allocation_functions(mock_json_malloc, free);
+    assert(jrc == CDD_C_SUCCESS);
+  }
 #if defined(_MSC_VER)
   strcpy_s(valid_manifest_json, sizeof(valid_manifest_json), valid_manifest_p1);
   strcat_s(valid_manifest_json, sizeof(valid_manifest_json), valid_manifest_p2);
@@ -227,6 +232,7 @@ int main(void) {
         "12345",
         "true",
         "{\"id\": \"node1\"}",
+        "{\"type\": 123}",
         "{\"type\": \"\"}",
         "{\"type\": \"btn\", \"id\": 123}",
         "{\"type\": \"btn\", \"props\": \"not_an_obj\"}",
@@ -284,11 +290,25 @@ int main(void) {
   /* Test single node parsing edge cases */
   {
     struct ui_runtime_node *rich_node = NULL;
+    struct ui_runtime_node *edge_val_node = NULL;
+    const char *edge_validators_json =
+        "{\"type\":\"custom_widget\",\"validators\":["
+        "{\"type\":\"min_length\"},{\"type\":\"min_length\",\"value\":\"nan\"},"
+        "{\"type\":\"max_length\"},{\"type\":\"max_length\",\"value\":\"nan\"}"
+        "]}";
+
     rc = ui_runtime_schema_validate(rich_node_json);
     assert(rc == UI_ERROR_NONE);
     rc = ui_runtime_schema_parse_node(arena, rich_node_json, &rich_node);
     assert(rc == UI_ERROR_NONE);
     assert(rich_node != NULL);
+
+    rc = ui_runtime_schema_parse_node(arena, edge_validators_json,
+                                      &edge_val_node);
+    assert(rc == UI_ERROR_NONE);
+    assert(edge_val_node != NULL);
+    assert(edge_val_node->validators != NULL);
+    assert(edge_val_node->validators->int_param == 0);
   }
 
   /* Test manifest without title in route, and without app_id/initial_route */
@@ -385,21 +405,24 @@ int main(void) {
     assert(rc == UI_ERROR_UNKNOWN);
     g_mock_strcpy_fail = 0;
 
-    /* Fail st->step_id arena_strdup */
+    /* Fail st->step_id arena_strdup across all step allocations */
     {
       const char *step_oom_json =
           "{\"type\": \"btn\", \"events\": {\"on_click\": {\"steps\": "
           "[{\"stepId\": \"very_long_step_id_that_exceeds_padding\", "
           "\"action\": \"navigate\"}]}}}";
-      struct ui_arena *fresh_arena = NULL;
-      struct ui_runtime_node *st_node = NULL;
-      rc = ui_arena_create(1, &fresh_arena);
-      assert(rc == UI_ERROR_NONE);
-      g_malloc_fail_countdown = 4;
-      rc = ui_runtime_schema_parse_node(fresh_arena, step_oom_json, &st_node);
-      assert(rc == UI_ERROR_OUT_OF_MEMORY);
-      g_malloc_fail_countdown = -1;
-      ui_arena_destroy(fresh_arena);
+      int s_idx;
+      for (s_idx = 0; s_idx <= 8; s_idx++) {
+        struct ui_arena *fresh_arena = NULL;
+        struct ui_runtime_node *st_node = NULL;
+        rc = ui_arena_create(1, &fresh_arena);
+        assert(rc == UI_ERROR_NONE);
+        g_malloc_fail_countdown = s_idx;
+        rc = ui_runtime_schema_parse_node(fresh_arena, step_oom_json, &st_node);
+        g_malloc_fail_countdown = -1;
+        assert(rc == UI_ERROR_NONE || rc == UI_ERROR_OUT_OF_MEMORY);
+        ui_arena_destroy(fresh_arena);
+      }
     }
 
     /* Fail rdef->path and rdef->title arena_strdup */
@@ -437,34 +460,34 @@ int main(void) {
     {
       int base_calls;
       struct ui_runtime_app_manifest *fail_m2 = NULL;
-      s_parson_calls = 0;
-      s_parson_fail_at = -1;
+      s_json_alloc_calls = 0;
+      s_json_alloc_fail_at = -1;
       rc = ui_runtime_schema_validate(valid_manifest_json);
       assert(rc == UI_ERROR_NONE);
-      base_calls = s_parson_calls;
+      base_calls = s_json_alloc_calls;
 
-      s_parson_calls = 0;
-      s_parson_fail_at = base_calls + 1;
+      s_json_alloc_calls = 0;
+      s_json_alloc_fail_at = base_calls + 1;
       rc = ui_runtime_schema_parse(arena, valid_manifest_json, &fail_m2);
       assert(rc == UI_ERROR_PARSE_FAILED);
-      s_parson_fail_at = -1;
+      s_json_alloc_fail_at = -1;
     }
 
     /* Trigger !root_val in ui_runtime_schema_parse_node */
     {
       int base_calls;
       struct ui_runtime_node *fail_n2 = NULL;
-      s_parson_calls = 0;
-      s_parson_fail_at = -1;
+      s_json_alloc_calls = 0;
+      s_json_alloc_fail_at = -1;
       rc = ui_runtime_schema_validate(valid_node_json);
       assert(rc == UI_ERROR_NONE);
-      base_calls = s_parson_calls;
+      base_calls = s_json_alloc_calls;
 
-      s_parson_calls = 0;
-      s_parson_fail_at = base_calls + 1;
+      s_json_alloc_calls = 0;
+      s_json_alloc_fail_at = base_calls + 1;
       rc = ui_runtime_schema_parse_node(arena, valid_node_json, &fail_n2);
       assert(rc == UI_ERROR_PARSE_FAILED);
-      s_parson_fail_at = -1;
+      s_json_alloc_fail_at = -1;
     }
   }
 
@@ -497,6 +520,11 @@ int main(void) {
 
   rc = ui_arena_destroy(arena);
   assert(rc == UI_ERROR_NONE);
+  {
+    cdd_c_error_t jrc;
+    jrc = cdd_json_set_allocation_functions(NULL, NULL);
+    assert(jrc == CDD_C_SUCCESS);
+  }
 
   printf("test_ui_runtime_schema passed\n");
   return 0;

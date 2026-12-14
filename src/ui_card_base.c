@@ -270,14 +270,18 @@ ui_error_t ui_card_base_set_actions(struct ui_card_base *card,
  */
 ui_error_t ui_card_base_set_title(struct ui_card_base *card,
                                   const char *title) {
+  ui_error_t rc;
   if (!card || !title) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
   if (card->header_node) {
-    ui_dom_node_set_text_content(card->header_node, title);
+    rc = ui_dom_node_set_attribute(card->header_node, "data-title", title);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
+    }
   }
   if (card->root_node) {
-    ui_dom_node_set_attribute(card->root_node, "title", title);
+    return ui_dom_node_set_attribute(card->root_node, "title", title);
   }
   return UI_ERROR_NONE;
 }
@@ -294,7 +298,8 @@ ui_error_t ui_card_base_set_subtitle(struct ui_card_base *card,
     return UI_ERROR_INVALID_ARGUMENT;
   }
   if (card->root_node) {
-    ui_dom_node_set_attribute(card->root_node, "data-subtitle", subtitle);
+    return ui_dom_node_set_attribute(card->root_node, "data-subtitle",
+                                     subtitle);
   }
   return UI_ERROR_NONE;
 }

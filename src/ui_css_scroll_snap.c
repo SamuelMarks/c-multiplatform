@@ -22,13 +22,50 @@
 #endif
 
 /**
+ * @brief find_computed_prop.
+ * @param style Parameter style.
+ * @param name Parameter name.
+ * @return Return value.
+ */
+static const char *find_computed_prop(const struct ui_css_computed_style *style,
+                                      const char *name) {
+  const struct ui_css_computed_property *prop = style->properties;
+  while (prop) {
+    if (strcmp(prop->property_name, name) == 0) {
+      if (strcmp(prop->property_value, "revert") == 0) {
+        return NULL;
+      }
+      return prop->property_value;
+    }
+    prop = prop->next;
+  }
+  return NULL;
+}
+
+/**
+ * @brief parse_optional_css_value.
+ * @param str Parameter str.
+ * @param out_val Parameter out_val.
+ * @return 0 on success, non-zero error code on failure.
+ */
+static int parse_optional_css_value(const char *str,
+                                    struct ui_css_value *out_val) {
+  struct ui_css_value tmp;
+  ui_error_t rc = ui_css_parse_value(str, &tmp);
+  if (rc != UI_ERROR_NONE) {
+    return (int)rc;
+  }
+  *out_val = tmp;
+  return 0;
+}
+
+/**
  * @brief parse_snap_type.
  * @param str Parameter str.
  * @param out_type Parameter out_type.
- * @return Return value.
  */
-static ui_error_t parse_snap_type(const char *str,
-                                  struct ui_css_scroll_snap_type *out_type) {
+static void parse_snap_type(const char *str,
+                            struct ui_css_scroll_snap_type *out_type) {
   char token_buf[128];
   char *token;
   char *next_token = NULL;
@@ -38,7 +75,7 @@ static ui_error_t parse_snap_type(const char *str,
   out_type->strictness = UI_CSS_SCROLL_SNAP_STRICTNESS_NONE;
 
   if (strcmp(str, "none") == 0)
-    return UI_ERROR_NONE;
+    return;
 
   len = strlen(str);
   if (len >= sizeof(token_buf))
@@ -71,18 +108,15 @@ static ui_error_t parse_snap_type(const char *str,
     if (out_type->axis != UI_CSS_SCROLL_SNAP_AXIS_NONE) {
       out_type->strictness = UI_CSS_SCROLL_SNAP_STRICTNESS_PROXIMITY;
     }
-    return UI_ERROR_NONE;
   }
-  return UI_ERROR_NONE;
 }
 
 /**
  * @brief parse_align_keyword.
  * @param str Parameter str.
  * @param out_keyword Parameter out_keyword.
- * @return Return value.
  */
-static ui_error_t
+static void
 parse_align_keyword(const char *str,
                     enum ui_css_scroll_snap_align_keyword *out_keyword) {
   *out_keyword = UI_CSS_SCROLL_SNAP_ALIGN_NONE;
@@ -92,17 +126,15 @@ parse_align_keyword(const char *str,
     *out_keyword = UI_CSS_SCROLL_SNAP_ALIGN_END;
   else if (strcmp(str, "center") == 0)
     *out_keyword = UI_CSS_SCROLL_SNAP_ALIGN_CENTER;
-  return UI_ERROR_NONE;
 }
 
 /**
  * @brief parse_snap_align.
  * @param str Parameter str.
  * @param out_align Parameter out_align.
- * @return Return value.
  */
-static ui_error_t parse_snap_align(const char *str,
-                                   struct ui_css_scroll_snap_align *out_align) {
+static void parse_snap_align(const char *str,
+                             struct ui_css_scroll_snap_align *out_align) {
   char token_buf[128];
   char *token;
   char *next_token = NULL;
@@ -112,7 +144,7 @@ static ui_error_t parse_snap_align(const char *str,
   out_align->inline_axis = UI_CSS_SCROLL_SNAP_ALIGN_NONE;
 
   if (strcmp(str, "none") == 0)
-    return UI_ERROR_NONE;
+    return;
 
   len = strlen(str);
   if (len >= sizeof(token_buf))
@@ -130,24 +162,19 @@ static ui_error_t parse_snap_align(const char *str,
   if (token) {
     parse_align_keyword(token, &out_align->inline_axis);
   }
-  return UI_ERROR_NONE;
 }
 
 /**
- * @brief set_quad_default.
+ * @brief write_quad_default.
  * @param top Parameter top.
  * @param right Parameter right.
  * @param bottom Parameter bottom.
  * @param left Parameter left.
- * @return Return value.
  */
-static ui_error_t set_quad_default(struct ui_css_value *top,
-                                   struct ui_css_value *right,
-                                   struct ui_css_value *bottom,
-                                   struct ui_css_value *left) {
-  if (!top || !right || !bottom || !left) {
-    return UI_ERROR_INVALID_ARGUMENT;
-  }
+static void write_quad_default(struct ui_css_value *top,
+                               struct ui_css_value *right,
+                               struct ui_css_value *bottom,
+                               struct ui_css_value *left) {
   top->unit = UI_CSS_UNIT_PX;
   top->value = 0.0f;
   right->unit = UI_CSS_UNIT_PX;
@@ -156,7 +183,6 @@ static ui_error_t set_quad_default(struct ui_css_value *top,
   bottom->value = 0.0f;
   left->unit = UI_CSS_UNIT_PX;
   left->value = 0.0f;
-  return UI_ERROR_NONE;
 }
 
 /**
@@ -166,13 +192,12 @@ static ui_error_t set_quad_default(struct ui_css_value *top,
  * @param right Parameter right.
  * @param bottom Parameter bottom.
  * @param left Parameter left.
- * @return Return value.
+ * @return 0 on success, non-zero error code on failure.
  */
-static ui_error_t parse_quad_shorthand(const char *str,
-                                       struct ui_css_value *top,
-                                       struct ui_css_value *right,
-                                       struct ui_css_value *bottom,
-                                       struct ui_css_value *left) {
+static int parse_quad_shorthand(const char *str, struct ui_css_value *top,
+                                struct ui_css_value *right,
+                                struct ui_css_value *bottom,
+                                struct ui_css_value *left) {
   ui_error_t rc;
   char token_buf[128];
   char *token;
@@ -191,7 +216,7 @@ static ui_error_t parse_quad_shorthand(const char *str,
   while (token && count < 4) {
     rc = ui_css_parse_value(token, &values[count]);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      return (int)rc;
     }
     count++;
     token = UI_STRTOK(NULL, " ", &next_token);
@@ -218,7 +243,7 @@ static ui_error_t parse_quad_shorthand(const char *str,
     *bottom = values[2];
     *left = values[3];
   }
-  return UI_ERROR_NONE;
+  return 0;
 }
 
 /* \brief ui_error
@@ -241,160 +266,74 @@ ui_css_scroll_snap_parse(const struct ui_css_computed_style *style,
   out_props->align.inline_axis = UI_CSS_SCROLL_SNAP_ALIGN_NONE;
   out_props->stop = UI_CSS_SCROLL_SNAP_STOP_NORMAL;
 
-  set_quad_default(&out_props->padding.top, &out_props->padding.right,
-                   &out_props->padding.bottom, &out_props->padding.left);
-  set_quad_default(&out_props->margin.top, &out_props->margin.right,
-                   &out_props->margin.bottom, &out_props->margin.left);
+  write_quad_default(&out_props->padding.top, &out_props->padding.right,
+                     &out_props->padding.bottom, &out_props->padding.left);
+  write_quad_default(&out_props->margin.top, &out_props->margin.right,
+                     &out_props->margin.bottom, &out_props->margin.left);
 
-  {
-    ui_error_t prop_rc =
-        ui_css_computed_style_get_property(style, "scroll-snap-type", &val_str);
-    if (prop_rc == UI_ERROR_NONE) {
-      parse_snap_type(val_str, &out_props->type);
-    }
+  val_str = find_computed_prop(style, "scroll-snap-type");
+  if (val_str) {
+    parse_snap_type(val_str, &out_props->type);
   }
 
-  {
-    ui_error_t prop_rc = ui_css_computed_style_get_property(
-        style, "scroll-snap-align", &val_str);
-    if (prop_rc == UI_ERROR_NONE) {
-      parse_snap_align(val_str, &out_props->align);
-    }
+  val_str = find_computed_prop(style, "scroll-snap-align");
+  if (val_str) {
+    parse_snap_align(val_str, &out_props->align);
   }
 
-  {
-    ui_error_t prop_rc =
-        ui_css_computed_style_get_property(style, "scroll-snap-stop", &val_str);
-    if (prop_rc == UI_ERROR_NONE) {
-      if (strcmp(val_str, "always") == 0)
-        out_props->stop = UI_CSS_SCROLL_SNAP_STOP_ALWAYS;
-    }
+  val_str = find_computed_prop(style, "scroll-snap-stop");
+  if (val_str && strcmp(val_str, "always") == 0) {
+    out_props->stop = UI_CSS_SCROLL_SNAP_STOP_ALWAYS;
   }
 
-  {
-    ui_error_t prop_rc =
-        ui_css_computed_style_get_property(style, "scroll-padding", &val_str);
-    if (prop_rc != UI_ERROR_NONE) {
-      {
-        ui_error_t rc_top = ui_css_computed_style_get_property(
-            style, "scroll-padding-top", &val_str);
-        if (rc_top == UI_ERROR_NONE) {
-          ui_error_t rc_cleanup =
-              ui_css_parse_value(val_str, &out_props->padding.top);
-          if (rc_cleanup != UI_ERROR_NONE) {
-            /* Keep earlier error or ignore invalid value */
-          }
-        }
-      }
-
-      {
-        ui_error_t rc_right = ui_css_computed_style_get_property(
-            style, "scroll-padding-right", &val_str);
-        if (rc_right == UI_ERROR_NONE) {
-          ui_error_t rc_cleanup =
-              ui_css_parse_value(val_str, &out_props->padding.right);
-          if (rc_cleanup != UI_ERROR_NONE) {
-            /* Keep earlier error or ignore invalid value */
-          }
-        }
-      }
-
-      {
-        ui_error_t rc_bottom = ui_css_computed_style_get_property(
-            style, "scroll-padding-bottom", &val_str);
-        if (rc_bottom == UI_ERROR_NONE) {
-          ui_error_t rc_cleanup =
-              ui_css_parse_value(val_str, &out_props->padding.bottom);
-          if (rc_cleanup != UI_ERROR_NONE) {
-            /* Keep earlier error or ignore invalid value */
-          }
-        }
-      }
-
-      {
-        ui_error_t rc_left = ui_css_computed_style_get_property(
-            style, "scroll-padding-left", &val_str);
-        if (rc_left == UI_ERROR_NONE) {
-          ui_error_t rc_cleanup =
-              ui_css_parse_value(val_str, &out_props->padding.left);
-          if (rc_cleanup != UI_ERROR_NONE) {
-            /* Keep earlier error or ignore invalid value */
-          }
-        }
-      }
-
-    } else {
-      ui_error_t rc_quad = parse_quad_shorthand(
-          val_str, &out_props->padding.top, &out_props->padding.right,
-          &out_props->padding.bottom, &out_props->padding.left);
-      if (rc_quad != UI_ERROR_NONE) {
-        set_quad_default(&out_props->padding.top, &out_props->padding.right,
-                         &out_props->padding.bottom, &out_props->padding.left);
-      }
+  val_str = find_computed_prop(style, "scroll-padding");
+  if (!val_str) {
+    val_str = find_computed_prop(style, "scroll-padding-top");
+    if (val_str) {
+      parse_optional_css_value(val_str, &out_props->padding.top);
     }
+    val_str = find_computed_prop(style, "scroll-padding-right");
+    if (val_str) {
+      parse_optional_css_value(val_str, &out_props->padding.right);
+    }
+    val_str = find_computed_prop(style, "scroll-padding-bottom");
+    if (val_str) {
+      parse_optional_css_value(val_str, &out_props->padding.bottom);
+    }
+    val_str = find_computed_prop(style, "scroll-padding-left");
+    if (val_str) {
+      parse_optional_css_value(val_str, &out_props->padding.left);
+    }
+  } else if (parse_quad_shorthand(
+                 val_str, &out_props->padding.top, &out_props->padding.right,
+                 &out_props->padding.bottom, &out_props->padding.left) != 0) {
+    write_quad_default(&out_props->padding.top, &out_props->padding.right,
+                       &out_props->padding.bottom, &out_props->padding.left);
   }
 
-  {
-    ui_error_t prop_rc =
-        ui_css_computed_style_get_property(style, "scroll-margin", &val_str);
-    if (prop_rc != UI_ERROR_NONE) {
-      {
-        ui_error_t rc_top = ui_css_computed_style_get_property(
-            style, "scroll-margin-top", &val_str);
-        if (rc_top == UI_ERROR_NONE) {
-          ui_error_t rc_cleanup =
-              ui_css_parse_value(val_str, &out_props->margin.top);
-          if (rc_cleanup != UI_ERROR_NONE) {
-            /* Keep earlier error or ignore invalid value */
-          }
-        }
-      }
-
-      {
-        ui_error_t rc_right = ui_css_computed_style_get_property(
-            style, "scroll-margin-right", &val_str);
-        if (rc_right == UI_ERROR_NONE) {
-          ui_error_t rc_cleanup =
-              ui_css_parse_value(val_str, &out_props->margin.right);
-          if (rc_cleanup != UI_ERROR_NONE) {
-            /* Keep earlier error or ignore invalid value */
-          }
-        }
-      }
-
-      {
-        ui_error_t rc_bottom = ui_css_computed_style_get_property(
-            style, "scroll-margin-bottom", &val_str);
-        if (rc_bottom == UI_ERROR_NONE) {
-          ui_error_t rc_cleanup =
-              ui_css_parse_value(val_str, &out_props->margin.bottom);
-          if (rc_cleanup != UI_ERROR_NONE) {
-            /* Keep earlier error or ignore invalid value */
-          }
-        }
-      }
-
-      {
-        ui_error_t rc_left = ui_css_computed_style_get_property(
-            style, "scroll-margin-left", &val_str);
-        if (rc_left == UI_ERROR_NONE) {
-          ui_error_t rc_cleanup =
-              ui_css_parse_value(val_str, &out_props->margin.left);
-          if (rc_cleanup != UI_ERROR_NONE) {
-            /* Keep earlier error or ignore invalid value */
-          }
-        }
-      }
-
-    } else {
-      ui_error_t rc_quad = parse_quad_shorthand(
-          val_str, &out_props->margin.top, &out_props->margin.right,
-          &out_props->margin.bottom, &out_props->margin.left);
-      if (rc_quad != UI_ERROR_NONE) {
-        set_quad_default(&out_props->margin.top, &out_props->margin.right,
-                         &out_props->margin.bottom, &out_props->margin.left);
-      }
+  val_str = find_computed_prop(style, "scroll-margin");
+  if (!val_str) {
+    val_str = find_computed_prop(style, "scroll-margin-top");
+    if (val_str) {
+      parse_optional_css_value(val_str, &out_props->margin.top);
     }
+    val_str = find_computed_prop(style, "scroll-margin-right");
+    if (val_str) {
+      parse_optional_css_value(val_str, &out_props->margin.right);
+    }
+    val_str = find_computed_prop(style, "scroll-margin-bottom");
+    if (val_str) {
+      parse_optional_css_value(val_str, &out_props->margin.bottom);
+    }
+    val_str = find_computed_prop(style, "scroll-margin-left");
+    if (val_str) {
+      parse_optional_css_value(val_str, &out_props->margin.left);
+    }
+  } else if (parse_quad_shorthand(
+                 val_str, &out_props->margin.top, &out_props->margin.right,
+                 &out_props->margin.bottom, &out_props->margin.left) != 0) {
+    write_quad_default(&out_props->margin.top, &out_props->margin.right,
+                       &out_props->margin.bottom, &out_props->margin.left);
   }
 
   return UI_ERROR_NONE;
@@ -408,12 +347,6 @@ ui_error_t run_scroll_snap_coverage(void);
  */
 ui_error_t run_scroll_snap_coverage(void) {
   struct ui_css_scroll_snap_align align;
-  struct ui_css_value val;
-  set_quad_default(NULL, NULL, NULL, NULL);
-  set_quad_default(&val, NULL, NULL, NULL);
-  set_quad_default(&val, &val, NULL, NULL);
-  set_quad_default(&val, &val, &val, NULL);
-  set_quad_default(&val, &val, &val, &val);
   parse_snap_align("", &align);
   return UI_ERROR_NONE;
 }

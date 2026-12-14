@@ -14,6 +14,7 @@
 
 #ifdef UI_TEST_MOCK_ALLOC
 extern int g_malloc_fail_countdown;
+extern int g_md2_fab_mock_set_main_btn_fail;
 #endif
 
 static ui_error_t dummy_on_click(struct ui_button_base *btn, void *user_data) {
@@ -154,7 +155,21 @@ TEST test_md2_fab_oom(void) {
     }
   }
 
+  for (i = 0; i < 200; i++) {
+    g_malloc_fail_countdown = i;
+    rc = md2_fab_create(engine, MD2_FAB_SIZE_STANDARD, "add", NULL, &fab);
+    if (rc == UI_ERROR_NONE) {
+      md2_fab_destroy(fab);
+      break;
+    }
+  }
+
   g_malloc_fail_countdown = -1;
+
+  g_md2_fab_mock_set_main_btn_fail = 1;
+  rc = md2_fab_create(engine, MD2_FAB_SIZE_STANDARD, "add", NULL, &fab);
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+  g_md2_fab_mock_set_main_btn_fail = 0;
 
   rc = ui_engine_destroy(engine);
   ASSERT_EQ(UI_ERROR_NONE, rc);

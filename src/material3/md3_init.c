@@ -115,6 +115,15 @@ md3_expressive_get_vtable(const struct ui_design_system_vtable **out_vtable) {
 }
 
 /**
+ * @brief Unregisters the baseline Material 3 design system during rollback.
+ *
+ * @return UI_ERROR_NONE on success, or an appropriate error code.
+ */
+static ui_error_t md3_registration_destroy(void) {
+  return ui_design_system_unregister("material3");
+}
+
+/**
  * @brief Initializes the Material 3 design system module and registers it.
  *
  * @param engine Pointer to the UI engine instance.
@@ -135,7 +144,7 @@ ui_error_t md3_initialize(struct ui_engine *engine) {
   rc = ui_design_system_register("material3-expressive",
                                  &g_md3_expressive_vtable);
   if (rc != UI_ERROR_NONE) {
-    ui_design_system_unregister("material3");
+    md3_registration_destroy();
     return rc;
   }
 
@@ -149,23 +158,22 @@ ui_error_t md3_initialize(struct ui_engine *engine) {
  * @return UI_ERROR_NONE on success, or an appropriate error code.
  */
 ui_error_t md3_shutdown(void) {
-  ui_error_t rc;
-  ui_error_t first_err = UI_ERROR_NONE;
+  ui_error_t rc_exp;
+  ui_error_t rc_m3;
 
   if (!g_md3_initialized) {
     return UI_ERROR_NONE;
   }
 
-  rc = ui_design_system_unregister("material3-expressive");
-  if (rc != UI_ERROR_NONE) {
-    first_err = rc;
-  }
-
-  rc = ui_design_system_unregister("material3");
-  if (rc != UI_ERROR_NONE && first_err == UI_ERROR_NONE) {
-    first_err = rc;
-  }
-
   g_md3_initialized = 0;
-  return first_err;
+  rc_exp = ui_design_system_unregister("material3-expressive");
+  if (rc_exp != UI_ERROR_NONE) {
+    rc_m3 = ui_design_system_unregister("material3");
+    if (rc_m3 != UI_ERROR_NONE) {
+      return rc_m3;
+    }
+    return rc_exp;
+  }
+
+  return ui_design_system_unregister("material3");
 }

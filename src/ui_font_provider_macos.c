@@ -27,6 +27,15 @@ int g_mock_macos_font_load_fail = 0;
 int g_mock_macos_font_set_metadata_fail = 0;
 #endif
 
+/**
+ * @brief Loads a native macOS system font matching family, weight, and style.
+ * @param[in,out] manager Font manager receiving the loaded font.
+ * @param[in] family_name Requested font family or CSS generic name.
+ * @param[in] weight Requested font weight.
+ * @param[in] is_italic Non-zero for italic style.
+ * @param[out] out_font Output receiving the loaded font handle.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 ui_error_t ui_font_provider_load_system_font(struct ui_font_manager *manager,
                                              const char *family_name,
                                              int weight, int is_italic,
@@ -112,21 +121,21 @@ ui_error_t ui_font_provider_load_system_font(struct ui_font_manager *manager,
     CFRelease(url);
     CFRelease(font);
     if (ok) {
-      rc = ui_font_manager_load_font_file(manager, path, out_font);
 #ifdef UI_TEST_MOCK_ALLOC
       if (g_mock_macos_font_load_fail) {
-        rc = UI_ERROR_UNKNOWN;
+        return UI_ERROR_NOT_FOUND;
       }
 #endif
-      if (rc == UI_ERROR_NONE) {
-        rc = ui_font_set_metadata(*out_font, actual_family, weight, is_italic);
+      rc = ui_font_manager_load_font_file(manager, path, out_font);
+      if (rc != UI_ERROR_NONE) {
+        return (rc == UI_ERROR_OUT_OF_MEMORY) ? rc : UI_ERROR_NOT_FOUND;
+      }
 #ifdef UI_TEST_MOCK_ALLOC
-        if (g_mock_macos_font_set_metadata_fail) {
-          rc = UI_ERROR_UNKNOWN;
-        }
-#endif
-        return rc;
+      if (g_mock_macos_font_set_metadata_fail) {
+        return UI_ERROR_UNKNOWN;
       }
+#endif
+      return ui_font_set_metadata(*out_font, actual_family, weight, is_italic);
     }
     return UI_ERROR_NOT_FOUND;
   }

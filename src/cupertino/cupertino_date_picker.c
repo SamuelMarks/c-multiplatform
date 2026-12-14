@@ -14,8 +14,8 @@
 static const char *s_months[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
                                    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
 
-/** @brief update_formatted_text function. */
-static void update_formatted_text(struct cupertino_date_picker *picker) {
+/** @brief write_formatted_text function. */
+static void write_formatted_text(struct cupertino_date_picker *picker) {
   int m_idx;
   int h12;
   const char *ampm;
@@ -83,7 +83,7 @@ static void update_formatted_text(struct cupertino_date_picker *picker) {
 }
 
 /** @brief update_dimensions function. */
-static void update_dimensions(struct cupertino_date_picker *picker) {
+static ui_error_t update_dimensions(struct cupertino_date_picker *picker) {
   if (picker->style == CUPERTINO_DATE_PICKER_STYLE_COMPACT) {
     picker->width = CUPERTINO_DATE_PICKER_COMPACT_WIDTH;
     picker->height = CUPERTINO_DATE_PICKER_COMPACT_HEIGHT;
@@ -94,6 +94,7 @@ static void update_dimensions(struct cupertino_date_picker *picker) {
     picker->width = CUPERTINO_DATE_PICKER_WHEELS_WIDTH;
     picker->height = CUPERTINO_DATE_PICKER_WHEELS_HEIGHT;
   }
+  return UI_ERROR_NONE;
 }
 
 /** @brief date_picker_cva_write_value function. */
@@ -116,7 +117,7 @@ static ui_error_t date_picker_cva_write_value(void *component,
     picker->minute = ints[4];
   }
 
-  update_formatted_text(picker);
+  write_formatted_text(picker);
   return UI_ERROR_NONE;
 }
 
@@ -183,8 +184,7 @@ ui_error_t cupertino_date_picker_create(
       (desc->minute_interval > 0) ? desc->minute_interval : 1;
   picker->is_popover_open = 0;
 
-  update_formatted_text(picker);
-  update_dimensions(picker);
+  write_formatted_text(picker);
 
   /* Set up CVA */
   picker->cva.component = picker;
@@ -192,7 +192,7 @@ ui_error_t cupertino_date_picker_create(
   picker->cva.set_disabled_state = date_picker_cva_set_disabled;
 
   *out_picker = picker;
-  return UI_ERROR_NONE;
+  return update_dimensions(picker);
 }
 
 /** @brief cupertino_date_picker_destroy function. */
@@ -221,7 +221,7 @@ ui_error_t cupertino_date_picker_set_date(struct cupertino_date_picker *picker,
   picker->hour = hour;
   picker->minute = minute;
 
-  update_formatted_text(picker);
+  write_formatted_text(picker);
   return UI_ERROR_NONE;
 }
 
@@ -252,7 +252,7 @@ cupertino_date_picker_set_mode(struct cupertino_date_picker *picker,
   }
 
   picker->mode = mode;
-  update_formatted_text(picker);
+  write_formatted_text(picker);
   return UI_ERROR_NONE;
 }
 
@@ -277,8 +277,7 @@ cupertino_date_picker_set_style(struct cupertino_date_picker *picker,
   }
 
   picker->style = style;
-  update_dimensions(picker);
-  return UI_ERROR_NONE;
+  return update_dimensions(picker);
 }
 
 /** @brief cupertino_date_picker_get_style function. */

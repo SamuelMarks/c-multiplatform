@@ -252,11 +252,9 @@ ui_error_t ui_keyboard_responder_handle_event(
       }
 
       if (is_match) {
-        binding->callback(focused_node, binding->user_data);
         *out_handled = 1;
-        /* If multiple bindings match, we just trigger the first one and break,
-           or continue? Normally we trigger the first one that handles it. */
-        break;
+        /* Trigger the first matching binding and percolate its status. */
+        return binding->callback(focused_node, binding->user_data);
       }
     }
   }

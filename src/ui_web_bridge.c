@@ -57,13 +57,14 @@ static ui_error_t mock_web_bridge_flush(void) {
  */
 static ui_error_t ensure_buffer(size_t words_needed) {
   if (!g_cmd_buffer) {
-#ifdef UI_TEST_MOCK_ALLOC
-    if (g_malloc_fail_countdown == 0) {
-      return UI_ERROR_OUT_OF_MEMORY;
-    }
-#endif
     g_cmd_buffer =
         (ui_uint32 *)malloc((size_t)g_cmd_capacity * sizeof(ui_uint32));
+#ifdef UI_TEST_MOCK_ALLOC
+    if (g_malloc_fail_countdown == 0) {
+      free(g_cmd_buffer);
+      g_cmd_buffer = NULL;
+    }
+#endif
     if (!g_cmd_buffer) {
       return UI_ERROR_OUT_OF_MEMORY;
     }

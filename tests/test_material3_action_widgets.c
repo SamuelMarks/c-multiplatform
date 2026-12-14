@@ -10,6 +10,7 @@
 #include "material3/md3_button.h"
 #include "material3/md3_fab.h"
 #include "ui_error.h"
+#include "../src/ui_internal_mem.h"
 #include "ui_test_mock_mem.h"
 #include <string.h>
 /* clang-format on */

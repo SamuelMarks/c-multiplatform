@@ -229,7 +229,7 @@ extern int g_malloc_fail_countdown;
 static void test_oom(void) {
 #ifdef UI_TEST_MOCK_ALLOC
   struct ui_arena *arena = NULL;
-  ui_arena_create(1024, &arena);
+  ui_arena_create(4, &arena);
   {
     struct ui_tree_model model = {0};
     model.get_root_count = mock_get_root_count;

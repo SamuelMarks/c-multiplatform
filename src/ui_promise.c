@@ -159,46 +159,34 @@ static ui_error_t trigger_callback(struct ui_promise_callback_node *node,
   if (state == UI_PROMISE_FULFILLED) {
     if (node->on_resolve) {
       cb_rc = node->on_resolve(result, node->user_data, &out_result);
-      if (node->chained_promise) {
-        if (cb_rc == UI_ERROR_NONE) {
-          rc = ui_promise_resolve(node->chained_promise, out_result);
-          if (rc != UI_ERROR_NONE)
-            return rc;
-        } else {
-          rc = ui_promise_reject(node->chained_promise, cb_rc);
-          if (rc != UI_ERROR_NONE)
-            return rc;
+      if (cb_rc != UI_ERROR_NONE) {
+        if (node->chained_promise) {
+          return ui_promise_reject(node->chained_promise, cb_rc);
         }
-      } else if (cb_rc != UI_ERROR_NONE) {
         return cb_rc;
+      }
+      if (node->chained_promise) {
+        return ui_promise_resolve(node->chained_promise, out_result);
       }
     } else if (node->chained_promise) {
       /* bubble up */
-      rc = ui_promise_resolve(node->chained_promise, result);
-      if (rc != UI_ERROR_NONE)
-        return rc;
+      return ui_promise_resolve(node->chained_promise, result);
     }
   } else {
     if (node->on_reject) {
       cb_rc = node->on_reject(error, node->user_data, &out_result);
-      if (node->chained_promise) {
-        if (cb_rc == UI_ERROR_NONE) {
-          rc = ui_promise_resolve(node->chained_promise, out_result);
-          if (rc != UI_ERROR_NONE)
-            return rc;
-        } else {
-          rc = ui_promise_reject(node->chained_promise, cb_rc);
-          if (rc != UI_ERROR_NONE)
-            return rc;
+      if (cb_rc != UI_ERROR_NONE) {
+        if (node->chained_promise) {
+          return ui_promise_reject(node->chained_promise, cb_rc);
         }
-      } else if (cb_rc != UI_ERROR_NONE) {
         return cb_rc;
+      }
+      if (node->chained_promise) {
+        return ui_promise_resolve(node->chained_promise, out_result);
       }
     } else if (node->chained_promise) {
       /* bubble up */
-      rc = ui_promise_reject(node->chained_promise, error);
-      if (rc != UI_ERROR_NONE)
-        return rc;
+      return ui_promise_reject(node->chained_promise, error);
     }
   }
   return UI_ERROR_NONE;

@@ -181,6 +181,31 @@ struct ui_split_button_base {
 };
 
 /**
+ * @brief Detaches a child button's shadow root from parent_node if attached.
+ * @param parent_node Parent DOM node, or NULL.
+ * @param btn Child button base instance.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t
+split_button_child_detach_free(struct ui_dom_node *parent_node,
+                               struct ui_button_base *btn) {
+  struct ui_component *tmp_comp = NULL;
+  ui_error_t rc;
+
+  if (!parent_node) {
+    return UI_ERROR_NONE;
+  }
+  rc = ui_button_base_get_component(btn, &tmp_comp);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+  if (tmp_comp->shadow_root->parent == parent_node) {
+    return ui_dom_node_remove_child(parent_node, tmp_comp->shadow_root);
+  }
+  return UI_ERROR_NONE;
+}
+
+/**
  * \brief Creates a new split button base component.
  * \param out_split_button Pointer to store the component.
  * \return UI_ERROR_NONE on success.
@@ -276,16 +301,8 @@ ui_split_button_base_create(struct ui_split_button_base **out_split_button) {
 
 cleanup:
   if (root_node) {
-    tmp_comp = NULL;
-    ui_button_base_get_component(split_btn->trigger_button, &tmp_comp);
-    if (tmp_comp->shadow_root->parent == root_node) {
-      ui_dom_node_remove_child(root_node, tmp_comp->shadow_root);
-    }
-    tmp_comp = NULL;
-    ui_button_base_get_component(split_btn->main_button, &tmp_comp);
-    if (tmp_comp->shadow_root->parent == root_node) {
-      ui_dom_node_remove_child(root_node, tmp_comp->shadow_root);
-    }
+    split_button_child_detach_free(root_node, split_btn->trigger_button);
+    split_button_child_detach_free(root_node, split_btn->main_button);
     ui_dom_node_destroy(root_node);
   }
   if (split_btn->trigger_button) {
@@ -308,7 +325,6 @@ cleanup:
  */
 ui_error_t
 ui_split_button_base_destroy(struct ui_split_button_base *split_button) {
-  struct ui_component *tmp_comp;
   ui_error_t rc = UI_ERROR_NONE;
   ui_error_t rc_cleanup;
 
@@ -317,12 +333,9 @@ ui_split_button_base_destroy(struct ui_split_button_base *split_button) {
   }
 
   if (split_button->trigger_button) {
-    tmp_comp = NULL;
-    ui_button_base_get_component(split_button->trigger_button, &tmp_comp);
-    if (split_button->component && tmp_comp) {
-      ui_dom_node_remove_child(split_button->component->shadow_root,
-                               tmp_comp->shadow_root);
-    }
+    split_button_child_detach_free(
+        split_button->component ? split_button->component->shadow_root : NULL,
+        split_button->trigger_button);
     rc_cleanup = ui_button_base_destroy(split_button->trigger_button);
     if (rc_cleanup != UI_ERROR_NONE) {
       rc = rc_cleanup;
@@ -330,12 +343,9 @@ ui_split_button_base_destroy(struct ui_split_button_base *split_button) {
   }
 
   if (split_button->main_button) {
-    tmp_comp = NULL;
-    ui_button_base_get_component(split_button->main_button, &tmp_comp);
-    if (split_button->component && tmp_comp) {
-      ui_dom_node_remove_child(split_button->component->shadow_root,
-                               tmp_comp->shadow_root);
-    }
+    split_button_child_detach_free(
+        split_button->component ? split_button->component->shadow_root : NULL,
+        split_button->main_button);
     rc_cleanup = ui_button_base_destroy(split_button->main_button);
     if (rc_cleanup != UI_ERROR_NONE) {
       rc = rc_cleanup;

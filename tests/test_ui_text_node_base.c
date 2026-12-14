@@ -168,6 +168,15 @@ TEST test_text_node_layout_and_font_fallbacks(void) {
   ASSERT_EQ(0.0f, node->computed_width);
   ASSERT_EQ(0.0f, node->computed_height);
 
+  /* Update layout with text set but no font_manager (!node->text false, !font
+   * true) */
+  rc = ui_text_node_base_set_text(node, "Text without font manager");
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  rc = ui_text_node_base_update_layout(node);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  ASSERT_EQ(0.0f, node->computed_width);
+  ASSERT_EQ(0.0f, node->computed_height);
+
   /* Attach font manager and set text */
   rc = ui_text_node_base_set_font_manager(node, font_mgr);
   ASSERT_EQ(UI_ERROR_NONE, rc);

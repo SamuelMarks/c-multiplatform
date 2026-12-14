@@ -50,7 +50,13 @@ mock_tonal_palette_get_tone(const struct ui_tonal_palette *palette, float tone,
 /** @endcond */
 #endif
 
-static float sanitize_degrees(float deg) {
+/**
+ * @brief Normalizes an angle in degrees to the [0, 360) range.
+ *
+ * @param deg Input degrees.
+ * @return Normalized angle in [0, 360).
+ */
+static float calc_sanitized_degrees(float deg) {
   deg = (float)fmod((double)deg, 360.0);
   if (deg < 0.0f) {
     deg += 360.0f;
@@ -90,7 +96,7 @@ ui_error_t md3_color_harmonize(ui_color_t design_color, ui_color_t source_color,
     return rc;
   }
 
-  diff = sanitize_degrees(to_hct.hue - from_hct.hue);
+  diff = calc_sanitized_degrees(to_hct.hue - from_hct.hue);
   if (diff > 180.0f) {
     diff -= 360.0f;
   }
@@ -103,7 +109,7 @@ ui_error_t md3_color_harmonize(ui_color_t design_color, ui_color_t source_color,
     rotation = -15.0f;
   }
 
-  res_hct.hue = sanitize_degrees(from_hct.hue + rotation);
+  res_hct.hue = calc_sanitized_degrees(from_hct.hue + rotation);
   res_hct.chroma = from_hct.chroma;
   res_hct.tone = from_hct.tone;
 
@@ -123,7 +129,7 @@ static ui_error_t palette_tone(float hue, float chroma, float tone,
                                ui_color_t *out_color) {
   struct ui_tonal_palette pal;
 
-  pal.hue = sanitize_degrees(hue);
+  pal.hue = calc_sanitized_degrees(hue);
   pal.chroma = chroma;
 
   return ui_tonal_palette_get_tone(&pal, tone, out_color);
@@ -177,15 +183,15 @@ ui_error_t md3_color_scheme_create_contrast(
 
   switch (mode) {
   case MD3_PALETTE_MODE_EXPRESSIVE:
-    p_hue = sanitize_degrees(seed_hct.hue + 120.0f);
+    p_hue = calc_sanitized_degrees(seed_hct.hue + 120.0f);
     p_chroma = 40.0f;
-    s_hue = sanitize_degrees(seed_hct.hue + 120.0f);
+    s_hue = calc_sanitized_degrees(seed_hct.hue + 120.0f);
     s_chroma = 24.0f;
-    t_hue = sanitize_degrees(seed_hct.hue + 240.0f);
+    t_hue = calc_sanitized_degrees(seed_hct.hue + 240.0f);
     t_chroma = 32.0f;
-    n_hue = sanitize_degrees(seed_hct.hue + 15.0f);
+    n_hue = calc_sanitized_degrees(seed_hct.hue + 15.0f);
     n_chroma = 8.0f;
-    nv_hue = sanitize_degrees(seed_hct.hue + 15.0f);
+    nv_hue = calc_sanitized_degrees(seed_hct.hue + 15.0f);
     nv_chroma = 12.0f;
     break;
 
@@ -194,7 +200,7 @@ ui_error_t md3_color_scheme_create_contrast(
     p_chroma = (seed_hct.chroma > 74.0f) ? seed_hct.chroma : 74.0f;
     s_hue = seed_hct.hue;
     s_chroma = 24.0f;
-    t_hue = sanitize_degrees(seed_hct.hue + 60.0f);
+    t_hue = calc_sanitized_degrees(seed_hct.hue + 60.0f);
     t_chroma = 32.0f;
     n_hue = seed_hct.hue;
     n_chroma = 6.0f;
@@ -207,7 +213,7 @@ ui_error_t md3_color_scheme_create_contrast(
     p_chroma = seed_hct.chroma;
     s_hue = seed_hct.hue;
     s_chroma = seed_hct.chroma * 0.33f;
-    t_hue = sanitize_degrees(seed_hct.hue + 60.0f);
+    t_hue = calc_sanitized_degrees(seed_hct.hue + 60.0f);
     t_chroma = seed_hct.chroma * 0.66f;
     n_hue = seed_hct.hue;
     n_chroma = 4.0f;
@@ -229,9 +235,9 @@ ui_error_t md3_color_scheme_create_contrast(
     break;
 
   case MD3_PALETTE_MODE_FRUIT_SALAD:
-    p_hue = sanitize_degrees(seed_hct.hue - 50.0f);
+    p_hue = calc_sanitized_degrees(seed_hct.hue - 50.0f);
     p_chroma = 48.0f;
-    s_hue = sanitize_degrees(seed_hct.hue - 50.0f);
+    s_hue = calc_sanitized_degrees(seed_hct.hue - 50.0f);
     s_chroma = 36.0f;
     t_hue = seed_hct.hue;
     t_chroma = 36.0f;
@@ -244,9 +250,9 @@ ui_error_t md3_color_scheme_create_contrast(
   case MD3_PALETTE_MODE_RAINBOW:
     p_hue = seed_hct.hue;
     p_chroma = 48.0f;
-    s_hue = sanitize_degrees(seed_hct.hue + 30.0f);
+    s_hue = calc_sanitized_degrees(seed_hct.hue + 30.0f);
     s_chroma = 16.0f;
-    t_hue = sanitize_degrees(seed_hct.hue + 60.0f);
+    t_hue = calc_sanitized_degrees(seed_hct.hue + 60.0f);
     t_chroma = 24.0f;
     n_hue = seed_hct.hue;
     n_chroma = 0.0f;
@@ -260,7 +266,7 @@ ui_error_t md3_color_scheme_create_contrast(
     p_chroma = (seed_hct.chroma > 48.0f) ? seed_hct.chroma : 48.0f;
     s_hue = seed_hct.hue;
     s_chroma = 16.0f;
-    t_hue = sanitize_degrees(seed_hct.hue + 60.0f);
+    t_hue = calc_sanitized_degrees(seed_hct.hue + 60.0f);
     t_chroma = 24.0f;
     n_hue = seed_hct.hue;
     n_chroma = 4.0f;

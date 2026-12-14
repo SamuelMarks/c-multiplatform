@@ -106,7 +106,8 @@ ui_error_t ui_link_base_create(struct ui_link_base **out_link) {
   if (err != UI_ERROR_NONE) {
     ui_error_t rc_cleanup = ui_dom_node_destroy(link->base.shadow_root);
     if (rc_cleanup != UI_ERROR_NONE) {
-      err = rc_cleanup;
+      C_MULTIPLATFORM_FREE(link);
+      return rc_cleanup;
     }
     C_MULTIPLATFORM_FREE(link);
     return err;

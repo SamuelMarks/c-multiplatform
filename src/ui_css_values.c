@@ -35,7 +35,7 @@
 /** @endcond */
 #endif
 
-static void skip_whitespace(const char **p_str);
+static void trim_whitespace(const char **p_str);
 static ui_error_t ui_css_parse_value_internal(const char **p_str, struct ui_css_value *out_value);
 #include "ui_css_values_chunks.c"
 /* clang-format on */
@@ -45,10 +45,9 @@ static ui_error_t ui_css_parse_value_internal(const char **p_str, struct ui_css_
  * @param str Parameter str.
  * @param out_len Parameter out_len.
  * @param out_unit Parameter out_unit.
- * @return Return value.
  */
-static ui_error_t parse_css_unit(const char *str, size_t *out_len,
-                                 enum ui_css_unit *out_unit) {
+static void parse_css_unit(const char *str, size_t *out_len,
+                           enum ui_css_unit *out_unit) {
   size_t i, j;
   /** @brief Represents a CSS unit mapping */
   static const struct {
@@ -86,11 +85,9 @@ static ui_error_t parse_css_unit(const char *str, size_t *out_len,
     if (match && !isalpha((unsigned char)str[j])) {
       *out_len = j;
       *out_unit = units[i].unit;
-      return UI_ERROR_NONE;
+      return;
     }
   }
-
-  return UI_ERROR_NONE;
 }
 
 /**
@@ -176,33 +173,28 @@ static ui_error_t parse_expression(const char **p_str,
                                    struct ui_css_value_ext **out_expr);
 
 /**
- * @brief skip_whitespace.
+ * @brief trim_whitespace.
  * @param p_str Parameter p_str.
- * @return Return value.
  */
-static void skip_whitespace(const char **p_str) {
+static void trim_whitespace(const char **p_str) {
   while (isspace((unsigned char)**p_str)) {
     (*p_str)++;
   }
 }
 
 /**
- * @brief match_keyword.
+ * @brief is_matching_keyword.
  * @param p_str Parameter p_str.
  * @param kw Parameter kw.
- * @param out_matched Parameter out_matched.
  * @return Return value.
  */
-static void match_keyword(const char **p_str, const char *kw,
-                          int *out_matched) {
+static int is_matching_keyword(const char **p_str, const char *kw) {
   size_t len = strlen(kw);
   if (strncmp(*p_str, kw, len) == 0) {
     *p_str += len;
-    *out_matched = 1;
-    return;
+    return 1;
   }
-  *out_matched = 0;
-  return;
+  return 0;
 }
 
 /**
@@ -312,16 +304,15 @@ static ui_error_t create_value_ext_env(const char *name,
 }
 
 /**
- * @brief destroy_math_node.
+ * @brief math_node_destroy.
  * @param math Parameter math.
  * @return Return value.
  */
-static ui_error_t destroy_math_node(struct ui_css_math_expr *math) {
+static ui_error_t math_node_destroy(struct ui_css_math_expr *math) {
   if (!math)
     return UI_ERROR_INVALID_ARGUMENT;
 
-  if (math->left)
-    ui_css_value_ext_destroy(math->left);
+  ui_css_value_ext_destroy(math->left);
   if (math->right)
     ui_css_value_ext_destroy(math->right);
   if (math->ext)
@@ -330,8 +321,7 @@ static ui_error_t destroy_math_node(struct ui_css_math_expr *math) {
   while (math->next) {
     struct ui_css_math_expr *next = math->next;
     math->next = next->next;
-    if (next->left)
-      ui_css_value_ext_destroy(next->left);
+    ui_css_value_ext_destroy(next->left);
     C_MULTIPLATFORM_FREE(next);
   }
   C_MULTIPLATFORM_FREE(math);
@@ -349,7 +339,7 @@ ui_error_t ui_css_value_ext_destroy(struct ui_css_value_ext *val) {
     return UI_ERROR_INVALID_ARGUMENT;
   if (val->type == UI_CSS_VALUE_TYPE_MATH) {
     {
-      rc = destroy_math_node(val->value.math);
+      rc = math_node_destroy(val->value.math);
       if (rc != UI_ERROR_NONE)
         return rc;
     }
@@ -375,8 +365,6 @@ ui_error_t ui_css_value_ext_destroy(struct ui_css_value_ext *val) {
 static ui_error_t parse_function(const char **p_str,
                                  struct ui_css_value_ext **out_expr) {
   ui_error_t rc = UI_ERROR_NONE;
-  int is_calc = 0, is_min = 0, is_max = 0, is_clamp = 0, is_atan2 = 0,
-      is_env = 0;
 
   if (**p_str == '(') {
     (*p_str)++;
@@ -384,11 +372,9 @@ static ui_error_t parse_function(const char **p_str,
     if (rc != UI_ERROR_NONE)
       return rc;
 
-    { skip_whitespace(p_str); }
+    trim_whitespace(p_str);
     if (**p_str != ')') {
-      {
-        ui_css_value_ext_destroy(*out_expr);
-      }
+      ui_css_value_ext_destroy(*out_expr);
       *out_expr = NULL;
       return UI_ERROR_PARSE_FAILED;
     }
@@ -396,17 +382,14 @@ static ui_error_t parse_function(const char **p_str,
     return UI_ERROR_NONE;
   }
 
-  match_keyword(p_str, "calc(", &is_calc);
-  if (is_calc) {
+  if (is_matching_keyword(p_str, "calc(")) {
     rc = parse_expression(p_str, out_expr);
     if (rc != UI_ERROR_NONE)
       return rc;
 
-    { skip_whitespace(p_str); }
+    trim_whitespace(p_str);
     if (**p_str != ')') {
-      {
-        ui_css_value_ext_destroy(*out_expr);
-      }
+      ui_css_value_ext_destroy(*out_expr);
       *out_expr = NULL;
       return UI_ERROR_PARSE_FAILED;
     }
@@ -414,8 +397,7 @@ static ui_error_t parse_function(const char **p_str,
     return UI_ERROR_NONE;
   }
 
-  match_keyword(p_str, "min(", &is_min);
-  if (is_min) {
+  if (is_matching_keyword(p_str, "min(")) {
     struct ui_css_math_expr *node = NULL;
     struct ui_css_math_expr *tail = NULL;
     rc = create_math_node(UI_CSS_MATH_OP_MIN, &node);
@@ -429,7 +411,7 @@ static ui_error_t parse_function(const char **p_str,
       return rc;
     }
 
-    { skip_whitespace(p_str); }
+    trim_whitespace(p_str);
     while (**p_str == ',') {
       struct ui_css_math_expr *next_arg = NULL;
       (*p_str)++;
@@ -446,7 +428,7 @@ static ui_error_t parse_function(const char **p_str,
 
       tail->next = next_arg;
       tail = next_arg;
-      { skip_whitespace(p_str); }
+      trim_whitespace(p_str);
     }
 
     if (**p_str != ')') {
@@ -460,14 +442,12 @@ static ui_error_t parse_function(const char **p_str,
       goto cleanup_min;
     return UI_ERROR_NONE;
 
-  cleanup_min: {
-    { destroy_math_node(node); }
+  cleanup_min:
+    math_node_destroy(node);
     return rc;
   }
-  }
 
-  match_keyword(p_str, "max(", &is_max);
-  if (is_max) {
+  if (is_matching_keyword(p_str, "max(")) {
     struct ui_css_math_expr *node = NULL;
     struct ui_css_math_expr *tail = NULL;
     rc = create_math_node(UI_CSS_MATH_OP_MAX, &node);
@@ -481,7 +461,7 @@ static ui_error_t parse_function(const char **p_str,
       return rc;
     }
 
-    { skip_whitespace(p_str); }
+    trim_whitespace(p_str);
     while (**p_str == ',') {
       struct ui_css_math_expr *next_arg = NULL;
       (*p_str)++;
@@ -498,7 +478,7 @@ static ui_error_t parse_function(const char **p_str,
 
       tail->next = next_arg;
       tail = next_arg;
-      { skip_whitespace(p_str); }
+      trim_whitespace(p_str);
     }
 
     if (**p_str != ')') {
@@ -512,14 +492,12 @@ static ui_error_t parse_function(const char **p_str,
       goto cleanup_max;
     return UI_ERROR_NONE;
 
-  cleanup_max: {
-    { destroy_math_node(node); }
+  cleanup_max:
+    math_node_destroy(node);
     return rc;
   }
-  }
 
-  match_keyword(p_str, "clamp(", &is_clamp);
-  if (is_clamp) {
+  if (is_matching_keyword(p_str, "clamp(")) {
     struct ui_css_math_expr *node = NULL;
     rc = create_math_node(UI_CSS_MATH_OP_CLAMP, &node);
     if (rc != UI_ERROR_NONE)
@@ -531,7 +509,7 @@ static ui_error_t parse_function(const char **p_str,
       return rc;
     }
 
-    { skip_whitespace(p_str); }
+    trim_whitespace(p_str);
     if (**p_str != ',') {
       rc = UI_ERROR_PARSE_FAILED;
       goto cleanup_clamp;
@@ -543,7 +521,7 @@ static ui_error_t parse_function(const char **p_str,
       goto cleanup_clamp;
     }
 
-    { skip_whitespace(p_str); }
+    trim_whitespace(p_str);
     if (**p_str != ',') {
       rc = UI_ERROR_PARSE_FAILED;
       goto cleanup_clamp;
@@ -555,7 +533,7 @@ static ui_error_t parse_function(const char **p_str,
       goto cleanup_clamp;
     }
 
-    { skip_whitespace(p_str); }
+    trim_whitespace(p_str);
     if (**p_str != ')') {
       rc = UI_ERROR_PARSE_FAILED;
       goto cleanup_clamp;
@@ -567,14 +545,12 @@ static ui_error_t parse_function(const char **p_str,
       goto cleanup_clamp;
     return UI_ERROR_NONE;
 
-  cleanup_clamp: {
-    { destroy_math_node(node); }
+  cleanup_clamp:
+    math_node_destroy(node);
     return rc;
   }
-  }
 
-  match_keyword(p_str, "atan2(", &is_atan2);
-  if (is_atan2) {
+  if (is_matching_keyword(p_str, "atan2(")) {
     struct ui_css_math_expr *node = NULL;
     rc = create_math_node(UI_CSS_MATH_OP_ATAN2, &node);
     if (rc != UI_ERROR_NONE)
@@ -586,7 +562,7 @@ static ui_error_t parse_function(const char **p_str,
       return rc;
     }
 
-    { skip_whitespace(p_str); }
+    trim_whitespace(p_str);
     if (**p_str != ',') {
       rc = UI_ERROR_PARSE_FAILED;
       goto cleanup_atan2;
@@ -598,7 +574,7 @@ static ui_error_t parse_function(const char **p_str,
       goto cleanup_atan2;
     }
 
-    { skip_whitespace(p_str); }
+    trim_whitespace(p_str);
     if (**p_str != ')') {
       rc = UI_ERROR_PARSE_FAILED;
       goto cleanup_atan2;
@@ -610,18 +586,16 @@ static ui_error_t parse_function(const char **p_str,
       goto cleanup_atan2;
     return UI_ERROR_NONE;
 
-  cleanup_atan2: {
-    { destroy_math_node(node); }
+  cleanup_atan2:
+    math_node_destroy(node);
     return rc;
   }
-  }
 
-  match_keyword(p_str, "env(", &is_env);
-  if (is_env) {
+  if (is_matching_keyword(p_str, "env(")) {
     char name[64];
     struct ui_css_value_ext *fallback = NULL;
     size_t n = 0;
-    { skip_whitespace(p_str); }
+    trim_whitespace(p_str);
 
     while (**p_str && **p_str != ',' && **p_str != ')' &&
            !isspace((unsigned char)**p_str)) {
@@ -632,21 +606,19 @@ static ui_error_t parse_function(const char **p_str,
     }
     name[n] = '\0';
 
-    { skip_whitespace(p_str); }
+    trim_whitespace(p_str);
     if (**p_str == ',') {
       (*p_str)++;
-      { skip_whitespace(p_str); }
+      trim_whitespace(p_str);
       rc = parse_expression(p_str, &fallback);
       if (rc != UI_ERROR_NONE) {
         return rc;
       }
     }
 
-    { skip_whitespace(p_str); }
+    trim_whitespace(p_str);
     if (**p_str != ')') {
-      {
-        ui_css_value_ext_destroy(fallback);
-      }
+      ui_css_value_ext_destroy(fallback);
       return UI_ERROR_PARSE_FAILED;
     }
     (*p_str)++;
@@ -667,9 +639,7 @@ static ui_error_t parse_function(const char **p_str,
     int matched = -1;
 
     for (i = 0; i < sizeof(keywords) / sizeof(keywords[0]); i++) {
-      int is_kw = 0;
-      match_keyword(p_str, keywords[i], &is_kw);
-      if (is_kw) {
+      if (is_matching_keyword(p_str, keywords[i])) {
         matched = (int)i;
         break;
       }
@@ -687,20 +657,16 @@ static ui_error_t parse_function(const char **p_str,
         return rc;
       }
 
-      { skip_whitespace(p_str); }
+      trim_whitespace(p_str);
       if (**p_str != ')') {
-        {
-          destroy_math_node(node);
-        }
+        math_node_destroy(node);
         return UI_ERROR_PARSE_FAILED;
       }
       (*p_str)++;
 
       rc = create_value_ext_math(node, out_expr);
       if (rc != UI_ERROR_NONE) {
-        {
-          destroy_math_node(node);
-        }
+        math_node_destroy(node);
         return rc;
       }
       return UI_ERROR_NONE;
@@ -738,7 +704,7 @@ static ui_error_t parse_term(const char **p_str,
 
   for (;;) {
     const char *saved = *p_str;
-    { skip_whitespace(p_str); }
+    trim_whitespace(p_str);
     if (**p_str == '*' || **p_str == '/') {
       char op_char = **p_str;
       struct ui_css_value_ext *right = NULL;
@@ -766,7 +732,7 @@ static ui_error_t parse_term(const char **p_str,
       rc = create_value_ext_math(node, &left);
       if (rc != UI_ERROR_NONE) {
         {
-          destroy_math_node(node);
+          math_node_destroy(node);
         }
         return rc;
       }
@@ -796,7 +762,7 @@ static ui_error_t parse_expression(const char **p_str,
   for (;;) {
     const char *saved = *p_str;
     int has_leading_space = isspace((unsigned char)**p_str);
-    { skip_whitespace(p_str); }
+    trim_whitespace(p_str);
 
     if (**p_str == '+' || **p_str == '-') {
       char op_char = **p_str;
@@ -837,7 +803,7 @@ static ui_error_t parse_expression(const char **p_str,
       rc = create_value_ext_math(node, &left);
       if (rc != UI_ERROR_NONE) {
         {
-          destroy_math_node(node);
+          math_node_destroy(node);
         }
         return rc;
       }
@@ -872,7 +838,7 @@ ui_error_t ui_css_parse_value_ext(const char *str,
     return rc;
   }
 
-  { skip_whitespace(&str); }
+  trim_whitespace(&str);
   if (*str != '\0') {
     {
       ui_css_value_ext_destroy(*out_value);
@@ -947,7 +913,7 @@ ui_error_t ui_css_parse_color(const char *str, struct ui_css_color *out_color) {
   out_color->components[2] = 0.0f;
   out_color->components[3] = 1.0f;
 
-  { skip_whitespace(&str); }
+  trim_whitespace(&str);
 
   if (str[0] == '#') {
     return parse_hex_color(str, out_color);
@@ -1131,10 +1097,3 @@ ui_error_t ui_css_parse_color(const char *str, struct ui_css_color *out_color) {
   /* For unknown, fallback to opaque black (or we can return an error) */
   return UI_ERROR_PARSE_FAILED;
 }
-
-/**
- * @brief ui_css_parse_image.
- * @param str Parameter str.
- * @param out_image Parameter out_image.
- * @return Return value.
- */

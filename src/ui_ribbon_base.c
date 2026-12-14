@@ -465,6 +465,12 @@ ui_ribbon_base_get_contextual_tab_active(const struct ui_ribbon_base *ribbon,
 ui_error_t
 ui_test_ribbon_find_group_state(const struct ui_ribbon_base *ribbon,
                                 int group_id,
+                                struct ui_ribbon_group_state **out_state);
+ui_error_t ui_test_ribbon_sort_indices(const struct ui_ribbon_base *ribbon,
+                                       int *indices);
+ui_error_t
+ui_test_ribbon_find_group_state(const struct ui_ribbon_base *ribbon,
+                                int group_id,
                                 struct ui_ribbon_group_state **out_state) {
   return find_group_state(ribbon, group_id, out_state);
 }

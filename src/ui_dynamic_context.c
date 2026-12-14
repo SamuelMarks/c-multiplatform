@@ -472,7 +472,11 @@ ui_dynamic_context_resolve_form_control(const struct ui_dynamic_context *ctx,
     const struct ui_named_group *g = ctx->groups;
     while (g) {
       rc = ui_form_group_get_control(g->group, path, out_ctrl);
-      if (rc == UI_ERROR_NONE) {
+      if (rc != UI_ERROR_NONE) {
+        if (rc != UI_ERROR_NOT_FOUND) {
+          return rc;
+        }
+      } else {
         return UI_ERROR_NONE;
       }
       g = g->next;

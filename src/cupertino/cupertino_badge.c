@@ -22,6 +22,9 @@ int g_cupertino_badge_mock_destroy_fail = 0;
 static ui_error_t
 mock_cupertino_get_system_color(enum cupertino_system_color color, int is_dark,
                                 int high_contrast, ui_color_t *out_color) {
+  if (g_cupertino_badge_mock_get_system_color_fail == 2) {
+    return UI_ERROR_OUT_OF_MEMORY;
+  }
   if (g_cupertino_badge_mock_get_system_color_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
@@ -93,13 +96,14 @@ static ui_error_t mock_badge_base_destroy(struct ui_badge_base *badge) {
 #endif
 
 /** @brief cupertino_badge_calculate_layout function. */
-static void cupertino_badge_calculate_layout(struct cupertino_badge *badge) {
+static ui_error_t
+cupertino_badge_calculate_layout(struct cupertino_badge *badge) {
   size_t len;
 
   if (badge->style == CUPERTINO_BADGE_STYLE_DOT) {
     badge->width = CUPERTINO_BADGE_DOT_SIZE;
     badge->height = CUPERTINO_BADGE_DOT_SIZE;
-    return;
+    return UI_ERROR_NONE;
   }
 
   len = strlen(badge->text);
@@ -116,6 +120,7 @@ static void cupertino_badge_calculate_layout(struct cupertino_badge *badge) {
     badge->width = 20.0f + ((float)(len - 1) * 7.0f);
     badge->height = CUPERTINO_BADGE_STANDARD_HEIGHT;
   }
+  return UI_ERROR_NONE;
 }
 
 /** @brief cupertino_badge_create function. */
@@ -147,6 +152,10 @@ ui_error_t cupertino_badge_create(struct ui_engine *engine,
 
   rc = cupertino_get_system_color(CUPERTINO_COLOR_RED, 0, 0, &red_col);
   if (rc != UI_ERROR_NONE) {
+    if (rc == UI_ERROR_OUT_OF_MEMORY) {
+      C_MULTIPLATFORM_FREE(badge);
+      return rc;
+    }
     red_col = UI_COLOR_ARGB(255, 255, 59, 48);
   }
   badge->background_color = red_col;
@@ -214,10 +223,8 @@ ui_error_t cupertino_badge_create(struct ui_engine *engine,
     return rc;
   }
 
-  cupertino_badge_calculate_layout(badge);
-
   *out_badge = badge;
-  return UI_ERROR_NONE;
+  return cupertino_badge_calculate_layout(badge);
 }
 
 /** @brief cupertino_badge_destroy function. */
@@ -269,8 +276,7 @@ ui_error_t cupertino_badge_set_count(struct cupertino_badge *badge, int count) {
     }
   }
 
-  cupertino_badge_calculate_layout(badge);
-  return UI_ERROR_NONE;
+  return cupertino_badge_calculate_layout(badge);
 }
 
 /** @brief cupertino_badge_get_count function. */
@@ -311,8 +317,7 @@ ui_error_t cupertino_badge_set_text(struct cupertino_badge *badge,
     }
   }
 
-  cupertino_badge_calculate_layout(badge);
-  return UI_ERROR_NONE;
+  return cupertino_badge_calculate_layout(badge);
 }
 
 /** @brief cupertino_badge_get_text function. */

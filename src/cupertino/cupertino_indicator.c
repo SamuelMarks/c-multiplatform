@@ -65,7 +65,7 @@ static ui_error_t mock_progress_base_set_determinate(struct ui_progress_base *b,
 #endif
 
 /** @brief cupertino_indicator_update_spokes function. */
-static void
+static ui_error_t
 cupertino_indicator_update_spokes(struct cupertino_indicator *indicator) {
   int i;
   int count;
@@ -77,6 +77,7 @@ cupertino_indicator_update_spokes(struct cupertino_indicator *indicator) {
     indicator->spoke_opacities[i] =
         1.0f - (0.92f * ((float)dist / (float)count));
   }
+  return UI_ERROR_NONE;
 }
 
 /** @brief cupertino_indicator_create function. */
@@ -135,10 +136,8 @@ cupertino_indicator_create(struct ui_engine *engine,
     }
   }
 
-  cupertino_indicator_update_spokes(ind);
-
   *out_indicator = ind;
-  return UI_ERROR_NONE;
+  return cupertino_indicator_update_spokes(ind);
 }
 
 /** @brief cupertino_indicator_destroy function. */
@@ -211,8 +210,7 @@ ui_error_t cupertino_indicator_tick(struct cupertino_indicator *indicator,
         (indicator->current_spoke_step + 1) % indicator->spoke_count;
   }
 
-  cupertino_indicator_update_spokes(indicator);
-  return UI_ERROR_NONE;
+  return cupertino_indicator_update_spokes(indicator);
 }
 
 /** @brief cupertino_indicator_get_spoke_opacity function. */

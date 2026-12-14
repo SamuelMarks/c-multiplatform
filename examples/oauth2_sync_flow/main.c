@@ -239,13 +239,24 @@ static ui_error_t draw_layout_node(struct ui_renderer_backend *renderer,
   }
 
   if (node->dom_node) {
+    ui_error_t id_err;
+    ui_error_t cls_err;
     tag = node->dom_node->tag_name;
-    err = ui_dom_node_get_attribute(node->dom_node, "id", &id);
-    if (err != UI_ERROR_NONE) {
+    id_err = ui_dom_node_get_attribute(node->dom_node, "id", &id);
+    if (id_err != UI_ERROR_NONE) {
+      if (id_err == UI_ERROR_OUT_OF_MEMORY) {
+        return id_err;
+      }
       id = NULL;
     }
-    err = ui_dom_node_get_attribute(node->dom_node, "class", &cls);
-    if (err != UI_ERROR_NONE) {
+    if (id != NULL) {
+      /* optional id inspected */
+    }
+    cls_err = ui_dom_node_get_attribute(node->dom_node, "class", &cls);
+    if (cls_err != UI_ERROR_NONE) {
+      if (cls_err == UI_ERROR_OUT_OF_MEMORY) {
+        return cls_err;
+      }
       cls = NULL;
     }
 
@@ -483,6 +494,15 @@ static ui_error_t maybe_save_screenshot(struct ui_renderer_backend *renderer,
   }
 
   err = ui_visual_write_heatmap_to_disk(shot_path, pixels, w, h);
+  if (err != UI_ERROR_NONE) {
+    free(pixels);
+#if defined(_MSC_VER)
+    if (env_val) {
+      free(env_val);
+    }
+#endif
+    return err;
+  }
 
   free(pixels);
 #if defined(_MSC_VER)
@@ -490,7 +510,7 @@ static ui_error_t maybe_save_screenshot(struct ui_renderer_backend *renderer,
     free(env_val);
   }
 #endif
-  return err;
+  return UI_ERROR_NONE;
 }
 
 /**
@@ -543,6 +563,31 @@ static ui_error_t hit_test_layout_node(struct ui_layout_node *node, float x,
 }
 
 /**
+ * @brief Navigates to `route` and mounts the active view into `outlet`.
+ *
+ * @param router Router instance.
+ * @param outlet Outlet container node.
+ * @param route Destination route path.
+ * @param out_needs_layout Output flag set to 1 on success.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t navigate_and_mount(struct ui_router *router,
+                                     struct ui_dom_node *outlet,
+                                     const char *route, int *out_needs_layout) {
+  ui_error_t err;
+  err = ui_router_navigate(router, route);
+  if (err != UI_ERROR_NONE) {
+    return err;
+  }
+  err = mount_active_route_view(router, outlet);
+  if (err != UI_ERROR_NONE) {
+    return err;
+  }
+  *out_needs_layout = 1;
+  return UI_ERROR_NONE;
+}
+
+/**
  * @brief Handles user click events on interactive UI controls.
  * @param state Pointer to application state.
  * @param router Router instance.
@@ -564,6 +609,9 @@ static ui_error_t handle_click(struct app_state *state,
   const char *user_id = NULL;
   char route_buf[64];
   size_t synced = 0;
+  ui_error_t hit_err;
+  ui_error_t id_err;
+  ui_error_t cls_err;
   ui_error_t err;
 
   *out_needs_layout = 0;
@@ -571,116 +619,112 @@ static ui_error_t handle_click(struct app_state *state,
     return UI_ERROR_NONE;
   }
 
-  err = hit_test_layout_node(layout_root, x, y, &target);
-  if (err != UI_ERROR_NONE || !target || !target->dom_node) {
+  hit_err = hit_test_layout_node(layout_root, x, y, &target);
+  if (hit_err != UI_ERROR_NONE) {
+    return hit_err;
+  }
+  if (!target || !target->dom_node) {
     return UI_ERROR_NONE;
   }
 
-  err = ui_dom_node_get_attribute(target->dom_node, "id", &id);
-  if (err != UI_ERROR_NONE) {
+  id_err = ui_dom_node_get_attribute(target->dom_node, "id", &id);
+  if (id_err != UI_ERROR_NONE) {
+    if (id_err == UI_ERROR_OUT_OF_MEMORY) {
+      return id_err;
+    }
     id = NULL;
   }
-  err = ui_dom_node_get_attribute(target->dom_node, "class", &cls);
-  if (err != UI_ERROR_NONE) {
+  cls_err = ui_dom_node_get_attribute(target->dom_node, "class", &cls);
+  if (cls_err != UI_ERROR_NONE) {
+    if (cls_err == UI_ERROR_OUT_OF_MEMORY) {
+      return cls_err;
+    }
     cls = NULL;
   }
 
   if ((id && strcmp(id, "mode-toggle-btn") == 0) ||
       (cls && strcmp(cls, "mode-toggle-btn") == 0)) {
     err = oauth2_view_toggle_mode(state);
-    if (err == UI_ERROR_NONE) {
-      err = ui_router_navigate(router, "/login");
-      if (err == UI_ERROR_NONE) {
-        err = mount_active_route_view(router, outlet);
-        if (err == UI_ERROR_NONE) {
-          *out_needs_layout = 1;
-        }
-      }
-    }
-  } else if (id && strcmp(id, "quick-admin-btn") == 0) {
-    err = oauth2_view_submit_login(state, "admin", "admin123");
-    if (err == UI_ERROR_NONE) {
-      err = ui_router_navigate(router, "/profile");
-      if (err == UI_ERROR_NONE) {
-        err = mount_active_route_view(router, outlet);
-        if (err == UI_ERROR_NONE) {
-          *out_needs_layout = 1;
-        }
-      }
-    }
-  } else if (id && strcmp(id, "quick-alice-btn") == 0) {
-    err = oauth2_view_submit_login(state, "offline_alice", "secret123");
-    if (err == UI_ERROR_NONE) {
-      err = ui_router_navigate(router, "/profile");
-      if (err == UI_ERROR_NONE) {
-        err = mount_active_route_view(router, outlet);
-        if (err == UI_ERROR_NONE) {
-          *out_needs_layout = 1;
-        }
-      }
-    }
-  } else if (id && strcmp(id, "login-submit-btn") == 0) {
-    err = oauth2_view_submit_login(state, "offline_alice", "secret123");
-    if (err == UI_ERROR_NONE) {
-      err = ui_router_navigate(router, "/profile");
-      if (err == UI_ERROR_NONE) {
-        err = mount_active_route_view(router, outlet);
-        if (err == UI_ERROR_NONE) {
-          *out_needs_layout = 1;
-        }
-      }
-    }
-  } else if (id && strcmp(id, "save-profile-btn") == 0) {
-    err = oauth2_view_save_profile(state, "Updated bio from GUI!");
-    if (err == UI_ERROR_NONE) {
-      err = mount_active_route_view(router, outlet);
-      if (err == UI_ERROR_NONE) {
-        *out_needs_layout = 1;
-      }
-    }
-  } else if (id && strcmp(id, "view-admin-btn") == 0) {
-    err = ui_router_navigate(router, "/admin");
-    if (err == UI_ERROR_NONE) {
-      err = mount_active_route_view(router, outlet);
-      if (err == UI_ERROR_NONE) {
-        *out_needs_layout = 1;
-      }
-    }
-  } else if (id && (strcmp(id, "sync-changes-btn") == 0 ||
-                    strcmp(id, "admin-sync-btn") == 0)) {
-    err = oauth2_view_sync_changes(state, &synced);
-    if (err == UI_ERROR_NONE) {
-      err = mount_active_route_view(router, outlet);
-      if (err == UI_ERROR_NONE) {
-        *out_needs_layout = 1;
-      }
-    }
-  } else if (id && (strcmp(id, "back-profile-btn") == 0 ||
-                    strcmp(id, "back-to-profile-btn") == 0)) {
-    err = ui_router_navigate(router, "/profile");
-    if (err == UI_ERROR_NONE) {
-      err = mount_active_route_view(router, outlet);
-      if (err == UI_ERROR_NONE) {
-        *out_needs_layout = 1;
-      }
-    }
-  } else if (id && strcmp(id, "back-to-directory-btn") == 0) {
-    err = ui_router_navigate(router, "/admin");
-    if (err == UI_ERROR_NONE) {
-      err = mount_active_route_view(router, outlet);
-      if (err == UI_ERROR_NONE) {
-        *out_needs_layout = 1;
-      }
-    }
-  } else {
-    err = ui_dom_node_get_attribute(target->dom_node, "data-user-id", &user_id);
     if (err != UI_ERROR_NONE) {
+      return err;
+    }
+    return navigate_and_mount(router, outlet, "/login", out_needs_layout);
+  }
+  if (id && strcmp(id, "quick-admin-btn") == 0) {
+    err = oauth2_view_submit_login(state, "admin", "password");
+    if (err != UI_ERROR_NONE) {
+      if (err != UI_ERROR_UNSUPPORTED) {
+        return err;
+      }
+      return UI_ERROR_NONE;
+    }
+    return navigate_and_mount(router, outlet, "/profile", out_needs_layout);
+  }
+  if (id && (strcmp(id, "quick-alice-btn") == 0 ||
+             strcmp(id, "login-submit-btn") == 0)) {
+    err = oauth2_view_submit_login(state, "offline_alice", "password");
+    if (err != UI_ERROR_NONE) {
+      if (err != UI_ERROR_UNSUPPORTED) {
+        return err;
+      }
+      return UI_ERROR_NONE;
+    }
+    return navigate_and_mount(router, outlet, "/profile", out_needs_layout);
+  }
+  if (id && strcmp(id, "save-profile-btn") == 0) {
+    err = oauth2_view_save_profile(state, "Updated bio from GUI!");
+    if (err != UI_ERROR_NONE) {
+      return err;
+    }
+    err = mount_active_route_view(router, outlet);
+    if (err != UI_ERROR_NONE) {
+      return err;
+    }
+    *out_needs_layout = 1;
+    return UI_ERROR_NONE;
+  }
+  if (id && strcmp(id, "view-admin-btn") == 0) {
+    return navigate_and_mount(router, outlet, "/admin", out_needs_layout);
+  }
+  if (id && (strcmp(id, "sync-changes-btn") == 0 ||
+             strcmp(id, "admin-sync-btn") == 0)) {
+    err = oauth2_view_sync_changes(state, &synced);
+    if (err != UI_ERROR_NONE) {
+      return err;
+    }
+    err = mount_active_route_view(router, outlet);
+    if (err != UI_ERROR_NONE) {
+      return err;
+    }
+    *out_needs_layout = 1;
+    return UI_ERROR_NONE;
+  }
+  if (id && (strcmp(id, "back-profile-btn") == 0 ||
+             strcmp(id, "back-to-profile-btn") == 0)) {
+    return navigate_and_mount(router, outlet, "/profile", out_needs_layout);
+  }
+  if (id && strcmp(id, "back-to-directory-btn") == 0) {
+    return navigate_and_mount(router, outlet, "/admin", out_needs_layout);
+  }
+
+  {
+    ui_error_t uid_err;
+    uid_err =
+        ui_dom_node_get_attribute(target->dom_node, "data-user-id", &user_id);
+    if (uid_err != UI_ERROR_NONE) {
+      if (uid_err == UI_ERROR_OUT_OF_MEMORY) {
+        return uid_err;
+      }
       user_id = NULL;
     }
     if (!user_id && target->parent && target->parent->dom_node) {
-      err = ui_dom_node_get_attribute(target->parent->dom_node, "data-user-id",
-                                      &user_id);
-      if (err != UI_ERROR_NONE) {
+      ui_error_t puid_err;
+      puid_err = ui_dom_node_get_attribute(target->parent->dom_node,
+                                           "data-user-id", &user_id);
+      if (puid_err != UI_ERROR_NONE) {
+        if (puid_err == UI_ERROR_OUT_OF_MEMORY) {
+          return puid_err;
+        }
         user_id = NULL;
       }
     }
@@ -690,13 +734,7 @@ static ui_error_t handle_click(struct app_state *state,
 #else
       sprintf(route_buf, "/users/%s", user_id);
 #endif
-      err = ui_router_navigate(router, route_buf);
-      if (err == UI_ERROR_NONE) {
-        err = mount_active_route_view(router, outlet);
-        if (err == UI_ERROR_NONE) {
-          *out_needs_layout = 1;
-        }
-      }
+      return navigate_and_mount(router, outlet, route_buf, out_needs_layout);
     }
   }
 
@@ -795,6 +833,18 @@ static ui_error_t oauth2_on_resize_callback(void *user_data, int width,
   return UI_ERROR_NONE;
 }
 
+#ifdef OMIT_MAIN
+int example_oauth2_sync_flow_main_args(int argc, char **argv);
+int example_oauth2_sync_flow_main(void);
+
+/**
+ * @brief Zero-argument entry point wrapper for tests.
+ * @return 0 on success, or 1 on failure.
+ */
+int example_oauth2_sync_flow_main(void) {
+  return example_oauth2_sync_flow_main_args(0, NULL);
+}
+
 /**
  * @brief Application entry point implementation accepting arguments.
  * @param argc Argument count.
@@ -802,6 +852,15 @@ static ui_error_t oauth2_on_resize_callback(void *user_data, int width,
  * @return 0 on success, or 1 on failure.
  */
 int example_oauth2_sync_flow_main_args(int argc, char **argv) {
+#else
+/**
+ * @brief Process entry point.
+ * @param argc Argument count.
+ * @param argv Argument vector.
+ * @return 0 on success, or non-zero on failure.
+ */
+int main(int argc, char **argv) {
+#endif
   struct app_state *state = NULL;
   struct ui_engine *engine = NULL;
   struct ui_router *router = NULL;
@@ -961,9 +1020,9 @@ int example_oauth2_sync_flow_main_args(int argc, char **argv) {
 #elif defined(_WIN32) || defined(__CYGWIN__)
   err = ui_window_backend_win32_create(&backend);
 #elif defined(__APPLE__)
-  err = ui_window_backend_macos_create(&backend);
+err = ui_window_backend_macos_create(&backend);
 #elif defined(__linux__) || defined(__unix__)
-  err = ui_window_backend_linux_create(&backend);
+err = ui_window_backend_linux_create(&backend);
 #endif
 
 #if defined(_WIN32) || defined(__CYGWIN__)
@@ -1258,9 +1317,9 @@ cleanup:
 #elif defined(_WIN32) || defined(__CYGWIN__)
     err = ui_window_backend_win32_destroy(backend);
 #elif defined(__APPLE__)
-    err = ui_window_backend_macos_destroy(backend);
+  err = ui_window_backend_macos_destroy(backend);
 #elif defined(__linux__) || defined(__unix__)
-    err = ui_window_backend_linux_destroy(backend);
+  err = ui_window_backend_linux_destroy(backend);
 #endif
     if (err != UI_ERROR_NONE && exit_code == 0) {
       exit_code = 1;
@@ -1294,23 +1353,3 @@ cleanup:
 
   return exit_code;
 }
-
-/**
- * @brief Zero-argument entry point wrapper.
- * @return 0 on success, or 1 on failure.
- */
-int example_oauth2_sync_flow_main(void) {
-  return example_oauth2_sync_flow_main_args(0, NULL);
-}
-
-#ifndef OMIT_MAIN
-/**
- * @brief Process entry point.
- * @param argc Argument count.
- * @param argv Argument vector.
- * @return 0 on success, or non-zero on failure.
- */
-int main(int argc, char **argv) {
-  return example_oauth2_sync_flow_main_args(argc, argv);
-}
-#endif

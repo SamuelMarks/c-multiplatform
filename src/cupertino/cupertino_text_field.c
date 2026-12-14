@@ -70,8 +70,8 @@ static ui_error_t mock_input_base_set_type(struct ui_input_base *input,
 /** @endcond */
 #endif
 
-/** @brief copy_string function. */
-static void copy_string(char *dst, size_t sz, const char *src) {
+/** @brief write_copied_string function. */
+static void write_copied_string(char *dst, size_t sz, const char *src) {
 #if defined(_MSC_VER)
   strcpy_s(dst, sz, src);
 #else
@@ -235,7 +235,8 @@ cupertino_text_field_set_placeholder(struct cupertino_text_field *field,
   }
 
   if (placeholder) {
-    copy_string(field->placeholder, sizeof(field->placeholder), placeholder);
+    write_copied_string(field->placeholder, sizeof(field->placeholder),
+                        placeholder);
   } else {
     field->placeholder[0] = '\0';
   }
@@ -350,7 +351,7 @@ ui_error_t cupertino_text_field_set_prefix(struct cupertino_text_field *field,
   }
 
   if (prefix) {
-    copy_string(field->prefix_text, sizeof(field->prefix_text), prefix);
+    write_copied_string(field->prefix_text, sizeof(field->prefix_text), prefix);
   } else {
     field->prefix_text[0] = '\0';
   }
@@ -366,7 +367,7 @@ ui_error_t cupertino_text_field_set_suffix(struct cupertino_text_field *field,
   }
 
   if (suffix) {
-    copy_string(field->suffix_text, sizeof(field->suffix_text), suffix);
+    write_copied_string(field->suffix_text, sizeof(field->suffix_text), suffix);
   } else {
     field->suffix_text[0] = '\0';
   }

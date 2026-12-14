@@ -71,6 +71,11 @@ static int run_normal_tests(void) {
   if (rc != UI_ERROR_QUEUE_FULL)
     return 1;
 
+  if (ui_ring_buffer_push_mp(NULL, &test_val) != UI_ERROR_INVALID_ARGUMENT)
+    return 1;
+  if (ui_ring_buffer_push_mp(rb, NULL) != UI_ERROR_INVALID_ARGUMENT)
+    return 1;
+
   /* Pop one */
   rc = ui_ring_buffer_pop(rb, &test_val);
   if (rc != UI_ERROR_NONE || test_val != 1)
@@ -256,6 +261,11 @@ static int run_normal_tests(void) {
 
     g_ring_buffer_mock_load_fail_countdown = 1;
     if (ui_ring_buffer_pop(rb, &test_val) != UI_ERROR_UNKNOWN)
+      return 1;
+
+    g_ring_buffer_mock_cas_fail = 2;
+    if (ui_ring_buffer_push_mp(rb, &test_val) != UI_ERROR_QUEUE_FULL &&
+        ui_ring_buffer_push_mp(rb, &test_val) != UI_ERROR_NONE)
       return 1;
 
     g_ring_buffer_mock_cas_fail = 1;

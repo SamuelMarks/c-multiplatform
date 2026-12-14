@@ -29,6 +29,17 @@
 #include <string.h>
 /* clang-format on */
 
+#ifdef UI_TEST_MOCK_ALLOC
+extern int g_md3_nav_mock_item_get_comp_fail;
+#endif
+
+/** @brief Failing CVA on_touched callback for segmented button tests. */
+static ui_error_t failing_segmented_cva_touched(void *user_data) {
+  if (user_data) {
+  }
+  return UI_ERROR_UNKNOWN;
+}
+
 TEST test_md3_shape_morph_creation(void) {
   struct md3_shape shape;
   char svg_buf[512];
@@ -1231,6 +1242,74 @@ TEST test_md3_segmented_button_lifecycle(void) {
 
   rc = md3_segmented_button_destroy(sb);
   ASSERT_EQ(UI_ERROR_NONE, rc);
+
+  /* Error branches in md3_segmented_button_select_segment */
+  {
+    struct md3_segmented_button *sb_err = NULL;
+    struct ui_segmented_button_base *saved_seg = NULL;
+    struct ui_control_value_accessor base_cva;
+
+    /* Single-select: set_selected(..., 1) and set_selected(..., 0) failures */
+    rc = md3_segmented_button_create(
+        dummy_engine, UI_SEGMENTED_CONTROL_MODE_SINGLE, &sb_err, NULL);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+    rc = md3_segmented_button_add_segment(sb_err, "A", NULL, 1, NULL);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+    rc = md3_segmented_button_add_segment(sb_err, "B", NULL, 2, NULL);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+
+    saved_seg = sb_err->segments[0].base;
+    sb_err->segments[0].base = NULL;
+
+    rc = md3_segmented_button_select_segment(sb_err, 1);
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+
+    rc = md3_segmented_button_select_segment(sb_err, 2);
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+
+    sb_err->segments[0].base = saved_seg;
+    rc = md3_segmented_button_destroy(sb_err);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+
+    /* Multi-select: get_selected failure */
+    sb_err = NULL;
+    rc = md3_segmented_button_create(
+        dummy_engine, UI_SEGMENTED_CONTROL_MODE_MULTI, &sb_err, NULL);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+    rc = md3_segmented_button_add_segment(sb_err, "A", NULL, 1, NULL);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+
+    saved_seg = sb_err->segments[0].base;
+    sb_err->segments[0].base = NULL;
+    rc = md3_segmented_button_select_segment(sb_err, 1);
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+    sb_err->segments[0].base = saved_seg;
+    rc = md3_segmented_button_destroy(sb_err);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+
+    /* Multi-select: set_selected failure after get_selected succeeds */
+    sb_err = NULL;
+    memset(&base_cva, 0, sizeof(base_cva));
+    rc = md3_segmented_button_create(
+        dummy_engine, UI_SEGMENTED_CONTROL_MODE_MULTI, &sb_err, NULL);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+    rc = ui_segmented_control_base_destroy(sb_err->base);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+    rc = ui_segmented_control_base_create(&sb_err->base, &base_cva);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+    rc = ui_segmented_control_base_set_mode(sb_err->base,
+                                            UI_SEGMENTED_CONTROL_MODE_MULTI);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+    rc = base_cva.register_on_touched(sb_err->base,
+                                      failing_segmented_cva_touched, NULL);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+    rc = md3_segmented_button_add_segment(sb_err, "A", NULL, 1, NULL);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+    rc = md3_segmented_button_select_segment(sb_err, 1);
+    ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+    rc = md3_segmented_button_destroy(sb_err);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+  }
 
   PASS();
 }
@@ -2511,6 +2590,12 @@ TEST test_md3_navigation_lifecycle(void) {
   }
 
   g_malloc_fail_countdown = -1;
+
+  g_md3_nav_mock_item_get_comp_fail = 1;
+  rc = md3_navigation_bar_add_item(bar, "FailComp", "icon");
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+  g_md3_nav_mock_item_get_comp_fail = 0;
+
   rc = md3_navigation_bar_destroy(bar);
   ASSERT_EQ(UI_ERROR_NONE, rc);
 #endif

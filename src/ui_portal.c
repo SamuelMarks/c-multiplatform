@@ -91,8 +91,8 @@ ui_error_t ui_portal_create(struct ui_portal **out_portal,
  * @return UI_ERROR_NONE on success.
  */
 ui_error_t ui_portal_destroy(struct ui_portal *portal) {
-  ui_error_t rc = UI_ERROR_NONE;
-  ui_error_t rc_cleanup;
+  ui_error_t first_rc = UI_ERROR_NONE;
+  ui_error_t rc_cleanup = UI_ERROR_NONE;
 
   if (!portal) {
     return UI_ERROR_NONE;
@@ -105,18 +105,20 @@ ui_error_t ui_portal_destroy(struct ui_portal *portal) {
       rc_cleanup = ui_dom_node_remove_child(portal->physical_target,
                                             portal->content_node);
       if (rc_cleanup != UI_ERROR_NONE) {
-        rc = rc_cleanup;
+        first_rc = rc_cleanup;
+        goto destroy_content;
       }
     }
+  destroy_content:
     rc_cleanup = ui_dom_node_destroy(portal->content_node);
     portal->content_node = NULL;
     if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
+      first_rc = rc_cleanup;
     }
   }
 
   C_MULTIPLATFORM_FREE(portal);
-  return rc;
+  return (first_rc != UI_ERROR_NONE) ? first_rc : rc_cleanup;
 }
 
 /**

@@ -13,6 +13,30 @@
 /* MSVC Safe CRT */
 #endif
 
+#ifdef UI_TEST_MOCK_ALLOC
+int g_disclosure_mock_fail = 0;
+
+/**
+ * @brief Mock wrapper for ui_component_set_default_style.
+ * @param component Target component.
+ * @param stylesheet Default stylesheet.
+ * @return UI_ERROR_NONE or simulated failure.
+ */
+static ui_error_t
+mock_disclosure_set_default_style(struct ui_component *component,
+                                  struct ui_css_stylesheet *stylesheet) {
+  if (g_disclosure_mock_fail == 1) {
+    ui_css_stylesheet_destroy(stylesheet);
+    return UI_ERROR_UNKNOWN;
+  }
+  return (ui_component_set_default_style)(component, stylesheet);
+}
+#undef ui_component_set_default_style
+/** @cond */
+#define ui_component_set_default_style mock_disclosure_set_default_style
+/** @endcond */
+#endif
+
 /** @brief Default CSS stylesheet for disclosure base component */
 static const char *ui_disclosure_base_default_css =
     "details { "
@@ -141,7 +165,10 @@ ui_disclosure_base_create(struct ui_disclosure_base **out_disclosure) {
     goto cleanup;
   }
 
-  ui_component_set_default_style(disclosure->component, default_style);
+  rc = ui_component_set_default_style(disclosure->component, default_style);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
 
   disclosure->component->shadow_root = root_node;
   root_node = NULL; /* Owned by component now */
@@ -293,6 +320,7 @@ ui_disclosure_base_process_event(struct ui_disclosure_base *disclosure,
                                  const struct ui_event *event,
                                  double timestamp_ms) {
   struct ui_gesture_event gesture_evt;
+  ui_error_t rc;
 
   if (!disclosure || !event) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -303,8 +331,11 @@ ui_disclosure_base_process_event(struct ui_disclosure_base *disclosure,
   }
 
   /* Process gesture to detect taps on the trigger area */
-  ui_gesture_recognizer_process_event(disclosure->gesture_recognizer, event,
-                                      timestamp_ms, &gesture_evt);
+  rc = ui_gesture_recognizer_process_event(disclosure->gesture_recognizer,
+                                           event, timestamp_ms, &gesture_evt);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
 
   if (gesture_evt.type == UI_GESTURE_TAP) {
     return ui_disclosure_base_set_expanded(disclosure,

@@ -7,6 +7,10 @@
 /* clang-format on */
 
 extern int g_malloc_fail_countdown;
+#ifdef UI_TEST_MOCK_ALLOC
+extern int g_disclosure_mock_fail;
+extern int g_gesture_mock_fail;
+#endif
 
 static int g_toggle_count = 0;
 static int g_last_expanded = 0;
@@ -409,6 +413,39 @@ static int run_oom_tests(void) {
       assert(rc_cleanup == UI_ERROR_NONE);
     }
   }
+
+#ifdef UI_TEST_MOCK_ALLOC
+  {
+    struct ui_disclosure_base *disc_fail = NULL;
+    struct ui_event gev = {0};
+
+    g_disclosure_mock_fail = 1;
+    err = ui_disclosure_base_create(&disc_fail);
+    g_disclosure_mock_fail = 0;
+    if (err != UI_ERROR_UNKNOWN || disc_fail != NULL) {
+      return 1;
+    }
+
+    err = ui_disclosure_base_create(&disc_fail);
+    if (err != UI_ERROR_NONE) {
+      return 1;
+    }
+    gev.type = UI_EVENT_MOUSE_DOWN;
+    gev.event_data.mouse.button = 0;
+    err = ui_disclosure_base_process_event(disc_fail, &gev, 0.0);
+    if (err != UI_ERROR_NONE) {
+      return 1;
+    }
+    gev.type = UI_EVENT_MOUSE_UP;
+    g_gesture_mock_fail = 1;
+    err = ui_disclosure_base_process_event(disc_fail, &gev, 10.0);
+    g_gesture_mock_fail = 0;
+    if (err != UI_ERROR_UNKNOWN) {
+      return 1;
+    }
+    assert(ui_disclosure_base_destroy(disc_fail) == UI_ERROR_NONE);
+  }
+#endif
   return 0;
 }
 

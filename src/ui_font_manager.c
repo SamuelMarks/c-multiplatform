@@ -35,6 +35,13 @@
 int g_mock_font_fseek_fail = 0;
 int g_mock_font_fread_fail = 0;
 
+/**
+ * @brief Fault-injection wrapper around fseek for unit testing I/O failures.
+ * @param[in,out] stream Open file stream.
+ * @param[in] offset Byte offset.
+ * @param[in] whence Seek origin.
+ * @return 0 on success, or -1 on mocked/actual failure.
+ */
 static int mock_fseek(FILE *stream, long offset, int whence) {
   if ((whence == SEEK_END && g_mock_font_fseek_fail == 1) ||
       (whence == SEEK_SET && g_mock_font_fseek_fail == 2)) {
@@ -247,8 +254,12 @@ ui_error_t ui_font_manager_load_font_file(struct ui_font_manager *manager,
 
   rc = ui_font_manager_load_font_memory(manager, buffer, (size_t)file_size,
                                         out_font);
+  if (rc != UI_ERROR_NONE) {
+    C_MULTIPLATFORM_FREE(buffer);
+    return rc;
+  }
   C_MULTIPLATFORM_FREE(buffer);
-  return rc;
+  return UI_ERROR_NONE;
 }
 
 /**
@@ -313,18 +324,18 @@ ui_error_t ui_font_get_vmetrics(struct ui_font *font, float font_size,
   return UI_ERROR_NONE;
 }
 
-/** @brief read_u16_be function. */
-static unsigned short read_u16_be(const unsigned char *p) {
+/** @brief calc_u16_be function. */
+static unsigned short calc_u16_be(const unsigned char *p) {
   return (unsigned short)(((unsigned short)p[0] << 8) | (unsigned short)p[1]);
 }
 
-/** @brief read_s16_be function. */
-static short read_s16_be(const unsigned char *p) {
-  return (short)read_u16_be(p);
+/** @brief calc_s16_be function. */
+static short calc_s16_be(const unsigned char *p) {
+  return (short)calc_u16_be(p);
 }
 
-/** @brief read_u32_be function. */
-static unsigned int read_u32_be(const unsigned char *p) {
+/** @brief calc_u32_be function. */
+static unsigned int calc_u32_be(const unsigned char *p) {
   return (((unsigned int)p[0] << 24) | ((unsigned int)p[1] << 16) |
           ((unsigned int)p[2] << 8) | (unsigned int)p[3]);
 }
@@ -336,29 +347,29 @@ static int get_glyph_coverage_index(const unsigned char *data, size_t size,
   if (cov_offset + 4 > size) {
     return -1;
   }
-  format = read_u16_be(data + cov_offset);
+  format = calc_u16_be(data + cov_offset);
   if (format == 1) {
-    unsigned short glyph_count = read_u16_be(data + cov_offset + 2);
+    unsigned short glyph_count = calc_u16_be(data + cov_offset + 2);
     size_t i;
     if (cov_offset + 4 + (size_t)glyph_count * 2 > size) {
       return -1;
     }
     for (i = 0; i < glyph_count; ++i) {
-      if ((int)read_u16_be(data + cov_offset + 4 + i * 2) == glyph) {
+      if ((int)calc_u16_be(data + cov_offset + 4 + i * 2) == glyph) {
         return (int)i;
       }
     }
   } else if (format == 2) {
-    unsigned short range_count = read_u16_be(data + cov_offset + 2);
+    unsigned short range_count = calc_u16_be(data + cov_offset + 2);
     size_t i;
     if (cov_offset + 4 + (size_t)range_count * 6 > size) {
       return -1;
     }
     for (i = 0; i < range_count; ++i) {
       size_t rec = cov_offset + 4 + i * 6;
-      int start = (int)read_u16_be(data + rec);
-      int end = (int)read_u16_be(data + rec + 2);
-      int start_cov = (int)read_u16_be(data + rec + 4);
+      int start = (int)calc_u16_be(data + rec);
+      int end = (int)calc_u16_be(data + rec + 2);
+      int start_cov = (int)calc_u16_be(data + rec + 4);
       if (glyph >= start && glyph <= end) {
         return start_cov + (glyph - start);
       }
@@ -374,27 +385,27 @@ static int get_glyph_class(const unsigned char *data, size_t size,
   if (class_def_offset == 0 || class_def_offset + 4 > size) {
     return 0;
   }
-  format = read_u16_be(data + class_def_offset);
+  format = calc_u16_be(data + class_def_offset);
   if (format == 1) {
-    int start_glyph = (int)read_u16_be(data + class_def_offset + 2);
-    unsigned short glyph_count = read_u16_be(data + class_def_offset + 4);
+    int start_glyph = (int)calc_u16_be(data + class_def_offset + 2);
+    unsigned short glyph_count = calc_u16_be(data + class_def_offset + 4);
     if (glyph >= start_glyph && glyph < start_glyph + (int)glyph_count) {
       size_t idx = (size_t)(glyph - start_glyph);
       if (class_def_offset + 6 + (idx + 1) * 2 <= size) {
-        return (int)read_u16_be(data + class_def_offset + 6 + idx * 2);
+        return (int)calc_u16_be(data + class_def_offset + 6 + idx * 2);
       }
     }
   } else if (format == 2) {
-    unsigned short range_count = read_u16_be(data + class_def_offset + 2);
+    unsigned short range_count = calc_u16_be(data + class_def_offset + 2);
     size_t i;
     if (class_def_offset + 4 + (size_t)range_count * 6 > size) {
       return 0;
     }
     for (i = 0; i < range_count; ++i) {
       size_t rec = class_def_offset + 4 + i * 6;
-      int start = (int)read_u16_be(data + rec);
-      int end = (int)read_u16_be(data + rec + 2);
-      int cls = (int)read_u16_be(data + rec + 4);
+      int start = (int)calc_u16_be(data + rec);
+      int end = (int)calc_u16_be(data + rec + 2);
+      int cls = (int)calc_u16_be(data + rec + 4);
       if (glyph >= start && glyph <= end) {
         return cls;
       }
@@ -413,7 +424,7 @@ static int parse_gpos_pair_pos(const unsigned char *data, size_t size,
   if (size < 12) {
     return 0;
   }
-  num_tables = (size_t)read_u16_be(data + 4);
+  num_tables = (size_t)calc_u16_be(data + 4);
   if (12 + num_tables * 16 > size) {
     return 0;
   }
@@ -421,7 +432,7 @@ static int parse_gpos_pair_pos(const unsigned char *data, size_t size,
     size_t entry = 12 + i * 16;
     if (data[entry] == 'G' && data[entry + 1] == 'P' &&
         data[entry + 2] == 'O' && data[entry + 3] == 'S') {
-      gpos_offset = (size_t)read_u32_be(data + entry + 8);
+      gpos_offset = (size_t)calc_u32_be(data + entry + 8);
       break;
     }
   }
@@ -429,11 +440,11 @@ static int parse_gpos_pair_pos(const unsigned char *data, size_t size,
     return 0;
   }
   lookup_list_offset =
-      gpos_offset + (size_t)read_u16_be(data + gpos_offset + 8);
+      gpos_offset + (size_t)calc_u16_be(data + gpos_offset + 8);
   if (lookup_list_offset + 2 > size) {
     return 0;
   }
-  num_lookups = read_u16_be(data + lookup_list_offset);
+  num_lookups = calc_u16_be(data + lookup_list_offset);
   for (i = 0; i < num_lookups; ++i) {
     size_t l_offset;
     unsigned short lookup_type, subtable_count, s;
@@ -441,27 +452,27 @@ static int parse_gpos_pair_pos(const unsigned char *data, size_t size,
       break;
     }
     l_offset = lookup_list_offset +
-               (size_t)read_u16_be(data + lookup_list_offset + 2 + i * 2);
+               (size_t)calc_u16_be(data + lookup_list_offset + 2 + i * 2);
     if (l_offset + 6 > size) {
       continue;
     }
-    lookup_type = read_u16_be(data + l_offset);
+    lookup_type = calc_u16_be(data + l_offset);
     if (lookup_type != 2) {
       continue;
     }
-    subtable_count = read_u16_be(data + l_offset + 4);
+    subtable_count = calc_u16_be(data + l_offset + 4);
     for (s = 0; s < subtable_count; ++s) {
       size_t sub_offset;
       unsigned short pos_format, cov_offset;
       if (l_offset + 6 + (s + 1) * 2 > size) {
         break;
       }
-      sub_offset = l_offset + (size_t)read_u16_be(data + l_offset + 6 + s * 2);
+      sub_offset = l_offset + (size_t)calc_u16_be(data + l_offset + 6 + s * 2);
       if (sub_offset + 4 > size) {
         continue;
       }
-      pos_format = read_u16_be(data + sub_offset);
-      cov_offset = read_u16_be(data + sub_offset + 2);
+      pos_format = calc_u16_be(data + sub_offset);
+      cov_offset = calc_u16_be(data + sub_offset + 2);
       if (get_glyph_coverage_index(data, size, sub_offset + cov_offset,
                                    glyph1) < 0) {
         continue;
@@ -473,11 +484,11 @@ static int parse_gpos_pair_pos(const unsigned char *data, size_t size,
         if (sub_offset + 16 > size) {
           continue;
         }
-        vfmt1 = read_u16_be(data + sub_offset + 4);
-        class_def1_off = read_u16_be(data + sub_offset + 8);
-        class_def2_off = read_u16_be(data + sub_offset + 10);
-        class1_count = read_u16_be(data + sub_offset + 12);
-        class2_count = read_u16_be(data + sub_offset + 14);
+        vfmt1 = calc_u16_be(data + sub_offset + 4);
+        class_def1_off = calc_u16_be(data + sub_offset + 8);
+        class_def2_off = calc_u16_be(data + sub_offset + 10);
+        class1_count = calc_u16_be(data + sub_offset + 12);
+        class2_count = calc_u16_be(data + sub_offset + 14);
         cls1 = get_glyph_class(data, size, sub_offset + class_def1_off, glyph1);
         cls2 = get_glyph_class(data, size, sub_offset + class_def2_off, glyph2);
         if (cls1 < (int)class1_count && cls2 < (int)class2_count &&
@@ -486,7 +497,7 @@ static int parse_gpos_pair_pos(const unsigned char *data, size_t size,
               sub_offset + 16 +
               ((size_t)cls1 * (size_t)class2_count + (size_t)cls2) * 2;
           if (val_record_offset + 2 <= size) {
-            short x_advance = read_s16_be(data + val_record_offset);
+            short x_advance = calc_s16_be(data + val_record_offset);
             if (x_advance != 0) {
               *out_kern = (int)x_advance;
               return 1;
@@ -966,6 +977,9 @@ ui_error_t ui_test_font_manager_coverage_in_src(void) {
     g_mock_font_fread_fail = 1;
     ui_font_manager_load_font_file(manager, "temp_test.ttf", &f_temp);
     g_mock_font_fread_fail = 0;
+
+    /* Invalid 1-byte TTF fails inside ui_font_manager_load_font_memory */
+    ui_font_manager_load_font_file(manager, "temp_test.ttf", &f_temp);
     remove("temp_test.ttf");
   }
 

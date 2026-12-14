@@ -54,33 +54,36 @@ repos:
     entry: cmake -E env --unset=GIT_INDEX_FILE --unset=GIT_DIR --unset=GIT_WORK_TREE cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
     language: system
     pass_filenames: false
-  - id: check-api-returns
-    name: Check API Error Returns
-    entry: python -c "import sys; sys.argv[0]='check_error_percolation_clang.py';
-      import urllib.request; exec(urllib.request.urlopen('https://raw.githubusercontent.com/SamuelMarks/c-ci/master/precommit_hooks/check_error_percolation_clang.py').read())"
+  - id: check-enum-returns-clang
+    name: Check enum return types (libclang)
+    entry: >-
+      python -c "import glob, os, shutil, subprocess, sys, urllib.request; import clang.cindex as ci; _fid = ci.CursorKind.from_id; ci.CursorKind.from_id = staticmethod(lambda c: _fid(c) if c < 400 else ci.CursorKind.UNEXPOSED_ATTR); files = [a for a in sys.argv[1:] if not a.startswith('-')]; cargs = ['-x', 'c', '-Iinclude', '-Isrc', '-Iexamples/sampler/include', '-Iexamples/auth_flow', '-Iexamples/oauth2_sync_flow', '-Itools/screenshot_tool', '-Itools/screenshot_material3', '-Ivendor/stb', '-Ivendor'] + [f'-I{d}' for d in ('../c-frontend-core/include', '../cdd-c/include', '../c-orm/include', '../c-abstract-http/include', '../c89stringutils/c89stringutils', 'build/_deps/c-frontend-core-src/include', 'build/_deps/cdd_c-src/include', 'build/_deps/c-orm-src/include', 'build/_deps/c-abstract-http-src/include', 'build/_deps/c89stringutils-src/c89stringutils') if os.path.isdir(d)]; sr = subprocess.check_output(['xcrun', '--show-sdk-path'], text=True).strip() if sys.platform == 'darwin' and shutil.which('xcrun') else ''; lr = sorted(glob.glob('/opt/homebrew/opt/llvm/lib/clang/*/include')) if sys.platform == 'darwin' else []; cargs = (['-isysroot', sr] if sr else []) + ([f'-I{lr[-1]}'] if lr else []) + cargs; p = '../c-ci/precommit_hooks/check_enum_returns_clang.py'; ns = dict(__name__='cer'); exec(open(p, encoding='utf-8').read() if os.path.isfile(p) else urllib.request.urlopen('https://raw.githubusercontent.com/SamuelMarks/c-ci/master/precommit_hooks/check_enum_returns_clang.py').read().decode('utf-8'), ns); targets = ns['gather_files'](files if files else ['src', 'examples', 'tools'], ['*vendor*', '*stb*'], True); sys.exit(1 if sum(ns['check_file'](f, cargs) for f in targets) > 0 else 0)"
     language: python
     additional_dependencies:
     - libclang
     types_or:
     - c
-    - c++
-    args:
-    - --ignore-callers
-    - run_*
-    - test_*
-    - TEST*
-    - main
-    - thread_task_*
-    - async_task_*
-    - force_depth_error
+    files: ^(src|examples|tools)/.*\.c$
+    exclude: ^(vendor/|src/ui_stb_impl\.c$|tests/|examples/.*/tests/)
+  - id: check-api-returns
+    name: Check API Error Returns
+    entry: >-
+      python -c "import glob, os, shutil, subprocess, sys, urllib.request; import clang.cindex as ci; _fid = ci.CursorKind.from_id; ci.CursorKind.from_id = staticmethod(lambda c: _fid(c) if c < 400 else ci.CursorKind.UNEXPOSED_ATTR); files = [a for a in sys.argv[1:] if not a.startswith('-')]; cargs = ['-Iinclude', '-Isrc', '-Iexamples/sampler/include', '-Iexamples/auth_flow', '-Iexamples/oauth2_sync_flow', '-Itools/screenshot_tool', '-Itools/screenshot_material3', '-Ivendor/stb', '-Ivendor'] + [f'-I{d}' for d in ('../c-frontend-core/include', '../cdd-c/include', '../c-orm/include', '../c-abstract-http/include', '../c89stringutils/c89stringutils', 'build/_deps/c-frontend-core-src/include', 'build/_deps/cdd_c-src/include', 'build/_deps/c-orm-src/include', 'build/_deps/c-abstract-http-src/include', 'build/_deps/c89stringutils-src/c89stringutils') if os.path.isdir(d)]; sr = subprocess.check_output(['xcrun', '--show-sdk-path'], text=True).strip() if sys.platform == 'darwin' and shutil.which('xcrun') else ''; lr = sorted(glob.glob('/opt/homebrew/opt/llvm/lib/clang/*/include')) if sys.platform == 'darwin' else []; cargs = (['-isysroot', sr] if sr else []) + ([f'-I{lr[-1]}'] if lr else []) + cargs; sys.argv = ['check_error_percolation_clang.py'] + (files if files else ['src', 'examples', 'tools']) + ['--ignore-callers', 'run_*', 'test_*', 'TEST*', 'main', 'thread_task_*', 'async_task_*', 'force_depth_error', '--compile-args'] + cargs; p = '../c-ci/precommit_hooks/check_error_percolation_clang.py'; exec(open(p, encoding='utf-8').read() if os.path.isfile(p) else urllib.request.urlopen('https://raw.githubusercontent.com/SamuelMarks/c-ci/master/precommit_hooks/check_error_percolation_clang.py').read().decode('utf-8'), dict(__name__='__main__'))"
+    language: python
+    additional_dependencies:
+    - libclang
+    types_or:
+    - c
+    files: ^(src|examples|tools)/.*\.c$
+    exclude: ^(vendor/|src/ui_stb_impl\.c$)
   - id: check-no-discard-void-clang
     name: Check no-discard void casts (libclang)
-    entry: python -c "import sys; sys.argv[0]='check_no_discard_void_clang.py';
-      import urllib.request; exec(urllib.request.urlopen('https://raw.githubusercontent.com/SamuelMarks/c-ci/master/precommit_hooks/check_no_discard_void_clang.py').read())"
+    entry: >-
+      python -c "import glob, os, shutil, subprocess, sys, urllib.request; import clang.cindex as ci; _fid = ci.CursorKind.from_id; ci.CursorKind.from_id = staticmethod(lambda c: _fid(c) if c < 400 else ci.CursorKind.UNEXPOSED_ATTR); files = [a for a in sys.argv[1:] if not a.startswith('-')]; cargs = ['-Iinclude', '-Isrc', '-Itests', '-Iexamples/sampler/include', '-Iexamples/auth_flow', '-Iexamples/oauth2_sync_flow', '-Itools/screenshot_tool', '-Itools/screenshot_material3', '-Ivendor/stb', '-Ivendor'] + [f'-I{d}' for d in ('../c-frontend-core/include', '../cdd-c/include', '../c-orm/include', '../c-abstract-http/include', '../c89stringutils/c89stringutils', '../greatest', 'build/_deps/c-frontend-core-src/include', 'build/_deps/cdd_c-src/include', 'build/_deps/c-orm-src/include', 'build/_deps/c-abstract-http-src/include', 'build/_deps/c89stringutils-src/c89stringutils', 'build/_deps/greatest-src') if os.path.isdir(d)]; sr = subprocess.check_output(['xcrun', '--show-sdk-path'], text=True).strip() if sys.platform == 'darwin' and shutil.which('xcrun') else ''; lr = sorted(glob.glob('/opt/homebrew/opt/llvm/lib/clang/*/include')) if sys.platform == 'darwin' else []; cargs = (['-isysroot', sr] if sr else []) + ([f'-I{lr[-1]}'] if lr else []) + cargs; sys.argv = ['check_no_discard_void_clang.py', '--no-default-exceptions', '--exclude-files', '*vendor*', '--exclude-files', '*stb*'] + (files if files else ['src', 'examples', 'tools', 'tests']) + ['--'] + cargs; p = '../c-ci/precommit_hooks/check_no_discard_void_clang.py'; exec(open(p, encoding='utf-8').read() if os.path.isfile(p) else urllib.request.urlopen('https://raw.githubusercontent.com/SamuelMarks/c-ci/master/precommit_hooks/check_no_discard_void_clang.py').read().decode('utf-8'), dict(__name__='__main__'))"
     language: python
     types_or:
     - c
-    - c++
+    exclude: ^(vendor/|src/ui_stb_impl\.c$)
     additional_dependencies:
     - libclang
   - id: cppcheck

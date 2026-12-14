@@ -13,6 +13,25 @@
 #include <string.h>
 /* clang-format on */
 
+#ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock failure flag for ui_card_base_get_component. */
+int g_md2_card_mock_get_comp_fail = 0;
+
+/** @brief Mock wrapper for ui_card_base_get_component. */
+static ui_error_t
+mock_md2_card_base_get_component(struct ui_card_base *card,
+                                 struct ui_component **out_comp) {
+  if (g_md2_card_mock_get_comp_fail) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+  return (ui_card_base_get_component)(card, out_comp);
+}
+#undef ui_card_base_get_component
+/** @cond */
+#define ui_card_base_get_component mock_md2_card_base_get_component
+/** @endcond */
+#endif
+
 /** @brief md2_card structure. */
 struct md2_card {
   struct ui_card_base *base;     /**< base field. */
@@ -49,6 +68,11 @@ ui_error_t md2_card_create(struct ui_engine *engine,
   }
 
   rc = ui_card_base_get_component(card->base, &comp);
+  if (rc != UI_ERROR_NONE) {
+    ui_card_base_destroy(card->base);
+    C_MULTIPLATFORM_FREE(card);
+    return rc;
+  }
 
   cls = (variant == MD2_CARD_OUTLINED) ? "md2-card md2-card-outlined"
                                        : "md2-card md2-card-elevated";

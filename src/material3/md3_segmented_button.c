@@ -62,8 +62,6 @@ md3_segmented_button_create(struct ui_engine *engine,
     return rc;
   }
 
-  rc = ui_segmented_control_base_set_mode(btn->base, mode);
-
   btn->cva.component = btn;
   btn->cva.write_value = md3_segmented_button_cva_write_value;
   btn->cva.set_disabled_state = md3_segmented_button_cva_set_disabled;
@@ -75,7 +73,7 @@ md3_segmented_button_create(struct ui_engine *engine,
   }
 
   *out_button = btn;
-  return rc;
+  return ui_segmented_control_base_set_mode(btn->base, mode);
 }
 
 /** @brief md3_segmented_button_destroy function. */
@@ -174,15 +172,27 @@ md3_segmented_button_select_segment(struct md3_segmented_button *button,
       if (button->mode == UI_SEGMENTED_CONTROL_MODE_SINGLE) {
         button->selected_segment_id = segment_id;
         rc = ui_segmented_button_base_set_selected(button->segments[i].base, 1);
+        if (rc != UI_ERROR_NONE) {
+          return rc;
+        }
       } else {
         int current_sel = 0;
         rc = ui_segmented_button_base_get_selected(button->segments[i].base,
                                                    &current_sel);
+        if (rc != UI_ERROR_NONE) {
+          return rc;
+        }
         rc = ui_segmented_button_base_set_selected(button->segments[i].base,
                                                    !current_sel);
+        if (rc != UI_ERROR_NONE) {
+          return rc;
+        }
       }
     } else if (button->mode == UI_SEGMENTED_CONTROL_MODE_SINGLE) {
       rc = ui_segmented_button_base_set_selected(button->segments[i].base, 0);
+      if (rc != UI_ERROR_NONE) {
+        return rc;
+      }
     }
   }
 
@@ -190,7 +200,7 @@ md3_segmented_button_select_segment(struct md3_segmented_button *button,
     return UI_ERROR_NOT_FOUND;
   }
 
-  return rc;
+  return UI_ERROR_NONE;
 }
 
 /** @brief md3_segmented_button_is_selected function. */

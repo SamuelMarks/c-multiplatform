@@ -44,6 +44,10 @@ mock_rtb_reg_get_default(struct ui_component_registry **out_reg) {
 #define ui_component_registry_get_default mock_rtb_reg_get_default
 /** @endcond */
 
+#if defined(__GNUC__) || defined(__clang__)
+static ui_error_t mock_rtb_format(char *dest, size_t dest_size, const char *fmt,
+                                  ...) __attribute__((format(printf, 3, 4)));
+#endif
 /**
  * @brief mock_rtb_format.
  * @param dest Parameter dest.
@@ -62,7 +66,7 @@ static ui_error_t mock_rtb_format(char *dest, size_t dest_size, const char *fmt,
       return UI_ERROR_UNKNOWN;
     }
   }
-  if (!dest || !fmt || dest_size == 0) {
+  if (!dest || dest_size == 0) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
   va_start(args, fmt);
@@ -168,8 +172,13 @@ static ui_error_t mock_rtb_validators_max_length(ui_validator_fn *out_vfn) {
  * @return Return value.
  */
 ui_error_t ui_test_rtb_mock_format(char *dest, size_t dest_size,
+                                   const char *fmt);
+ui_error_t ui_test_rtb_mock_format(char *dest, size_t dest_size,
                                    const char *fmt) {
-  return mock_rtb_format(dest, dest_size, fmt);
+  if (!fmt) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+  return mock_rtb_format(dest, dest_size, "%s", fmt);
 }
 #endif
 
@@ -239,7 +248,10 @@ ui_error_t ui_runtime_build_tree(const struct ui_runtime_node *node,
   }
 
   rc = ui_component_registry_lookup(registry, node->type, &vtable);
-  if (rc != UI_ERROR_NONE || !vtable->factory) {
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+  if (!vtable->factory) {
     return UI_ERROR_NOT_FOUND;
   }
 

@@ -171,6 +171,9 @@ static ui_error_t duplicate_string(struct ui_arena *arena, const char *src,
  */
 ui_error_t md3_top_app_bar_test_duplicate_string(struct ui_arena *arena,
                                                  const char *src,
+                                                 char **out_str);
+ui_error_t md3_top_app_bar_test_duplicate_string(struct ui_arena *arena,
+                                                 const char *src,
                                                  char **out_str) {
   return duplicate_string(arena, src, out_str);
 }
@@ -323,6 +326,7 @@ ui_error_t md3_top_app_bar_add_action_item(struct md3_top_app_bar *bar,
   void *new_arr;
   size_t i;
   struct md3_icon_button **old_arr;
+  ui_error_t rc;
 
   if (!bar || !action) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -331,10 +335,11 @@ ui_error_t md3_top_app_bar_add_action_item(struct md3_top_app_bar *bar,
   if (bar->num_action_items == bar->action_items_capacity) {
     new_capacity =
         bar->action_items_capacity == 0 ? 4 : bar->action_items_capacity * 2;
-    if (ui_arena_alloc(bar->arena,
-                       new_capacity * sizeof(struct md3_icon_button *),
-                       sizeof(void *), &new_arr) != UI_ERROR_NONE) {
-      return UI_ERROR_OUT_OF_MEMORY;
+    rc = ui_arena_alloc(bar->arena,
+                        new_capacity * sizeof(struct md3_icon_button *),
+                        sizeof(void *), &new_arr);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
     }
 
     old_arr = bar->action_items;

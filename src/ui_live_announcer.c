@@ -65,20 +65,38 @@ ui_error_t ui_live_announcer_create(struct ui_live_announcer **out_announcer) {
 }
 
 /**
+ * @brief Frees all queued announcement messages in the announcer.
+ * @param[in,out] announcer The live announcer context.
+ */
+static void free_announcer_queue(struct ui_live_announcer *announcer) {
+  struct ui_live_message *current;
+  struct ui_live_message *next;
+
+  current = announcer->queue_head;
+  while (current) {
+    next = current->next;
+    C_MULTIPLATFORM_FREE(current->text);
+    C_MULTIPLATFORM_FREE(current);
+    current = next;
+  }
+
+  announcer->queue_head = NULL;
+  announcer->queue_tail = NULL;
+}
+
+/**
  * @brief Destroys a live announcer context and clears its queue.
  * @param[in,out] announcer The context to destroy.
  * @return UI_ERROR_NONE on success.
  */
 ui_error_t ui_live_announcer_destroy(struct ui_live_announcer *announcer) {
-  ui_error_t rc;
-
   if (!announcer) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_live_announcer_clear(announcer);
+  free_announcer_queue(announcer);
   C_MULTIPLATFORM_FREE(announcer);
-  return rc;
+  return UI_ERROR_NONE;
 }
 
 /**
@@ -134,23 +152,11 @@ ui_error_t ui_live_announce(struct ui_live_announcer *announcer,
  * @return UI_ERROR_NONE on success.
  */
 ui_error_t ui_live_announcer_clear(struct ui_live_announcer *announcer) {
-  struct ui_live_message *current;
-  struct ui_live_message *next;
-
   if (!announcer) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  current = announcer->queue_head;
-  while (current) {
-    next = current->next;
-    C_MULTIPLATFORM_FREE(current->text);
-    C_MULTIPLATFORM_FREE(current);
-    current = next;
-  }
-
-  announcer->queue_head = NULL;
-  announcer->queue_tail = NULL;
+  free_announcer_queue(announcer);
 
   return UI_ERROR_NONE;
 }

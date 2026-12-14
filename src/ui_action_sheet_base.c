@@ -197,14 +197,14 @@ static ui_error_t on_bottom_sheet_close(struct ui_bottom_sheet_base *bs,
 }
 
 /**
- * @brief destroy_partially_created_action_sheet.
+ * @brief partially_created_action_sheet_destroy.
  * @param sheet Parameter sheet.
  * @param actions_attached Parameter actions_attached.
  * @param cancel_attached Parameter cancel_attached.
  * @return Return value.
  */
 static ui_error_t
-destroy_partially_created_action_sheet(struct ui_action_sheet_base *sheet,
+partially_created_action_sheet_destroy(struct ui_action_sheet_base *sheet,
                                        int actions_attached,
                                        int cancel_attached) {
   if (sheet->cancel_container) {
@@ -356,7 +356,7 @@ ui_action_sheet_base_create(struct ui_action_sheet_base **out_sheet) {
   return UI_ERROR_NONE;
 
 cleanup:
-  destroy_partially_created_action_sheet(sheet, actions_attached,
+  partially_created_action_sheet_destroy(sheet, actions_attached,
                                          cancel_attached);
   return rc;
 }

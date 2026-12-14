@@ -162,8 +162,6 @@ cupertino_activity_view_is_open(const struct cupertino_activity_view *view,
 ui_error_t
 cupertino_activity_view_perform_activity(struct cupertino_activity_view *view,
                                          size_t index) {
-  ui_error_t rc;
-
   if (!view) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
@@ -178,8 +176,7 @@ cupertino_activity_view_perform_activity(struct cupertino_activity_view *view,
 
   view->last_activated_index = (int)index;
 
-  rc = cupertino_activity_view_dismiss(view);
-  return rc;
+  return cupertino_activity_view_dismiss(view);
 }
 
 /** @brief cupertino_activity_view_get_last_activated_index function. */

@@ -168,17 +168,48 @@ cleanup:
 }
 
 /**
+ * @brief Unmounts active coachmark and backdrop overlays.
+ * @param tour Parameter tour.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t coachmark_overlays_free(struct ui_coachmark_tour *tour) {
+  ui_error_t rc;
+  if (tour->coachmark_overlay) {
+    struct ui_overlay *ov = tour->coachmark_overlay;
+    tour->coachmark_overlay = NULL;
+    rc = ui_overlay_director_unmount(tour->director, ov);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
+    }
+  }
+  if (tour->backdrop_overlay) {
+    struct ui_overlay *ov = tour->backdrop_overlay;
+    tour->backdrop_overlay = NULL;
+    rc = ui_overlay_director_unmount(tour->director, ov);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
+    }
+  }
+  return UI_ERROR_NONE;
+}
+
+/**
  * @brief ui_coachmark_tour_destroy.
  * @param tour Parameter tour.
  * @return Return value.
  */
 ui_error_t ui_coachmark_tour_destroy(struct ui_coachmark_tour *tour) {
+  ui_error_t rc;
   if (!tour) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  ui_coachmark_tour_skip(tour);
+  rc = ui_coachmark_tour_skip(tour);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
 
+cleanup:
   if (tour->steps) {
     C_MULTIPLATFORM_FREE(tour->steps);
     tour->steps = NULL;
@@ -192,7 +223,7 @@ ui_error_t ui_coachmark_tour_destroy(struct ui_coachmark_tour *tour) {
   }
 
   C_MULTIPLATFORM_FREE(tour);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**
@@ -324,18 +355,14 @@ ui_error_t ui_coachmark_tour_start(struct ui_coachmark_tour *tour) {
   rc = ui_overlay_director_mount_component(
       tour->director, tour->coachmark_container, 101, &tour->coachmark_overlay);
   if (rc != UI_ERROR_NONE) {
-    ui_overlay_director_unmount(tour->director, tour->backdrop_overlay);
-    tour->backdrop_overlay = NULL;
+    coachmark_overlays_free(tour);
     tour->is_active = 0;
     return rc;
   }
 
   rc = render_current_step(tour);
   if (rc != UI_ERROR_NONE) {
-    ui_overlay_director_unmount(tour->director, tour->coachmark_overlay);
-    tour->coachmark_overlay = NULL;
-    ui_overlay_director_unmount(tour->director, tour->backdrop_overlay);
-    tour->backdrop_overlay = NULL;
+    coachmark_overlays_free(tour);
     tour->is_active = 0;
     return rc;
   }
@@ -419,6 +446,7 @@ ui_error_t ui_coachmark_tour_prev(struct ui_coachmark_tour *tour) {
  * @return Return value.
  */
 ui_error_t ui_coachmark_tour_skip(struct ui_coachmark_tour *tour) {
+  ui_error_t rc;
   if (!tour) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
@@ -426,22 +454,16 @@ ui_error_t ui_coachmark_tour_skip(struct ui_coachmark_tour *tour) {
     return UI_ERROR_NONE;
   }
 
-  if (tour->coachmark_overlay) {
-    ui_overlay_director_unmount(tour->director, tour->coachmark_overlay);
-    tour->coachmark_overlay = NULL;
-  }
-
-  if (tour->backdrop_overlay) {
-    ui_overlay_director_unmount(tour->director, tour->backdrop_overlay);
-    tour->backdrop_overlay = NULL;
+  rc = coachmark_overlays_free(tour);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
 
   tour->is_active = 0;
   tour->current_step = -1;
 
   if (tour->on_step_change) {
-    ui_error_t rc =
-        tour->on_step_change(tour, -1, tour->on_step_change_user_data);
+    rc = tour->on_step_change(tour, -1, tour->on_step_change_user_data);
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
@@ -449,7 +471,6 @@ ui_error_t ui_coachmark_tour_skip(struct ui_coachmark_tour *tour) {
 
   if (tour->open_signal) {
     union ui_signal_payload payload;
-    ui_error_t rc;
     payload.bool_val = 0;
 #ifdef UI_TEST_MOCK_ALLOC
     if (g_coachmark_signal_mock_fail) {
@@ -556,11 +577,16 @@ ui_error_t run_coachmark_coverage(void);
  * @return UI_ERROR_NONE on success.
  */
 ui_error_t run_coachmark_coverage(void) {
+  int dummy_ov = 0;
   struct ui_coachmark_tour *empty_tour =
       (struct ui_coachmark_tour *)C_MULTIPLATFORM_MALLOC(
           sizeof(struct ui_coachmark_tour));
   memset(empty_tour, 0, sizeof(struct ui_coachmark_tour));
   empty_tour->is_active = 1;
+  ui_coachmark_tour_skip(empty_tour);
+  empty_tour->is_active = 1;
+  empty_tour->coachmark_overlay = (struct ui_overlay *)&dummy_ov;
+  empty_tour->backdrop_overlay = (struct ui_overlay *)&dummy_ov;
   ui_coachmark_tour_skip(empty_tour);
   ui_coachmark_tour_destroy(empty_tour);
   return UI_ERROR_NONE;

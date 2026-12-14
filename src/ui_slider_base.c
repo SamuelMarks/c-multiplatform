@@ -510,6 +510,7 @@ ui_error_t ui_slider_base_create(struct ui_slider_base **out_slider,
   }
 
   if (out_cva) {
+    out_cva->component = slider;
     out_cva->write_value = slider_cva_write_value;
     out_cva->register_on_change = slider_cva_register_on_change;
     out_cva->register_on_touched = slider_cva_register_on_touched;

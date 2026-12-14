@@ -139,13 +139,6 @@ cupertino_vtable_resolve_token(const char *token_name,
              g_current_theme == CUPERTINO_THEME_MACOS_DARK ||
              g_current_theme == CUPERTINO_THEME_VISIONOS);
 
-  rc = cupertino_resolve_named_color(token_name, is_dark, &col);
-  if (rc == UI_ERROR_NONE) {
-    out_token->type = UI_TOKEN_TYPE_COLOR;
-    out_token->value.color_val = col;
-    return UI_ERROR_NONE;
-  }
-
   if (strcmp(token_name, "--apple-system-blue") == 0) {
     rc = cupertino_get_system_color(CUPERTINO_COLOR_BLUE, is_dark, 0, &col);
     if (rc != UI_ERROR_NONE) {
@@ -174,7 +167,13 @@ cupertino_vtable_resolve_token(const char *token_name,
     return UI_ERROR_NONE;
   }
 
-  return UI_ERROR_NOT_FOUND;
+  rc = cupertino_resolve_named_color(token_name, is_dark, &col);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+  out_token->type = UI_TOKEN_TYPE_COLOR;
+  out_token->value.color_val = col;
+  return UI_ERROR_NONE;
 }
 
 /** @brief g_cupertino_vtable variable. */

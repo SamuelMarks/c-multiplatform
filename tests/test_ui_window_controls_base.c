@@ -60,7 +60,14 @@ int main(void) {
      needs. The 1st alloc succeeds, the 2nd alloc fails due to countdown=1. */
   {
     struct ui_arena *tight_arena;
-    if (ui_arena_create(1, &tight_arena) == UI_ERROR_NONE) {
+    if (ui_arena_create(4, &tight_arena) == UI_ERROR_NONE) {
+      g_malloc_fail_countdown = 0;
+      err = ui_window_controls_base_create(tight_arena, &controls);
+      if (err != UI_ERROR_OUT_OF_MEMORY) {
+        failed = 1;
+        printf("Failed at line %d\n", __LINE__);
+      }
+      g_malloc_fail_countdown = -1;
       g_malloc_fail_countdown = 1;
       err = ui_window_controls_base_create(tight_arena, &controls);
       if (err != UI_ERROR_OUT_OF_MEMORY) {

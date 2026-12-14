@@ -82,6 +82,17 @@ TEST test_haptic_selection_and_prepare(void) {
 TEST test_haptic_mock_errors(void) {
   ui_error_t rc;
 
+  g_cupertino_haptics_mock_return = (int)UI_ERROR_NONE;
+
+  rc = cupertino_haptic_impact(CUPERTINO_HAPTIC_IMPACT_LIGHT, 1.0f);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+
+  rc = cupertino_haptic_notification(CUPERTINO_HAPTIC_NOTIFICATION_SUCCESS);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+
+  rc = cupertino_haptic_selection();
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+
   g_cupertino_haptics_mock_return = (int)UI_ERROR_INVALID_ARGUMENT;
 
   rc = cupertino_haptic_impact(CUPERTINO_HAPTIC_IMPACT_LIGHT, 1.0f);

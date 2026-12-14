@@ -26,7 +26,7 @@ ui_test_ssb_clear_signals(struct ui_syntax_surface_base *surface);
   } while (0)
 #define ACCUM_FAIL(failed, expr) failed |= (expr)
 
-int run_normal_tests(void) {
+static int run_normal_tests(void) {
   struct ui_arena *arena;
   struct ui_syntax_surface_base *surface = NULL;
   float out_w;

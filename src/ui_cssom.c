@@ -559,14 +559,12 @@ ui_error_t ui_css_rule_append_declaration(struct ui_css_rule *rule,
 }
 
 /**
- * @brief class_list_contains.
+ * @brief is_class_in_list.
  * @param class_list Parameter class_list.
  * @param class_name Parameter class_name.
- * @param out_matched Parameter out_matched.
  * @return Return value.
  */
-static void class_list_contains(const char *class_list, const char *class_name,
-                                int *out_matched) {
+static int is_class_in_list(const char *class_list, const char *class_name) {
   const char *p;
   size_t len;
 
@@ -580,190 +578,165 @@ static void class_list_contains(const char *class_list, const char *class_name,
     if (strncmp(p, class_name, len) == 0 &&
         (p[len] == ' ' || p[len] == '\t' || p[len] == '\r' || p[len] == '\n' ||
          p[len] == '\0')) {
-      *out_matched = 1;
-      return;
+      return 1;
     }
     while (*p && *p != ' ' && *p != '\t' && *p != '\r' && *p != '\n') {
       p++;
     }
   }
-  *out_matched = 0;
+  return 0;
 }
 
 /**
- * @brief string_starts_with.
+ * @brief is_string_starting_with.
  * @param str Parameter str.
  * @param prefix Parameter prefix.
- * @param out_matched Parameter out_matched.
  * @return Return value.
  */
-static ui_error_t string_starts_with(const char *str, const char *prefix,
-                                     int *out_matched) {
+static int is_string_starting_with(const char *str, const char *prefix) {
   size_t prefix_len = strlen(prefix);
   if (strlen(str) < prefix_len) {
-    *out_matched = 0;
-    return UI_ERROR_NONE;
+    return 0;
   }
-  *out_matched = (strncmp(str, prefix, prefix_len) == 0);
-  return UI_ERROR_NONE;
+  return (strncmp(str, prefix, prefix_len) == 0);
 }
 
 /**
- * @brief string_ends_with.
+ * @brief is_string_ending_with.
  * @param str Parameter str.
  * @param suffix Parameter suffix.
- * @param out_matched Parameter out_matched.
  * @return Return value.
  */
-static ui_error_t string_ends_with(const char *str, const char *suffix,
-                                   int *out_matched) {
+static int is_string_ending_with(const char *str, const char *suffix) {
   size_t str_len = strlen(str);
   size_t suffix_len = strlen(suffix);
   if (str_len < suffix_len) {
-    *out_matched = 0;
-    return UI_ERROR_NONE;
+    return 0;
   }
-  *out_matched = (strcmp(str + str_len - suffix_len, suffix) == 0);
-  return UI_ERROR_NONE;
+  return (strcmp(str + str_len - suffix_len, suffix) == 0);
 }
 
 /**
- * @brief string_contains.
+ * @brief is_string_containing.
  * @param str Parameter str.
  * @param substr Parameter substr.
- * @param out_matched Parameter out_matched.
  * @return Return value.
  */
-static ui_error_t string_contains(const char *str, const char *substr,
-                                  int *out_matched) {
-  *out_matched = (strstr(str, substr) != NULL);
-  return UI_ERROR_NONE;
+static int is_string_containing(const char *str, const char *substr) {
+  return (strstr(str, substr) != NULL);
 }
 
 /**
- * @brief string_dash_match.
+ * @brief is_string_dash_matching.
  * @param str Parameter str.
  * @param val Parameter val.
- * @param out_matched Parameter out_matched.
  * @return Return value.
  */
-static ui_error_t string_dash_match(const char *str, const char *val,
-                                    int *out_matched) {
+static int is_string_dash_matching(const char *str, const char *val) {
   size_t val_len = strlen(val);
   if (strncmp(str, val, val_len) == 0) {
     if (str[val_len] == '\0' || str[val_len] == '-') {
-      *out_matched = 1;
-      return UI_ERROR_NONE;
+      return 1;
     }
   }
-  *out_matched = 0;
-  return UI_ERROR_NONE;
+  return 0;
 }
 
 /**
- * @brief attribute_matches.
+ * @brief is_attribute_matching.
  * @param selector Parameter selector.
  * @param attr_val Parameter attr_val.
- * @param out_matched Parameter out_matched.
  * @return Return value.
  */
-static ui_error_t attribute_matches(const struct ui_css_selector *selector,
-                                    const char *attr_val, int *out_matched) {
+static int is_attribute_matching(const struct ui_css_selector *selector,
+                                 const char *attr_val) {
   if (selector->attr_op == UI_CSS_ATTR_OP_NONE) {
-    *out_matched = 1;
-    return UI_ERROR_NONE;
+    return 1;
   }
 
   switch (selector->attr_op) {
   case UI_CSS_ATTR_OP_EQUALS:
-    *out_matched = (strcmp(attr_val, selector->attr_value) == 0);
-    return UI_ERROR_NONE;
-  case UI_CSS_ATTR_OP_INCLUDES: {
-    class_list_contains(attr_val, selector->attr_value, out_matched);
-    return UI_ERROR_NONE;
-  }
-  case UI_CSS_ATTR_OP_DASH: {
-    return string_dash_match(attr_val, selector->attr_value, out_matched);
-  }
-  case UI_CSS_ATTR_OP_PREFIX: {
-    return string_starts_with(attr_val, selector->attr_value, out_matched);
-  }
-  case UI_CSS_ATTR_OP_SUFFIX: {
-    return string_ends_with(attr_val, selector->attr_value, out_matched);
-  }
-  case UI_CSS_ATTR_OP_SUBSTRING: {
-    return string_contains(attr_val, selector->attr_value, out_matched);
-  }
+    return (strcmp(attr_val, selector->attr_value) == 0);
+  case UI_CSS_ATTR_OP_INCLUDES:
+    return is_class_in_list(attr_val, selector->attr_value);
+  case UI_CSS_ATTR_OP_DASH:
+    return is_string_dash_matching(attr_val, selector->attr_value);
+  case UI_CSS_ATTR_OP_PREFIX:
+    return is_string_starting_with(attr_val, selector->attr_value);
+  case UI_CSS_ATTR_OP_SUFFIX:
+    return is_string_ending_with(attr_val, selector->attr_value);
+  case UI_CSS_ATTR_OP_SUBSTRING:
+    return is_string_containing(attr_val, selector->attr_value);
   default:
-    *out_matched = 0;
-    return UI_ERROR_NONE;
+    return 0;
   }
 }
 
-static void selector_matches(const struct ui_css_selector *selector,
-                             const struct ui_dom_node *node, int *out_matched);
+static int is_selector_matching(const struct ui_css_selector *selector,
+                                const struct ui_dom_node *node);
 
 /**
- * @brief any_selector_matches.
+ * @brief is_any_selector_matching.
  * @param selectors_list Parameter selectors_list.
  * @param node Parameter node.
- * @param out_matched Parameter out_matched.
+ * @return Return value.
  */
-static void any_selector_matches(const struct ui_css_selector *selectors_list,
-                                 const struct ui_dom_node *node,
-                                 int *out_matched) {
+static int
+is_any_selector_matching(const struct ui_css_selector *selectors_list,
+                         const struct ui_dom_node *node) {
   const struct ui_css_selector *curr = selectors_list;
   while (curr) {
-    int m = 0;
-    selector_matches(curr, node, &m);
-    if (m) {
-      *out_matched = 1;
-      return;
+    if (is_selector_matching(curr, node)) {
+      return 1;
     }
     curr = curr->next;
   }
-  *out_matched = 0;
+  return 0;
 }
 
 /**
  * @brief has_matching_descendant.
  * @param selectors_list Parameter selectors_list.
  * @param node Parameter node.
- * @param out_matched Parameter out_matched.
+ * @return Return value.
  */
-static void
-has_matching_descendant(const struct ui_css_selector *selectors_list,
-                        const struct ui_dom_node *node, int *out_matched) {
+static int has_matching_descendant(const struct ui_css_selector *selectors_list,
+                                   const struct ui_dom_node *node) {
   const struct ui_dom_node *child = node->first_child;
   while (child) {
     if (child->type == UI_DOM_NODE_TYPE_ELEMENT) {
-      int m = 0;
-      any_selector_matches(selectors_list, child, &m);
-      if (m) {
-        *out_matched = 1;
-        return;
+      if (is_any_selector_matching(selectors_list, child)) {
+        return 1;
       }
-      has_matching_descendant(selectors_list, child, &m);
-      if (m) {
-        *out_matched = 1;
-        return;
+      if (has_matching_descendant(selectors_list, child)) {
+        return 1;
       }
     }
     child = child->next_sibling;
   }
-  *out_matched = 0;
+  return 0;
 }
 
 /**
- * @brief cssom_get_attr.
+ * @brief find_dom_attr.
  * @param node Parameter node.
  * @param name Parameter name.
- * @param out_val Parameter out_val.
  * @return Return value.
  */
-static ui_error_t cssom_get_attr(const struct ui_dom_node *node,
-                                 const char *name, const char **out_val) {
-  return ui_dom_node_get_attribute(node, name, out_val);
+static const char *find_dom_attr(const struct ui_dom_node *node,
+                                 const char *name) {
+  const struct ui_dom_attribute *attr;
+  if (!name) {
+    return NULL;
+  }
+  attr = node->attributes;
+  while (attr) {
+    if (strcmp(attr->name, name) == 0) {
+      return attr->value;
+    }
+    attr = attr->next;
+  }
+  return NULL;
 }
 
 /**
@@ -771,445 +744,280 @@ static ui_error_t cssom_get_attr(const struct ui_dom_node *node,
  * @param scope_start Parameter scope_start.
  * @param scope_end Parameter scope_end.
  * @param node Parameter node.
- * @param out_matched Parameter out_matched.
+ * @return Return value.
  */
-static void is_in_scope(const struct ui_css_selector *scope_start,
-                        const struct ui_css_selector *scope_end,
-                        const struct ui_dom_node *node, int *out_matched) {
+static int is_in_scope(const struct ui_css_selector *scope_start,
+                       const struct ui_css_selector *scope_end,
+                       const struct ui_dom_node *node) {
   const struct ui_dom_node *curr;
   int start_matched = 0;
   int end_matched = 0;
 
-  *out_matched = 0;
-
   curr = node;
   while (curr) {
-    if (1) {
-      if (scope_end) {
-        int m = 0;
-        any_selector_matches(scope_end, curr, &m);
-        if (m) {
-          end_matched = 1;
-        }
+    if (scope_end) {
+      if (is_any_selector_matching(scope_end, curr)) {
+        end_matched = 1;
       }
-      if (scope_start) {
-        int m = 0;
-        any_selector_matches(scope_start, curr, &m);
-        if (m) {
-          start_matched = 1;
-          break; /* Found the scope root */
-        }
-      } else {
-        /* If no scope_start, the root of the document is the scope root */
-        if (!curr->parent) {
-          start_matched = 1;
-          break;
-        }
+    }
+    if (scope_start) {
+      if (is_any_selector_matching(scope_start, curr)) {
+        start_matched = 1;
+        break; /* Found the scope root */
+      }
+    } else {
+      /* If no scope_start, the root of the document is the scope root */
+      if (!curr->parent) {
+        start_matched = 1;
+        break;
       }
     }
     curr = curr->parent;
   }
 
   if (start_matched && !end_matched) {
-    *out_matched = 1;
+    return 1;
   }
+  return 0;
 }
 
 /**
  * @brief has_matching_ancestor.
  * @param selectors_list Parameter selectors_list.
  * @param node Parameter node.
- * @param out_matched Parameter out_matched.
+ * @return Return value.
  */
-static void has_matching_ancestor(const struct ui_css_selector *selectors_list,
-                                  const struct ui_dom_node *node,
-                                  int *out_matched) {
+static int has_matching_ancestor(const struct ui_css_selector *selectors_list,
+                                 const struct ui_dom_node *node) {
   const struct ui_dom_node *parent = node->parent;
   while (parent) {
-    int m = 0;
-    any_selector_matches(selectors_list, parent, &m);
-    if (m) {
-      *out_matched = 1;
-      return;
+    if (is_any_selector_matching(selectors_list, parent)) {
+      return 1;
     }
     parent = parent->parent;
   }
-  *out_matched = 0;
+  return 0;
 }
 
 /**
- * @brief pseudo_class_matches.
+ * @brief is_pseudo_class_matching.
  * @param selector Parameter selector.
  * @param node Parameter node.
- * @param out_matched Parameter out_matched.
  * @return Return value.
  */
-static ui_error_t pseudo_class_matches(const struct ui_css_selector *selector,
-                                       const struct ui_dom_node *node,
-                                       int *out_matched) {
+static int is_pseudo_class_matching(const struct ui_css_selector *selector,
+                                    const struct ui_dom_node *node) {
   const char *attr_val = NULL;
-  ui_error_t attr_rc;
   if (strcmp(selector->value, "first-child") == 0) {
-    {
-      *out_matched = (node->previous_sibling == NULL);
-      return UI_ERROR_NONE;
-    }
+    return (node->previous_sibling == NULL);
   } else if (strcmp(selector->value, "last-child") == 0) {
-    {
-      *out_matched = (node->next_sibling == NULL);
-      return UI_ERROR_NONE;
-    }
+    return (node->next_sibling == NULL);
   } else if (strcmp(selector->value, "empty") == 0) {
-    {
-      *out_matched = (node->first_child == NULL);
-      return UI_ERROR_NONE;
-    }
+    return (node->first_child == NULL);
   } else if (strcmp(selector->value, "is") == 0 ||
              strcmp(selector->value, "where") == 0) {
-    any_selector_matches(selector->nested_selector, node, out_matched);
-    return UI_ERROR_NONE;
+    return is_any_selector_matching(selector->nested_selector, node);
   } else if (strcmp(selector->value, "not") == 0) {
-    {
-      int m = 0;
-      if (!selector->nested_selector) {
-        *out_matched = 1;
-        return UI_ERROR_NONE;
-      }
-      any_selector_matches(selector->nested_selector, node, &m);
-      *out_matched = !m;
-      return UI_ERROR_NONE;
+    if (!selector->nested_selector) {
+      return 1;
     }
+    return !is_any_selector_matching(selector->nested_selector, node);
   } else if (strcmp(selector->value, "has") == 0) {
-    {
-      if (!selector->nested_selector) {
-        *out_matched = 0;
-        return UI_ERROR_NONE;
-      }
-      has_matching_descendant(selector->nested_selector, node, out_matched);
-      return UI_ERROR_NONE;
+    if (!selector->nested_selector) {
+      return 0;
     }
+    return has_matching_descendant(selector->nested_selector, node);
   } else if (strcmp(selector->value, "hover") == 0) {
-    {
-      *out_matched = ((node->state_flags & UI_DOM_NODE_STATE_HOVER) != 0);
-      return UI_ERROR_NONE;
-    }
+    return ((node->state_flags & UI_DOM_NODE_STATE_HOVER) != 0);
   } else if (strcmp(selector->value, "active") == 0) {
-    {
-      *out_matched = ((node->state_flags & UI_DOM_NODE_STATE_ACTIVE) != 0);
-      return UI_ERROR_NONE;
-    }
+    return ((node->state_flags & UI_DOM_NODE_STATE_ACTIVE) != 0);
   } else if (strcmp(selector->value, "focus") == 0) {
-    {
-      *out_matched = ((node->state_flags & UI_DOM_NODE_STATE_FOCUS) != 0);
-      return UI_ERROR_NONE;
-    }
+    return ((node->state_flags & UI_DOM_NODE_STATE_FOCUS) != 0);
   } else if (strcmp(selector->value, "focus-visible") == 0) {
-    {
-      *out_matched =
-          ((node->state_flags & UI_DOM_NODE_STATE_FOCUS_VISIBLE) != 0);
-      return UI_ERROR_NONE;
-    }
+    return ((node->state_flags & UI_DOM_NODE_STATE_FOCUS_VISIBLE) != 0);
   } else if (strcmp(selector->value, "focus-within") == 0) {
-    {
-      *out_matched =
-          ((node->state_flags & UI_DOM_NODE_STATE_FOCUS_WITHIN) != 0);
-      return UI_ERROR_NONE;
-    }
+    return ((node->state_flags & UI_DOM_NODE_STATE_FOCUS_WITHIN) != 0);
   } else if (strcmp(selector->value, "target") == 0) {
-    *out_matched = (node->state_flags & UI_DOM_NODE_STATE_TARGET) != 0;
-    return UI_ERROR_NONE;
+    return ((node->state_flags & UI_DOM_NODE_STATE_TARGET) != 0);
   } else if (strcmp(selector->value, "target-within") == 0) {
-    *out_matched = (node->state_flags & UI_DOM_NODE_STATE_TARGET_WITHIN) != 0;
-    return UI_ERROR_NONE;
+    return ((node->state_flags & UI_DOM_NODE_STATE_TARGET_WITHIN) != 0);
   } else if (strcmp(selector->value, "checked") == 0) {
-    {
-      attr_rc = cssom_get_attr(node, "checked", &attr_val);
-      if (attr_rc == UI_ERROR_NONE) {
-
-        *out_matched = 1;
-        return UI_ERROR_NONE;
+    if (find_dom_attr(node, "checked") != NULL) {
+      return 1;
+    }
+    attr_val = find_dom_attr(node, "aria-checked");
+    if (attr_val != NULL) {
+      if (strcmp(attr_val, "true") == 0) {
+        return 1;
       }
     }
-    {
-      attr_rc = cssom_get_attr(node, "aria-checked", &attr_val);
-      if (attr_rc == UI_ERROR_NONE && strcmp(attr_val, "true") == 0) {
-
-        *out_matched = 1;
-        return UI_ERROR_NONE;
-      }
-    }
-    {
-      *out_matched = 0;
-      return UI_ERROR_NONE;
-    }
+    return 0;
   } else if (strcmp(selector->value, "disabled") == 0) {
-    {
-      attr_rc = cssom_get_attr(node, "disabled", &attr_val);
-      if (attr_rc == UI_ERROR_NONE) {
-
-        *out_matched = 1;
-        return UI_ERROR_NONE;
+    if (find_dom_attr(node, "disabled") != NULL) {
+      return 1;
+    }
+    attr_val = find_dom_attr(node, "aria-disabled");
+    if (attr_val != NULL) {
+      if (strcmp(attr_val, "true") == 0) {
+        return 1;
       }
     }
-    {
-      attr_rc = cssom_get_attr(node, "aria-disabled", &attr_val);
-      if (attr_rc == UI_ERROR_NONE && strcmp(attr_val, "true") == 0) {
-
-        *out_matched = 1;
-        return UI_ERROR_NONE;
-      }
-    }
-    {
-      *out_matched = 0;
-      return UI_ERROR_NONE;
-    }
+    return 0;
   } else if (strcmp(selector->value, "enabled") == 0) {
-    {
-      attr_rc = cssom_get_attr(node, "disabled", &attr_val);
-      if (attr_rc == UI_ERROR_NONE) {
-
-        *out_matched = 0;
-        return UI_ERROR_NONE;
+    if (find_dom_attr(node, "disabled") != NULL) {
+      return 0;
+    }
+    attr_val = find_dom_attr(node, "aria-disabled");
+    if (attr_val != NULL) {
+      if (strcmp(attr_val, "true") == 0) {
+        return 0;
       }
     }
-    {
-      attr_rc = cssom_get_attr(node, "aria-disabled", &attr_val);
-      if (attr_rc == UI_ERROR_NONE && strcmp(attr_val, "true") == 0) {
-
-        *out_matched = 0;
-        return UI_ERROR_NONE;
-      }
-    }
-    {
-      *out_matched = 1;
-      return UI_ERROR_NONE;
-    }
+    return 1;
   } else if (strcmp(selector->value, "required") == 0) {
-    {
-      attr_rc = cssom_get_attr(node, "required", &attr_val);
-      if (attr_rc == UI_ERROR_NONE) {
-
-        *out_matched = 1;
-        return UI_ERROR_NONE;
+    if (find_dom_attr(node, "required") != NULL) {
+      return 1;
+    }
+    attr_val = find_dom_attr(node, "aria-required");
+    if (attr_val != NULL) {
+      if (strcmp(attr_val, "true") == 0) {
+        return 1;
       }
     }
-    {
-      attr_rc = cssom_get_attr(node, "aria-required", &attr_val);
-      if (attr_rc == UI_ERROR_NONE && strcmp(attr_val, "true") == 0) {
-
-        *out_matched = 1;
-        return UI_ERROR_NONE;
-      }
-    }
-    {
-      *out_matched = 0;
-      return UI_ERROR_NONE;
-    }
+    return 0;
   } else if (strcmp(selector->value, "optional") == 0) {
-    {
-      attr_rc = cssom_get_attr(node, "required", &attr_val);
-      if (attr_rc == UI_ERROR_NONE) {
-
-        *out_matched = 0;
-        return UI_ERROR_NONE;
+    if (find_dom_attr(node, "required") != NULL) {
+      return 0;
+    }
+    attr_val = find_dom_attr(node, "aria-required");
+    if (attr_val != NULL) {
+      if (strcmp(attr_val, "true") == 0) {
+        return 0;
       }
     }
-    {
-      attr_rc = cssom_get_attr(node, "aria-required", &attr_val);
-      if (attr_rc == UI_ERROR_NONE && strcmp(attr_val, "true") == 0) {
-
-        *out_matched = 0;
-        return UI_ERROR_NONE;
-      }
-    }
-    {
-      *out_matched = 1;
-      return UI_ERROR_NONE;
-    }
+    return 1;
   } else if (strcmp(selector->value, "read-only") == 0) {
-    {
-      attr_rc = cssom_get_attr(node, "readonly", &attr_val);
-      if (attr_rc == UI_ERROR_NONE) {
-
-        *out_matched = 1;
-        return UI_ERROR_NONE;
+    if (find_dom_attr(node, "readonly") != NULL) {
+      return 1;
+    }
+    attr_val = find_dom_attr(node, "aria-readonly");
+    if (attr_val != NULL) {
+      if (strcmp(attr_val, "true") == 0) {
+        return 1;
       }
     }
-    {
-      attr_rc = cssom_get_attr(node, "aria-readonly", &attr_val);
-      if (attr_rc == UI_ERROR_NONE && strcmp(attr_val, "true") == 0) {
-
-        *out_matched = 1;
-        return UI_ERROR_NONE;
-      }
-    }
-    {
-      *out_matched = 0;
-      return UI_ERROR_NONE;
-    }
+    return 0;
   } else if (strcmp(selector->value, "read-write") == 0) {
-    {
-      attr_rc = cssom_get_attr(node, "readonly", &attr_val);
-      if (attr_rc == UI_ERROR_NONE) {
-
-        *out_matched = 0;
-        return UI_ERROR_NONE;
+    if (find_dom_attr(node, "readonly") != NULL) {
+      return 0;
+    }
+    attr_val = find_dom_attr(node, "aria-readonly");
+    if (attr_val != NULL) {
+      if (strcmp(attr_val, "true") == 0) {
+        return 0;
       }
     }
-    {
-      attr_rc = cssom_get_attr(node, "aria-readonly", &attr_val);
-      if (attr_rc == UI_ERROR_NONE && strcmp(attr_val, "true") == 0) {
-
-        *out_matched = 0;
-        return UI_ERROR_NONE;
+    if (find_dom_attr(node, "disabled") != NULL) {
+      return 0;
+    }
+    attr_val = find_dom_attr(node, "aria-disabled");
+    if (attr_val != NULL) {
+      if (strcmp(attr_val, "true") == 0) {
+        return 0;
       }
     }
-    {
-      attr_rc = cssom_get_attr(node, "disabled", &attr_val);
-      if (attr_rc == UI_ERROR_NONE) {
-
-        *out_matched = 0;
-        return UI_ERROR_NONE;
-      }
-    }
-    {
-      attr_rc = cssom_get_attr(node, "aria-disabled", &attr_val);
-      if (attr_rc == UI_ERROR_NONE && strcmp(attr_val, "true") == 0) {
-
-        *out_matched = 0;
-        return UI_ERROR_NONE;
-      }
-    }
-    {
-      *out_matched = 1;
-      return UI_ERROR_NONE;
-    }
+    return 1;
   } else if (strcmp(selector->value, "indeterminate") == 0) {
-    {
-      attr_rc = cssom_get_attr(node, "indeterminate", &attr_val);
-      if (attr_rc == UI_ERROR_NONE) {
-
-        *out_matched = 1;
-        return UI_ERROR_NONE;
+    if (find_dom_attr(node, "indeterminate") != NULL) {
+      return 1;
+    }
+    attr_val = find_dom_attr(node, "aria-checked");
+    if (attr_val != NULL) {
+      if (strcmp(attr_val, "true") == 0) {
+        return 1;
       }
     }
-    {
-      attr_rc = cssom_get_attr(node, "aria-checked", &attr_val);
-      if (attr_rc == UI_ERROR_NONE && strcmp(attr_val, "true") == 0) {
-
-        *out_matched = 1;
-        return UI_ERROR_NONE;
-      }
-    }
-    {
-      *out_matched = 0;
-      return UI_ERROR_NONE;
-    }
+    return 0;
   } else if (strcmp(selector->value, "default") == 0) {
-    attr_rc = ui_dom_node_get_attribute(node, "default", &attr_val);
-    *out_matched = (attr_rc == UI_ERROR_NONE);
-    return UI_ERROR_NONE;
+    return (find_dom_attr(node, "default") != NULL);
   } else if (strcmp(selector->value, "invalid") == 0) {
-    {
-      attr_rc = cssom_get_attr(node, "aria-invalid", &attr_val);
-      if (attr_rc == UI_ERROR_NONE && strcmp(attr_val, "true") == 0) {
-
-        *out_matched = 1;
-        return UI_ERROR_NONE;
+    attr_val = find_dom_attr(node, "aria-invalid");
+    if (attr_val != NULL) {
+      if (strcmp(attr_val, "true") == 0) {
+        return 1;
       }
     }
-    {
-      *out_matched = 0;
-      return UI_ERROR_NONE;
-    }
+    return 0;
   } else if (strcmp(selector->value, "valid") == 0) {
-    {
-      attr_rc = cssom_get_attr(node, "aria-invalid", &attr_val);
-      if (attr_rc == UI_ERROR_NONE && strcmp(attr_val, "true") == 0) {
-
-        *out_matched = 0;
-        return UI_ERROR_NONE;
+    attr_val = find_dom_attr(node, "aria-invalid");
+    if (attr_val != NULL) {
+      if (strcmp(attr_val, "true") == 0) {
+        return 0;
       }
     }
-    {
-      *out_matched = 1;
-      return UI_ERROR_NONE;
-    }
+    return 1;
   }
   /* Unsupported pseudo-classes don't match */
-  {
-    *out_matched = 0;
-    return UI_ERROR_NONE;
-  }
+  return 0;
 }
 
 /**
- * @brief selector_matches.
+ * @brief is_selector_matching.
  * @param selector Parameter selector.
  * @param node Parameter node.
- * @param out_matched Parameter out_matched.
  * @return Return value.
  */
-static void selector_matches(const struct ui_css_selector *selector,
-                             const struct ui_dom_node *node, int *out_matched) {
+static int is_selector_matching(const struct ui_css_selector *selector,
+                                const struct ui_dom_node *node) {
   const char *attr_val;
 
   if (node->type != UI_DOM_NODE_TYPE_ELEMENT) {
-    *out_matched = 0;
-    return; /* Selectors only match elements */
+    return 0; /* Selectors only match elements */
   }
 
   switch (selector->type) {
   case UI_CSS_SELECTOR_TYPE_UNIVERSAL: {
-    *out_matched = 1;
-    return;
+    return 1;
   }
-  case UI_CSS_SELECTOR_TYPE_TAG:
+  case UI_CSS_SELECTOR_TYPE_TAG: {
     if (node->tag_name && strcmp(node->tag_name, selector->value) == 0) {
-      *out_matched = 1;
-      return;
+      return 1;
     }
     break;
+  }
   case UI_CSS_SELECTOR_TYPE_ID: {
-    ui_error_t attr_rc = ui_dom_node_get_attribute(node, "id", &attr_val);
-    if (attr_rc == UI_ERROR_NONE) {
+    attr_val = find_dom_attr(node, "id");
+    if (attr_val != NULL) {
       if (strcmp(attr_val, selector->value) == 0) {
-        *out_matched = 1;
-        return;
+        return 1;
       }
     }
-  } break;
+    break;
+  }
   case UI_CSS_SELECTOR_TYPE_CLASS: {
-    ui_error_t attr_rc = ui_dom_node_get_attribute(node, "class", &attr_val);
-    if (attr_rc == UI_ERROR_NONE) {
-      int m = 0;
-      class_list_contains(attr_val, selector->value, &m);
-      if (m) {
-        *out_matched = 1;
-        return;
+    attr_val = find_dom_attr(node, "class");
+    if (attr_val != NULL) {
+      if (is_class_in_list(attr_val, selector->value)) {
+        return 1;
       }
     }
-  } break;
+    break;
+  }
   case UI_CSS_SELECTOR_TYPE_ATTRIBUTE: {
-    ui_error_t attr_rc =
-        ui_dom_node_get_attribute(node, selector->value, &attr_val);
-    if (attr_rc == UI_ERROR_NONE) {
-      attribute_matches(selector, attr_val, out_matched);
-      return;
+    attr_val = find_dom_attr(node, selector->value);
+    if (!attr_val) {
+      return 0;
     }
-    *out_matched = 0;
-    return;
-  } break;
+    return is_attribute_matching(selector, attr_val);
+  }
   case UI_CSS_SELECTOR_TYPE_PSEUDO_CLASS: {
-    pseudo_class_matches(selector, node, out_matched);
-    return;
+    return is_pseudo_class_matching(selector, node);
   }
   case UI_CSS_SELECTOR_TYPE_PSEUDO_ELEMENT: {
-    *out_matched = 0;
-    return;
+    return 0;
   } /* Pseudo-elements do not match DOM nodes directly */
   }
-  *out_matched = 0;
+  return 0;
 }
 
 /* \brief append_computed_declaration
@@ -1379,32 +1187,31 @@ static void get_selector_specificity(const struct ui_css_selector *sel, int *a,
 }
 
 /**
- * @brief cond_skip_ws.
+ * @brief trim_cond_ws.
  * @param p Parameter p.
  */
-static void cond_skip_ws(const char **p) {
+static void trim_cond_ws(const char **p) {
   while (**p == ' ' || **p == '\t' || **p == '\r' || **p == '\n') {
     (*p)++;
   }
 }
 
 /**
- * @brief cond_is_word.
+ * @brief is_cond_word.
  * @param p Parameter p.
  * @param word Parameter word.
- * @param out_matched Parameter out_matched.
+ * @return Return value.
  */
-static void cond_is_word(const char *p, const char *word, int *out_matched) {
+static int is_cond_word(const char *p, const char *word) {
   size_t len = strlen(word);
   if (strncmp(p, word, len) == 0) {
     char c = p[len];
     if (c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '(' ||
         c == '\0') {
-      *out_matched = 1;
-      return;
+      return 1;
     }
   }
-  *out_matched = 0;
+  return 0;
 }
 
 static ui_error_t eval_cond_or(const char **p, int *out_matched);
@@ -1418,30 +1225,29 @@ static ui_error_t eval_cond_or(const char **p, int *out_matched);
 static ui_error_t eval_cond_term(const char **p, int *out_matched) {
   int res = 0;
   int m1 = 0, m2 = 0, m3 = 0;
-  cond_skip_ws(p);
+  ui_error_t rc;
+  trim_cond_ws(p);
   if (**p == '\0')
     return UI_ERROR_PARSE_FAILED;
-  cond_is_word(*p, "not", &m1);
+  m1 = is_cond_word(*p, "not");
   if (m1) {
     *p += 3;
-    cond_skip_ws(p);
-    {
-      ui_error_t rc = eval_cond_term(p, &res);
-      if (rc != UI_ERROR_NONE)
-        return rc;
-      *out_matched = !res;
-      return UI_ERROR_NONE;
-    }
+    trim_cond_ws(p);
+    rc = eval_cond_term(p, &res);
+    if (rc != UI_ERROR_NONE)
+      return rc;
+    *out_matched = !res;
+    return UI_ERROR_NONE;
   }
   if (**p == '(') {
     (*p)++;
-    cond_skip_ws(p);
-    cond_is_word(*p, "not", &m2);
+    trim_cond_ws(p);
+    m2 = is_cond_word(*p, "not");
     if (m2 || **p == '(') {
-      ui_error_t rc = eval_cond_or(p, &res);
+      rc = eval_cond_or(p, &res);
       if (rc != UI_ERROR_NONE)
         return rc;
-      cond_skip_ws(p);
+      trim_cond_ws(p);
       if (**p == ')')
         (*p)++;
       *out_matched = res;
@@ -1473,10 +1279,10 @@ static ui_error_t eval_cond_term(const char **p, int *out_matched) {
       return UI_ERROR_NONE;
     }
   }
-  cond_is_word(*p, "selector", &m3);
+  m3 = is_cond_word(*p, "selector");
   if (m3) {
     *p += 8;
-    cond_skip_ws(p);
+    trim_cond_ws(p);
     if (**p == '(') {
       const char *start;
       int paren_count = 1;
@@ -1520,9 +1326,9 @@ static ui_error_t eval_cond_and(const char **p, int *out_matched) {
   if (rc != UI_ERROR_NONE)
     return rc;
   for (;;) {
-    int m = 0;
-    cond_skip_ws(p);
-    cond_is_word(*p, "and", &m);
+    int m;
+    trim_cond_ws(p);
+    m = is_cond_word(*p, "and");
 
     if (m) {
       int next_res = 0;
@@ -1552,9 +1358,9 @@ static ui_error_t eval_cond_or(const char **p, int *out_matched) {
   if (rc != UI_ERROR_NONE)
     return rc;
   for (;;) {
-    int m = 0;
-    cond_skip_ws(p);
-    cond_is_word(*p, "or", &m);
+    int m;
+    trim_cond_ws(p);
+    m = is_cond_word(*p, "or");
 
     if (m) {
       int next_res = 0;
@@ -1667,9 +1473,7 @@ static ui_error_t resolve_rules_recursive(
         return err;
       }
     } else if (rule->type == UI_CSS_RULE_TYPE_SCOPE) {
-      int _m = 0;
-      is_in_scope(rule->scope_start, rule->scope_end, node, &_m);
-      if (_m) {
+      if (is_in_scope(rule->scope_start, rule->scope_end, node)) {
         err =
             resolve_rules_recursive(stylesheet, rule->nested_rules, node, style,
                                     source_order_counter, current_layer_order);
@@ -1684,9 +1488,7 @@ static ui_error_t resolve_rules_recursive(
 
       sel = rule->selectors;
       while (sel) {
-        int _sm = 0;
-        selector_matches(sel, node, &_sm);
-        if (_sm) {
+        if (is_selector_matching(sel, node)) {
           int a, b, c;
           get_selector_specificity(sel, &a, &b, &c);
           if (!matched || a > best_a || (a == best_a && b > best_b) ||
@@ -1697,12 +1499,8 @@ static ui_error_t resolve_rules_recursive(
           }
           matched = 1;
         }
-        {
-          int _hm = 0;
-          if (!ancestor_matched) {
-            has_matching_ancestor(rule->selectors, node, &_hm);
-          }
-          if (!ancestor_matched && _hm) {
+        if (!ancestor_matched) {
+          if (has_matching_ancestor(rule->selectors, node)) {
             ancestor_matched = 1;
           }
         }

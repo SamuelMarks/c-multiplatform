@@ -1,28 +1,32 @@
 /**
  * @file ui_stepper_base.h
- * @brief Stepper base component declarations.
+ * @brief Stepper base component declarations with multi-step validated form
+ * wizard (`cfc_wizard_t`) integration.
  *
  * @defgroup StepperBase Stepper Base
- * @brief Base implementation for multi-step workflow components.
+ * @brief Base implementation for multi-step workflow and form wizard
+ * components.
  * @{
  */
 
 #ifndef UI_STEPPER_BASE_H
 #define UI_STEPPER_BASE_H
 
-/**
- * @brief Opaque structure for a signal.
- */
-struct ui_signal;
+/* clang-format off */
+#include "cfc/form_wizard.h"
+#include "ui_error.h"
+#include "ui_component.h"
+#include "ui_form_group.h"
+/* clang-format on */
 
 #ifdef __cplusplus
 extern "C" {
 #endif /* __cplusplus */
 
-/* clang-format off */
-#include "ui_error.h"
-#include "ui_component.h"
-/* clang-format on */
+/**
+ * @brief Opaque structure for a signal.
+ */
+struct ui_signal;
 
 /**
  * @brief Opaque structure representing the stepper base.
@@ -115,13 +119,63 @@ extern C_MULTIPLATFORM_EXPORT ui_error_t ui_stepper_base_add_step(
     struct ui_dom_node *header_node, struct ui_dom_node *content_node);
 
 /**
+ * @brief Adds a validated form-wizard step backed by `cfc_wizard_t`
+ * (`cfc_wizard_add_page`). Forward progression in `UI_STEPPER_MODE_LINEAR`
+ * automatically validates `form_group`, marks all fields touched and sets the
+ * step state to `UI_STEPPER_STEP_STATE_ERROR` with `UI_ERROR_VALIDATION_FAILED`
+ * when invalid!
+ *
+ * @param stepper The stepper component.
+ * @param step_id Non-empty unique step identifier string.
+ * @param header_node DOM node representing the step's header/label.
+ * @param content_node DOM node representing the step's content panel.
+ * @param form_group Non-NULL reactive `ui_form_group_t *` validating this step.
+ * @return UI_ERROR_NONE on success, or mapped error code.
+ */
+extern C_MULTIPLATFORM_EXPORT ui_error_t ui_stepper_base_add_wizard_step(
+    struct ui_stepper_base *stepper, const char *step_id,
+    struct ui_dom_node *header_node, struct ui_dom_node *content_node,
+    ui_form_group_t *form_group);
+
+/**
+ * @brief Checks whether a wizard-backed stepper has completed its final step.
+ *
+ * @param stepper Non-NULL stepper component.
+ * @param out_complete Non-NULL output receiving `UI_TRUE` after `next_step`
+ * validates and completes the final wizard page.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
+extern C_MULTIPLATFORM_EXPORT ui_error_t ui_stepper_base_is_wizard_complete(
+    const struct ui_stepper_base *stepper, ui_bool_t *out_complete);
+
+/**
+ * @brief Resets all registered wizard form groups, rewinds `active_index` to
+ * `0`, clears completion state, and refreshes step DOM attributes.
+ *
+ * @param stepper Non-NULL wizard-backed stepper component.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+extern C_MULTIPLATFORM_EXPORT ui_error_t
+ui_stepper_base_reset_wizard(struct ui_stepper_base *stepper);
+
+/**
+ * @brief Retrieves the underlying `cfc_wizard_t *` instance when wizard steps
+ * have been added (NULL if no wizard steps were added).
+ *
+ * @param stepper Non-NULL stepper component.
+ * @param out_wizard Non-NULL output receiving `cfc_wizard_t *` or NULL.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
+extern C_MULTIPLATFORM_EXPORT ui_error_t ui_stepper_base_get_wizard(
+    const struct ui_stepper_base *stepper, cfc_wizard_t **out_wizard);
+
+/**
  * @brief Attempts to set the active step by index.
- * In linear mode, this will invoke the validation hook for intermediate steps
- * if jumping ahead, or block if a previous step isn't complete.
  *
  * @param stepper The stepper.
  * @param index The target step index.
- * @return UI_ERROR_NONE on success, or UI_ERROR_OPERATION_FAILED if blocked.
+ * @return UI_ERROR_NONE on success, UI_ERROR_VALIDATION_FAILED if wizard form
+ * validation blocks, or UI_ERROR_UNKNOWN if `validate_hook` blocks.
  */
 extern C_MULTIPLATFORM_EXPORT ui_error_t
 ui_stepper_base_set_active_index(struct ui_stepper_base *stepper, int index);
@@ -138,7 +192,6 @@ extern C_MULTIPLATFORM_EXPORT ui_error_t ui_stepper_base_get_active_index(
 
 /**
  * @brief Sets the explicit state of a step.
- * Useful for marking a step as "error" or "completed".
  *
  * @param stepper The stepper.
  * @param index The step index.
@@ -162,11 +215,13 @@ ui_stepper_base_get_step_state(const struct ui_stepper_base *stepper, int index,
                                enum ui_stepper_step_state *out_state);
 
 /**
- * @brief Advances to the next step, evaluating validation hooks.
+ * @brief Advances to the next step (or completes the final wizard step when
+ * wizard-backed), evaluating validation hooks and `cfc_wizard_t` rules.
  *
  * @param stepper The stepper.
- * @return UI_ERROR_NONE on success, UI_ERROR_OPERATION_FAILED if validation
- * blocks.
+ * @return UI_ERROR_NONE on success, UI_ERROR_VALIDATION_FAILED if wizard
+ * validation blocks, UI_ERROR_UNKNOWN if `validate_hook` blocks, or
+ * UI_ERROR_OUT_OF_BOUNDS.
  */
 extern C_MULTIPLATFORM_EXPORT ui_error_t
 ui_stepper_base_next_step(struct ui_stepper_base *stepper);
@@ -175,7 +230,7 @@ ui_stepper_base_next_step(struct ui_stepper_base *stepper);
  * @brief Goes back to the previous step.
  *
  * @param stepper The stepper.
- * @return UI_ERROR_NONE on success.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_OUT_OF_BOUNDS.
  */
 extern C_MULTIPLATFORM_EXPORT ui_error_t
 ui_stepper_base_prev_step(struct ui_stepper_base *stepper);

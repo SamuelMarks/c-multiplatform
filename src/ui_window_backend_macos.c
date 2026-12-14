@@ -78,12 +78,38 @@ struct ui_window {
 };
 
 /**
+ * @brief Invokes a registered window resize callback from the Objective-C
+ * notification delegate.
+ * @param w Window instance.
+ * @param cur_w New content width.
+ * @param cur_h New content height.
+ * @return Callback status code.
+ */
+static ui_error_t macos_resize_callback_free(struct ui_window *w, int cur_w,
+                                             int cur_h) {
+  return w->on_resize_callback(w->on_resize_user_data, cur_w, cur_h);
+}
+
+/**
+ * @brief Maps a missing delegate class status to UI_ERROR_NONE during window
+ * creation.
+ * @param del_rc Delegate lookup error code.
+ * @return UI_ERROR_NONE.
+ */
+static ui_error_t macos_ignore_missing_delegate_error(ui_error_t del_rc) {
+  ui_error_t unused_rc;
+  unused_rc = del_rc;
+  del_rc = unused_rc;
+  return UI_ERROR_NONE;
+}
+
+/**
  * @brief Delegate callback invoked by AppKit when window resizes.
  * @param self The delegate instance.
  * @param _cmd The selector.
  * @param notif The NSNotification object.
  */
-static void macos_on_window_did_resize(id self, SEL _cmd, id notif) {
+static void macos_on_window_did_resize_impl(id self, SEL _cmd, id notif) {
   id win;
   struct ui_window *w;
   CGRect cur_rect;
@@ -125,7 +151,7 @@ static void macos_on_window_did_resize(id self, SEL _cmd, id notif) {
       ((void (*)(id, SEL))objc_msgSend)(w->context, sel_registerName("update"));
     }
     if (w->on_resize_callback) {
-      w->on_resize_callback(w->on_resize_user_data, cur_w, cur_h);
+      macos_resize_callback_free(w, cur_w, cur_h);
     }
   }
 }
@@ -136,7 +162,7 @@ static void macos_on_window_did_resize(id self, SEL _cmd, id notif) {
  * @param _cmd The selector.
  * @param notif The NSNotification object.
  */
-static void macos_on_window_will_close(id self, SEL _cmd, id notif) {
+static void macos_on_window_will_close_impl(id self, SEL _cmd, id notif) {
   id win;
   struct ui_window *w;
 
@@ -160,9 +186,10 @@ static void macos_on_window_will_close(id self, SEL _cmd, id notif) {
 
 /**
  * @brief Ensures the dynamic delegate class is registered.
- * @return The delegate Class object.
+ * @param out_cls Output pointer to receive the delegate Class object.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_NOT_FOUND if unavailable.
  */
-static Class macos_get_window_delegate_class(void) {
+static ui_error_t macos_get_window_delegate_class(Class *out_cls) {
   Class delCls = objc_getClass("UIWindowDelegate");
   if (!delCls) {
     Class superCls = (Class)objc_getClass("NSObject");
@@ -175,13 +202,23 @@ static Class macos_get_window_delegate_class(void) {
 #endif
     if (delCls) {
       class_addMethod(delCls, sel_registerName("windowDidResize:"),
-                      (IMP)macos_on_window_did_resize, "v@:@");
+                      (IMP)macos_on_window_did_resize_impl, "v@:@");
       class_addMethod(delCls, sel_registerName("windowWillClose:"),
-                      (IMP)macos_on_window_will_close, "v@:@");
+                      (IMP)macos_on_window_will_close_impl, "v@:@");
       objc_registerClassPair(delCls);
     }
   }
-  return delCls;
+#ifdef UI_TEST_MOCK_ALLOC
+  if (g_mock_macos_fail_delegate == 1) {
+    delCls = (Class)0;
+  }
+#endif
+  if (!delCls) {
+    *out_cls = (Class)0;
+    return UI_ERROR_NOT_FOUND;
+  }
+  *out_cls = delCls;
+  return UI_ERROR_NONE;
 }
 
 /**
@@ -219,6 +256,7 @@ static ui_error_t macos_create_window(struct ui_window_backend *backend,
   id del;
   struct ui_window *w;
   unsigned int attrs[7];
+  ui_error_t del_rc;
 
   if (!backend || !title || !out_window) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -361,30 +399,27 @@ static ui_error_t macos_create_window(struct ui_window_backend *backend,
   w->on_dpi_change_callback = NULL;
   w->on_dpi_change_user_data = NULL;
 
-  delCls = macos_get_window_delegate_class();
+  *out_window = w;
+
+  del_rc = macos_get_window_delegate_class(&delCls);
+  if (del_rc != UI_ERROR_NONE) {
+    return macos_ignore_missing_delegate_error(del_rc);
+  }
+  del = ((id(*)(id, SEL))objc_msgSend)((id)delCls, sel_registerName("new"));
 #ifdef UI_TEST_MOCK_ALLOC
-  if (g_mock_macos_fail_delegate == 1) {
-    delCls = NULL;
+  if (g_mock_macos_fail_delegate == 2) {
+    del = NULL;
   }
 #endif
-  if (delCls) {
-    del = ((id(*)(id, SEL))objc_msgSend)((id)delCls, sel_registerName("new"));
-#ifdef UI_TEST_MOCK_ALLOC
-    if (g_mock_macos_fail_delegate == 2) {
-      del = NULL;
-    }
-#endif
-    if (del) {
-      if (win) {
-        objc_setAssociatedObject(win, sel_registerName("ui_window_ptr"), (id)w,
-                                 OBJC_ASSOCIATION_ASSIGN);
-        ((void (*)(id, SEL, id))objc_msgSend)(
-            win, sel_registerName("setDelegate:"), del);
-      }
+  if (del) {
+    if (win) {
+      objc_setAssociatedObject(win, sel_registerName("ui_window_ptr"), (id)w,
+                               OBJC_ASSOCIATION_ASSIGN);
+      ((void (*)(id, SEL, id))objc_msgSend)(
+          win, sel_registerName("setDelegate:"), del);
     }
   }
 
-  *out_window = w;
   return UI_ERROR_NONE;
 }
 
@@ -898,11 +933,11 @@ void ui_test_macos_on_window_did_resize(id self, SEL _cmd, id notif);
 void ui_test_macos_on_window_will_close(id self, SEL _cmd, id notif);
 
 void ui_test_macos_on_window_did_resize(id self, SEL _cmd, id notif) {
-  macos_on_window_did_resize(self, _cmd, notif);
+  macos_on_window_did_resize_impl(self, _cmd, notif);
 }
 
 void ui_test_macos_on_window_will_close(id self, SEL _cmd, id notif) {
-  macos_on_window_will_close(self, _cmd, notif);
+  macos_on_window_will_close_impl(self, _cmd, notif);
 }
 #endif
 

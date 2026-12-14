@@ -449,6 +449,8 @@ ui_error_t cupertino_fullscreen_dialog_set_views(
 
 #ifdef UI_TEST_MOCK_ALLOC
 ui_error_t test_cupertino_fullscreen_dialog_update_parent_transform(
+    struct cupertino_fullscreen_dialog *dialog);
+ui_error_t test_cupertino_fullscreen_dialog_update_parent_transform(
     struct cupertino_fullscreen_dialog *dialog) {
   return (cupertino_fullscreen_dialog_update_parent_transform)(dialog);
 }

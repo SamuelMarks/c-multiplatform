@@ -811,6 +811,40 @@ static int test_mock_coverage_branches(void) {
              ui_test_svg_parse_float(&valid_str, &fval) != UI_ERROR_UNKNOWN);
   g_mock_svg_skip_ws_fail = 0;
 
+  /* Test ui_svg_path_parse skip_ws failure */
+  ui_svg_path_init(&path);
+  g_mock_svg_skip_ws_fail = 1;
+  ACCUM_FAIL(failed, ui_svg_path_parse(&path, "M 0 0") != UI_ERROR_UNKNOWN);
+  g_mock_svg_skip_ws_fail = 0;
+  ui_svg_path_destroy(&path);
+
+  /* Test ui_svg_path_flatten OOM when path starts without MOVE_TO */
+  {
+    struct ui_svg_command implicit_cmd;
+    struct ui_svg_path implicit_path;
+    memset(&implicit_cmd, 0, sizeof(implicit_cmd));
+    implicit_cmd.type = UI_SVG_CMD_LINE_TO;
+    implicit_cmd.data.line_to.p.x = 10.0f;
+    implicit_cmd.data.line_to.p.y = 20.0f;
+    implicit_path.commands = &implicit_cmd;
+    implicit_path.count = 1;
+    implicit_path.capacity = 1;
+
+    ui_svg_flattened_path_init(&flat);
+    g_malloc_fail_countdown = 0;
+    ACCUM_FAIL(failed, ui_svg_path_flatten(&flat, &implicit_path, 1.0f) !=
+                           UI_ERROR_OUT_OF_MEMORY);
+    g_malloc_fail_countdown = -1;
+    ui_svg_flattened_path_destroy(&flat);
+
+    ui_svg_flattened_path_init(&flat);
+    g_malloc_fail_countdown = 1;
+    ACCUM_FAIL(failed, ui_svg_path_flatten(&flat, &implicit_path, 1.0f) !=
+                           UI_ERROR_OUT_OF_MEMORY);
+    g_malloc_fail_countdown = -1;
+    ui_svg_flattened_path_destroy(&flat);
+  }
+
   /* Test reflect_point null checks */
   p1.x = 0.0f;
   p1.y = 0.0f;

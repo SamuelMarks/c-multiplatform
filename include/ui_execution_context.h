@@ -1,20 +1,22 @@
+/**
+ * @file ui_execution_context.h
+ * @brief Execution context component and cfc_ui_dispatcher_t adapter.
+ *
+ * Provides an isolated execution context for scheduling and running UI tasks,
+ * reactive effects, live Room queries, and async form validators.
+ */
+
 #ifndef UI_EXECUTION_CONTEXT_H
 #define UI_EXECUTION_CONTEXT_H
 
-/**
- * @file ui_execution_context.h
- * @brief Execution context component.
- *
- * Provides an isolated execution context for scheduling and running tasks.
- */
+/* clang-format off */
+#include "cfc/sync.h"
+#include "ui_error.h"
+/* clang-format on */
 
 #ifdef __cplusplus
 extern "C" {
 #endif /* __cplusplus */
-
-/* clang-format off */
-#include "ui_error.h"
-/* clang-format on */
 
 /**
  * @brief Opaque handle representing an isolated execution context.
@@ -86,6 +88,32 @@ ui_execution_context_get_current(struct ui_execution_context **out_ctx);
  */
 extern C_MULTIPLATFORM_EXPORT ui_error_t
 ui_execution_context_cancel(struct ui_execution_context *ctx);
+
+/**
+ * @brief Registers an optional UI dirty-mark callback invoked whenever a task
+ * is scheduled onto the execution context (including via cfc_ui_dispatcher_t).
+ *
+ * @param ctx The execution context.
+ * @param on_dirty Optional dirty-mark callback (NULL clears the callback).
+ * @param user_data Opaque pointer forwarded to on_dirty.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT if ctx is
+ * NULL.
+ */
+extern C_MULTIPLATFORM_EXPORT ui_error_t
+ui_execution_context_set_dirty_callback(struct ui_execution_context *ctx,
+                                        ui_error_t (*on_dirty)(void *),
+                                        void *user_data);
+
+/**
+ * @brief Populates a cfc_ui_dispatcher_t adapter that schedules
+ * cfc_dispatch_task_fn callbacks onto this execution context.
+ *
+ * @param ctx The execution context (must outlive uses of out_dispatcher).
+ * @param out_dispatcher Pointer to receive the populated cfc_ui_dispatcher_t.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT on NULL args.
+ */
+extern C_MULTIPLATFORM_EXPORT ui_error_t ui_execution_context_as_cfc_dispatcher(
+    struct ui_execution_context *ctx, cfc_ui_dispatcher_t *out_dispatcher);
 
 #ifdef __cplusplus
 }

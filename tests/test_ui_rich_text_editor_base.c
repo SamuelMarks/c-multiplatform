@@ -82,6 +82,11 @@ void test_ui_rte_coverage_errs13(void);
 void test_ui_rte_coverage_errs14(void);
 void test_ui_rte_coverage_errs15(void);
 void test_ui_rte_coverage_errs16(void);
+void test_ui_rte_extra(void);
+void test_ui_rte_extra_more(void);
+void test_ui_rte_cva(void);
+void test_ui_rte_cva_nulls(void);
+void test_ui_rte_cva2(void);
 int main(void) {
   test_rte_creation();
   test_rte_operations();
@@ -147,9 +152,9 @@ void test_ui_rte_errors3(void) {
           ui_rich_text_editor_base_create(&rte2, &cva);
           if (rte2) {
             union ui_signal_payload val;
-            val.ptr_val = "init";
+            val.ptr_val = (void *)"init";
             cva.write_value(rte2, val);
-            val.ptr_val = "";
+            val.ptr_val = (void *)"";
             cva.write_value(rte2, val);
             ui_rich_text_editor_base_insert_text(rte2, "C");
             ui_rich_text_editor_base_destroy(rte2);
@@ -198,16 +203,17 @@ void test_ui_rte_cva3(void) {
   ui_rich_text_editor_base_create(&rte, &cva);
   if (rte) {
     union ui_signal_payload val;
-    val.ptr_val = "hello";
+    val.ptr_val = (void *)"hello";
     cva.write_value(rte, val);
     cva.set_disabled_state(rte, 1);
     ui_rich_text_editor_base_insert_text(rte, "foo");
     cva.register_on_change(rte, NULL, NULL);
     cva.register_on_touched(rte, NULL, NULL);
 
-    val.ptr_val = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-                  "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-                  "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
+    val.ptr_val =
+        (void *)"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
     cva.write_value(rte, val);
 
     {
@@ -248,11 +254,12 @@ void test_ui_rte_coverage_errs4(void) {
   ui_rich_text_editor_base_create(&rte, &cva);
   if (rte) {
     union ui_signal_payload val;
-    val.ptr_val = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-                  "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-                  "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-                  "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-                  "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
+    val.ptr_val =
+        (void *)"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
     g_malloc_fail_countdown =
         0; /* this should trigger the REALLOC failure if countdown hits it */
     cva.write_value(rte, val);
@@ -412,10 +419,13 @@ void test_ui_rte_extra(void) {
   if (rte) {
     union ui_signal_payload val;
     val.ptr_val =
-        "Hello world that is longer than the initial capacity of the rte "
-        "buffer hopefully by a lot more than this 128 characters or something "
-        "to trigger reallocation just in case it is small. Let's make it very "
-        "very very very long indeed just to be completely safe.";
+        (void *)"Hello world that is longer than the initial capacity of the "
+                "rte "
+                "buffer hopefully by a lot more than this 128 characters or "
+                "something "
+                "to trigger reallocation just in case it is small. Let's make "
+                "it very "
+                "very very very long indeed just to be completely safe.";
     cva.write_value(rte, val);
     cva.write_value(rte, val); /* already large enough */
     cva.set_disabled_state(rte, 1);
@@ -488,7 +498,7 @@ void test_ui_rte_cva(void) {
   ui_rich_text_editor_base_create(&rte, &cva);
   if (rte) {
     union ui_signal_payload val;
-    val.ptr_val = "hello";
+    val.ptr_val = (void *)"hello";
     cva.write_value(rte, val);
     cva.set_disabled_state(rte, 1);
     ui_rich_text_editor_base_insert_text(rte, "foo");
@@ -524,7 +534,7 @@ void test_ui_rte_cva2(void) {
   ui_rich_text_editor_base_create(&rte, &cva);
   if (rte) {
     union ui_signal_payload val;
-    val.ptr_val = "hello";
+    val.ptr_val = (void *)"hello";
     if (cva.write_value)
       cva.write_value(rte, val);
     if (cva.set_disabled_state)
@@ -534,9 +544,10 @@ void test_ui_rte_cva2(void) {
     if (cva.register_on_touched)
       cva.register_on_touched(rte, NULL, NULL);
 
-    val.ptr_val = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-                  "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-                  "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
+    val.ptr_val =
+        (void *)"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
     if (cva.write_value)
       cva.write_value(rte, val);
 

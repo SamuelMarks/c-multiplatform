@@ -102,30 +102,6 @@ struct ui_input_mask {
 };
 
 /**
- * @brief Safely copies a string, guaranteeing null termination.
- * @param[out] dst The destination buffer.
- * @param[in] sz The size of the destination buffer.
- * @param[in] src The source string.
- * @return UI_ERROR_NONE on success.
- */
-/**
- * @brief safe_strcpy.
- * @param dst Parameter dst.
- * @param sz Parameter sz.
- * @param src Parameter src.
- * @return Return value.
- */
-static ui_error_t safe_strcpy(char *dst, size_t sz, const char *src) {
-#if defined(_MSC_VER)
-  strncpy_s(dst, sz, src, _TRUNCATE);
-#else
-  strncpy(dst, src, sz - 1);
-  dst[sz - 1] = '\0';
-#endif
-  return UI_ERROR_NONE;
-}
-
-/**
  * @brief Callback triggered when the bound input's text changes.
  * @param[in,out] input The bound input widget.
  * @param[in] text The new text value.
@@ -185,7 +161,6 @@ ui_error_t ui_input_mask_create(struct ui_input_mask **out_mask) {
  * @return UI_ERROR_NONE on success.
  */
 ui_error_t ui_input_mask_destroy(struct ui_input_mask *mask) {
-  ui_error_t rc = UI_ERROR_NONE;
   if (!mask) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
@@ -193,11 +168,12 @@ ui_error_t ui_input_mask_destroy(struct ui_input_mask *mask) {
     ui_error_t rc_cleanup =
         ui_input_base_set_on_change(mask->input, NULL, NULL);
     if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
+      C_MULTIPLATFORM_FREE(mask);
+      return rc_cleanup;
     }
   }
   C_MULTIPLATFORM_FREE(mask);
-  return rc;
+  return UI_ERROR_NONE;
 }
 
 /**
@@ -240,7 +216,12 @@ ui_error_t ui_input_mask_set_pattern(struct ui_input_mask *mask,
   if (!mask || !pattern) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  safe_strcpy(mask->pattern, MAX_MASK_LEN, pattern);
+#if defined(_MSC_VER)
+  strncpy_s(mask->pattern, MAX_MASK_LEN, pattern, _TRUNCATE);
+#else
+  strncpy(mask->pattern, pattern, MAX_MASK_LEN - 1);
+  mask->pattern[MAX_MASK_LEN - 1] = '\0';
+#endif
 
   if (mask->input) {
     ui_error_t rc = ui_input_mask_process_text(mask, mask->raw_value);

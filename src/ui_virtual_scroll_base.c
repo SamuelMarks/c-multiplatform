@@ -191,29 +191,25 @@ ui_virtual_scroll_base_get_total_height(const struct ui_virtual_scroll_base *vs,
 }
 
 /**
- * @brief Gets the visible range of items based on scroll position.
- * @param vs The virtual scroll instance.
+ * @brief Computes the visible range of items for a validated virtual scroll.
+ * @param vs The non-NULL virtual scroll instance.
  * @param scroll_y The current vertical scroll position.
  * @param out_start_index Pointer to receive the starting index.
  * @param out_end_index Pointer to receive the ending index.
  * @param out_offset_y Pointer to receive the Y offset of the starting index.
- * @return UI_ERROR_NONE on success, or an error code on failure.
  */
-ui_error_t ui_virtual_scroll_base_get_visible_range(
-    const struct ui_virtual_scroll_base *vs, float scroll_y,
-    size_t *out_start_index, size_t *out_end_index, float *out_offset_y) {
+static void write_visible_range(const struct ui_virtual_scroll_base *vs,
+                                float scroll_y, size_t *out_start_index,
+                                size_t *out_end_index, float *out_offset_y) {
   size_t start = 0, end = 0;
   float offset_y = 0.0f;
   size_t low, high, mid;
-
-  if (!vs || !out_start_index || !out_end_index || !out_offset_y)
-    return UI_ERROR_INVALID_ARGUMENT;
 
   if (vs->item_count == 0) {
     *out_start_index = 0;
     *out_end_index = 0;
     *out_offset_y = 0.0f;
-    return UI_ERROR_NONE;
+    return;
   }
 
   if (scroll_y < 0.0f)
@@ -266,7 +262,25 @@ ui_error_t ui_virtual_scroll_base_get_visible_range(
   *out_start_index = start;
   *out_end_index = end;
   *out_offset_y = offset_y;
+}
 
+/**
+ * @brief Gets the visible range of items based on scroll position.
+ * @param vs The virtual scroll instance.
+ * @param scroll_y The current vertical scroll position.
+ * @param out_start_index Pointer to receive the starting index.
+ * @param out_end_index Pointer to receive the ending index.
+ * @param out_offset_y Pointer to receive the Y offset of the starting index.
+ * @return UI_ERROR_NONE on success, or an error code on failure.
+ */
+ui_error_t ui_virtual_scroll_base_get_visible_range(
+    const struct ui_virtual_scroll_base *vs, float scroll_y,
+    size_t *out_start_index, size_t *out_end_index, float *out_offset_y) {
+  if (!vs || !out_start_index || !out_end_index || !out_offset_y)
+    return UI_ERROR_INVALID_ARGUMENT;
+
+  write_visible_range(vs, scroll_y, out_start_index, out_end_index,
+                      out_offset_y);
   return UI_ERROR_NONE;
 }
 
@@ -290,13 +304,15 @@ ui_error_t ui_virtual_scroll_base_render(struct ui_virtual_scroll_base *vs,
   if (!vs || !vs->container)
     return UI_ERROR_INVALID_ARGUMENT;
 
-  ui_virtual_scroll_base_get_visible_range(vs, scroll_y, &start, &end,
-                                           &offset_y);
+  write_visible_range(vs, scroll_y, &start, &end, &offset_y);
 
   if (vs->item_count == 0) {
     /* Hide all active nodes */
     for (i = 0; i < vs->num_active_nodes; i++) {
-      ui_dom_node_set_attribute(vs->active_nodes[i], "style", "display: none;");
+      rc = ui_dom_node_set_attribute(vs->active_nodes[i], "style",
+                                     "display: none;");
+      if (rc != UI_ERROR_NONE)
+        return rc;
     }
     return UI_ERROR_NONE;
   }
@@ -324,7 +340,9 @@ ui_error_t ui_virtual_scroll_base_render(struct ui_virtual_scroll_base *vs,
          * propagation is key */
         return rc;
       }
-      ui_dom_node_append_child(vs->container, vs->active_nodes[i]);
+      rc = ui_dom_node_append_child(vs->container, vs->active_nodes[i]);
+      if (rc != UI_ERROR_NONE)
+        return rc;
       vs->active_node_indices[i] = (size_t)-1; /* Invalid index */
     }
     vs->max_active_nodes = visible_count;
@@ -366,7 +384,9 @@ ui_error_t ui_virtual_scroll_base_render(struct ui_virtual_scroll_base *vs,
     }
 #endif
 
-    ui_dom_node_set_attribute(node, "style", style_buf);
+    rc = ui_dom_node_set_attribute(node, "style", style_buf);
+    if (rc != UI_ERROR_NONE)
+      return rc;
 
     if (vs->config.strategy == UI_VIRTUAL_SCROLL_FIXED_SIZE) {
       offset_y += vs->config.fixed_item_size;
@@ -377,7 +397,10 @@ ui_error_t ui_virtual_scroll_base_render(struct ui_virtual_scroll_base *vs,
 
   /* Hide the unused active nodes to essentially "recycle" them */
   for (i = visible_count; i < vs->max_active_nodes; i++) {
-    ui_dom_node_set_attribute(vs->active_nodes[i], "style", "display: none;");
+    rc = ui_dom_node_set_attribute(vs->active_nodes[i], "style",
+                                   "display: none;");
+    if (rc != UI_ERROR_NONE)
+      return rc;
     vs->active_node_indices[i] = (size_t)-1;
   }
 

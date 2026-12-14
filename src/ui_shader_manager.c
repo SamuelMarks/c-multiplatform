@@ -57,7 +57,7 @@ static unsigned int mock_id_counter = 1;
  * @param type The shader type.
  * @return The mocked shader ID.
  */
-static unsigned int mock_glCreateShader(int type) {
+static unsigned int mock_glCreateShader_impl(int type) {
   int unused_type;
   unused_type = type;
   type = unused_type;
@@ -121,7 +121,9 @@ static ui_error_t mock_glGetShaderiv(unsigned int shader, int pname,
  * @brief Mocks glCreateProgram.
  * @return The mocked program ID.
  */
-static unsigned int mock_glCreateProgram(void) { return mock_id_counter++; }
+static unsigned int mock_glCreateProgram_impl(void) {
+  return mock_id_counter++;
+}
 
 /**
  * @brief Mocks glAttachShader.
@@ -201,7 +203,8 @@ static ui_error_t mock_glDeleteProgram(unsigned int program) {
  * @param name The uniform name.
  * @return The mocked location index.
  */
-static int mock_glGetUniformLocation(unsigned int program, const char *name) {
+static int mock_glGetUniformLocation_impl(unsigned int program,
+                                          const char *name) {
   unsigned int unused_prog;
   unused_prog = program;
   program = unused_prog;
@@ -279,17 +282,17 @@ static ui_error_t mock_glUniform1f(int location, float v0) {
 }
 
 /** @cond */
-#define UI_GL_CREATE_SHADER mock_glCreateShader
+#define UI_GL_CREATE_SHADER mock_glCreateShader_impl
 #define UI_GL_SHADER_SOURCE mock_glShaderSource
 #define UI_GL_COMPILE_SHADER mock_glCompileShader
 #define UI_GL_GET_SHADERIV mock_glGetShaderiv
-#define UI_GL_CREATE_PROGRAM mock_glCreateProgram
+#define UI_GL_CREATE_PROGRAM mock_glCreateProgram_impl
 #define UI_GL_ATTACH_SHADER mock_glAttachShader
 #define UI_GL_LINK_PROGRAM mock_glLinkProgram
 #define UI_GL_GET_PROGRAMIV mock_glGetProgramiv
 #define UI_GL_DELETE_SHADER mock_glDeleteShader
 #define UI_GL_DELETE_PROGRAM mock_glDeleteProgram
-#define UI_GL_GET_UNIFORM_LOCATION mock_glGetUniformLocation
+#define UI_GL_GET_UNIFORM_LOCATION mock_glGetUniformLocation_impl
 #define UI_GL_UNIFORM_MATRIX4FV mock_glUniformMatrix4fv
 #define UI_GL_UNIFORM4F mock_glUniform4f
 #define UI_GL_UNIFORM1F mock_glUniform1f

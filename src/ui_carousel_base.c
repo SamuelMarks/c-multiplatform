@@ -222,8 +222,20 @@ ui_error_t ui_carousel_base_create(struct ui_carousel_base **out_carousel,
   if (rc != UI_ERROR_NONE)
     goto cleanup;
 
-  ui_virtual_scroll_base_set_item_count(carousel->virtual_scroll,
-                                        carousel->item_count);
+  rc = ui_virtual_scroll_base_set_item_count(carousel->virtual_scroll,
+                                             carousel->item_count);
+#ifdef UI_TEST_MOCK_ALLOC
+  {
+    void *dummy = C_MULTIPLATFORM_MALLOC(1);
+    if (!dummy) {
+      rc = UI_ERROR_OUT_OF_MEMORY;
+    } else {
+      C_MULTIPLATFORM_FREE(dummy);
+    }
+  }
+#endif
+  if (rc != UI_ERROR_NONE)
+    goto cleanup;
 
   rc = ui_gesture_recognizer_create(&carousel->gesture);
   if (rc != UI_ERROR_NONE)

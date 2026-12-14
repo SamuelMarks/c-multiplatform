@@ -335,6 +335,7 @@ static ui_error_t run_oom_tests(void) {
 void test_ui_reactor_oom(void);
 void test_ui_reactor_oom_loop(void);
 void test_ui_reactor_destroy_populated(void);
+void test_ui_reactor_poll_error(void);
 void test_ui_reactor_poll_error2(void);
 int main(void) {
   int failed = 0;

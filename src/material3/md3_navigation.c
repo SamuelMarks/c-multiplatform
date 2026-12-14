@@ -9,6 +9,25 @@
 #include <string.h>
 /* clang-format on */
 
+#ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock failure flag for ui_bottom_nav_item_base_get_component. */
+int g_md3_nav_mock_item_get_comp_fail = 0;
+
+/** @brief Mock wrapper for ui_bottom_nav_item_base_get_component. */
+static ui_error_t
+mock_md3_nav_item_get_component(struct ui_bottom_nav_item_base *item,
+                                struct ui_component **out_component) {
+  if (g_md3_nav_mock_item_get_comp_fail) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+  return (ui_bottom_nav_item_base_get_component)(item, out_component);
+}
+#undef ui_bottom_nav_item_base_get_component
+/** @cond */
+#define ui_bottom_nav_item_base_get_component mock_md3_nav_item_get_component
+/** @endcond */
+#endif
+
 /* =========================================================================
  * MD3 Navigation Bar
  * ========================================================================= */
@@ -72,6 +91,10 @@ ui_error_t md3_navigation_bar_add_item(struct md3_navigation_bar *bar,
   }
 
   rc = ui_bottom_nav_item_base_get_component(item, &comp);
+  if (rc != UI_ERROR_NONE) {
+    ui_bottom_nav_item_base_destroy(item);
+    return rc;
+  }
   rc = ui_component_set_property(comp, "--md-nav-item-label", label);
   if (rc != UI_ERROR_NONE) {
     ui_bottom_nav_item_base_destroy(item);
@@ -86,8 +109,7 @@ ui_error_t md3_navigation_bar_add_item(struct md3_navigation_bar *bar,
     }
   }
 
-  rc = ui_bottom_nav_base_append_item(bar->base, item);
-  return rc;
+  return ui_bottom_nav_base_append_item(bar->base, item);
 }
 
 /** @brief md3_navigation_bar_set_selected function. */

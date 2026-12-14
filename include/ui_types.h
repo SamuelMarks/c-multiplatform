@@ -81,7 +81,7 @@ typedef unsigned __int16 ui_uint16;
 typedef unsigned short ui_uint16;
 #endif
 
-#if defined(_MSC_VER)
+#if defined(_MSC_VER) || defined(__WATCOMC__)
 /**
  * @brief Signed 32-bit integer.
  */
@@ -93,7 +93,7 @@ typedef signed __int32 ui_int32;
 typedef signed int ui_int32;
 #endif
 
-#if defined(_MSC_VER)
+#if defined(_MSC_VER) || defined(__WATCOMC__)
 /**
  * @brief Unsigned 32-bit integer.
  */
@@ -155,6 +155,12 @@ typedef unsigned long long ui_uint64;
  * @brief Signed pointer-sized integer.
  */
 typedef ui_int64 ui_intptr;
+#elif defined(_M_I86) && !defined(__COMPACT__) && !defined(__LARGE__) &&       \
+    !defined(__HUGE__)
+/**
+ * @brief Signed pointer-sized integer (16-bit near data pointer).
+ */
+typedef ui_int16 ui_intptr;
 #else
 /**
  * @brief Signed pointer-sized integer.
@@ -168,6 +174,12 @@ typedef ui_int32 ui_intptr;
  * @brief Unsigned pointer-sized integer.
  */
 typedef ui_uint64 ui_uintptr;
+#elif defined(_M_I86) && !defined(__COMPACT__) && !defined(__LARGE__) &&       \
+    !defined(__HUGE__)
+/**
+ * @brief Unsigned pointer-sized integer (16-bit near data pointer).
+ */
+typedef ui_uint16 ui_uintptr;
 #else
 /**
  * @brief Unsigned pointer-sized integer.
@@ -211,7 +223,9 @@ typedef ui_uint32 ui_uintptr;
 /**
  * @brief Thread-local storage qualifier.
  */
-#if defined(_MSC_VER)
+#if defined(UI_SINGLE_THREADED) || defined(__DOS__) || defined(__MSDOS__)
+#define UI_THREAD_LOCAL
+#elif defined(_MSC_VER) || defined(__WATCOMC__)
 #define UI_THREAD_LOCAL __declspec(thread)
 #elif defined(__GNUC__) || defined(__clang__)
 #define UI_THREAD_LOCAL __thread

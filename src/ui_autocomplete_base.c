@@ -528,11 +528,12 @@ static ui_error_t autocomplete_cva_set_disabled_state(void *component,
   return ui_input_base_set_disabled(ac->input, is_disabled);
 }
 
-/** @brief destroy_partially_created_autocomplete function. */
+/** @brief partially_created_autocomplete_destroy function. */
 static ui_error_t
-destroy_partially_created_autocomplete(struct ui_autocomplete_base *ac,
+partially_created_autocomplete_destroy(struct ui_autocomplete_base *ac,
                                        int input_attached,
                                        struct ui_dom_node *root_node) {
+  ui_error_t rc = UI_ERROR_NONE;
   if (ac->popover) {
     ui_popover_base_destroy(ac->popover);
   }
@@ -542,10 +543,17 @@ destroy_partially_created_autocomplete(struct ui_autocomplete_base *ac,
   if (ac->input) {
     if (input_attached) {
       struct ui_component *tmp_comp = NULL;
-      ui_input_base_get_component(ac->input, &tmp_comp);
-      ui_dom_node_remove_child(ac->root_component->shadow_root,
-                               tmp_comp->shadow_root);
+      rc = ui_input_base_get_component(ac->input, &tmp_comp);
+      if (rc != UI_ERROR_NONE) {
+        goto cleanup_input;
+      }
+      rc = ui_dom_node_remove_child(ac->root_component->shadow_root,
+                                    tmp_comp->shadow_root);
+      if (rc != UI_ERROR_NONE) {
+        goto cleanup_input;
+      }
     }
+  cleanup_input:
     ui_input_base_destroy(ac->input);
   }
   if (ac->root_component) {
@@ -555,7 +563,7 @@ destroy_partially_created_autocomplete(struct ui_autocomplete_base *ac,
     ui_dom_node_destroy(root_node);
   }
   C_MULTIPLATFORM_FREE(ac);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**
@@ -706,7 +714,7 @@ ui_autocomplete_base_create(struct ui_autocomplete_base **out_autocomplete,
   return UI_ERROR_NONE;
 
 cleanup:
-  destroy_partially_created_autocomplete(ac, input_attached, root_node);
+  partially_created_autocomplete_destroy(ac, input_attached, root_node);
   return rc;
 }
 
@@ -720,7 +728,7 @@ ui_autocomplete_base_destroy(struct ui_autocomplete_base *autocomplete) {
   if (!autocomplete)
     return UI_ERROR_INVALID_ARGUMENT;
 
-  return destroy_partially_created_autocomplete(autocomplete, 1, NULL);
+  return partially_created_autocomplete_destroy(autocomplete, 1, NULL);
 }
 
 /**

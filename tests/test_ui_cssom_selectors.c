@@ -34,6 +34,7 @@ static char *my_strdup(const char *s) {
   return d;
 }
 
+int test_cssom_part1_selectors(void);
 int test_cssom_part1_selectors(void) {
   struct ui_css_stylesheet *sheet = NULL;
   struct ui_css_rule *rule = NULL, *rule2 = NULL, *rule3 = NULL;

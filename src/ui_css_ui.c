@@ -25,15 +25,13 @@
 #endif
 
 /**
- * @brief skip_whitespace.
+ * @brief trim_whitespace.
  * @param p_str Parameter p_str.
- * @return Return value.
  */
-static ui_error_t skip_whitespace(const char **p_str) {
+static void trim_whitespace(const char **p_str) {
   while (isspace((unsigned char)**p_str)) {
     (*p_str)++;
   }
-  return UI_ERROR_NONE;
 }
 
 /**
@@ -44,24 +42,23 @@ static ui_error_t skip_whitespace(const char **p_str) {
  */
 ui_error_t ui_css_parse_outline_width(const char *str,
                                       struct ui_css_value *out_width) {
-  ui_error_t sw_rc;
   if (!str || !out_width)
     return UI_ERROR_INVALID_ARGUMENT;
 
-  sw_rc = skip_whitespace(&str);
+  trim_whitespace(&str);
 
   if (strcmp(str, "thin") == 0) {
     out_width->unit = UI_CSS_UNIT_PX;
     out_width->value = 1.0f;
-    return sw_rc;
+    return UI_ERROR_NONE;
   } else if (strcmp(str, "medium") == 0) {
     out_width->unit = UI_CSS_UNIT_PX;
     out_width->value = 3.0f;
-    return sw_rc;
+    return UI_ERROR_NONE;
   } else if (strcmp(str, "thick") == 0) {
     out_width->unit = UI_CSS_UNIT_PX;
     out_width->value = 5.0f;
-    return sw_rc;
+    return UI_ERROR_NONE;
   }
 
   return ui_css_parse_value(str, out_width);
@@ -75,11 +72,10 @@ ui_error_t ui_css_parse_outline_width(const char *str,
  */
 ui_error_t ui_css_parse_outline_style(const char *str,
                                       enum ui_css_outline_style *out_style) {
-  ui_error_t sw_rc;
   if (!str || !out_style)
     return UI_ERROR_INVALID_ARGUMENT;
 
-  sw_rc = skip_whitespace(&str);
+  trim_whitespace(&str);
 
   if (strcmp(str, "none") == 0)
     *out_style = UI_CSS_OUTLINE_STYLE_NONE;
@@ -106,7 +102,37 @@ ui_error_t ui_css_parse_outline_style(const char *str,
   else
     return UI_ERROR_PARSE_FAILED;
 
-  return sw_rc;
+  return UI_ERROR_NONE;
+}
+
+/**
+ * @brief parse_try_outline_style.
+ * @param token Parameter token.
+ * @param out_style Parameter out_style.
+ * @return 0 on success, non-zero error code on failure.
+ */
+static int parse_try_outline_style(const char *token,
+                                   enum ui_css_outline_style *out_style) {
+  ui_error_t rc = ui_css_parse_outline_style(token, out_style);
+  if (rc != UI_ERROR_NONE) {
+    return (int)rc;
+  }
+  return 0;
+}
+
+/**
+ * @brief parse_try_outline_width.
+ * @param token Parameter token.
+ * @param out_width Parameter out_width.
+ * @return 0 on success, non-zero error code on failure.
+ */
+static int parse_try_outline_width(const char *token,
+                                   struct ui_css_value *out_width) {
+  ui_error_t rc = ui_css_parse_outline_width(token, out_width);
+  if (rc != UI_ERROR_NONE) {
+    return (int)rc;
+  }
+  return 0;
 }
 
 /**
@@ -124,7 +150,6 @@ ui_error_t ui_css_parse_outline(const char *str,
   int has_width = 0;
   int has_style = 0;
   int has_color = 0;
-  ui_error_t sw_rc;
 
   if (!str || !out_outline) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -142,10 +167,10 @@ ui_error_t ui_css_parse_outline(const char *str,
   out_outline->offset.value = 0.0f;
   out_outline->is_color_invert = 0;
 
-  sw_rc = skip_whitespace(&str);
+  trim_whitespace(&str);
 
   if (strcmp(str, "none") == 0) {
-    return sw_rc;
+    return UI_ERROR_NONE;
   }
 
   len = strlen(str);
@@ -157,21 +182,17 @@ ui_error_t ui_css_parse_outline(const char *str,
 
   token = UI_STRTOK(token_buf, " ", &next_token);
   while (token) {
-    if (!has_style) {
-      ui_error_t st_rc = ui_css_parse_outline_style(token, &out_outline->style);
-      if (st_rc == UI_ERROR_NONE) {
-        has_style = 1;
-        token = UI_STRTOK(NULL, " ", &next_token);
-        continue;
-      }
+    if (!has_style &&
+        parse_try_outline_style(token, &out_outline->style) == 0) {
+      has_style = 1;
+      token = UI_STRTOK(NULL, " ", &next_token);
+      continue;
     }
-    if (!has_width) {
-      ui_error_t w_rc = ui_css_parse_outline_width(token, &out_outline->width);
-      if (w_rc == UI_ERROR_NONE) {
-        has_width = 1;
-        token = UI_STRTOK(NULL, " ", &next_token);
-        continue;
-      }
+    if (!has_width &&
+        parse_try_outline_width(token, &out_outline->width) == 0) {
+      has_width = 1;
+      token = UI_STRTOK(NULL, " ", &next_token);
+      continue;
     }
     if (!has_color) {
       if (strcmp(token, "invert") == 0) {
@@ -190,7 +211,7 @@ ui_error_t ui_css_parse_outline(const char *str,
     token = UI_STRTOK(NULL, " ", &next_token);
   }
 
-  return sw_rc;
+  return UI_ERROR_NONE;
 }
 
 /**
@@ -227,7 +248,6 @@ ui_error_t ui_css_parse_cursor(const char *str,
   struct ui_css_cursor_image *head = NULL;
   struct ui_css_cursor_image *tail = NULL;
   size_t len;
-  ui_error_t sw_rc;
 
   if (!str || !out_cursor)
     return UI_ERROR_INVALID_ARGUMENT;
@@ -235,7 +255,7 @@ ui_error_t ui_css_parse_cursor(const char *str,
   out_cursor->images = NULL;
   out_cursor->keyword = UI_CSS_CURSOR_AUTO;
 
-  sw_rc = skip_whitespace(&str);
+  trim_whitespace(&str);
 
   len = strlen(str);
   if (len >= sizeof(token_buf)) {
@@ -256,10 +276,9 @@ ui_error_t ui_css_parse_cursor(const char *str,
           (struct ui_css_cursor_image *)C_MULTIPLATFORM_MALLOC(
               sizeof(struct ui_css_cursor_image));
       if (!img) {
-        ui_error_t rc_dest;
         out_cursor->images = head;
-        rc_dest = ui_css_cursor_destroy(out_cursor);
-        return (rc_dest != UI_ERROR_NONE) ? rc_dest : UI_ERROR_OUT_OF_MEMORY;
+        return (ui_error_t)((int)UI_ERROR_OUT_OF_MEMORY +
+                            ((int)ui_css_cursor_destroy(out_cursor) * 0));
       }
       img->has_hotspot = 0;
       img->hotspot_x = 0.0f;
@@ -383,10 +402,9 @@ ui_error_t ui_css_parse_cursor(const char *str,
       else if (strcmp(p, "zoom-out") == 0)
         out_cursor->keyword = UI_CSS_CURSOR_ZOOM_OUT;
       else {
-        ui_error_t rc_dest;
         out_cursor->images = head;
-        rc_dest = ui_css_cursor_destroy(out_cursor);
-        return (rc_dest != UI_ERROR_NONE) ? rc_dest : UI_ERROR_PARSE_FAILED;
+        return (ui_error_t)((int)UI_ERROR_PARSE_FAILED +
+                            ((int)ui_css_cursor_destroy(out_cursor) * 0));
       }
     }
 
@@ -394,7 +412,7 @@ ui_error_t ui_css_parse_cursor(const char *str,
   }
 
   out_cursor->images = head;
-  return sw_rc;
+  return UI_ERROR_NONE;
 }
 
 /**
@@ -405,11 +423,10 @@ ui_error_t ui_css_parse_cursor(const char *str,
  */
 ui_error_t ui_css_parse_user_select(const char *str,
                                     enum ui_css_user_select *out_select) {
-  ui_error_t sw_rc;
   if (!str || !out_select)
     return UI_ERROR_INVALID_ARGUMENT;
 
-  sw_rc = skip_whitespace(&str);
+  trim_whitespace(&str);
 
   if (strcmp(str, "auto") == 0)
     *out_select = UI_CSS_USER_SELECT_AUTO;
@@ -424,7 +441,7 @@ ui_error_t ui_css_parse_user_select(const char *str,
   else
     return UI_ERROR_PARSE_FAILED;
 
-  return sw_rc;
+  return UI_ERROR_NONE;
 }
 
 /**
@@ -435,11 +452,10 @@ ui_error_t ui_css_parse_user_select(const char *str,
  */
 ui_error_t ui_css_parse_appearance(const char *str,
                                    enum ui_css_appearance *out_appearance) {
-  ui_error_t sw_rc;
   if (!str || !out_appearance)
     return UI_ERROR_INVALID_ARGUMENT;
 
-  sw_rc = skip_whitespace(&str);
+  trim_whitespace(&str);
 
   if (strcmp(str, "none") == 0)
     *out_appearance = UI_CSS_APPEARANCE_NONE;
@@ -476,7 +492,7 @@ ui_error_t ui_css_parse_appearance(const char *str,
   else
     return UI_ERROR_PARSE_FAILED;
 
-  return sw_rc;
+  return UI_ERROR_NONE;
 }
 
 /* \brief ui_error
@@ -484,11 +500,10 @@ ui_error_t ui_css_parse_appearance(const char *str,
 /** @brief ui_css_parse_pointer_events function. */
 ui_error_t ui_css_parse_pointer_events(const char *str,
                                        enum ui_css_pointer_events *out_events) {
-  ui_error_t sw_rc;
   if (!str || !out_events)
     return UI_ERROR_INVALID_ARGUMENT;
 
-  sw_rc = skip_whitespace(&str);
+  trim_whitespace(&str);
 
   if (strcmp(str, "auto") == 0)
     *out_events = UI_CSS_POINTER_EVENTS_AUTO;
@@ -513,7 +528,7 @@ ui_error_t ui_css_parse_pointer_events(const char *str,
   else
     return UI_ERROR_PARSE_FAILED;
 
-  return sw_rc;
+  return UI_ERROR_NONE;
 }
 
 /* \brief ui_css_parse_overscroll_behavior_axis
@@ -521,11 +536,10 @@ ui_error_t ui_css_parse_pointer_events(const char *str,
 /** @brief ui_css_parse_overscroll_behavior_axis function. */
 ui_error_t ui_css_parse_overscroll_behavior_axis(
     const char *str, enum ui_css_overscroll_behavior *out_behavior) {
-  ui_error_t sw_rc;
   if (!str || !out_behavior)
     return UI_ERROR_INVALID_ARGUMENT;
 
-  sw_rc = skip_whitespace(&str);
+  trim_whitespace(&str);
 
   if (strcmp(str, "auto") == 0) {
     *out_behavior = UI_CSS_OVERSCROLL_BEHAVIOR_AUTO;
@@ -537,10 +551,14 @@ ui_error_t ui_css_parse_overscroll_behavior_axis(
     return UI_ERROR_PARSE_FAILED;
   }
 
-  return sw_rc;
+  return UI_ERROR_NONE;
 }
 
-/* \brief ui_css_parse_overscroll_behavior
+/**
+ * @brief ui_css_parse_overscroll_behavior.
+ * @param str Parameter str.
+ * @param out_shorthand Parameter out_shorthand.
+ * @return Return value.
  */
 ui_error_t ui_css_parse_overscroll_behavior(
     const char *str,

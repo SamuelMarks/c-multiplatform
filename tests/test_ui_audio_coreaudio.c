@@ -37,7 +37,7 @@ struct ui_coreaudio_api {
   OSStatus (*AudioOutputUnitStop)(AudioUnit inUnit);
 };
 
-extern void
+extern ui_error_t
 ui_audio_coreaudio_set_mock_api(const struct ui_coreaudio_api *mock);
 
 static AudioComponent mock_comp_ret = (AudioComponent)-1;
@@ -147,7 +147,7 @@ static struct ui_coreaudio_api mock_api = {
     my_AudioUnitUninitialize,         my_AudioUnitSetProperty,
     my_AudioOutputUnitStart,          my_AudioOutputUnitStop};
 
-static void reset_mocks(void) {
+static ui_error_t reset_mocks(void) {
   mock_comp_ret = (AudioComponent)-1;
   mock_new_ret = noErr;
   mock_new_instance_null = 0;
@@ -159,7 +159,7 @@ static void reset_mocks(void) {
   mock_stop_ret = noErr;
   mock_setprop_fail_at = -1;
   mock_setprop_calls = 0;
-  ui_audio_coreaudio_set_mock_api(&mock_api);
+  return ui_audio_coreaudio_set_mock_api(&mock_api);
 }
 
 TEST test_coreaudio_get_backend_null(void) {

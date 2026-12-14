@@ -11,6 +11,24 @@
 /* clang-format on */
 
 /**
+ * @brief Releases allocated fields on a GCPM properties structure.
+ * @param props Non-NULL GCPM properties structure.
+ * @return UI_ERROR_NONE on success.
+ */
+static ui_error_t
+gcpm_properties_fields_destroy(struct ui_css_gcpm_properties *props) {
+  if (props->string_set) {
+    C_MULTIPLATFORM_FREE(props->string_set);
+    props->string_set = NULL;
+  }
+  if (props->bookmark_label) {
+    C_MULTIPLATFORM_FREE(props->bookmark_label);
+    props->bookmark_label = NULL;
+  }
+  return UI_ERROR_NONE;
+}
+
+/**
  * @brief ui_css_gcpm_parse.
  * @param style Parameter style.
  * @param out_props Parameter out_props.
@@ -67,7 +85,7 @@ ui_error_t ui_css_gcpm_parse(const struct ui_css_computed_style *style,
                 val);
 #endif
     } else {
-      ui_css_gcpm_properties_cleanup(out_props);
+      gcpm_properties_fields_destroy(out_props);
       return UI_ERROR_OUT_OF_MEMORY;
     }
   }
@@ -108,13 +126,5 @@ ui_error_t
 ui_css_gcpm_properties_cleanup(struct ui_css_gcpm_properties *props) {
   if (!props)
     return UI_ERROR_INVALID_ARGUMENT;
-  if (props->string_set) {
-    C_MULTIPLATFORM_FREE(props->string_set);
-    props->string_set = NULL;
-  }
-  if (props->bookmark_label) {
-    C_MULTIPLATFORM_FREE(props->bookmark_label);
-    props->bookmark_label = NULL;
-  }
-  return UI_ERROR_NONE;
+  return gcpm_properties_fields_destroy(props);
 }

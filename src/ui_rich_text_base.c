@@ -178,16 +178,10 @@ cleanup:
 }
 
 /**
- * \brief Frees a linked list of text runs.
- *
- * \param head The head of the run list.
+ * @brief Frees a linked list of text runs.
+ * @param[in,out] head The head of the run list.
  */
-/**
- * @brief free_runs.
- * @param head Parameter head.
- * @return Return value.
- */
-static ui_error_t free_runs(struct ui_rich_text_run *head) {
+static void free_runs(struct ui_rich_text_run *head) {
   struct ui_rich_text_run *current = head;
   struct ui_rich_text_run *next;
   while (current) {
@@ -197,20 +191,13 @@ static ui_error_t free_runs(struct ui_rich_text_run *head) {
     C_MULTIPLATFORM_FREE(current);
     current = next;
   }
-  return UI_ERROR_NONE;
 }
 
 /**
- * \brief Frees a linked list of history entries.
- *
- * \param head The head of the history list.
+ * @brief Frees a linked list of history entries.
+ * @param[in,out] head The head of the history list.
  */
-/**
- * @brief free_history.
- * @param head Parameter head.
- * @return Return value.
- */
-static ui_error_t free_history(struct ui_rich_text_history_entry *head) {
+static void free_history(struct ui_rich_text_history_entry *head) {
   struct ui_rich_text_history_entry *current = head;
   struct ui_rich_text_history_entry *next;
   while (current) {
@@ -220,7 +207,17 @@ static ui_error_t free_history(struct ui_rich_text_history_entry *head) {
     C_MULTIPLATFORM_FREE(current);
     current = next;
   }
-  return UI_ERROR_NONE;
+}
+
+/**
+ * @brief Detaches a child node prior to destroying it during content reset.
+ * @param[in,out] parent Parent DOM node.
+ * @param[in,out] child Child DOM node to detach.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t detach_child_for_destroy(struct ui_dom_node *parent,
+                                           struct ui_dom_node *child) {
+  return ui_dom_node_remove_child(parent, child);
 }
 
 /**
@@ -321,7 +318,7 @@ ui_error_t ui_rich_text_base_set_text(struct ui_rich_text_base *editor,
       struct ui_dom_node *child = editor->component->shadow_root->first_child;
       while (child) {
         struct ui_dom_node *next = child->next_sibling;
-        ui_dom_node_remove_child(editor->component->shadow_root, child);
+        detach_child_for_destroy(editor->component->shadow_root, child);
         ui_dom_node_destroy(child);
         child = next;
       }

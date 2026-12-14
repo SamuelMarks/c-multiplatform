@@ -11,6 +11,10 @@
 #include <string.h>
 /* clang-format on */
 
+#ifdef UI_TEST_MOCK_ALLOC
+extern int g_md2_top_app_bar_mock_destroy_fail;
+#endif
+
 /** @brief md2_top_app_bar structure. */
 struct md2_top_app_bar {
   struct ui_component *component;       /**< component field. */
@@ -106,7 +110,6 @@ ui_error_t md2_top_app_bar_destroy(struct md2_top_app_bar *bar) {
 
   if (bar->base) {
 #ifdef UI_TEST_MOCK_ALLOC
-    extern int g_md2_top_app_bar_mock_destroy_fail;
     if (g_md2_top_app_bar_mock_destroy_fail) {
       temp_rc = UI_ERROR_UNKNOWN;
     } else {
@@ -122,7 +125,6 @@ ui_error_t md2_top_app_bar_destroy(struct md2_top_app_bar *bar) {
 
   if (bar->arena) {
 #ifdef UI_TEST_MOCK_ALLOC
-    extern int g_md2_top_app_bar_mock_destroy_fail;
     if (g_md2_top_app_bar_mock_destroy_fail) {
       temp_rc = UI_ERROR_UNKNOWN;
     } else {
@@ -138,7 +140,6 @@ ui_error_t md2_top_app_bar_destroy(struct md2_top_app_bar *bar) {
 
   if (bar->component) {
 #ifdef UI_TEST_MOCK_ALLOC
-    extern int g_md2_top_app_bar_mock_destroy_fail;
     if (g_md2_top_app_bar_mock_destroy_fail) {
       temp_rc = UI_ERROR_UNKNOWN;
     } else {

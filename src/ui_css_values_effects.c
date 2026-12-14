@@ -4,6 +4,7 @@
  */
 
 /* clang-format off */
+#include "ui_error.h"
 #include "ui_types.h"
 #include "ui_internal_mem.h"
 #include <string.h>
@@ -30,7 +31,7 @@ ui_error_t ui_css_parse_transform(const char *str,
 
   *out_transform = NULL;
 
-  { skip_whitespace(&str); }
+  trim_whitespace(&str);
   if (strcmp(str, "none") == 0) {
     return UI_ERROR_NONE;
   }
@@ -50,7 +51,7 @@ ui_error_t ui_css_parse_transform(const char *str,
     const char *paren_end;
     const char *arg_str;
 
-    { skip_whitespace(&str); }
+    trim_whitespace(&str);
     if (*str == '\0')
       break;
 
@@ -128,7 +129,7 @@ ui_error_t ui_css_parse_transform(const char *str,
     arg_str = paren_start + 1;
     while (arg_str < paren_end && func->value_count < 16) {
       ui_error_t rc;
-      { skip_whitespace(&arg_str); }
+      trim_whitespace(&arg_str);
       if (arg_str >= paren_end)
         break;
 
@@ -141,7 +142,7 @@ ui_error_t ui_css_parse_transform(const char *str,
       }
       func->value_count++;
 
-      { skip_whitespace(&arg_str); }
+      trim_whitespace(&arg_str);
       if (*arg_str == ',') {
         arg_str++;
       }
@@ -180,7 +181,7 @@ ui_error_t ui_css_parse_shape_outside(const char *str,
   if (!str || !out_shape)
     return UI_ERROR_INVALID_ARGUMENT;
 
-  { skip_whitespace(&str); }
+  trim_whitespace(&str);
   out_shape->box = UI_CSS_GEOMETRY_BOX_NONE;
   out_shape->shape.type = UI_CSS_BASIC_SHAPE_NONE;
   out_shape->shape.arguments[0] = '\0';
@@ -292,7 +293,7 @@ ui_error_t ui_css_parse_filter(const char *str,
 
   *out_filter = NULL;
 
-  { skip_whitespace(&str); }
+  trim_whitespace(&str);
   if (strcmp(str, "none") == 0) {
     return UI_ERROR_NONE;
   }
@@ -312,7 +313,7 @@ ui_error_t ui_css_parse_filter(const char *str,
     const char *paren_end;
     const char *arg_str;
 
-    { skip_whitespace(&str); }
+    trim_whitespace(&str);
     if (*str == '\0')
       break;
 
@@ -492,7 +493,7 @@ ui_error_t ui_css_parse_blend_mode(const char *str,
   if (!str || !out_blend_mode)
     return UI_ERROR_INVALID_ARGUMENT;
 
-  { skip_whitespace(&str); }
+  trim_whitespace(&str);
 
   if (strcmp(str, "normal") == 0)
     *out_blend_mode = UI_CSS_BLEND_MODE_NORMAL;
@@ -569,7 +570,7 @@ ui_error_t ui_css_parse_shadow(const char *str,
 
   *out_shadows = NULL;
 
-  { skip_whitespace(&str); }
+  trim_whitespace(&str);
   if (strcmp(str, "none") == 0) {
     return UI_ERROR_NONE;
   }
@@ -591,7 +592,7 @@ ui_error_t ui_css_parse_shadow(const char *str,
     const char *comma_pos;
     size_t part_len;
 
-    { skip_whitespace(&str); }
+    trim_whitespace(&str);
     if (*str == '\0')
       break;
 
@@ -698,7 +699,7 @@ ui_error_t ui_css_parse_fill_rule(const char *str,
   if (!str || !out_rule)
     return UI_ERROR_INVALID_ARGUMENT;
 
-  { skip_whitespace(&str); }
+  trim_whitespace(&str);
   if (strcmp(str, "nonzero") == 0) {
     *out_rule = UI_CSS_FILL_RULE_NONZERO;
     return UI_ERROR_NONE;
@@ -722,7 +723,7 @@ ui_css_parse_stroke_linecap(const char *str,
   if (!str || !out_linecap)
     return UI_ERROR_INVALID_ARGUMENT;
 
-  { skip_whitespace(&str); }
+  trim_whitespace(&str);
   if (strcmp(str, "butt") == 0) {
     *out_linecap = UI_CSS_STROKE_LINECAP_BUTT;
     return UI_ERROR_NONE;
@@ -749,7 +750,7 @@ ui_css_parse_stroke_linejoin(const char *str,
   if (!str || !out_linejoin)
     return UI_ERROR_INVALID_ARGUMENT;
 
-  { skip_whitespace(&str); }
+  trim_whitespace(&str);
   if (strcmp(str, "miter") == 0) {
     *out_linejoin = UI_CSS_STROKE_LINEJOIN_MITER;
     return UI_ERROR_NONE;
@@ -774,7 +775,7 @@ ui_error_t ui_css_parse_paint(const char *str, struct ui_css_paint *out_paint) {
   if (!str || !out_paint)
     return UI_ERROR_INVALID_ARGUMENT;
 
-  { skip_whitespace(&str); }
+  trim_whitespace(&str);
 
   out_paint->type = UI_CSS_PAINT_NONE;
   out_paint->url[0] = '\0';
@@ -835,7 +836,7 @@ ui_error_t ui_css_parse_dasharray(const char *str,
   if (!str || !out_dasharray)
     return UI_ERROR_INVALID_ARGUMENT;
 
-  { skip_whitespace(&str); }
+  trim_whitespace(&str);
 
   out_dasharray->count = 0;
 
@@ -886,7 +887,7 @@ ui_css_parse_easing_function(const char *str,
   if (!str || !out_easing)
     return UI_ERROR_INVALID_ARGUMENT;
 
-  { skip_whitespace(&str); }
+  trim_whitespace(&str);
 
   if (strcmp(str, "linear") == 0) {
     out_easing->type = UI_CSS_EASING_LINEAR;
@@ -963,6 +964,3 @@ ui_error_t ui_css_transition_destroy(struct ui_css_transition *transitions) {
   }
   return UI_ERROR_NONE;
 }
-
-/* \brief ui_error
- */

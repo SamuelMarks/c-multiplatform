@@ -22,6 +22,28 @@ struct sampler_home {
   size_t num_cards;
 };
 
+/**
+ * @brief Maps a UI engine error code to a sampler error code.
+ *
+ * @param u_rc UI engine error code.
+ * @param fallback Fallback sampler error code.
+ * @return Mapped sampler error code.
+ */
+static sampler_error_t sampler_from_ui_error(ui_error_t u_rc,
+                                             sampler_error_t fallback) {
+  return (u_rc == UI_ERROR_OUT_OF_MEMORY) ? SAMPLER_ERROR_OUT_OF_MEMORY
+                                          : fallback;
+}
+
+/**
+ * @brief Creates a Material 3 outlined card representing a catalog component.
+ *
+ * @param engine UI engine instance.
+ * @param comp_model Catalog component metadata.
+ * @param out_card Pointer receiving the created M3 card.
+ * @param out_node Pointer receiving the card root DOM node.
+ * @return SAMPLER_SUCCESS on success, or an error code.
+ */
 static sampler_error_t create_component_card(
     struct ui_engine *engine, const struct sampler_component *comp_model,
     struct md3_card **out_card, struct ui_dom_node **out_node) {
@@ -33,19 +55,27 @@ static sampler_error_t create_component_card(
 
   u_rc = md3_card_create(engine, MD3_CARD_OUTLINED, &card);
   if (u_rc != UI_ERROR_NONE) {
-    return SAMPLER_ERROR_OUT_OF_MEMORY;
+    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_OUT_OF_MEMORY);
   }
 
   u_rc = md3_card_set_title(card, comp_model->name);
   if (u_rc != UI_ERROR_NONE) {
     md3_card_destroy(card);
-    return SAMPLER_ERROR_STYLE_PROP_FAILED;
+    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_STYLE_PROP_FAILED);
   }
 
   u_rc = md3_card_get_base(card, &card_base);
-  if (u_rc == UI_ERROR_NONE && card_base != NULL) {
+  if (u_rc != UI_ERROR_NONE) {
+    md3_card_destroy(card);
+    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  }
+  if (card_base != NULL) {
     u_rc = ui_card_base_get_component(card_base, &comp);
-    if (u_rc == UI_ERROR_NONE && comp != NULL) {
+    if (u_rc != UI_ERROR_NONE) {
+      md3_card_destroy(card);
+      return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
+    }
+    if (comp != NULL) {
       card_root = comp->shadow_root;
     }
   }
@@ -60,6 +90,14 @@ static sampler_error_t create_component_card(
   return SAMPLER_SUCCESS;
 }
 
+/**
+ * @brief Creates the Material 3 Catalog Home Screen.
+ *
+ * @param engine UI engine instance.
+ * @param nav Navigation router instance.
+ * @param out_screen Pointer receiving the allocated screen.
+ * @return SAMPLER_SUCCESS on success, or an error code.
+ */
 sampler_error_t sampler_home_create(struct ui_engine *engine,
                                     struct sampler_nav *nav,
                                     struct sampler_home **out_screen) {
@@ -91,14 +129,14 @@ sampler_error_t sampler_home_create(struct ui_engine *engine,
   u_rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &screen->root_node);
   if (u_rc != UI_ERROR_NONE) {
     C_MULTIPLATFORM_FREE(screen);
-    return SAMPLER_ERROR_OUT_OF_MEMORY;
+    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_OUT_OF_MEMORY);
   }
 
   u_rc = ui_dom_node_set_tag_name(screen->root_node, "div");
   if (u_rc != UI_ERROR_NONE) {
     ui_dom_node_destroy(screen->root_node);
     C_MULTIPLATFORM_FREE(screen);
-    return SAMPLER_ERROR_DOM_ATTACH_FAILED;
+    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
   }
 
   u_rc = ui_dom_node_set_attribute(screen->root_node, "class",
@@ -106,7 +144,7 @@ sampler_error_t sampler_home_create(struct ui_engine *engine,
   if (u_rc != UI_ERROR_NONE) {
     ui_dom_node_destroy(screen->root_node);
     C_MULTIPLATFORM_FREE(screen);
-    return SAMPLER_ERROR_DOM_ATTACH_FAILED;
+    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
   }
 
   /* 2. Top App Bar */
@@ -132,7 +170,7 @@ sampler_error_t sampler_home_create(struct ui_engine *engine,
     ui_dom_node_destroy(screen->root_node);
     ui_dom_node_destroy(screen->top_bar_node);
     C_MULTIPLATFORM_FREE(screen);
-    return SAMPLER_ERROR_DOM_ATTACH_FAILED;
+    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
   }
 
   /* 3. Grid: Adaptive vertical grid hosting md3_card */
@@ -140,7 +178,7 @@ sampler_error_t sampler_home_create(struct ui_engine *engine,
   if (u_rc != UI_ERROR_NONE) {
     ui_dom_node_destroy(screen->root_node);
     C_MULTIPLATFORM_FREE(screen);
-    return SAMPLER_ERROR_OUT_OF_MEMORY;
+    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_OUT_OF_MEMORY);
   }
 
   u_rc = ui_dom_node_set_tag_name(screen->grid_node, "main");
@@ -148,7 +186,7 @@ sampler_error_t sampler_home_create(struct ui_engine *engine,
     ui_dom_node_destroy(screen->grid_node);
     ui_dom_node_destroy(screen->root_node);
     C_MULTIPLATFORM_FREE(screen);
-    return SAMPLER_ERROR_DOM_ATTACH_FAILED;
+    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
   }
 
   u_rc = ui_dom_node_set_attribute(screen->grid_node, "class", "m3-home-grid");
@@ -156,7 +194,7 @@ sampler_error_t sampler_home_create(struct ui_engine *engine,
     ui_dom_node_destroy(screen->grid_node);
     ui_dom_node_destroy(screen->root_node);
     C_MULTIPLATFORM_FREE(screen);
-    return SAMPLER_ERROR_DOM_ATTACH_FAILED;
+    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
   }
 
   u_rc = ui_dom_node_append_child(screen->root_node, screen->grid_node);
@@ -164,7 +202,7 @@ sampler_error_t sampler_home_create(struct ui_engine *engine,
     ui_dom_node_destroy(screen->grid_node);
     ui_dom_node_destroy(screen->root_node);
     C_MULTIPLATFORM_FREE(screen);
-    return SAMPLER_ERROR_DOM_ATTACH_FAILED;
+    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
   }
 
   screen->num_cards = num_components;
@@ -194,7 +232,7 @@ sampler_error_t sampler_home_create(struct ui_engine *engine,
     u_rc = ui_dom_node_append_child(screen->grid_node, card_node);
     if (u_rc != UI_ERROR_NONE) {
       sampler_home_destroy(&screen);
-      return SAMPLER_ERROR_DOM_ATTACH_FAILED;
+      return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
     }
   }
 

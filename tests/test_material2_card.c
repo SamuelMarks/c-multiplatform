@@ -14,6 +14,7 @@
 
 #ifdef UI_TEST_MOCK_ALLOC
 extern int g_malloc_fail_countdown;
+extern int g_md2_card_mock_get_comp_fail;
 #endif
 
 /* Hacks to access internal structure for branch coverage testing */
@@ -145,6 +146,11 @@ TEST test_md2_card_oom(void) {
   }
 
   g_malloc_fail_countdown = -1;
+
+  g_md2_card_mock_get_comp_fail = 1;
+  rc = md2_card_create(engine, MD2_CARD_ELEVATED, &card);
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+  g_md2_card_mock_get_comp_fail = 0;
 
   rc = ui_engine_destroy(engine);
   ASSERT_EQ(UI_ERROR_NONE, rc);

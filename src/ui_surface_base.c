@@ -89,10 +89,10 @@ ui_error_t ui_surface_base_create(struct ui_surface_base **out_surface) {
   err = ui_dom_node_set_tag_name(surface->base.shadow_root, "ui-surface");
   if (err != UI_ERROR_NONE) {
     rc_cleanup = ui_dom_node_destroy(surface->base.shadow_root);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      err = rc_cleanup;
-    }
     C_MULTIPLATFORM_FREE(surface);
+    if (rc_cleanup != UI_ERROR_NONE) {
+      return rc_cleanup;
+    }
     return err;
   }
 

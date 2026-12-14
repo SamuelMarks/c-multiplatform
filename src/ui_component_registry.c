@@ -625,13 +625,13 @@ def_slider_get_cva(void *instance, struct ui_control_value_accessor *out_cva) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
   rc = ui_slider_base_create(&dummy, &cva);
-  if (rc == UI_ERROR_NONE) {
-    ui_slider_base_destroy(dummy);
-    *out_cva = cva;
-    out_cva->component = sld;
-    return UI_ERROR_NONE;
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
-  return rc;
+  ui_slider_base_destroy(dummy);
+  *out_cva = cva;
+  out_cva->component = sld;
+  return UI_ERROR_NONE;
 }
 
 /** @brief def_slider_destroy function. */

@@ -31,7 +31,7 @@ static const struct md3_cubic_bezier g_md3_curves[MD3_MOTION_CURVE_COUNT] = {
 /**
  * @brief Evaluates 1D cubic Bezier polynomial.
  */
-static float sample_curve(float p1, float p2, float t) {
+static float calc_bezier_sample_curve(float p1, float p2, float t) {
   /* B(t) = 3*(1-t)^2 * t * p1 + 3*(1-t) * t^2 * p2 + t^3 */
   float one_minus_t;
   one_minus_t = 1.0f - t;
@@ -42,7 +42,7 @@ static float sample_curve(float p1, float p2, float t) {
 /**
  * @brief Solves for t given x on a cubic Bezier curve using binary bisection.
  */
-static float solve_curve_t(float x1, float x2, float target_x) {
+static float calc_bezier_curve_t(float x1, float x2, float target_x) {
   float t_low;
   float t_high;
   float t;
@@ -54,7 +54,7 @@ static float solve_curve_t(float x1, float x2, float target_x) {
 
   for (iter = 0; iter < 14; iter++) {
     float current_x;
-    current_x = sample_curve(x1, x2, t);
+    current_x = calc_bezier_sample_curve(x1, x2, t);
     if (target_x > current_x) {
       t_low = t;
     } else {
@@ -112,7 +112,7 @@ ui_error_t md3_motion_cubic_bezier_evaluate(enum md3_motion_curve curve,
   }
 
   bez = g_md3_curves[curve];
-  t = solve_curve_t(bez.x1, bez.x2, progress);
-  *out_value = sample_curve(bez.y1, bez.y2, t);
+  t = calc_bezier_curve_t(bez.x1, bez.x2, progress);
+  *out_value = calc_bezier_sample_curve(bez.y1, bez.y2, t);
   return UI_ERROR_NONE;
 }

@@ -66,6 +66,7 @@ ui_error_t ui_share_is_supported(int *out_is_available) {
 ui_error_t ui_share_request_async(const struct ui_share_payload *payload,
                                   struct ui_promise *promise) {
   struct ui_share_task *task;
+  struct ui_promise *target_promise;
 
   if (!payload || !promise) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -78,6 +79,7 @@ ui_error_t ui_share_request_async(const struct ui_share_payload *payload,
   }
 
   task->promise = promise;
+  target_promise = task->promise;
 
   /* In a real implementation we would make deep copies of the strings,
      then dispatch to UIActivityViewController (iOS), NSSharingService (macOS),
@@ -85,8 +87,6 @@ ui_error_t ui_share_request_async(const struct ui_share_payload *payload,
      For the mock, we instantly resolve.
   */
 
-  ui_promise_resolve(promise, NULL);
-
   C_MULTIPLATFORM_FREE(task);
-  return UI_ERROR_NONE;
+  return ui_promise_resolve(target_promise, NULL);
 }

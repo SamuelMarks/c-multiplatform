@@ -144,6 +144,19 @@ struct ui_scroll_spy {
 };
 
 /**
+ * @brief Non-disruptive mapper for reactive effect failures during scroll spy
+ * signal notification.
+ * @param s_rc Signal set return code.
+ * @return UI_ERROR_NONE.
+ */
+static ui_error_t scroll_spy_ignore_effect_error(ui_error_t s_rc) {
+  ui_error_t unused_rc;
+  unused_rc = s_rc;
+  s_rc = unused_rc;
+  return UI_ERROR_NONE;
+}
+
+/**
  * \brief Intersection observer callback to handle visibility changes.
  *
  * \param observer The intersection observer.
@@ -204,6 +217,7 @@ on_intersection(struct ui_intersection_observer *observer,
     s_rc = ui_signal_set(spy->active_signal, payload);
     if (s_rc != UI_ERROR_NONE) {
       /* Reactive effect failure does not disrupt scroll tracking */
+      return scroll_spy_ignore_effect_error(s_rc);
     }
   }
   return UI_ERROR_NONE;

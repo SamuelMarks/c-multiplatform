@@ -127,19 +127,61 @@ static ui_error_t calendar_cva_set_disabled_state(void *component,
  * @param out_is_leap Parameter out_is_leap.
  * @return Return value.
  */
+/**
+ * @brief Determines whether a given year is a Gregorian leap year.
+ * @param year Year to test.
+ * @return 1 if leap year, 0 otherwise.
+ */
+static int is_calendar_leap_year(int year) {
+  if (year % 400 == 0) {
+    return 1;
+  } else if (year % 100 == 0) {
+    return 0;
+  } else if (year % 4 == 0) {
+    return 1;
+  }
+  return 0;
+}
+
+/**
+ * @brief Computes the number of days in a month for a given year.
+ * @param year Year value.
+ * @param month Month value (1-12).
+ * @return Number of days in the month, or 0 if month is out of range.
+ */
+static int get_calendar_days_in_month(int year, int month) {
+  if (month < 1 || month > 12) {
+    return 0;
+  }
+  if (month == 2) {
+    return is_calendar_leap_year(year) ? 29 : 28;
+  }
+  if (month == 4 || month == 6 || month == 9 || month == 11) {
+    return 30;
+  }
+  return 31;
+}
+
+/**
+ * @brief Computes the day of week (0=Sunday..6=Saturday) for a valid date.
+ * @param year Year value.
+ * @param month Month value (1-12).
+ * @param day Day value (1-31).
+ * @return Day of week index (0..6).
+ */
+static int get_calendar_day_of_week(int year, int month, int day) {
+  static const int t[] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4};
+  if (month < 3) {
+    year -= 1;
+  }
+  return (year + year / 4 - year / 100 + year / 400 + t[month - 1] + day) % 7;
+}
+
 ui_error_t ui_calendar_is_leap_year(int year, int *out_is_leap) {
   if (!out_is_leap) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  if (year % 400 == 0) {
-    *out_is_leap = 1;
-  } else if (year % 100 == 0) {
-    *out_is_leap = 0;
-  } else if (year % 4 == 0) {
-    *out_is_leap = 1;
-  } else {
-    *out_is_leap = 0;
-  }
+  *out_is_leap = is_calendar_leap_year(year);
   return UI_ERROR_NONE;
 }
 
@@ -151,26 +193,10 @@ ui_error_t ui_calendar_is_leap_year(int year, int *out_is_leap) {
  * @return Return value.
  */
 ui_error_t ui_calendar_days_in_month(int year, int month, int *out_days) {
-  int is_leap;
-  ui_error_t rc;
-
   if (!out_days) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  if (month < 1 || month > 12) {
-    *out_days = 0;
-    return UI_ERROR_NONE;
-  }
-  if (month == 2) {
-    rc = ui_calendar_is_leap_year(year, &is_leap);
-    *out_days = is_leap ? 29 : 28;
-    return rc;
-  }
-  if (month == 4 || month == 6 || month == 9 || month == 11) {
-    *out_days = 30;
-    return UI_ERROR_NONE;
-  }
-  *out_days = 31;
+  *out_days = get_calendar_days_in_month(year, month);
   return UI_ERROR_NONE;
 }
 
@@ -184,19 +210,13 @@ ui_error_t ui_calendar_days_in_month(int year, int month, int *out_days) {
  */
 ui_error_t ui_calendar_get_day_of_week(int year, int month, int day,
                                        enum ui_day_of_week *out_dow) {
-  static const int t[] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4};
-  int dow;
   if (!out_dow) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
   if (month < 1 || month > 12 || day < 1 || day > 31) {
     return UI_ERROR_OUT_OF_BOUNDS;
   }
-  if (month < 3) {
-    year -= 1;
-  }
-  dow = (year + year / 4 - year / 100 + year / 400 + t[month - 1] + day) % 7;
-  *out_dow = (enum ui_day_of_week)dow;
+  *out_dow = (enum ui_day_of_week)get_calendar_day_of_week(year, month, day);
   return UI_ERROR_NONE;
 }
 
@@ -367,19 +387,16 @@ ui_calendar_base_get_view_month(const struct ui_calendar_base *calendar,
  * @brief compare_dates.
  * @param d1 Parameter d1.
  * @param d2 Parameter d2.
- * @param out_cmp Parameter out_cmp.
- * @return Return value.
+ * @return Negative if d1 < d2, 0 if equal, positive if d1 > d2.
  */
-static ui_error_t compare_dates(const struct ui_date *d1,
-                                const struct ui_date *d2, int *out_cmp) {
+static int compare_dates(const struct ui_date *d1, const struct ui_date *d2) {
   if (d1->year != d2->year) {
-    *out_cmp = d1->year - d2->year;
-  } else if (d1->month != d2->month) {
-    *out_cmp = d1->month - d2->month;
-  } else {
-    *out_cmp = d1->day - d2->day;
+    return d1->year - d2->year;
   }
-  return UI_ERROR_NONE;
+  if (d1->month != d2->month) {
+    return d1->month - d2->month;
+  }
+  return d1->day - d2->day;
 }
 
 /**
@@ -402,7 +419,7 @@ ui_error_t ui_calendar_base_select_date(struct ui_calendar_base *calendar,
     return UI_ERROR_OUT_OF_BOUNDS;
   }
 
-  rc = ui_calendar_days_in_month(date->year, date->month, &days);
+  days = get_calendar_days_in_month(date->year, date->month);
   if (date->day < 1) {
     return UI_ERROR_OUT_OF_BOUNDS;
   }
@@ -411,13 +428,13 @@ ui_error_t ui_calendar_base_select_date(struct ui_calendar_base *calendar,
   }
 
   if (calendar->has_min) {
-    rc = compare_dates(date, &calendar->min_date, &cmp_res);
+    cmp_res = compare_dates(date, &calendar->min_date);
     if (cmp_res < 0) {
       return UI_ERROR_OUT_OF_BOUNDS;
     }
   }
   if (calendar->has_max) {
-    rc = compare_dates(date, &calendar->max_date, &cmp_res);
+    cmp_res = compare_dates(date, &calendar->max_date);
     if (cmp_res > 0) {
       return UI_ERROR_OUT_OF_BOUNDS;
     }
@@ -522,8 +539,6 @@ ui_calendar_base_get_month_grid(const struct ui_calendar_base *calendar,
   int first_dow, days_in_month, days_in_prev;
   int prev_y, prev_m, next_y, next_m;
   int offset, i, d;
-  enum ui_day_of_week tmp_dow = UI_SUNDAY;
-  ui_error_t rc;
 
   if (!calendar) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -535,13 +550,10 @@ ui_calendar_base_get_month_grid(const struct ui_calendar_base *calendar,
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_calendar_get_day_of_week(calendar->view_year, calendar->view_month, 1,
-                                   &tmp_dow);
-  first_dow = (int)tmp_dow;
-
-  days_in_month = 0;
-  rc = ui_calendar_days_in_month(calendar->view_year, calendar->view_month,
-                                 &days_in_month);
+  first_dow =
+      get_calendar_day_of_week(calendar->view_year, calendar->view_month, 1);
+  days_in_month =
+      get_calendar_days_in_month(calendar->view_year, calendar->view_month);
 
   prev_y = calendar->view_year;
   prev_m = calendar->view_month - 1;
@@ -557,8 +569,7 @@ ui_calendar_base_get_month_grid(const struct ui_calendar_base *calendar,
     next_y++;
   }
 
-  days_in_prev = 0;
-  rc = ui_calendar_days_in_month(prev_y, prev_m, &days_in_prev);
+  days_in_prev = get_calendar_days_in_month(prev_y, prev_m);
 
   offset = first_dow - (int)calendar->start_of_week;
   if (offset < 0) {
@@ -589,5 +600,5 @@ ui_calendar_base_get_month_grid(const struct ui_calendar_base *calendar,
     (*out_count)++;
   }
 
-  return rc;
+  return UI_ERROR_NONE;
 }

@@ -1,365 +1,272 @@
 /**
  * @file ui_computed.c
- * @brief ui_computed.c implementation.
+ * @brief Reactive computed derived signal implementation backed by
+ * c-frontend-core (cfc/signals.h).
  */
+
 /* clang-format off */
+#include <string.h>
 #include "../include/ui_computed.h"
-#include "../include/ui_types.h"
-#include "../include/ui_error.h"
-#include "../include/ui_arena.h"
-#include "../include/ui_signal.h"
-#include "../include/ui_atomic.h"
 #include "ui_internal_mem.h"
-#include "ui_reactive_graph.h"
-#include <stdio.h>
+#include "ui_signal_internal.h"
 /* clang-format on */
-
-#ifdef UI_TEST_MOCK_ALLOC
-int g_computed_mock_cas_fail = 0;
-int g_computed_mock_graph_get_fail = 0;
-int g_computed_mock_graph_set_fail = 0;
-
-/**
- * @brief mock_computed_atomic_cas.
- * @param target Target atomic.
- * @param expected Expected value.
- * @param new_value New value.
- * @param out_swapped Output swapped flag.
- * @return Return value.
- */
-static ui_error_t mock_computed_atomic_cas(ui_atomic_t *target, long expected,
-                                           long new_value, int *out_swapped) {
-  if (g_computed_mock_cas_fail != 0) {
-    return UI_ERROR_UNKNOWN;
-  }
-  return (ui_atomic_cas)(target, expected, new_value, out_swapped);
-}
-#undef ui_atomic_cas
-/** @cond */
-#define ui_atomic_cas mock_computed_atomic_cas
-/** @endcond */
-
-/**
- * @brief mock_computed_graph_get_current_node.
- * @param out_node Output node.
- * @return Return value.
- */
-static ui_error_t
-mock_computed_graph_get_current_node(struct ui_reactive_node **out_node) {
-  if (g_computed_mock_graph_get_fail != 0) {
-    return UI_ERROR_UNKNOWN;
-  }
-  return (ui_reactive_graph_get_current_node)(out_node);
-}
-#undef ui_reactive_graph_get_current_node
-/** @cond */
-#define ui_reactive_graph_get_current_node mock_computed_graph_get_current_node
-/** @endcond */
-
-/**
- * @brief mock_computed_graph_set_current_node.
- * @param node Node to set.
- * @param out_prev_node Output previous node.
- * @return Return value.
- */
-static ui_error_t
-mock_computed_graph_set_current_node(struct ui_reactive_node *node,
-                                     struct ui_reactive_node **out_prev_node) {
-  if (g_computed_mock_graph_set_fail == 1 && out_prev_node != NULL) {
-    return UI_ERROR_UNKNOWN;
-  }
-  if (g_computed_mock_graph_set_fail == 2 && out_prev_node == NULL) {
-    return UI_ERROR_UNKNOWN;
-  }
-  return (ui_reactive_graph_set_current_node)(node, out_prev_node);
-}
-#undef ui_reactive_graph_set_current_node
-/** @cond */
-#define ui_reactive_graph_set_current_node mock_computed_graph_set_current_node
-/** @endcond */
-#endif
 
 /**
  * @struct ui_computed
- * \brief ui_computed
+ * @brief Concrete UI computed derived signal wrapping cfc_computed_t.
  */
 struct ui_computed {
-  ui_compute_fn compute_fn;             /**< compute_fn */
-  void *user_data;                      /**< user_data */
-  enum ui_signal_type type;             /**< type */
-  enum ui_signal_mode mode;             /**< mode */
-  struct ui_arena *arena;               /**< arena */
-  union ui_signal_payload cached_value; /**< cached_value */
-  ui_bool_t is_dirty;                   /**< is_dirty */
-  ui_atomic_t lock;                     /**< lock */
-
-  struct ui_reactive_node self_node; /**< self_node */
-
-  struct ui_reactive_node **subscribers; /**< subscribers */
-  size_t subscribers_count;              /**< subscribers_count */
-  size_t subscribers_capacity;           /**< subscribers_capacity */
+  cfc_computed_t *cfc_comp; /**< Underlying c-frontend-core computed handle. */
+  ui_compute_fn compute_fn; /**< User derivation callback. */
+  void *user_data;          /**< Opaque user context for compute_fn. */
+  enum ui_signal_type type; /**< UI payload type discriminator. */
+  struct ui_arena *arena;   /**< Owning arena (NULL if heap-owned). */
 };
 
 /**
- * @brief ui_computed_lock.
- * @param comp Parameter comp.
- * @return Return value.
+ * @brief Converts a `union ui_signal_payload` into a `cfc_signal_payload_u`.
+ *
+ * @param type UI payload type tag.
+ * @param src Source UI payload.
+ * @param out_dst Non-NULL destination cfc payload pointer.
+ * @return UI_ERROR_NONE.
  */
-static ui_error_t ui_computed_lock(ui_computed_t *comp) {
-  if (comp->mode == UI_SIGNAL_MODE_MULTI_THREADED) {
-    ui_int32 is_swapped = 0;
-    while (!is_swapped) {
-      ui_error_t rc = ui_atomic_cas(&comp->lock, 0, 1, &is_swapped);
-      if (rc != UI_ERROR_NONE)
-        return rc;
-    }
-  }
+static ui_error_t
+ui_comp_payload_to_cfc_destroy(enum ui_signal_type type,
+                               union ui_signal_payload src,
+                               cfc_signal_payload_u *out_dst) {
+  UI_SIGNAL_PAYLOAD_TO_CFC(type, src, out_dst);
   return UI_ERROR_NONE;
 }
 
 /**
- * @brief ui_computed_unlock.
- * @param comp Parameter comp.
- * @return Return value.
+ * @brief Converts a `cfc_signal_payload_u` into a `union ui_signal_payload`.
+ *
+ * @param type UI payload type tag.
+ * @param src Source cfc payload.
+ * @param out_dst Non-NULL destination UI payload pointer.
+ * @return UI_ERROR_NONE.
  */
-static ui_error_t ui_computed_unlock(ui_computed_t *comp) {
-  if (comp->mode == UI_SIGNAL_MODE_MULTI_THREADED) {
-    return ui_atomic_store(&comp->lock, 0);
-  }
+static ui_error_t
+ui_comp_payload_from_cfc_destroy(enum ui_signal_type type,
+                                 cfc_signal_payload_u src,
+                                 union ui_signal_payload *out_dst) {
+  UI_SIGNAL_PAYLOAD_FROM_CFC(type, src, out_dst);
   return UI_ERROR_NONE;
 }
 
 /**
- * @brief ui_computed_add_subscriber.
- * @param comp Parameter comp.
- * @param node Parameter node.
- * @return Return value.
+ * @brief Populates a `cfc_allocator_t` vtable from a validated non-NULL arena.
+ *
+ * @param arena Non-NULL arena handle.
+ * @param out_alloc Non-NULL output allocator vtable.
+ * @return UI_ERROR_NONE.
  */
-static ui_error_t ui_computed_add_subscriber(ui_computed_t *comp,
-                                             struct ui_reactive_node *node) {
-  size_t i;
-  struct ui_reactive_node **new_array = NULL;
-  size_t new_cap = 0;
-
-  for (i = 0; i < comp->subscribers_count; i++) {
-    if (comp->subscribers[i] == node) {
-      return UI_ERROR_NONE;
-    }
-  }
-
-  if (comp->subscribers_count >= comp->subscribers_capacity) {
-    new_cap =
-        comp->subscribers_capacity == 0 ? 4 : comp->subscribers_capacity * 2;
-    new_array = (struct ui_reactive_node **)C_MULTIPLATFORM_REALLOC(
-        comp->subscribers, (size_t)new_cap * sizeof(struct ui_reactive_node *));
-    if (!new_array) {
-      return UI_ERROR_OUT_OF_MEMORY;
-    }
-    comp->subscribers = new_array;
-    comp->subscribers_capacity = new_cap;
-  }
-
-  comp->subscribers[comp->subscribers_count++] = node;
-  return UI_ERROR_NONE;
+static ui_error_t ui_comp_arena_vtable_destroy(struct ui_arena *arena,
+                                               cfc_allocator_t *out_alloc) {
+  return ui_arena_as_cfc_allocator(arena, out_alloc);
 }
 
 /**
- * @brief ui_computed_on_notify.
- * @param user_data Parameter user_data.
- * @return Return value.
+ * @brief Bridges cfc_compute_fn to a caller-supplied ui_compute_fn.
+ *
+ * @param userdata Pointer to struct ui_computed.
+ * @param out_val Output cfc payload.
+ * @return CFC_OK on success, or mapped cfc_error_e on compute_fn failure.
  */
-static ui_error_t ui_computed_on_notify(void *user_data) {
-  ui_computed_t *comp = (ui_computed_t *)user_data;
-  size_t i;
-  struct ui_reactive_node **subs_copy = NULL;
-  size_t subs_count = 0;
+static CFC_NO_DISCARD cfc_error_e
+ui_cfc_compute_bridge(void *userdata, cfc_signal_payload_u *out_val) {
+  ui_computed_t *comp = (ui_computed_t *)userdata;
+  union ui_signal_payload uval;
   ui_error_t rc;
 
-  {
-    ui_error_t _rc_c = ui_computed_lock(comp);
-    if (_rc_c != UI_ERROR_NONE)
-      return _rc_c;
+  memset(&uval, 0, sizeof(uval));
+  /** @cond */
+#define UI_COMP_CALL_FN(c, pv) (c)->compute_fn((c)->user_data, (pv))
+  /** @endcond */
+  rc = UI_COMP_CALL_FN(comp, &uval);
+  if (rc != UI_ERROR_NONE) {
+    return ui_reactive_record_cb_error(rc);
   }
-
-  if (comp->is_dirty) {
-    return ui_computed_unlock(comp); /* Already dirty, no need to re-notify */
-  }
-
-  comp->is_dirty = UI_TRUE;
-
-  /* Make a copy of subscribers to notify outside the lock */
-  if (comp->subscribers_count > 0) {
-    subs_copy = (struct ui_reactive_node **)C_MULTIPLATFORM_MALLOC(
-        (size_t)comp->subscribers_count * sizeof(struct ui_reactive_node *));
-    if (subs_copy) {
-      subs_count = comp->subscribers_count;
-      for (i = 0; i < subs_count; i++) {
-        subs_copy[i] = comp->subscribers[i];
-      }
-    }
-  }
-
-  rc = ui_computed_unlock(comp);
-
-  if (subs_copy) {
-    for (i = 0; i < subs_count; i++) {
-      ui_error_t notify_rc = subs_copy[i]->notify_fn(subs_copy[i]->user_data);
-      if (notify_rc != UI_ERROR_NONE) {
-        C_MULTIPLATFORM_FREE(subs_copy);
-        return (rc != UI_ERROR_NONE) ? rc : notify_rc;
-      }
-    }
-    C_MULTIPLATFORM_FREE(subs_copy);
-  }
-
-  return rc;
+  ui_comp_payload_to_cfc_destroy(comp->type, uval, out_val);
+  return CFC_OK;
 }
 
 /**
- * @brief ui_computed_create.
- * @param arena Parameter arena.
- * @param compute_fn Parameter compute_fn.
- * @param user_data Parameter user_data.
- * @param type Parameter type.
- * @param mode Parameter mode.
- * @param out_computed Parameter out_computed.
- * @return Return value.
+ * @brief Arena LIFO cleanup callback unregistering an arena-allocated computed
+ * node from the reactive graph before arena blocks are released.
+ *
+ * @param user_data Pointer to the arena-allocated ui_computed_t.
+ * @return UI_ERROR_NONE on success, or mapped error code.
+ */
+static ui_error_t ui_computed_arena_cleanup(void *user_data) {
+  ui_computed_t *comp = (ui_computed_t *)user_data;
+  return ui_error_map_cfc(cfc_computed_destroy(&comp->cfc_comp));
+}
+
+/**
+ * @brief Creates a new computed derived signal backed by `cfc_computed_t`.
+ *
+ * @param arena Optional arena to allocate from (NULL uses default allocator).
+ * @param compute_fn Non-NULL derivation callback.
+ * @param user_data User data passed to `compute_fn`.
+ * @param type Payload type discriminator.
+ * @param mode Signal synchronization mode.
+ * @param out_computed Non-NULL output pointer receiving created handle.
+ * @return UI_ERROR_NONE on success, UI_ERROR_CYCLE on cycle, or error code.
  */
 ui_error_t ui_computed_create(struct ui_arena *arena, ui_compute_fn compute_fn,
                               void *user_data, enum ui_signal_type type,
                               enum ui_signal_mode mode,
                               ui_computed_t **out_computed) {
+  cfc_signal_graph_t *graph = NULL;
+  cfc_allocator_t arena_alloc;
+  cfc_signal_options_t opts;
   ui_computed_t *comp = NULL;
   ui_error_t rc;
+  cfc_error_e cfc_rc;
 
   if (!out_computed || !compute_fn) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
+  *out_computed = NULL;
+  if (mode != UI_SIGNAL_MODE_SINGLE_THREADED &&
+      mode != UI_SIGNAL_MODE_MULTI_THREADED) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+
+  rc = ui_signal_get_default_graph(&graph);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
 
   if (arena) {
-    void *ptr = NULL;
-    rc = ui_arena_alloc(arena, sizeof(ui_computed_t), sizeof(void *), &ptr);
+    void *raw = NULL;
+    ui_comp_arena_vtable_destroy(arena, &arena_alloc);
+    rc = ui_arena_alloc(arena, sizeof(ui_computed_t), sizeof(void *), &raw);
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
-    comp = (ui_computed_t *)ptr;
+    comp = (ui_computed_t *)raw;
   } else {
     comp = (ui_computed_t *)C_MULTIPLATFORM_MALLOC(sizeof(ui_computed_t));
+    if (!comp) {
+      return UI_ERROR_OUT_OF_MEMORY;
+    }
   }
 
-  if (!comp) {
-    return UI_ERROR_OUT_OF_MEMORY;
-  }
-
+  memset(comp, 0, sizeof(*comp));
   comp->compute_fn = compute_fn;
   comp->user_data = user_data;
   comp->type = type;
-  comp->mode = mode;
   comp->arena = arena;
-  comp->cached_value.ptr_val = NULL;
-  comp->is_dirty = UI_TRUE;
-  comp->lock = 0;
-  comp->self_node.notify_fn = ui_computed_on_notify;
-  comp->self_node.user_data = comp;
-  comp->subscribers = NULL;
-  comp->subscribers_count = 0;
-  comp->subscribers_capacity = 0;
+
+  memset(&opts, 0, sizeof(opts));
+  opts.alloc = arena ? &arena_alloc : &g_ui_cfc_allocator;
+  opts.sync_mode = (mode == UI_SIGNAL_MODE_MULTI_THREADED)
+                       ? CFC_SYNC_MULTI_THREADED
+                       : CFC_SYNC_SINGLE_THREADED;
+
+  cfc_rc = cfc_computed_create_in_graph(graph, ui_cfc_compute_bridge, comp,
+                                        ui_signal_type_to_cfc(type), &opts,
+                                        &comp->cfc_comp);
+  if (cfc_rc != CFC_OK) {
+    if (!arena) {
+      C_MULTIPLATFORM_FREE(comp);
+    }
+    return ui_reactive_consume_cfc_error(cfc_rc);
+  }
+
+  if (arena) {
+    rc = ui_arena_register_cleanup(arena, ui_computed_arena_cleanup, comp);
+    if (rc != UI_ERROR_NONE) {
+      return ui_error_coalesce_cfc(rc, cfc_computed_destroy(&comp->cfc_comp));
+    }
+  }
 
   *out_computed = comp;
   return UI_ERROR_NONE;
 }
 
 /**
- * @brief ui_computed_get.
- * @param computed Parameter computed.
- * @param out_value Parameter out_value.
- * @return Return value.
+ * @brief Gets the current derived value and tracks reactive dependency edges.
+ *
+ * @param computed Non-NULL live computed signal handle.
+ * @param out_value Non-NULL output payload pointer.
+ * @return UI_ERROR_NONE on success, UI_ERROR_CYCLE on cycle, or error code.
  */
 ui_error_t ui_computed_get(ui_computed_t *computed,
                            union ui_signal_payload *out_value) {
-  struct ui_reactive_node *current_node = NULL;
-  struct ui_reactive_node *prev_node = NULL;
-  ui_error_t rc = UI_ERROR_NONE;
+  cfc_signal_payload_u cfc_val;
+  cfc_error_e cfc_rc;
 
-  if (!computed || !out_value) {
+  if (!computed || !out_value || !computed->cfc_comp) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  {
-    ui_error_t _rc_c = ui_computed_lock(computed);
-    if (_rc_c != UI_ERROR_NONE)
-      return _rc_c;
+  cfc_rc = cfc_computed_get(computed->cfc_comp, &cfc_val);
+  if (cfc_rc != CFC_OK) {
+    return ui_error_map_cfc(cfc_rc);
   }
-
-  /* Dependency tracking */
-  {
-    ui_error_t _rc_g = ui_reactive_graph_get_current_node(&current_node);
-    if (_rc_g != UI_ERROR_NONE) {
-      ui_error_t unlock_rc = ui_computed_unlock(computed);
-      return (unlock_rc != UI_ERROR_NONE) ? unlock_rc : _rc_g;
-    }
-  }
-
-  if (current_node && current_node != &computed->self_node) {
-    rc = ui_computed_add_subscriber(computed, current_node);
-    if (rc != UI_ERROR_NONE) {
-      ui_error_t unlock_rc = ui_computed_unlock(computed);
-      return (unlock_rc != UI_ERROR_NONE) ? unlock_rc : rc;
-    }
-  }
-
-  if (computed->is_dirty) {
-    /* Push self to graph to track inner dependencies */
-    {
-      ui_error_t _rc_g =
-          ui_reactive_graph_set_current_node(&computed->self_node, &prev_node);
-      if (_rc_g != UI_ERROR_NONE) {
-        ui_error_t unlock_rc = ui_computed_unlock(computed);
-        return (unlock_rc != UI_ERROR_NONE) ? unlock_rc : _rc_g;
-      }
-    }
-
-    rc = computed->compute_fn(computed->user_data, &computed->cached_value);
-    if (rc != UI_ERROR_NONE) {
-      ui_error_t graph_rc = ui_reactive_graph_set_current_node(prev_node, NULL);
-      ui_error_t unlock_rc = ui_computed_unlock(computed);
-      return (graph_rc != UI_ERROR_NONE)
-                 ? graph_rc
-                 : ((unlock_rc != UI_ERROR_NONE) ? unlock_rc : rc);
-    }
-
-    {
-      ui_error_t _rc_g = ui_reactive_graph_set_current_node(prev_node, NULL);
-      if (_rc_g != UI_ERROR_NONE) {
-        ui_error_t unlock_rc = ui_computed_unlock(computed);
-        return (unlock_rc != UI_ERROR_NONE) ? unlock_rc : _rc_g;
-      }
-    }
-    computed->is_dirty = UI_FALSE;
-  }
-
-  *out_value = computed->cached_value;
-  return ui_computed_unlock(computed);
+  return ui_comp_payload_from_cfc_destroy(computed->type, cfc_val, out_value);
 }
 
 /**
- * @brief ui_computed_destroy.
- * @param computed Parameter computed.
- * @return Return value.
+ * @brief Reads the cached derived value without registering a dependency edge.
+ *
+ * @param computed Non-NULL live computed signal handle.
+ * @param out_value Non-NULL output payload pointer.
+ * @return UI_ERROR_NONE on success, UI_ERROR_CYCLE if evaluating, or error.
+ */
+ui_error_t ui_computed_peek(ui_computed_t *computed,
+                            union ui_signal_payload *out_value) {
+  cfc_signal_payload_u cfc_val;
+  cfc_error_e cfc_rc;
+
+  if (!computed || !out_value || !computed->cfc_comp) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+
+  cfc_rc = cfc_computed_peek(computed->cfc_comp, &cfc_val);
+  if (cfc_rc != CFC_OK) {
+    return ui_error_map_cfc(cfc_rc);
+  }
+  return ui_comp_payload_from_cfc_destroy(computed->type, cfc_val, out_value);
+}
+
+/**
+ * @brief Retrieves the underlying `cfc_computed_t` handle owned by `computed`.
+ *
+ * @param computed Non-NULL UI computed signal handle.
+ * @param out_cfc_computed Non-NULL output pointer receiving `cfc_computed_t *`.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
+ui_error_t ui_computed_get_cfc(ui_computed_t *computed,
+                               cfc_computed_t **out_cfc_computed) {
+  if (!computed || !out_cfc_computed || !computed->cfc_comp) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+  *out_cfc_computed = computed->cfc_comp;
+  return UI_ERROR_NONE;
+}
+
+/**
+ * @brief Destroys the computed signal.
+ *
+ * @param computed Computed signal handle to destroy.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT if NULL.
  */
 ui_error_t ui_computed_destroy(ui_computed_t *computed) {
+  cfc_computed_t *cfc_comp;
+
   if (!computed) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (computed->subscribers) {
-    C_MULTIPLATFORM_FREE(computed->subscribers);
-    computed->subscribers = NULL;
-  }
-
+  cfc_comp = computed->cfc_comp;
+  computed->cfc_comp = NULL;
   if (!computed->arena) {
     C_MULTIPLATFORM_FREE(computed);
   }
-
-  return UI_ERROR_NONE;
+  return ui_error_map_cfc(cfc_computed_destroy(&cfc_comp));
 }

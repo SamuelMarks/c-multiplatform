@@ -91,10 +91,14 @@ ui_error_t ui_sensor_manager_destroy(struct ui_sensor_manager *manager) {
 
   if (manager->is_running) {
     rc = ui_sensor_manager_stop(manager);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
   }
 
   /* Unbind from signals if necessary */
 
+cleanup:
   C_MULTIPLATFORM_FREE(manager);
   return rc;
 }
@@ -135,6 +139,12 @@ ui_error_t ui_sensor_manager_stop(struct ui_sensor_manager *manager) {
   if (!manager->is_running) {
     return UI_ERROR_NONE;
   }
+
+#ifdef UI_TEST_MOCK_ALLOC
+  if (g_sensor_manager_mock_fail == 2) {
+    return UI_ERROR_UNKNOWN;
+  }
+#endif
 
   manager->is_running = 0;
 

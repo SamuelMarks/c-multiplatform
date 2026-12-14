@@ -26,6 +26,7 @@ extern int g_malloc_fail_countdown;
   } while (0)
 #endif
 
+int test_cssom_part4_stylesheets(void);
 int test_cssom_part4_stylesheets(void) {
 
   {

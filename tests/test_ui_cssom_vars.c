@@ -34,6 +34,7 @@ static char *my_strdup(const char *s) {
   return d;
 }
 
+int test_cssom_part7_vars(void);
 int test_cssom_part7_vars(void) {
 
   /* Test @scope without scope_start on a child node */

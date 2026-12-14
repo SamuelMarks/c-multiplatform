@@ -100,13 +100,10 @@ struct ui_divider_base {
 static ui_error_t update_dom_state(struct ui_divider_base *divider) {
   ui_error_t rc;
 
-  if (divider->orientation == UI_DIVIDER_ORIENTATION_VERTICAL) {
-    rc = ui_dom_node_set_attribute(divider->root_node, "data-orientation",
-                                   "vertical");
-  } else {
-    rc = ui_dom_node_set_attribute(divider->root_node, "data-orientation",
-                                   "horizontal");
-  }
+  rc = ui_dom_node_set_attribute(
+      divider->root_node, "data-orientation",
+      (divider->orientation == UI_DIVIDER_ORIENTATION_VERTICAL) ? "vertical"
+                                                                : "horizontal");
   if (rc != UI_ERROR_NONE) {
     return rc;
   }

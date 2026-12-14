@@ -34,6 +34,7 @@ static char *my_strdup(const char *s) {
   return d;
 }
 
+int test_cssom_part6_memory(void);
 int test_cssom_part6_memory(void) {
 
   {

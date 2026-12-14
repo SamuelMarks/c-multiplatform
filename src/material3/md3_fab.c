@@ -79,9 +79,8 @@ ui_error_t md3_fab_create(struct ui_engine *engine, enum md3_fab_size size,
     }
   }
 
-  rc = ui_fab_base_set_main_button(fab->base, main_btn);
   *out_fab = fab;
-  return rc;
+  return ui_fab_base_set_main_button(fab->base, main_btn);
 }
 
 /** @brief md3_fab_destroy function. */
@@ -138,14 +137,14 @@ ui_error_t md3_fab_add_speed_dial_action(struct md3_fab *fab, const char *icon,
     }
   }
 
-  if (on_click) {
-    rc = ui_button_base_set_on_click(action_btn, on_click, user_data);
-  }
-
   rc = ui_fab_base_add_action(fab->base, action_btn);
   if (rc != UI_ERROR_NONE) {
     ui_button_base_destroy(action_btn);
     return rc;
+  }
+
+  if (on_click) {
+    return ui_button_base_set_on_click(action_btn, on_click, user_data);
   }
 
   return UI_ERROR_NONE;

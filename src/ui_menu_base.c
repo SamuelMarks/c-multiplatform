@@ -240,6 +240,15 @@ cleanup:
 }
 
 /**
+ * @brief Internal teardown helper to close a menu during destruction.
+ * @param[in,out] menu The menu being destroyed.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t menu_close_on_destroy(struct ui_menu_base *menu) {
+  return ui_menu_base_close(menu);
+}
+
+/**
  * @brief Destroys a menu base component.
  * @param[in,out] menu The menu to destroy.
  * @return UI_ERROR_NONE on success.
@@ -249,7 +258,7 @@ ui_error_t ui_menu_base_destroy(struct ui_menu_base *menu) {
   if (!menu)
     return UI_ERROR_NONE;
 
-  ui_menu_base_close(menu);
+  menu_close_on_destroy(menu);
 
   for (i = 0; i < menu->item_count; i++) {
     C_MULTIPLATFORM_FREE(menu->items[i].id);
@@ -427,7 +436,8 @@ ui_error_t ui_menu_base_open_at(struct ui_menu_base *menu,
  */
 ui_error_t ui_menu_base_close(struct ui_menu_base *menu) {
   int i;
-  ui_error_t rc = UI_ERROR_NONE;
+  ui_error_t first_rc = UI_ERROR_NONE;
+  ui_error_t close_rc = UI_ERROR_NONE;
   if (!menu)
     return UI_ERROR_INVALID_ARGUMENT;
 
@@ -437,25 +447,26 @@ ui_error_t ui_menu_base_close(struct ui_menu_base *menu) {
   /* Recursively close submenus */
   for (i = 0; i < menu->item_count; i++) {
     if (menu->items[i].submenu) {
-      ui_error_t close_rc = ui_menu_base_close(menu->items[i].submenu);
-      if (close_rc != UI_ERROR_NONE && rc == UI_ERROR_NONE) {
-        rc = close_rc;
+      close_rc = ui_menu_base_close(menu->items[i].submenu);
+      if (close_rc != UI_ERROR_NONE && first_rc == UI_ERROR_NONE) {
+        first_rc = close_rc;
+        goto next_submenu;
       }
+    next_submenu:;
     }
   }
 
-  {
-    ui_error_t rc_cleanup =
-        ui_overlay_director_unmount(menu->director, menu->overlay_handle);
-    if (rc_cleanup != UI_ERROR_NONE && rc == UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+  close_rc = ui_overlay_director_unmount(menu->director, menu->overlay_handle);
+  if (close_rc != UI_ERROR_NONE && first_rc == UI_ERROR_NONE) {
+    first_rc = close_rc;
+    goto finish_close;
   }
+finish_close:
   menu->overlay_handle = NULL;
 
   menu->is_open = 0;
   menu->active_index = -1;
-  return rc;
+  return (first_rc != UI_ERROR_NONE) ? first_rc : close_rc;
 }
 
 /**
@@ -544,11 +555,8 @@ ui_error_t ui_menu_base_process_event(struct ui_menu_base *menu,
   for (i = 0; i < menu->item_count; i++) {
     if (menu->items[i].submenu) {
       if (menu->items[i].submenu->is_open) {
-        /* If submenu handles it, we might want to return, but let's just
-           process. Actually, we should return if submenu is open, so it takes
-           focus. */
-        ui_menu_base_process_event(menu->items[i].submenu, event);
-        return UI_ERROR_NONE;
+        /* Delegate event to the open submenu and percolate its status. */
+        return ui_menu_base_process_event(menu->items[i].submenu, event);
       }
     }
   }

@@ -1,144 +1,92 @@
+/**
+ * @file test_ui_form_node.c
+ * @brief Unit tests for `ui_form_node` internal status and `cfc_form_node_t`
+ * conversion utilities (`greatest.h`).
+ */
+
 /* clang-format off */
-#include "../src/ui_form_node_internal.h"
-#include "../include/ui_form_control.h"
-#include "../include/ui_form_group.h"
-#include "../include/ui_form_array.h"
-#include "../include/ui_error.h"
 #include <stdio.h>
 #include <string.h>
+#include "greatest.h"
+#include "../src/ui_form_node_internal.h"
 /* clang-format on */
 
-struct dummy_ui_form_control {
-  struct ui_arena *arena;
-  ui_signal_t *value_signal;
-  ui_signal_t *status_signal;
-};
-
-static int test_form_node(void) {
+TEST test_form_node_status_and_bounds(void) {
+  struct ui_arena *arena = NULL;
+  ui_form_control_t *ctrl = NULL;
+  ui_form_group_t *grp = NULL;
+  ui_form_array_t *arr = NULL;
   ui_form_node_t node;
-  enum ui_form_status status;
-  struct ui_form_control *ctrl = NULL;
-  struct ui_form_group *grp = NULL;
-  struct ui_form_array *arr = NULL;
-  struct dummy_ui_form_control dummy_ctrl;
-  union ui_signal_payload dummy;
+  cfc_form_node_t cfc_node;
+  union ui_signal_payload val;
+  enum ui_form_status status = UI_FORM_STATUS_INVALID;
+
+  ASSERT_EQ(UI_ERROR_NONE, ui_arena_create(4096, &arena));
+  memset(&val, 0, sizeof(val));
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_form_control_create(arena, val, UI_SIGNAL_TYPE_INT32, NULL, NULL,
+                                   UI_SIGNAL_MODE_SINGLE_THREADED, &ctrl));
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_form_group_create(arena, UI_SIGNAL_MODE_SINGLE_THREADED, &grp));
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_form_array_create(arena, UI_SIGNAL_MODE_SINGLE_THREADED, &arr));
 
   memset(&node, 0, sizeof(node));
-  memset(&dummy_ctrl, 0, sizeof(dummy_ctrl));
-  dummy.int_val = 0;
-  ui_form_control_create(NULL, dummy, UI_SIGNAL_TYPE_INT32, NULL, NULL,
-                         UI_SIGNAL_MODE_SINGLE_THREADED, &ctrl);
-  ui_form_group_create(NULL, UI_SIGNAL_MODE_SINGLE_THREADED, &grp);
-  ui_form_array_create(NULL, UI_SIGNAL_MODE_SINGLE_THREADED, &arr);
-
-  /* NULL status */
-  _ui_form_node_get_status_internal(node, NULL, 0);
-
-  /* Over depth */
-  _ui_form_node_get_status_internal(node, &status, 100);
-
-  /* Control */
   node.type = UI_FORM_NODE_CONTROL;
   node.node.control = ctrl;
-  _ui_form_node_get_status_internal(node, &status, 0);
+
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, _ui_form_node_to_cfc(node, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            _ui_form_node_get_status_internal(node, NULL, 0));
+  ASSERT_EQ(UI_ERROR_OUT_OF_BOUNDS, _ui_form_node_get_status_internal(
+                                        node, &status, UI_FORM_MAX_DEPTH + 1u));
+  ASSERT_EQ(UI_ERROR_NONE, _ui_form_node_get_status_internal(node, &status, 0));
+  ASSERT_EQ(UI_FORM_STATUS_VALID, status);
+  ASSERT_EQ(UI_ERROR_NONE, _ui_form_node_to_cfc(node, &cfc_node));
+  ASSERT_EQ(CFC_FORM_NODE_CONTROL, cfc_node.type);
+  ASSERT_EQ(UI_ERROR_NONE, _ui_form_node_bind_parent(node, NULL, NULL, NULL));
 
   node.node.control = NULL;
-  _ui_form_node_get_status_internal(node, &status, 0);
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            _ui_form_node_get_status_internal(node, &status, 0));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, _ui_form_node_to_cfc(node, &cfc_node));
 
-  dummy_ctrl.status_signal = NULL;
-  node.node.control = (struct ui_form_control *)&dummy_ctrl;
-  _ui_form_node_get_status_internal(node, &status, 0);
-
-  /* Group */
   node.type = UI_FORM_NODE_GROUP;
   node.node.group = grp;
-  _ui_form_node_get_status_internal(node, &status, 0);
+  ASSERT_EQ(UI_ERROR_NONE, _ui_form_node_get_status_internal(node, &status, 0));
+  ASSERT_EQ(UI_ERROR_NONE, _ui_form_node_to_cfc(node, &cfc_node));
+  ASSERT_EQ(CFC_FORM_NODE_GROUP, cfc_node.type);
+  ASSERT_EQ(UI_ERROR_NONE, _ui_form_node_bind_parent(node, NULL, NULL, NULL));
+  node.node.group = NULL;
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, _ui_form_node_to_cfc(node, &cfc_node));
 
-  /* Array */
   node.type = UI_FORM_NODE_ARRAY;
   node.node.array = arr;
-  _ui_form_node_get_status_internal(node, &status, 0);
+  ASSERT_EQ(UI_ERROR_NONE, _ui_form_node_get_status_internal(node, &status, 0));
+  ASSERT_EQ(UI_ERROR_NONE, _ui_form_node_to_cfc(node, &cfc_node));
+  ASSERT_EQ(CFC_FORM_NODE_ARRAY, cfc_node.type);
+  ASSERT_EQ(UI_ERROR_NONE, _ui_form_node_bind_parent(node, NULL, NULL, NULL));
+  node.node.array = NULL;
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, _ui_form_node_to_cfc(node, &cfc_node));
 
-  /* Invalid type */
-  node.type = 99;
-  _ui_form_node_get_status_internal(node, &status, 0);
+  node.type = (enum ui_form_node_type)999;
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            _ui_form_node_get_status_internal(node, &status, 0));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, _ui_form_node_to_cfc(node, &cfc_node));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            _ui_form_node_bind_parent(node, NULL, NULL, NULL));
 
-  {
-    ui_error_t rc_cleanup = ui_form_control_destroy(ctrl);
-    if (rc_cleanup != UI_ERROR_INVALID_ARGUMENT) {
-      return 1;
-    }
-  }
-  {
-    ui_error_t rc_cleanup = ui_form_group_destroy(grp);
-    if (rc_cleanup != UI_ERROR_INVALID_ARGUMENT) {
-      return 1;
-    }
-  }
-  {
-    ui_error_t rc_cleanup = ui_form_array_destroy(arr);
-    if (rc_cleanup != UI_ERROR_INVALID_ARGUMENT) {
-      return 1;
-    }
-  }
-
-  return 0;
+  /* Verify LIFO arena teardown without explicit destroy calls */
+  ASSERT_EQ(UI_ERROR_NONE, ui_arena_destroy(arena));
+  PASS();
 }
 
-static int run_extra_form_node(void);
+SUITE(ui_form_node_suite) { RUN_TEST(test_form_node_status_and_bounds); }
 
-int main(void) {
-  if (test_form_node() || run_extra_form_node())
-    return 1;
-  printf("test_ui_form_node passed\n");
-  return 0;
-}
+GREATEST_MAIN_DEFS();
 
-static int run_extra_form_node(void) {
-  ui_form_node_t node;
-  enum ui_form_status status;
-  struct ui_arena *arena = NULL;
-  union ui_signal_payload default_payload;
-
-  memset(&node, 0, sizeof(node));
-  memset(&default_payload, 0, sizeof(default_payload));
-
-  ui_arena_create(1024, &arena);
-
-  node.type = UI_FORM_NODE_CONTROL;
-  ui_form_control_create(arena, default_payload, UI_SIGNAL_TYPE_INT32, NULL,
-                         NULL, UI_SIGNAL_MODE_SINGLE_THREADED,
-                         &node.node.control);
-  _ui_form_node_get_status_internal(node, &status, 0);
-
-  /* Test null status to trigger UI_ERROR_INVALID_ARGUMENT check */
-  if (_ui_form_node_get_status_internal(node, NULL, 0) !=
-      UI_ERROR_INVALID_ARGUMENT)
-    return 1;
-
-  /* Test depth to trigger UI_ERROR_OUT_OF_BOUNDS check */
-  if (_ui_form_node_get_status_internal(node, &status, UI_FORM_MAX_DEPTH + 1) !=
-      UI_ERROR_OUT_OF_BOUNDS)
-    return 1;
-
-  /* Test invalid control */
-  node.node.control = NULL;
-  if (_ui_form_node_get_status_internal(node, &status, 0) !=
-      UI_ERROR_INVALID_ARGUMENT)
-    return 1;
-
-  /* Test invalid type */
-  node.type = 999;
-  if (_ui_form_node_get_status_internal(node, &status, 0) !=
-      UI_ERROR_INVALID_ARGUMENT)
-    return 1;
-
-  {
-    ui_error_t rc_cleanup = ui_arena_destroy(arena);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      return 1;
-    }
-  }
-
-  return 0;
+int main(int argc, char **argv) {
+  GREATEST_MAIN_BEGIN();
+  RUN_SUITE(ui_form_node_suite);
+  GREATEST_MAIN_END();
 }

@@ -37,7 +37,8 @@ struct ui_vt_api {
       VTDecodeInfoFlags *infoFlagsOut);
 };
 
-extern void ui_video_avfoundation_set_mock_api(const struct ui_vt_api *mock);
+extern ui_error_t
+ui_video_avfoundation_set_mock_api(const struct ui_vt_api *mock);
 
 static OSStatus mock_create_ret = noErr;
 static int mock_create_session_null = 0;
@@ -101,11 +102,11 @@ static struct ui_vt_api mock_api = {my_VTDecompressionSessionCreate,
                                     my_VTDecompressionSessionInvalidate,
                                     my_VTDecompressionSessionDecodeFrame};
 
-static void reset_mocks(void) {
+static ui_error_t reset_mocks(void) {
   mock_create_ret = noErr;
   mock_create_session_null = 0;
   mock_decode_ret = noErr;
-  ui_video_avfoundation_set_mock_api(&mock_api);
+  return ui_video_avfoundation_set_mock_api(&mock_api);
 }
 
 TEST test_avf_get_backend_null(void) {
@@ -186,8 +187,9 @@ TEST test_avf_create_decoder_failures(void) {
   g_malloc_fail_countdown = -1;
 
   /* Test set_mock_api(NULL) */
-  ui_video_avfoundation_set_mock_api(NULL);
-  ui_video_avfoundation_set_mock_api(&mock_api); /* restore */
+  ASSERT_EQ(UI_ERROR_NONE, ui_video_avfoundation_set_mock_api(NULL));
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_video_avfoundation_set_mock_api(&mock_api)); /* restore */
 
   /* Test output_callback */
   reset_mocks();

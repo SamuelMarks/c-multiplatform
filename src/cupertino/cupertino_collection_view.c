@@ -283,9 +283,10 @@ ui_error_t cupertino_collection_view_scroll_orthogonal(
   return UI_ERROR_NONE;
 }
 
-/** @brief resolve_dimension function. */
-static float resolve_dimension(const struct cupertino_collection_dimension *dim,
-                               float parent_size) {
+/** @brief calc_resolved_dimension function. */
+static float
+calc_resolved_dimension(const struct cupertino_collection_dimension *dim,
+                        float parent_size) {
   switch (dim->type) {
   case CUPERTINO_COLLECTION_DIMENSION_FRACTIONAL_WIDTH:
   case CUPERTINO_COLLECTION_DIMENSION_FRACTIONAL_HEIGHT:
@@ -336,8 +337,8 @@ ui_error_t cupertino_collection_view_get_item_layout(
     const struct cupertino_collection_section *ps = &view->layout.sections[s];
     y += ps->content_insets.top + ps->content_insets.bottom;
     for (g = 0; g < ps->group_count; g++) {
-      float gh = resolve_dimension(&ps->groups[g].layout_size.height,
-                                   view->viewport_height);
+      float gh = calc_resolved_dimension(&ps->groups[g].layout_size.height,
+                                         view->viewport_height);
       y += gh + ps->inter_group_spacing;
     }
   }
@@ -345,16 +346,16 @@ ui_error_t cupertino_collection_view_get_item_layout(
   /* Current section top inset */
   y += sec->content_insets.top;
   for (g = 0; g < group_index; g++) {
-    float gh = resolve_dimension(&sec->groups[g].layout_size.height,
-                                 view->viewport_height);
+    float gh = calc_resolved_dimension(&sec->groups[g].layout_size.height,
+                                       view->viewport_height);
     y += gh + sec->inter_group_spacing;
   }
 
   /* Resolve group sizes */
   group_width =
-      resolve_dimension(&grp->layout_size.width, view->viewport_width);
+      calc_resolved_dimension(&grp->layout_size.width, view->viewport_width);
   group_height =
-      resolve_dimension(&grp->layout_size.height, view->viewport_height);
+      calc_resolved_dimension(&grp->layout_size.height, view->viewport_height);
 
   /* Horizontal layout within group */
   x = sec->content_insets.leading;
@@ -364,18 +365,18 @@ ui_error_t cupertino_collection_view_get_item_layout(
 
   for (i = 0; i < item_index; i++) {
     if (grp->direction == CUPERTINO_COLLECTION_GROUP_HORIZONTAL) {
-      float iw =
-          resolve_dimension(&grp->items[i].layout_size.width, group_width);
+      float iw = calc_resolved_dimension(&grp->items[i].layout_size.width,
+                                         group_width);
       x += iw + grp->inter_item_spacing;
     } else {
-      float ih =
-          resolve_dimension(&grp->items[i].layout_size.height, group_height);
+      float ih = calc_resolved_dimension(&grp->items[i].layout_size.height,
+                                         group_height);
       y += ih + grp->inter_item_spacing;
     }
   }
 
-  item_w = resolve_dimension(&itm->layout_size.width, group_width);
-  item_h = resolve_dimension(&itm->layout_size.height, group_height);
+  item_w = calc_resolved_dimension(&itm->layout_size.width, group_width);
+  item_h = calc_resolved_dimension(&itm->layout_size.height, group_height);
 
   /* Inset adjustments */
   x += itm->content_insets.leading;

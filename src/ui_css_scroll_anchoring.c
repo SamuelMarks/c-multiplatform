@@ -21,7 +21,7 @@ ui_css_scroll_anchoring_parse(const struct ui_css_computed_style *style,
   const char *val = NULL;
   ui_error_t rc;
 
-  if (!style || !out_anchor) {
+  if (!out_anchor) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 

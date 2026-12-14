@@ -1,15 +1,17 @@
+/**
+ * @file test_ui_tick_engine.c
+ * @brief Exhaustive greatest.h unit tests for ui_tick_engine and its
+ * cfc_ui_dispatcher_t adapter.
+ */
+
 /* clang-format off */
-#include "../include/ui_tick_engine.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include "greatest.h"
+#include "../include/ui_tick_engine.h"
 /* clang-format on */
 
-/* Mocking support */
 extern int g_malloc_fail_countdown;
-extern int g_malloc_called;
-
-void *C_MULTIPLATFORM_MALLOC(size_t size);
-void C_MULTIPLATFORM_FREE(void *ptr);
 
 static ui_error_t test_callback(void *user_data) {
   int *val = (int *)user_data;
@@ -17,187 +19,174 @@ static ui_error_t test_callback(void *user_data) {
   return UI_ERROR_NONE;
 }
 
-static int run_normal_tests(void) {
-  struct ui_tick_engine *engine = NULL;
-  ui_error_t rc;
-  int test_val1 = 0;
-  int test_val2 = 0;
-
-  printf("Running normal tick engine tests...\n");
-
-  rc = ui_tick_engine_create(&engine);
-  if (rc != UI_ERROR_NONE) {
-    printf("Failed to create engine\n");
-    return 1;
-  }
-
-  rc = ui_tick_engine_schedule(engine, test_callback, &test_val1);
-  if (rc != UI_ERROR_NONE) {
-    printf("Failed to schedule task 1\n");
-    return 1;
-  }
-
-  rc = ui_tick_engine_schedule(engine, test_callback, &test_val2);
-  if (rc != UI_ERROR_NONE) {
-    printf("Failed to schedule task 2\n");
-    return 1;
-  }
-
-  rc = ui_tick_engine_tick(engine);
-  if (rc != UI_ERROR_NONE) {
-    printf("Failed to tick\n");
-    return 1;
-  }
-
-  if (test_val1 != 1 || test_val2 != 1) {
-    printf("Tasks were not executed correctly: val1=%d val2=%d\n", test_val1,
-           test_val2);
-    return 1;
-  }
-
-  /* Tick again to ensure queue was cleared */
-  rc = ui_tick_engine_tick(engine);
-  if (test_val1 != 1 || test_val2 != 1) {
-    printf("Tasks were executed again after queue should be empty!\n");
-    return 1;
-  }
-
-  rc = ui_tick_engine_destroy(engine);
-  if (rc != UI_ERROR_NONE) {
-    printf("Failed to destroy engine\n");
-    return 1;
-  }
-
-  /* Test destroying engine with pending tasks */
-  rc = ui_tick_engine_create(&engine);
-  if (rc != UI_ERROR_NONE)
-    return 1;
-  ui_tick_engine_schedule(engine, test_callback, &test_val1);
-  ui_tick_engine_schedule(engine, test_callback, &test_val2);
-  rc = ui_tick_engine_destroy(engine);
-  if (rc != UI_ERROR_NONE)
-    return 1;
-
-  /* Invalid arguments tests */
-  if (ui_tick_engine_create(NULL) != UI_ERROR_INVALID_ARGUMENT) {
-    printf("Expected INVALID_ARGUMENT on NULL out_engine\n");
-    return 1;
-  }
-
-  if (ui_tick_engine_destroy(NULL) != UI_ERROR_INVALID_ARGUMENT) {
-    printf("Expected INVALID_ARGUMENT on NULL engine to destroy\n");
-    return 1;
-  }
-
-  if (ui_tick_engine_schedule(NULL, test_callback, NULL) !=
-      UI_ERROR_INVALID_ARGUMENT) {
-    printf("Expected INVALID_ARGUMENT on NULL engine to schedule\n");
-    return 1;
-  }
-
-  ui_tick_engine_create(&engine);
-  if (ui_tick_engine_schedule(engine, NULL, NULL) !=
-      UI_ERROR_INVALID_ARGUMENT) {
-    printf("Expected INVALID_ARGUMENT on NULL callback\n");
-    return 1;
-  }
-  ui_tick_engine_destroy(engine);
-
-  if (ui_tick_engine_tick(NULL) != UI_ERROR_INVALID_ARGUMENT) {
-    printf("Expected INVALID_ARGUMENT on NULL engine to tick\n");
-    return 1;
-  }
-
-  return 0;
-}
-
-static int run_oom_tests(void) {
-  struct ui_tick_engine *engine = NULL;
-  ui_error_t rc;
-  int test_val = 0;
-
-  printf("Running tick engine OOM tests...\n");
-
-  /* Test engine creation failure */
-  g_malloc_fail_countdown = 0;
-  rc = ui_tick_engine_create(&engine);
-  if (rc != UI_ERROR_OUT_OF_MEMORY || engine != NULL) {
-    printf("Expected OUT_OF_MEMORY on create\n");
-    return 1;
-  }
-
-  /* Test schedule failure */
-  g_malloc_fail_countdown = -1;
-  rc = ui_tick_engine_create(&engine);
-  if (rc != UI_ERROR_NONE) {
-    printf("Failed to create engine for OOM schedule test\n");
-    return 1;
-  }
-
-  g_malloc_fail_countdown = 0;
-  rc = ui_tick_engine_schedule(engine, test_callback, &test_val);
-  if (rc != UI_ERROR_OUT_OF_MEMORY) {
-    printf("Expected OUT_OF_MEMORY on schedule\n");
-    return 1;
-  }
-
-  g_malloc_fail_countdown = -1;
-  ui_tick_engine_destroy(engine);
-
-  return 0;
-}
-
 static ui_error_t test_callback_fail(void *user_data) {
-  if (user_data) {
-  }
+  void *unused_ud = user_data;
+  user_data = unused_ud;
   return UI_ERROR_UNKNOWN;
 }
 
 static ui_error_t test_callback_fail_other(void *user_data) {
-  if (user_data) {
-  }
+  void *unused_ud = user_data;
+  user_data = unused_ud;
   return UI_ERROR_OUT_OF_MEMORY;
 }
 
-static int run_error_callback_tests(void) {
-  struct ui_tick_engine *engine = NULL;
-  ui_error_t rc;
-
-  printf("Running error callback tick engine tests...\n");
-
-  rc = ui_tick_engine_create(&engine);
-  if (rc != UI_ERROR_NONE)
-    return 1;
-
-  ui_tick_engine_schedule(engine, test_callback_fail, NULL);
-  rc = ui_tick_engine_tick(engine);
-  if (rc != UI_ERROR_UNKNOWN) {
-    printf("Expected UI_ERROR_UNKNOWN from tick\n");
-    return 1;
-  }
-
-  ui_tick_engine_schedule(engine, test_callback_fail, NULL);
-  ui_tick_engine_schedule(engine, test_callback_fail_other, NULL);
-  rc = ui_tick_engine_tick(engine);
-  if (rc != UI_ERROR_UNKNOWN) {
-    printf("Expected UI_ERROR_UNKNOWN (first error) from tick\n");
-    return 1;
-  }
-
-  ui_tick_engine_destroy(engine);
-  return 0;
+static ui_error_t dirty_ok_cb(void *user_data) {
+  int *count = (int *)user_data;
+  *count += 1;
+  return UI_ERROR_NONE;
 }
 
-int main(void) {
-  int failed = 0;
-  failed |= run_normal_tests();
-  failed |= run_oom_tests();
-  failed |= run_error_callback_tests();
+static ui_error_t dirty_fail_cb(void *user_data) {
+  void *unused_ud = user_data;
+  user_data = unused_ud;
+  return UI_ERROR_SYNC_FAILED;
+}
 
-  if (failed) {
-    printf("Tests failed.\n");
-    return 1;
-  }
-  printf("All tests passed.\n");
-  return 0;
+static CFC_NO_DISCARD cfc_error_e cfc_tick_task_ok(void *task_arg) {
+  int *val = (int *)task_arg;
+  *val += 11;
+  return CFC_OK;
+}
+
+static CFC_NO_DISCARD cfc_error_e cfc_tick_task_fail(void *task_arg) {
+  void *unused_arg = task_arg;
+  task_arg = unused_arg;
+  return CFC_ERR_VALIDATION;
+}
+
+TEST test_tick_engine_core_and_oom(void) {
+  struct ui_tick_engine *engine = NULL;
+  ui_error_t rc;
+  int val1 = 0;
+  int val2 = 0;
+
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_tick_engine_create(NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_tick_engine_destroy(NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_tick_engine_schedule(NULL, test_callback, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_tick_engine_tick(NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_tick_engine_set_dirty_callback(NULL, dirty_ok_cb, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_tick_engine_as_cfc_dispatcher(NULL, NULL));
+
+  g_malloc_fail_countdown = 0;
+  rc = ui_tick_engine_create(&engine);
+  g_malloc_fail_countdown = -1;
+  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
+  ASSERT_EQ(NULL, engine);
+
+  rc = ui_tick_engine_create(&engine);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  ASSERT(engine != NULL);
+
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_tick_engine_schedule(engine, NULL, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_tick_engine_as_cfc_dispatcher(engine, NULL));
+
+  g_malloc_fail_countdown = 0;
+  rc = ui_tick_engine_schedule(engine, test_callback, &val1);
+  g_malloc_fail_countdown = -1;
+  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
+
+  rc = ui_tick_engine_schedule(engine, test_callback, &val1);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  rc = ui_tick_engine_schedule(engine, test_callback, &val2);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+
+  rc = ui_tick_engine_tick(engine);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  ASSERT_EQ(1, val1);
+  ASSERT_EQ(1, val2);
+
+  /* Queue cleared after tick */
+  rc = ui_tick_engine_tick(engine);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  ASSERT_EQ(1, val1);
+
+  /* First error wins across multiple failing callbacks */
+  rc = ui_tick_engine_schedule(engine, test_callback_fail, NULL);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  rc = ui_tick_engine_schedule(engine, test_callback_fail_other, NULL);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  rc = ui_tick_engine_tick(engine);
+  ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+
+  /* Destroy with pending queued tasks */
+  rc = ui_tick_engine_schedule(engine, test_callback, &val1);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  rc = ui_tick_engine_schedule(engine, test_callback, &val2);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  rc = ui_tick_engine_destroy(engine);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+
+  PASS();
+}
+
+TEST test_tick_engine_cfc_dispatcher_and_dirty_hook(void) {
+  struct ui_tick_engine *engine = NULL;
+  cfc_ui_dispatcher_t disp;
+  ui_error_t rc;
+  cfc_error_e cfc_rc;
+  int dirty_count = 0;
+  int sum = 0;
+
+  rc = ui_tick_engine_create(&engine);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+
+  rc = ui_tick_engine_set_dirty_callback(engine, dirty_ok_cb, &dirty_count);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+
+  rc = ui_tick_engine_as_cfc_dispatcher(engine, &disp);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  ASSERT(disp.dispatch_fn != NULL);
+  ASSERT_EQ((void *)engine, disp.ui_ctx);
+
+  cfc_rc = disp.dispatch_fn(NULL, NULL, engine);
+  ASSERT_EQ(CFC_ERR_INVAL, cfc_rc);
+  cfc_rc = disp.dispatch_fn(cfc_tick_task_ok, NULL, NULL);
+  ASSERT_EQ(CFC_ERR_INVAL, cfc_rc);
+
+  g_malloc_fail_countdown = 0;
+  cfc_rc = cfc_ui_dispatch(&disp, cfc_tick_task_ok, &sum);
+  g_malloc_fail_countdown = -1;
+  ASSERT_EQ(CFC_ERR_NOMEM, cfc_rc);
+
+  cfc_rc = cfc_ui_dispatch(&disp, cfc_tick_task_ok, &sum);
+  ASSERT_EQ(CFC_OK, cfc_rc);
+  ASSERT_EQ(1, dirty_count);
+  ASSERT_EQ(0, sum);
+
+  rc = ui_tick_engine_tick(engine);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  ASSERT_EQ(11, sum);
+
+  cfc_rc = cfc_ui_dispatch(&disp, cfc_tick_task_fail, NULL);
+  ASSERT_EQ(CFC_OK, cfc_rc);
+  rc = ui_tick_engine_tick(engine);
+  ASSERT_EQ(UI_ERROR_VALIDATION_FAILED, rc);
+
+  rc = ui_tick_engine_set_dirty_callback(engine, dirty_fail_cb, NULL);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  cfc_rc = cfc_ui_dispatch(&disp, cfc_tick_task_ok, &sum);
+  ASSERT_EQ(CFC_ERR_SYNC, cfc_rc);
+
+  rc = ui_tick_engine_destroy(engine);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  PASS();
+}
+
+SUITE(ui_tick_engine_suite) {
+  RUN_TEST(test_tick_engine_core_and_oom);
+  RUN_TEST(test_tick_engine_cfc_dispatcher_and_dirty_hook);
+}
+
+GREATEST_MAIN_DEFS();
+
+int main(int argc, char **argv) {
+  GREATEST_MAIN_BEGIN();
+  RUN_SUITE(ui_tick_engine_suite);
+  GREATEST_MAIN_END();
 }

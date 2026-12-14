@@ -26,6 +26,7 @@ extern int g_malloc_fail_countdown;
   } while (0)
 #endif
 
+int test_cssom_part3_declarations(void);
 int test_cssom_part3_declarations(void) {
   struct ui_css_stylesheet *sheet = NULL;
   struct ui_css_rule *rule = NULL;

@@ -11,6 +11,9 @@
 /* clang-format on */
 
 extern int g_malloc_fail_countdown;
+#ifdef UI_TEST_MOCK_ALLOC
+extern int g_engine_core_mock_timer_fail;
+#endif
 
 static int run_normal_tests(void) {
   struct ui_engine *engine = NULL;
@@ -145,6 +148,12 @@ static int run_coverage_tests(void) {
 #endif
 
   config.num_threads = 1;
+#ifdef UI_TEST_MOCK_ALLOC
+  g_engine_core_mock_timer_fail = 1;
+  if (ui_engine_create(&config, &engine) != UI_ERROR_OUT_OF_MEMORY)
+    return 1;
+  g_engine_core_mock_timer_fail = 0;
+#endif
   if (ui_engine_create(&config, &engine) != UI_ERROR_NONE)
     return 1;
   hack = (struct ui_engine_hack *)engine;

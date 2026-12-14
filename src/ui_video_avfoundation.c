@@ -49,13 +49,19 @@ static struct ui_vt_api g_vt = {VTDecompressionSessionCreate,
                                 VTDecompressionSessionInvalidate,
                                 VTDecompressionSessionDecodeFrame};
 
-void ui_video_avfoundation_set_mock_api(const struct ui_vt_api *mock);
-void ui_video_avfoundation_set_mock_api(const struct ui_vt_api *mock) {
+/**
+ * @brief Overrides or resets the VideoToolbox C API table for unit testing.
+ * @param mock Replacement API function table, or NULL to restore defaults.
+ * @return UI_ERROR_NONE.
+ */
+ui_error_t ui_video_avfoundation_set_mock_api(const struct ui_vt_api *mock);
+ui_error_t ui_video_avfoundation_set_mock_api(const struct ui_vt_api *mock) {
   if (mock) {
     g_vt = *mock;
   } else {
     g_vt = g_real_vt;
   }
+  return UI_ERROR_NONE;
 }
 
 struct ui_video_decoder {
@@ -64,12 +70,22 @@ struct ui_video_decoder {
   int height;
 };
 
-static void output_callback(void *decompressionOutputRefCon,
-                            void *sourceFrameRefCon, OSStatus status,
-                            VTDecodeInfoFlags infoFlags,
-                            CVImageBufferRef imageBuffer,
-                            CMTime presentationTimeStamp,
-                            CMTime presentationDuration) {
+/**
+ * @brief VideoToolbox decompression output callback.
+ * @param decompressionOutputRefCon Decoder instance pointer.
+ * @param sourceFrameRefCon Per-frame context pointer.
+ * @param status Decompression status code.
+ * @param infoFlags Decode info flags.
+ * @param imageBuffer Decoded image buffer.
+ * @param presentationTimeStamp Presentation timestamp.
+ * @param presentationDuration Presentation duration.
+ */
+static void output_callback_impl(void *decompressionOutputRefCon,
+                                 void *sourceFrameRefCon, OSStatus status,
+                                 VTDecodeInfoFlags infoFlags,
+                                 CVImageBufferRef imageBuffer,
+                                 CMTime presentationTimeStamp,
+                                 CMTime presentationDuration) {
   void *unused_decomp = decompressionOutputRefCon;
   void *unused_src = sourceFrameRefCon;
   OSStatus unused_status = status;
@@ -107,7 +123,7 @@ avf_create_decoder(struct ui_video_decoder_backend *backend,
   dec->width = config->width;
   dec->height = config->height;
 
-  cb.decompressionOutputCallback = output_callback;
+  cb.decompressionOutputCallback = output_callback_impl;
   cb.decompressionOutputRefCon = dec;
 
   err = g_vt.VTDecompressionSessionCreate(NULL, NULL, NULL, NULL, &cb,

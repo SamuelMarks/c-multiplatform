@@ -10,6 +10,22 @@
 #include <string.h>
 /* clang-format on */
 
+/**
+ * @brief Maps `enum oauth2_app_error` to `ui_error_t`.
+ *
+ * @param rc App error code.
+ * @return Corresponding `ui_error_t`.
+ */
+static ui_error_t dl_map_app_err(enum oauth2_app_error rc) {
+  if (rc == OAUTH2_APP_OK) {
+    return UI_ERROR_NONE;
+  }
+  if (rc == OAUTH2_APP_ERROR_MEMORY) {
+    return UI_ERROR_OUT_OF_MEMORY;
+  }
+  return UI_ERROR_INVALID_ARGUMENT;
+}
+
 ui_error_t ui_dl_list_create(struct ui_dl_list **out_dl) {
   struct ui_dl_list *dl;
   ui_error_t err;
@@ -152,19 +168,19 @@ ui_error_t ui_dl_list_add_user(struct ui_dl_list *dl,
 
   app_rc = oauth2_safe_strcpy(item->user_id, sizeof(item->user_id), user->id);
   if (app_rc != OAUTH2_APP_OK) {
-    return UI_ERROR_INVALID_ARGUMENT;
+    return dl_map_app_err(app_rc);
   }
 
   app_rc = oauth2_safe_strcpy(item->username, sizeof(item->username),
                               user->username);
   if (app_rc != OAUTH2_APP_OK) {
-    return UI_ERROR_INVALID_ARGUMENT;
+    return dl_map_app_err(app_rc);
   }
 
   app_rc = oauth2_safe_strcpy(item->about_me, sizeof(item->about_me),
                               user->about_me);
   if (app_rc != OAUTH2_APP_OK) {
-    return UI_ERROR_INVALID_ARGUMENT;
+    return dl_map_app_err(app_rc);
   }
 
   item->role = user->role;
@@ -328,7 +344,9 @@ ui_error_t ui_dl_list_add_user(struct ui_dl_list *dl,
 
 ui_error_t ui_dl_list_set_selected(struct ui_dl_list *dl, const char *user_id) {
   size_t i;
+  int found = 0;
   enum oauth2_app_error app_rc;
+  ui_error_t err;
 
   if (dl == NULL || user_id == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -337,20 +355,27 @@ ui_error_t ui_dl_list_set_selected(struct ui_dl_list *dl, const char *user_id) {
   app_rc = oauth2_safe_strcpy(dl->selected_user_id,
                               sizeof(dl->selected_user_id), user_id);
   if (app_rc != OAUTH2_APP_OK) {
-    return UI_ERROR_INVALID_ARGUMENT;
+    return dl_map_app_err(app_rc);
   }
 
   for (i = 0; i < dl->count; ++i) {
     if (strcmp(dl->items[i].user_id, user_id) == 0) {
-      return ui_dom_node_set_attribute(dl->items[i].row_node, "aria-selected",
-                                       "true");
+      err = ui_dom_node_set_attribute(dl->items[i].row_node, "aria-selected",
+                                      "true");
+      if (err != UI_ERROR_NONE) {
+        return err;
+      }
+      found = 1;
     } else {
-      ui_dom_node_set_attribute(dl->items[i].row_node, "aria-selected",
-                                "false");
+      err = ui_dom_node_set_attribute(dl->items[i].row_node, "aria-selected",
+                                      "false");
+      if (err != UI_ERROR_NONE) {
+        return err;
+      }
     }
   }
 
-  return UI_ERROR_NOT_FOUND;
+  return found ? UI_ERROR_NONE : UI_ERROR_NOT_FOUND;
 }
 
 ui_error_t ui_dl_list_trigger_click(struct ui_dl_list *dl,

@@ -61,12 +61,12 @@ ui_error_t ui_fab_base_create(struct ui_fab_base **out_fab) {
 
   fab->state = UI_FAB_STATE_COLLAPSED;
   fab->expansion_progress = 0.0f;
-
-  ui_ripple_config_init(&fab->ripple_cfg);
   fab->ripple_state.active = 0;
+  fab->disabled_signal = NULL;
+  fab->text_signal = NULL;
 
   *out_fab = fab;
-  return UI_ERROR_NONE;
+  return ui_ripple_config_init(&fab->ripple_cfg);
 }
 
 /**

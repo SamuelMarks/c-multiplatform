@@ -12,6 +12,16 @@
 /* clang-format on */
 
 extern int g_malloc_fail_countdown;
+#ifdef UI_TEST_MOCK_ALLOC
+extern int g_datepicker_mock_fail;
+#endif
+
+static ui_error_t failing_dp_cva_on_change(union ui_signal_payload new_value,
+                                           void *user_data) {
+  if (new_value.int_val || user_data) {
+  }
+  return UI_ERROR_UNKNOWN;
+}
 
 static int test_create_destroy(void) {
   struct ui_datepicker_base *dp = NULL;
@@ -143,6 +153,18 @@ static int test_parse_format(void) {
     return 1;
   if (ui_datepicker_parse_date("2023-12-00", &date) !=
       UI_ERROR_INVALID_ARGUMENT)
+    return 1;
+  if (ui_datepicker_parse_date("2000-02-29", &date) != UI_ERROR_NONE)
+    return 1;
+  if (ui_datepicker_parse_date("1900-02-29", &date) !=
+      UI_ERROR_INVALID_ARGUMENT)
+    return 1;
+  if (ui_datepicker_parse_date("2024-02-29", &date) != UI_ERROR_NONE)
+    return 1;
+  if (ui_datepicker_parse_date("2023-02-29", &date) !=
+      UI_ERROR_INVALID_ARGUMENT)
+    return 1;
+  if (ui_datepicker_parse_date("2023-02-28", &date) != UI_ERROR_NONE)
     return 1;
 
   if (ui_datepicker_format_date(&date, text, sizeof(text)) != UI_ERROR_NONE)
@@ -336,10 +358,85 @@ static int test_callbacks_and_sync(void) {
     assert(cva.write_value(dp, bad_payload) == UI_ERROR_OUT_OF_BOUNDS);
   }
 
+  /* Cover remaining error branches in callbacks, CVA, create, and destroy */
+  {
+    struct ui_popover_base *saved_pop = dp->popover;
+    struct ui_calendar_base *saved_cal = dp->calendar;
+    struct ui_input_base *saved_inp = dp->input;
+
+    /* 1. popover close failure in on_calendar_select */
+    dp->popover = NULL;
+    assert(ui_datepicker_on_calendar_select(calendar, &date, dp) ==
+           UI_ERROR_INVALID_ARGUMENT);
+    dp->popover = saved_pop;
+
+    /* 2. trigger_cva_change failure in on_calendar_select & on_input_change */
+    assert(cva.register_on_change(dp, failing_dp_cva_on_change, NULL) ==
+           UI_ERROR_NONE);
+    assert(ui_datepicker_on_calendar_select(calendar, &date, dp) ==
+           UI_ERROR_UNKNOWN);
+    assert(ui_datepicker_on_input_change(input, "2023-01-15", dp) ==
+           UI_ERROR_UNKNOWN);
+    assert(ui_datepicker_on_input_change(input, "invalid", dp) ==
+           UI_ERROR_UNKNOWN);
+    assert(cva.register_on_change(dp, NULL, NULL) == UI_ERROR_NONE);
+
+    /* 3. calendar clear_selection failure in on_input_change & write_value */
+    dp->calendar = NULL;
+    assert(ui_datepicker_on_input_change(input, "invalid", dp) ==
+           UI_ERROR_INVALID_ARGUMENT);
+    assert(cva.write_value(dp, empty_payload) == UI_ERROR_INVALID_ARGUMENT);
+    dp->calendar = saved_cal;
+
+    /* 4. set_disabled_state failure when input is NULL */
+    dp->input = NULL;
+    assert(cva.set_disabled_state(dp, 1) == UI_ERROR_INVALID_ARGUMENT);
+    dp->input = saved_inp;
+  }
+
+  /* Destroy with calendar == NULL to hit false branch of if (cal) */
+  dp->calendar = NULL;
+  assert(ui_calendar_base_set_on_select(calendar, NULL, NULL) == UI_ERROR_NONE);
   {
     ui_error_t rc_cleanup = ui_datepicker_base_destroy(dp);
     assert(rc_cleanup == UI_ERROR_NONE);
   }
+
+#ifdef UI_TEST_MOCK_ALLOC
+  {
+    struct ui_datepicker_base *dp_mock = NULL;
+
+    /* Fail calendar_set_on_select in create */
+    g_datepicker_mock_fail = 1;
+    assert(ui_datepicker_base_create(&dp_mock, input, popover, calendar,
+                                     NULL) == UI_ERROR_UNKNOWN);
+    g_datepicker_mock_fail = 0;
+
+    /* Fail input_set_on_change in create (clean_rc succeeds) */
+    g_datepicker_mock_fail = 2;
+    assert(ui_datepicker_base_create(&dp_mock, input, popover, calendar,
+                                     NULL) == UI_ERROR_UNKNOWN);
+    g_datepicker_mock_fail = 0;
+
+    /* Fail input_set_on_change AND rollback calendar_set_on_select in create */
+    g_datepicker_mock_fail = 3;
+    assert(ui_datepicker_base_create(&dp_mock, input, popover, calendar,
+                                     NULL) == UI_ERROR_UNKNOWN);
+    g_datepicker_mock_fail = 0;
+    assert(ui_calendar_base_set_on_select(calendar, NULL, NULL) ==
+           UI_ERROR_NONE);
+
+    /* Fail calendar_set_on_select in destroy */
+    assert(ui_datepicker_base_create(&dp_mock, input, popover, calendar,
+                                     NULL) == UI_ERROR_NONE);
+    g_datepicker_mock_fail = 1;
+    assert(ui_datepicker_base_destroy(dp_mock) == UI_ERROR_UNKNOWN);
+    g_datepicker_mock_fail = 0;
+    assert(ui_calendar_base_set_on_select(calendar, NULL, NULL) ==
+           UI_ERROR_NONE);
+    assert(ui_input_base_set_on_change(input, NULL, NULL) == UI_ERROR_NONE);
+  }
+#endif
 
   /* Create without CVA */
   {

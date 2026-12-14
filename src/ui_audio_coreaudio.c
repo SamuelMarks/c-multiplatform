@@ -48,14 +48,20 @@ static struct ui_coreaudio_api g_ca = {
     AudioUnitUninitialize,         AudioUnitSetProperty,
     AudioOutputUnitStart,          AudioOutputUnitStop};
 
-/* For testing purposes, to inject mock API */
-void ui_audio_coreaudio_set_mock_api(const struct ui_coreaudio_api *mock);
-void ui_audio_coreaudio_set_mock_api(const struct ui_coreaudio_api *mock) {
+/**
+ * @brief For testing purposes, to inject mock API.
+ * @param mock Mock API table or NULL to restore real CoreAudio.
+ * @return UI_ERROR_NONE.
+ */
+ui_error_t ui_audio_coreaudio_set_mock_api(const struct ui_coreaudio_api *mock);
+ui_error_t
+ui_audio_coreaudio_set_mock_api(const struct ui_coreaudio_api *mock) {
   if (mock) {
     g_ca = *mock;
   } else {
     g_ca = g_real_coreaudio;
   }
+  return UI_ERROR_NONE;
 }
 
 struct ui_audio_sink {
@@ -65,11 +71,14 @@ struct ui_audio_sink {
   /* Simple ring buffer or write context could be added here */
 };
 
-static OSStatus render_callback(void *inRefCon,
-                                AudioUnitRenderActionFlags *ioActionFlags,
-                                const AudioTimeStamp *inTimeStamp,
-                                UInt32 inBusNumber, UInt32 inNumberFrames,
-                                AudioBufferList *ioData) {
+/**
+ * @brief CoreAudio render callback implementation.
+ */
+static OSStatus render_callback_impl(void *inRefCon,
+                                     AudioUnitRenderActionFlags *ioActionFlags,
+                                     const AudioTimeStamp *inTimeStamp,
+                                     UInt32 inBusNumber, UInt32 inNumberFrames,
+                                     AudioBufferList *ioData) {
   /* This is a push-based interface (write_frames) over a pull-based
      (render_callback) CoreAudio. A real implementation needs a thread-safe
      ringbuffer. For now, we just zero the buffer to prevent noise since this is
@@ -157,7 +166,7 @@ static ui_error_t ca_create_sink(struct ui_audio_sink_backend *backend,
     return UI_ERROR_IO_FAILED;
   }
 
-  render_cb.inputProc = render_callback;
+  render_cb.inputProc = render_callback_impl;
   render_cb.inputProcRefCon = sink;
   err = g_ca.AudioUnitSetProperty(
       sink->audio_unit, kAudioUnitProperty_SetRenderCallback,

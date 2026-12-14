@@ -1,4 +1,3 @@
-/* clang-format off */
 /**
  * @file ui_tree_grid_base.h
  * @brief Tree grid base component for displaying tabular hierarchical data.
@@ -6,17 +5,17 @@
 #ifndef UI_TREE_GRID_BASE_H
 #define UI_TREE_GRID_BASE_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
+/* clang-format off */
 #include "ui_error.h"
 #include "ui_event.h"
 #include "ui_selection_model.h"
 #include "ui_component.h"
 #include <stddef.h>
-
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @struct ui_tree_grid_base

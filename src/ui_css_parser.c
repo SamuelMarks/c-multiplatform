@@ -58,27 +58,24 @@ struct ui_css_tokenizer {
 };
 
 /**
- * @brief advance.
+ * @brief write_advance_pos.
  * @param tz Parameter tz.
- * @return Return value.
  */
-static void advance(struct ui_css_tokenizer *tz) { tz->pos++; }
+static void write_advance_pos(struct ui_css_tokenizer *tz) { tz->pos++; }
 
 /**
- * @brief peek.
+ * @brief get_peek_char.
  * @param tz Parameter tz.
- * @param out_char Parameter out_char.
  * @return Return value.
  */
-static void peek(struct ui_css_tokenizer *tz, char *out_char) {
-  *out_char = tz->text[tz->pos];
+static char get_peek_char(const struct ui_css_tokenizer *tz) {
+  return tz->text[tz->pos];
 }
 
 /**
  * @brief is_ident_start.
  * @param c Parameter c.
  * @param out_is_start Parameter out_is_start.
- * @return Return value.
  */
 static void is_ident_start(char c, int *out_is_start) {
   *out_is_start = isalpha((unsigned char)c) || c == '_' || c == '-';
@@ -88,35 +85,33 @@ static void is_ident_start(char c, int *out_is_start) {
  * @brief is_ident_char.
  * @param c Parameter c.
  * @param out_is_char Parameter out_is_char.
- * @return Return value.
  */
 static void is_ident_char(char c, int *out_is_char) {
   *out_is_char = isalnum((unsigned char)c) || c == '_' || c == '-';
 }
 
 /**
- * @brief skip_whitespace_and_comments.
+ * @brief trim_ws_and_comments.
  * @param tz Parameter tz.
- * @return Return value.
  */
-static void skip_whitespace_and_comments(struct ui_css_tokenizer *tz) {
+static void trim_ws_and_comments(struct ui_css_tokenizer *tz) {
   char c;
   while (tz->pos < tz->len) {
-    peek(tz, &c);
+    c = get_peek_char(tz);
     if (isspace((unsigned char)c)) {
-      advance(tz);
+      write_advance_pos(tz);
     } else if (c == '/' && tz->pos + 1 < tz->len &&
                tz->text[tz->pos + 1] == '*') {
-      advance(tz);
-      advance(tz);
+      write_advance_pos(tz);
+      write_advance_pos(tz);
       while (tz->pos < tz->len) {
-        peek(tz, &c);
+        c = get_peek_char(tz);
         if (c == '*' && tz->pos + 1 < tz->len && tz->text[tz->pos + 1] == '/') {
-          advance(tz);
-          advance(tz);
+          write_advance_pos(tz);
+          write_advance_pos(tz);
           break;
         }
-        advance(tz);
+        write_advance_pos(tz);
       }
     } else {
       break;
@@ -125,17 +120,16 @@ static void skip_whitespace_and_comments(struct ui_css_tokenizer *tz) {
 }
 
 /**
- * @brief next_token.
+ * @brief next_tok.
  * @param tz Parameter tz.
  * @param out_token Parameter out_token.
- * @return Return value.
  */
-static void next_token(struct ui_css_tokenizer *tz,
-                       struct ui_css_token *out_token) {
+static void next_tok(struct ui_css_tokenizer *tz,
+                     struct ui_css_token *out_token) {
   struct ui_css_token t;
   char c;
 
-  skip_whitespace_and_comments(tz);
+  trim_ws_and_comments(tz);
 
   t.start = tz->text + tz->pos;
   t.length = 0;
@@ -146,80 +140,91 @@ static void next_token(struct ui_css_tokenizer *tz,
     return;
   }
 
-  peek(tz, &c);
+  c = get_peek_char(tz);
 
   switch (c) {
-  case '{':
-    advance(tz);
+  case '{': {
+    write_advance_pos(tz);
     t.type = TOKEN_LBRACE;
     t.length = 1;
     *out_token = t;
     return;
-  case '}':
-    advance(tz);
+  }
+  case '}': {
+    write_advance_pos(tz);
     t.type = TOKEN_RBRACE;
     t.length = 1;
     *out_token = t;
     return;
-  case '[':
-    advance(tz);
+  }
+  case '[': {
+    write_advance_pos(tz);
     t.type = TOKEN_LBRACKET;
     t.length = 1;
     *out_token = t;
     return;
-  case ']':
-    advance(tz);
+  }
+  case ']': {
+    write_advance_pos(tz);
     t.type = TOKEN_RBRACKET;
     t.length = 1;
     *out_token = t;
     return;
-  case '(':
-    advance(tz);
+  }
+  case '(': {
+    write_advance_pos(tz);
     t.type = TOKEN_LPAREN;
     t.length = 1;
     *out_token = t;
     return;
-  case ')':
-    advance(tz);
+  }
+  case ')': {
+    write_advance_pos(tz);
     t.type = TOKEN_RPAREN;
     t.length = 1;
     *out_token = t;
     return;
-  case ':':
-    advance(tz);
+  }
+  case ':': {
+    write_advance_pos(tz);
     t.type = TOKEN_COLON;
     t.length = 1;
     *out_token = t;
     return;
-  case ';':
-    advance(tz);
+  }
+  case ';': {
+    write_advance_pos(tz);
     t.type = TOKEN_SEMICOLON;
     t.length = 1;
     *out_token = t;
     return;
-  case ',':
-    advance(tz);
+  }
+  case ',': {
+    write_advance_pos(tz);
     t.type = TOKEN_COMMA;
     t.length = 1;
     *out_token = t;
     return;
-  case '.':
-    advance(tz);
+  }
+  case '.': {
+    write_advance_pos(tz);
     t.type = TOKEN_DOT;
     t.length = 1;
     *out_token = t;
     return;
-  case '#':
-    advance(tz);
+  }
+  case '#': {
+    write_advance_pos(tz);
     t.type = TOKEN_HASH;
     t.length = 1;
     *out_token = t;
     return;
-  case '*':
-    advance(tz);
-    peek(tz, &c);
+  }
+  case '*': {
+    write_advance_pos(tz);
+    c = get_peek_char(tz);
     if (c == '=') {
-      advance(tz);
+      write_advance_pos(tz);
       t.type = TOKEN_SUBSTRING_MATCH;
       t.length = 2;
     } else {
@@ -228,17 +233,19 @@ static void next_token(struct ui_css_tokenizer *tz,
     }
     *out_token = t;
     return;
-  case '=':
-    advance(tz);
+  }
+  case '=': {
+    write_advance_pos(tz);
     t.type = TOKEN_EQUALS;
     t.length = 1;
     *out_token = t;
     return;
-  case '^':
-    advance(tz);
-    peek(tz, &c);
+  }
+  case '^': {
+    write_advance_pos(tz);
+    c = get_peek_char(tz);
     if (c == '=') {
-      advance(tz);
+      write_advance_pos(tz);
       t.type = TOKEN_PREFIX_MATCH;
       t.length = 2;
       *out_token = t;
@@ -248,11 +255,12 @@ static void next_token(struct ui_css_tokenizer *tz,
     t.length = 1;
     *out_token = t;
     return;
-  case '$':
-    advance(tz);
-    peek(tz, &c);
+  }
+  case '$': {
+    write_advance_pos(tz);
+    c = get_peek_char(tz);
     if (c == '=') {
-      advance(tz);
+      write_advance_pos(tz);
       t.type = TOKEN_SUFFIX_MATCH;
       t.length = 2;
       *out_token = t;
@@ -262,11 +270,12 @@ static void next_token(struct ui_css_tokenizer *tz,
     t.length = 1;
     *out_token = t;
     return;
-  case '|':
-    advance(tz);
-    peek(tz, &c);
+  }
+  case '|': {
+    write_advance_pos(tz);
+    c = get_peek_char(tz);
     if (c == '=') {
-      advance(tz);
+      write_advance_pos(tz);
       t.type = TOKEN_DASH_MATCH;
       t.length = 2;
       *out_token = t;
@@ -276,11 +285,12 @@ static void next_token(struct ui_css_tokenizer *tz,
     t.length = 1;
     *out_token = t;
     return;
-  case '~':
-    advance(tz);
-    peek(tz, &c);
+  }
+  case '~': {
+    write_advance_pos(tz);
+    c = get_peek_char(tz);
     if (c == '=') {
-      advance(tz);
+      write_advance_pos(tz);
       t.type = TOKEN_INCLUDE_MATCH;
       t.length = 2;
       *out_token = t;
@@ -290,19 +300,20 @@ static void next_token(struct ui_css_tokenizer *tz,
     t.length = 1;
     *out_token = t;
     return;
+  }
   case '@': {
     int is_start = 0;
-    advance(tz);
-    peek(tz, &c);
+    write_advance_pos(tz);
+    c = get_peek_char(tz);
     is_ident_start(c, &is_start);
     if (is_start) {
       while (tz->pos < tz->len) {
         int is_char = 0;
-        peek(tz, &c);
+        c = get_peek_char(tz);
         is_ident_char(c, &is_char);
         if (!is_char)
           break;
-        advance(tz);
+        write_advance_pos(tz);
       }
       t.type = TOKEN_AT_KEYWORD;
       t.length = (size_t)((tz->text + tz->pos) - t.start);
@@ -317,18 +328,19 @@ static void next_token(struct ui_css_tokenizer *tz,
   case '"':
   case '\'': {
     char quote = c;
-    advance(tz);
+    write_advance_pos(tz);
     while (tz->pos < tz->len) {
-      peek(tz, &c);
+      c = get_peek_char(tz);
       if (c == quote)
         break;
       if (c == '\\') {
-        advance(tz);
+        write_advance_pos(tz);
       }
-      advance(tz);
+      write_advance_pos(tz);
     }
-    if (tz->pos < tz->len)
-      advance(tz);
+    if (tz->pos < tz->len) {
+      write_advance_pos(tz);
+    }
     t.type = TOKEN_STRING;
     t.length = (size_t)((tz->text + tz->pos) - t.start);
     *out_token = t;
@@ -340,11 +352,11 @@ static void next_token(struct ui_css_tokenizer *tz,
     if (is_start) {
       while (tz->pos < tz->len) {
         int is_char = 0;
-        peek(tz, &c);
+        c = get_peek_char(tz);
         is_ident_char(c, &is_char);
         if (!is_char)
           break;
-        advance(tz);
+        write_advance_pos(tz);
       }
       t.type = TOKEN_IDENT;
       t.length = (size_t)((tz->text + tz->pos) - t.start);
@@ -352,17 +364,17 @@ static void next_token(struct ui_css_tokenizer *tz,
       return;
     } else if (isdigit((unsigned char)c) || c == '+') {
       while (tz->pos < tz->len) {
-        peek(tz, &c);
+        c = get_peek_char(tz);
         if (isspace((unsigned char)c) || c == ';' || c == '}' || c == '{')
           break;
-        advance(tz);
+        write_advance_pos(tz);
       }
       t.type = TOKEN_IDENT;
       t.length = (size_t)((tz->text + tz->pos) - t.start);
       *out_token = t;
       return;
     } else {
-      advance(tz);
+      write_advance_pos(tz);
       t.type = TOKEN_ERROR;
       t.length = 1;
       *out_token = t;
@@ -444,7 +456,7 @@ static ui_error_t parse_selectors(struct ui_css_tokenizer *tz,
   while (token.type != TOKEN_LBRACE && token.type != TOKEN_RPAREN &&
          token.type != TOKEN_EOF) {
     if (token.type == TOKEN_DOT) {
-      next_token(tz, &token);
+      next_tok(tz, &token);
       if (token.type == TOKEN_IDENT) {
         char *val = NULL;
         rc = dup_token_str(&token, &val);
@@ -458,10 +470,10 @@ static ui_error_t parse_selectors(struct ui_css_tokenizer *tz,
           goto cleanup;
         }
         C_MULTIPLATFORM_FREE(val);
-        next_token(tz, &token);
+        next_tok(tz, &token);
       }
     } else if (token.type == TOKEN_HASH) {
-      next_token(tz, &token);
+      next_tok(tz, &token);
       if (token.type == TOKEN_IDENT) {
         char *val = NULL;
         rc = dup_token_str(&token, &val);
@@ -475,7 +487,7 @@ static ui_error_t parse_selectors(struct ui_css_tokenizer *tz,
           goto cleanup;
         }
         C_MULTIPLATFORM_FREE(val);
-        next_token(tz, &token);
+        next_tok(tz, &token);
       }
     } else if (token.type == TOKEN_IDENT) {
       char *val = NULL;
@@ -490,16 +502,16 @@ static ui_error_t parse_selectors(struct ui_css_tokenizer *tz,
         goto cleanup;
       }
       C_MULTIPLATFORM_FREE(val);
-      next_token(tz, &token);
+      next_tok(tz, &token);
     } else if (token.type == TOKEN_ASTERISK) {
       rc = ui_css_rule_append_selector(dummy_rule,
                                        UI_CSS_SELECTOR_TYPE_UNIVERSAL, "*");
       if (rc != UI_ERROR_NONE) {
         goto cleanup;
       }
-      next_token(tz, &token);
+      next_tok(tz, &token);
     } else if (token.type == TOKEN_LBRACKET) {
-      next_token(tz, &token);
+      next_tok(tz, &token);
       if (token.type == TOKEN_IDENT) {
         char *attr_name = NULL;
         enum ui_css_attr_operator op = UI_CSS_ATTR_OP_NONE;
@@ -510,7 +522,7 @@ static ui_error_t parse_selectors(struct ui_css_tokenizer *tz,
           goto cleanup;
         }
 
-        next_token(tz, &token);
+        next_tok(tz, &token);
         if (token.type == TOKEN_EQUALS)
           op = UI_CSS_ATTR_OP_EQUALS;
         else if (token.type == TOKEN_INCLUDE_MATCH)
@@ -525,7 +537,7 @@ static ui_error_t parse_selectors(struct ui_css_tokenizer *tz,
           op = UI_CSS_ATTR_OP_SUBSTRING;
 
         if (op != UI_CSS_ATTR_OP_NONE) {
-          next_token(tz, &token);
+          next_tok(tz, &token);
           if (token.type == TOKEN_IDENT || token.type == TOKEN_STRING) {
             if (token.type == TOKEN_STRING && token.length >= 2) {
               attr_val = (char *)C_MULTIPLATFORM_MALLOC(token.length - 1);
@@ -541,7 +553,7 @@ static ui_error_t parse_selectors(struct ui_css_tokenizer *tz,
                 goto cleanup;
               }
             }
-            next_token(tz, &token);
+            next_tok(tz, &token);
           }
         }
 
@@ -554,7 +566,7 @@ static ui_error_t parse_selectors(struct ui_css_tokenizer *tz,
               C_MULTIPLATFORM_FREE(attr_val);
             goto cleanup;
           }
-          next_token(tz, &token);
+          next_tok(tz, &token);
         }
 
         C_MULTIPLATFORM_FREE(attr_name);
@@ -563,17 +575,17 @@ static ui_error_t parse_selectors(struct ui_css_tokenizer *tz,
       } else {
         while (token.type != TOKEN_RBRACKET && token.type != TOKEN_EOF &&
                token.type != TOKEN_LBRACE) {
-          next_token(tz, &token);
+          next_tok(tz, &token);
         }
         if (token.type == TOKEN_RBRACKET) {
-          next_token(tz, &token);
+          next_tok(tz, &token);
         }
       }
     } else if (token.type == TOKEN_COLON) {
-      next_token(tz, &token);
+      next_tok(tz, &token);
       if (token.type == TOKEN_COLON) {
         /* Pseudo-element :: */
-        next_token(tz, &token);
+        next_tok(tz, &token);
         if (token.type == TOKEN_IDENT) {
           char *pseudo_val = NULL;
           rc = dup_token_str(&token, &pseudo_val);
@@ -589,7 +601,7 @@ static ui_error_t parse_selectors(struct ui_css_tokenizer *tz,
           }
           C_MULTIPLATFORM_FREE(pseudo_val);
 
-          next_token(tz, &token);
+          next_tok(tz, &token);
         }
       } else if (token.type == TOKEN_IDENT) {
         char *pseudo_val = NULL;
@@ -621,7 +633,7 @@ static ui_error_t parse_selectors(struct ui_css_tokenizer *tz,
           }
         }
 
-        next_token(tz, &token);
+        next_tok(tz, &token);
         if (token.type == TOKEN_LPAREN) {
           if (strcmp(pseudo_val, "is") == 0 ||
               strcmp(pseudo_val, "where") == 0 ||
@@ -631,7 +643,7 @@ static ui_error_t parse_selectors(struct ui_css_tokenizer *tz,
               strcmp(pseudo_val, "host-context") == 0) {
             struct ui_css_selector *nested = NULL;
             struct ui_css_selector *last;
-            next_token(tz, &token);
+            next_tok(tz, &token);
             rc = parse_selectors(tz, &token, &nested);
             if (rc != UI_ERROR_NONE) {
               C_MULTIPLATFORM_FREE(pseudo_val);
@@ -641,30 +653,30 @@ static ui_error_t parse_selectors(struct ui_css_tokenizer *tz,
             while (last->next)
               last = last->next;
             last->nested_selector = nested;
-            { next_token(tz, &token); }
+            next_tok(tz, &token);
           } else {
             int paren_depth = 1;
-            next_token(tz, &token);
+            next_tok(tz, &token);
             while (paren_depth > 0 && token.type != TOKEN_EOF) {
               if (token.type == TOKEN_LPAREN)
                 paren_depth++;
               if (token.type == TOKEN_RPAREN)
                 paren_depth--;
               if (paren_depth > 0) {
-                next_token(tz, &token);
+                next_tok(tz, &token);
               }
             }
-            { next_token(tz, &token); }
+            next_tok(tz, &token);
           }
         }
 
         C_MULTIPLATFORM_FREE(pseudo_val);
       }
     } else if (token.type == TOKEN_COMMA) {
-      next_token(tz, &token);
+      next_tok(tz, &token);
     } else {
       /* Unknown selector token, advance to recover */
-      next_token(tz, &token);
+      next_tok(tz, &token);
     }
   }
 
@@ -682,36 +694,31 @@ cleanup:
  * @brief is_nested_rule.
  * @param tz Parameter tz.
  * @param first_token Parameter first_token.
- * @param out_is_nested Parameter out_is_nested.
  * @return Return value.
  */
-static void is_nested_rule(struct ui_css_tokenizer *tz,
-                           struct ui_css_token first_token,
-                           int *out_is_nested) {
+static int is_nested_rule(const struct ui_css_tokenizer *tz,
+                          struct ui_css_token first_token) {
   struct ui_css_tokenizer temp_tz = *tz;
   struct ui_css_token t = first_token;
 
-  *out_is_nested = 0;
   if (t.type == TOKEN_AT_KEYWORD) {
-    *out_is_nested = 1;
-    return;
+    return 1;
   }
   if (t.type == TOKEN_DOT || t.type == TOKEN_HASH || t.type == TOKEN_COLON ||
       t.type == TOKEN_LBRACKET || t.type == TOKEN_ASTERISK ||
       t.type == TOKEN_COMMA) {
-    *out_is_nested = 1;
-    return;
+    return 1;
   }
 
   while (t.type != TOKEN_EOF && t.type != TOKEN_LBRACE &&
          t.type != TOKEN_SEMICOLON && t.type != TOKEN_RBRACE) {
-    next_token(&temp_tz, &t);
+    next_tok(&temp_tz, &t);
   }
 
   if (t.type == TOKEN_LBRACE) {
-    *out_is_nested = 1;
+    return 1;
   }
-  return;
+  return 0;
 }
 
 static ui_error_t parse_rule_list(struct ui_css_tokenizer *tz,
@@ -744,7 +751,7 @@ static ui_error_t parse_rule_list(struct ui_css_tokenizer *tz,
     char *at_name = NULL;
 
     if (token.type == TOKEN_ERROR) {
-      next_token(tz, &token);
+      next_tok(tz, &token);
       continue;
     }
 
@@ -757,14 +764,14 @@ static ui_error_t parse_rule_list(struct ui_css_tokenizer *tz,
 
       if (strcmp(at_name, "@layer") == 0) {
         C_MULTIPLATFORM_FREE(at_name);
-        next_token(tz, &token);
+        next_tok(tz, &token);
 
         if (token.type == TOKEN_IDENT) {
           layer_name = NULL;
           rc = dup_token_str(&token, &layer_name);
           if (rc != UI_ERROR_NONE)
             return rc;
-          next_token(tz, &token);
+          next_tok(tz, &token);
 
           if (token.type == TOKEN_COMMA || token.type == TOKEN_SEMICOLON) {
             rc = ui_css_stylesheet_register_layer(sheet, layer_name, &order);
@@ -772,7 +779,7 @@ static ui_error_t parse_rule_list(struct ui_css_tokenizer *tz,
               return rc;
             C_MULTIPLATFORM_FREE(layer_name);
             while (token.type == TOKEN_COMMA) {
-              next_token(tz, &token);
+              next_tok(tz, &token);
               if (token.type == TOKEN_IDENT) {
                 layer_name = NULL;
                 rc = dup_token_str(&token, &layer_name);
@@ -785,11 +792,11 @@ static ui_error_t parse_rule_list(struct ui_css_tokenizer *tz,
                   goto cleanup;
                 }
                 C_MULTIPLATFORM_FREE(layer_name);
-                next_token(tz, &token);
+                next_tok(tz, &token);
               }
             }
             if (token.type == TOKEN_SEMICOLON) {
-              next_token(tz, &token);
+              next_tok(tz, &token);
             }
             continue; /* It was a statement, not a block */
           }
@@ -805,20 +812,20 @@ static ui_error_t parse_rule_list(struct ui_css_tokenizer *tz,
         if (layer_name) {
           rc = ui_css_stylesheet_register_layer(sheet, layer_name, &order);
           if (rc != UI_ERROR_NONE) {
-            C_MULTIPLATFORM_FREE(layer_name);
+            ui_css_rule_destroy(layer_rule);
             goto cleanup;
           }
         }
 
         if (token.type == TOKEN_LBRACE) {
-          next_token(tz, &token);
+          next_tok(tz, &token);
           rc = parse_rule_list(tz, &token, sheet, &layer_rule->nested_rules);
           if (rc != UI_ERROR_NONE) {
             ui_css_rule_destroy(layer_rule);
             goto cleanup;
           }
           if (token.type == TOKEN_RBRACE) {
-            next_token(tz, &token);
+            next_tok(tz, &token);
           }
         }
 
@@ -834,33 +841,33 @@ static ui_error_t parse_rule_list(struct ui_css_tokenizer *tz,
         struct ui_css_selector *scope_end = NULL;
 
         C_MULTIPLATFORM_FREE(at_name);
-        next_token(tz, &token);
+        next_tok(tz, &token);
 
         /* Parse scope start if present. Wait, it could be `@scope {` */
         if (token.type == TOKEN_LPAREN) {
           rc = parse_selectors(tz, &token, &scope_start);
           if (rc != UI_ERROR_NONE)
             goto cleanup;
-          { next_token(tz, &token); }
+          next_tok(tz, &token);
         }
 
         /* Parse optional 'to' followed by scope end */
         if (token.type == TOKEN_IDENT && strncmp(token.start, "to", 2) == 0 &&
             token.length == 2) {
-          next_token(tz, &token);
+          next_tok(tz, &token);
           if (token.type == TOKEN_LPAREN) {
             rc = parse_selectors(tz, &token, &scope_end);
             if (rc != UI_ERROR_NONE) {
               ui_css_selector_destroy(scope_start);
               goto cleanup;
             }
-            { next_token(tz, &token); }
+            next_tok(tz, &token);
           }
         }
 
         /* Recover until we find '{' or EOF if something was unparsed */
         while (token.type != TOKEN_LBRACE && token.type != TOKEN_EOF) {
-          next_token(tz, &token);
+          next_tok(tz, &token);
         }
 
         rc = ui_css_rule_create(UI_CSS_RULE_TYPE_SCOPE, &scope_rule);
@@ -873,14 +880,14 @@ static ui_error_t parse_rule_list(struct ui_css_tokenizer *tz,
         scope_rule->scope_end = scope_end;
 
         if (token.type == TOKEN_LBRACE) {
-          next_token(tz, &token);
+          next_tok(tz, &token);
           rc = parse_rule_list(tz, &token, sheet, &scope_rule->nested_rules);
           if (rc != UI_ERROR_NONE) {
             ui_css_rule_destroy(scope_rule);
             goto cleanup;
           }
           if (token.type == TOKEN_RBRACE) {
-            next_token(tz, &token);
+            next_tok(tz, &token);
           }
         }
 
@@ -895,13 +902,13 @@ static ui_error_t parse_rule_list(struct ui_css_tokenizer *tz,
         char *prop_name = NULL;
 
         C_MULTIPLATFORM_FREE(at_name);
-        next_token(tz, &token);
+        next_tok(tz, &token);
 
         /* Read custom property name */
         if (token.type != TOKEN_LBRACE) {
           const char *s_start = token.start;
           while (token.type != TOKEN_LBRACE && token.type != TOKEN_EOF) {
-            next_token(tz, &token);
+            next_tok(tz, &token);
           }
           {
             prop_name = NULL;
@@ -919,7 +926,7 @@ static ui_error_t parse_rule_list(struct ui_css_tokenizer *tz,
         prop_rule->property_name = prop_name;
 
         if (token.type == TOKEN_LBRACE) {
-          next_token(tz, &token);
+          next_tok(tz, &token);
           /* Parse descriptors (syntax, inherits, initial-value) */
           while (token.type != TOKEN_RBRACE && token.type != TOKEN_EOF) {
             if (token.type == TOKEN_IDENT) {
@@ -930,18 +937,18 @@ static ui_error_t parse_rule_list(struct ui_css_tokenizer *tz,
                 goto cleanup;
               }
 
-              next_token(tz, &token);
+              next_tok(tz, &token);
               if (token.type == TOKEN_COLON) {
                 const char *v_start;
                 char *desc_val;
 
-                next_token(tz, &token);
+                next_tok(tz, &token);
                 v_start = token.start;
                 while (token.type != TOKEN_SEMICOLON &&
                        token.type != TOKEN_RBRACE) {
                   if (token.type == TOKEN_EOF)
                     break;
-                  next_token(tz, &token);
+                  next_tok(tz, &token);
                 }
                 desc_val = NULL;
                 rc = dup_range_trim(v_start, token.start, &desc_val);
@@ -967,17 +974,17 @@ static ui_error_t parse_rule_list(struct ui_css_tokenizer *tz,
                 }
 
                 if (token.type == TOKEN_SEMICOLON) {
-                  next_token(tz, &token);
+                  next_tok(tz, &token);
                 }
               } else {
                 while (token.type != TOKEN_SEMICOLON &&
                        token.type != TOKEN_RBRACE) {
                   if (token.type == TOKEN_EOF)
                     break;
-                  next_token(tz, &token);
+                  next_tok(tz, &token);
                 }
                 if (token.type == TOKEN_SEMICOLON) {
-                  next_token(tz, &token);
+                  next_tok(tz, &token);
                 }
               }
               C_MULTIPLATFORM_FREE(desc_name);
@@ -986,15 +993,13 @@ static ui_error_t parse_rule_list(struct ui_css_tokenizer *tz,
                      token.type != TOKEN_RBRACE) {
                 if (token.type == TOKEN_EOF)
                   break;
-                next_token(tz, &token);
+                next_tok(tz, &token);
               }
-              if (1) {
-                next_token(tz, &token);
-              }
+              next_tok(tz, &token);
             }
           }
           if (token.type == TOKEN_RBRACE) {
-            next_token(tz, &token);
+            next_tok(tz, &token);
           }
         }
 
@@ -1008,14 +1013,14 @@ static ui_error_t parse_rule_list(struct ui_css_tokenizer *tz,
         char *prefix = NULL;
         char *uri = NULL;
         C_MULTIPLATFORM_FREE(at_name);
-        next_token(tz, &token);
+        next_tok(tz, &token);
 
         if (token.type == TOKEN_IDENT && strncmp(token.start, "url", 3) != 0) {
           prefix = NULL;
           rc = dup_token_str(&token, &prefix);
           if (rc != UI_ERROR_NONE)
             return rc;
-          next_token(tz, &token);
+          next_tok(tz, &token);
         }
 
         if (token.type == TOKEN_STRING || token.type == TOKEN_IDENT) {
@@ -1029,7 +1034,7 @@ static ui_error_t parse_rule_list(struct ui_css_tokenizer *tz,
                      strncmp(token.start, "url", 3) == 0) {
             const char *s_start = token.start;
             while (token.type != TOKEN_SEMICOLON && token.type != TOKEN_EOF) {
-              next_token(tz, &token);
+              next_tok(tz, &token);
             }
             { /* Simplistic capture for url(...) */
               const char *p1 = NULL;
@@ -1070,13 +1075,13 @@ static ui_error_t parse_rule_list(struct ui_css_tokenizer *tz,
           }
           if (token.type != TOKEN_SEMICOLON && token.type != TOKEN_EOF) {
             while (token.type != TOKEN_SEMICOLON && token.type != TOKEN_EOF) {
-              next_token(tz, &token);
+              next_tok(tz, &token);
             }
           }
         }
 
         if (token.type == TOKEN_SEMICOLON) {
-          next_token(tz, &token);
+          next_tok(tz, &token);
         }
 
         if (uri) {
@@ -1109,12 +1114,12 @@ static ui_error_t parse_rule_list(struct ui_css_tokenizer *tz,
         int is_container = (strcmp(at_name, "@container") == 0);
 
         C_MULTIPLATFORM_FREE(at_name);
-        next_token(tz, &token);
+        next_tok(tz, &token);
 
         if (token.type != TOKEN_LBRACE) {
           const char *c_start = token.start;
           while (token.type != TOKEN_LBRACE && token.type != TOKEN_EOF) {
-            next_token(tz, &token);
+            next_tok(tz, &token);
           }
           {
             condition_text = NULL;
@@ -1143,14 +1148,14 @@ static ui_error_t parse_rule_list(struct ui_css_tokenizer *tz,
         }
 
         if (token.type == TOKEN_LBRACE) {
-          next_token(tz, &token);
+          next_tok(tz, &token);
           rc = parse_rule_list(tz, &token, sheet, &cond_rule->nested_rules);
           if (rc != UI_ERROR_NONE) {
             ui_css_rule_destroy(cond_rule);
             goto cleanup;
           }
           if (token.type == TOKEN_RBRACE) {
-            next_token(tz, &token);
+            next_tok(tz, &token);
           }
         }
 
@@ -1165,20 +1170,20 @@ static ui_error_t parse_rule_list(struct ui_css_tokenizer *tz,
         C_MULTIPLATFORM_FREE(at_name);
         while (token.type != TOKEN_SEMICOLON && token.type != TOKEN_LBRACE &&
                token.type != TOKEN_EOF) {
-          next_token(tz, &token);
+          next_tok(tz, &token);
         }
         if (token.type == TOKEN_LBRACE) {
           int brace_depth = 1;
-          next_token(tz, &token);
+          next_tok(tz, &token);
           while (brace_depth > 0 && token.type != TOKEN_EOF) {
             if (token.type == TOKEN_LBRACE)
               brace_depth++;
             if (token.type == TOKEN_RBRACE)
               brace_depth--;
-            next_token(tz, &token);
+            next_tok(tz, &token);
           }
         } else if (token.type == TOKEN_SEMICOLON) {
-          next_token(tz, &token);
+          next_tok(tz, &token);
         }
         continue;
       }
@@ -1198,12 +1203,11 @@ static ui_error_t parse_rule_list(struct ui_css_tokenizer *tz,
     }
 
     if (token.type == TOKEN_LBRACE) {
-      next_token(tz, &token);
+      next_tok(tz, &token);
 
       /* Parse declarations and nested rules */
       while (token.type != TOKEN_RBRACE && token.type != TOKEN_EOF) {
-        int is_nested = 0;
-        is_nested_rule(tz, token, &is_nested);
+        int is_nested = is_nested_rule(tz, token);
         if (is_nested) {
           struct ui_css_rule *nested_rules = NULL;
           rc = parse_rule_list(tz, &token, sheet, &nested_rules);
@@ -1220,7 +1224,7 @@ static ui_error_t parse_rule_list(struct ui_css_tokenizer *tz,
             goto cleanup;
           }
 
-          next_token(tz, &token);
+          next_tok(tz, &token);
           if (token.type == TOKEN_COLON) {
             const char *val_start;
             const char *val_end;
@@ -1228,14 +1232,14 @@ static ui_error_t parse_rule_list(struct ui_css_tokenizer *tz,
             int is_important = 0;
             size_t vlen;
 
-            next_token(tz, &token);
+            next_tok(tz, &token);
             val_start = token.start;
 
             while (token.type != TOKEN_SEMICOLON &&
                    token.type != TOKEN_RBRACE) {
               if (token.type == TOKEN_EOF)
                 break;
-              next_token(tz, &token);
+              next_tok(tz, &token);
             }
 
             val_end = token.start;
@@ -1281,7 +1285,7 @@ static ui_error_t parse_rule_list(struct ui_css_tokenizer *tz,
             C_MULTIPLATFORM_FREE(val);
 
             if (token.type == TOKEN_SEMICOLON) {
-              next_token(tz, &token);
+              next_tok(tz, &token);
             }
           } else {
             C_MULTIPLATFORM_FREE(prop);
@@ -1289,43 +1293,43 @@ static ui_error_t parse_rule_list(struct ui_css_tokenizer *tz,
                    token.type != TOKEN_RBRACE) {
               if (token.type == TOKEN_EOF)
                 break;
-              next_token(tz, &token);
+              next_tok(tz, &token);
             }
             if (token.type == TOKEN_SEMICOLON) {
-              next_token(tz, &token);
+              next_tok(tz, &token);
             }
           }
         } else {
           while (token.type != TOKEN_SEMICOLON && token.type != TOKEN_RBRACE &&
                  token.type != TOKEN_EOF) {
-            next_token(tz, &token);
+            next_tok(tz, &token);
           }
           if (token.type == TOKEN_SEMICOLON) {
-            next_token(tz, &token);
+            next_tok(tz, &token);
           }
         }
       }
       if (token.type == TOKEN_RBRACE) {
-        next_token(tz, &token);
+        next_tok(tz, &token);
       }
     } else {
       /* Missing block, consume up to semicolon or EOF */
       while (token.type != TOKEN_SEMICOLON && token.type != TOKEN_RBRACE &&
              token.type != TOKEN_EOF && token.type != TOKEN_LBRACE) {
-        next_token(tz, &token);
+        next_tok(tz, &token);
       }
       if (token.type == TOKEN_SEMICOLON) {
-        next_token(tz, &token);
+        next_tok(tz, &token);
       } else if (token.type == TOKEN_LBRACE) {
         /* consume block to recover */
         int brace_depth = 1;
-        next_token(tz, &token);
+        next_tok(tz, &token);
         while (brace_depth > 0 && token.type != TOKEN_EOF) {
           if (token.type == TOKEN_LBRACE)
             brace_depth++;
           if (token.type == TOKEN_RBRACE)
             brace_depth--;
-          next_token(tz, &token);
+          next_tok(tz, &token);
         }
       }
     }
@@ -1379,7 +1383,7 @@ ui_error_t ui_css_parse_stylesheet(const char *css_text,
     goto cleanup;
   }
 
-  next_token(&tz, &token);
+  next_tok(&tz, &token);
 
   rc = parse_rule_list(&tz, &token, sheet, &sheet->rules);
   if (rc != UI_ERROR_NONE)

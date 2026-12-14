@@ -48,21 +48,17 @@ ui_error_t ui_design_token_dict_init(struct ui_arena *arena,
  * @brief find_token.
  * @param dict Parameter dict.
  * @param name Parameter name.
- * @param out_token Parameter out_token.
- * @return Return value.
+ * @return Pointer to matching token, or NULL if not found.
  */
-static ui_error_t find_token(const struct ui_design_token_dict *dict,
-                             const char *name,
-                             struct ui_design_token **out_token) {
+static struct ui_design_token *
+find_token(const struct ui_design_token_dict *dict, const char *name) {
   ui_uint32 i;
-  *out_token = NULL;
   for (i = 0; i < dict->count; ++i) {
     if (strcmp(dict->tokens[i].name, name) == 0) {
-      *out_token = (struct ui_design_token *)&dict->tokens[i];
-      return UI_ERROR_NONE;
+      return &dict->tokens[i];
     }
   }
-  return UI_ERROR_NOT_FOUND;
+  return NULL;
 }
 
 /**
@@ -144,8 +140,8 @@ static ui_error_t get_or_create_token(struct ui_design_token_dict *dict,
   struct ui_design_token *token = NULL;
   ui_error_t rc;
 
-  rc = find_token(dict, name, &token);
-  if (rc == UI_ERROR_NONE) {
+  token = find_token(dict, name);
+  if (token) {
     *out_token = token;
     return UI_ERROR_NONE;
   }
@@ -299,13 +295,12 @@ static ui_error_t resolve_token(const struct ui_design_token_dict *dict,
   ui_uint32 depth = 0;
   struct ui_design_token *token = NULL;
   const char *current_name = name;
-  ui_error_t rc;
 
   *out_token = NULL;
 
   while (depth < UI_MAX_ALIAS_DEPTH) {
-    rc = find_token(dict, current_name, &token);
-    if (rc != UI_ERROR_NONE) {
+    token = find_token(dict, current_name);
+    if (!token) {
       return UI_ERROR_NOT_FOUND;
     }
 

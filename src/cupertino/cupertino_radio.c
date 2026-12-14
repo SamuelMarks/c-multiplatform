@@ -94,6 +94,9 @@ ui_error_t cupertino_radio_destroy(struct cupertino_radio *radio) {
 
   if (radio->group && radio->toggle) {
     rc = ui_radio_group_base_remove_toggle(radio->group, radio->toggle);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
+    }
     radio->group = NULL;
   }
 

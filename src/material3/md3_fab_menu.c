@@ -119,7 +119,7 @@ ui_error_t md3_fab_menu_create(struct ui_engine *engine,
 /** @brief md3_fab_menu_destroy function. */
 ui_error_t md3_fab_menu_destroy(struct md3_fab_menu *menu) {
   ui_error_t rc;
-  ui_error_t final_rc = UI_ERROR_NONE;
+  ui_error_t comp_rc;
   struct md3_fab_menu_action *curr;
   struct md3_fab_menu_action *next;
 
@@ -129,9 +129,10 @@ ui_error_t md3_fab_menu_destroy(struct md3_fab_menu *menu) {
 
   rc = ui_speed_dial_base_cleanup(&menu->base);
   if (rc != UI_ERROR_NONE) {
-    final_rc = rc;
+    goto cleanup;
   }
 
+cleanup:
   curr = menu->actions;
   while (curr) {
     next = curr->next;
@@ -143,14 +144,14 @@ ui_error_t md3_fab_menu_destroy(struct md3_fab_menu *menu) {
   }
 
   if (menu->component) {
-    rc = ui_component_destroy(menu->component);
-    if (rc != UI_ERROR_NONE) {
-      final_rc = rc;
+    comp_rc = ui_component_destroy(menu->component);
+    if (comp_rc != UI_ERROR_NONE) {
+      rc = comp_rc;
     }
   }
 
   C_MULTIPLATFORM_FREE(menu);
-  return final_rc;
+  return rc;
 }
 
 /** @brief md3_fab_menu_set_primary_fab function. */

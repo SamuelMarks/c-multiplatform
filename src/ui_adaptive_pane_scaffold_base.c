@@ -12,6 +12,32 @@
 #include <string.h>
 /* clang-format on */
 
+#ifdef UI_TEST_MOCK_ALLOC
+int g_adaptive_pane_mock_fail = -1;
+
+/**
+ * @brief Mock wrapper for ui_dom_node_append_child.
+ * @param parent Parent DOM node.
+ * @param child Child DOM node.
+ * @return UI_ERROR_NONE or simulated error.
+ */
+static ui_error_t mock_dom_node_append_child(struct ui_dom_node *parent,
+                                             struct ui_dom_node *child) {
+  if (g_adaptive_pane_mock_fail == 0) {
+    g_adaptive_pane_mock_fail = -1;
+    return UI_ERROR_UNKNOWN;
+  }
+  if (g_adaptive_pane_mock_fail > 0) {
+    g_adaptive_pane_mock_fail--;
+  }
+  return (ui_dom_node_append_child)(parent, child);
+}
+#undef ui_dom_node_append_child
+/** @cond */
+#define ui_dom_node_append_child mock_dom_node_append_child
+/** @endcond */
+#endif
+
 /** @brief ui_adaptive_pane_scaffold_base structure. */
 struct ui_adaptive_pane_scaffold_base {
   struct ui_component *component;           /**< component field. */
@@ -28,17 +54,23 @@ struct ui_adaptive_pane_scaffold_base {
   int dialog_levitation; /**< dialog_levitation field. */
 };
 
-/** @brief sampler_width_class_to_str function. */
-static const char *
-sampler_width_class_to_str(enum ui_adaptive_window_width_class wc) {
+/** @brief sampler_set_width_class_attr function. */
+static ui_error_t
+sampler_set_width_class_attr(struct ui_dom_node *root_node,
+                             enum ui_adaptive_window_width_class wc) {
+  const char *str = "expanded";
   switch (wc) {
   case UI_WINDOW_WIDTH_COMPACT:
-    return "compact";
+    str = "compact";
+    break;
   case UI_WINDOW_WIDTH_MEDIUM:
-    return "medium";
+    str = "medium";
+    break;
   default:
-    return "expanded";
+    str = "expanded";
+    break;
   }
+  return ui_dom_node_set_attribute(root_node, "data-width-class", str);
 }
 
 /** @brief sampler_update_pane_visibility function. */
@@ -190,7 +222,12 @@ ui_error_t ui_adaptive_pane_scaffold_base_create(
     ui_adaptive_pane_scaffold_base_destroy(scaffold);
     return rc;
   }
-  ui_dom_node_append_child(scaffold->root_node, scaffold->primary_slot_node);
+  rc = ui_dom_node_append_child(scaffold->root_node,
+                                scaffold->primary_slot_node);
+  if (rc != UI_ERROR_NONE) {
+    ui_adaptive_pane_scaffold_base_destroy(scaffold);
+    return rc;
+  }
 
   /* Secondary slot */
   rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT,
@@ -210,7 +247,12 @@ ui_error_t ui_adaptive_pane_scaffold_base_create(
     ui_adaptive_pane_scaffold_base_destroy(scaffold);
     return rc;
   }
-  ui_dom_node_append_child(scaffold->root_node, scaffold->secondary_slot_node);
+  rc = ui_dom_node_append_child(scaffold->root_node,
+                                scaffold->secondary_slot_node);
+  if (rc != UI_ERROR_NONE) {
+    ui_adaptive_pane_scaffold_base_destroy(scaffold);
+    return rc;
+  }
 
   /* Supporting slot */
   rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT,
@@ -230,7 +272,12 @@ ui_error_t ui_adaptive_pane_scaffold_base_create(
     ui_adaptive_pane_scaffold_base_destroy(scaffold);
     return rc;
   }
-  ui_dom_node_append_child(scaffold->root_node, scaffold->supporting_slot_node);
+  rc = ui_dom_node_append_child(scaffold->root_node,
+                                scaffold->supporting_slot_node);
+  if (rc != UI_ERROR_NONE) {
+    ui_adaptive_pane_scaffold_base_destroy(scaffold);
+    return rc;
+  }
 
   rc = sampler_update_pane_visibility(scaffold);
   if (rc != UI_ERROR_NONE) {
@@ -280,8 +327,7 @@ ui_error_t ui_adaptive_pane_scaffold_base_set_window_width_class(
   }
 
   scaffold->width_class = width_class;
-  rc = ui_dom_node_set_attribute(scaffold->root_node, "data-width-class",
-                                 sampler_width_class_to_str(width_class));
+  rc = sampler_set_width_class_attr(scaffold->root_node, width_class);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
@@ -328,7 +374,7 @@ ui_error_t ui_adaptive_pane_scaffold_base_set_pane(
   }
 
   if (pane_component != NULL) {
-    ui_component_mount(pane_component, target_slot);
+    return ui_component_mount(pane_component, target_slot);
   }
 
   return UI_ERROR_NONE;
