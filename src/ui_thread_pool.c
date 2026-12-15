@@ -222,6 +222,10 @@ ui_error_t ui_thread_pool_create(int num_threads,
   ui_error_t rc = UI_ERROR_NONE;
   int i;
   int threads_started = 0;
+#ifndef _WIN32
+  int mutex_init = 0;
+  int cond_init = 0;
+#endif
 #endif
 
   if (!out_pool || num_threads <= 0) {
@@ -289,11 +293,12 @@ ui_error_t ui_thread_pool_create(int num_threads,
     rc = UI_ERROR_UNKNOWN;
     goto cleanup;
   }
+  mutex_init = 1;
   if (pthread_cond_init(&pool->cond, NULL) != 0) {
-    pthread_mutex_destroy(&pool->mutex);
     rc = UI_ERROR_UNKNOWN;
     goto cleanup;
   }
+  cond_init = 1;
 
   pool->threads = (pthread_t *)C_MULTIPLATFORM_MALLOC(sizeof(pthread_t) *
                                                       (size_t)num_threads);
@@ -346,17 +351,23 @@ cleanup:
     CloseHandle(pool->mutex);
 #else
   pool->shutdown = 1;
-  pthread_mutex_lock(&pool->mutex);
-  pthread_cond_broadcast(&pool->cond);
-  pthread_mutex_unlock(&pool->mutex);
+  if (mutex_init && cond_init && threads_started > 0) {
+    pthread_mutex_lock(&pool->mutex);
+    pthread_cond_broadcast(&pool->cond);
+    pthread_mutex_unlock(&pool->mutex);
+  }
   if (pool->threads) {
     for (i = 0; i < threads_started; i++) {
       pthread_join(pool->threads[i], NULL);
     }
     C_MULTIPLATFORM_FREE(pool->threads);
   }
-  pthread_cond_destroy(&pool->cond);
-  pthread_mutex_destroy(&pool->mutex);
+  if (cond_init) {
+    pthread_cond_destroy(&pool->cond);
+  }
+  if (mutex_init) {
+    pthread_mutex_destroy(&pool->mutex);
+  }
 #endif
   C_MULTIPLATFORM_FREE(pool);
   return rc;

@@ -42,7 +42,7 @@ static ui_error_t test_meter_base(void) {
     return err;
   }
 
-  err = ui_component_destroy((struct ui_component *)meter);
+  err = ui_meter_base_destroy(meter);
   if (err != UI_ERROR_NONE) {
     return err;
   }
@@ -56,6 +56,10 @@ static ui_error_t test_edge_cases(void) {
   int i;
 
   rc = ui_meter_base_create(NULL);
+  if (rc != UI_ERROR_INVALID_ARGUMENT)
+    return UI_ERROR_UNKNOWN;
+
+  rc = ui_meter_base_destroy(NULL);
   if (rc != UI_ERROR_INVALID_ARGUMENT)
     return UI_ERROR_UNKNOWN;
 
@@ -83,7 +87,7 @@ static ui_error_t test_edge_cases(void) {
   if (rc != UI_ERROR_NONE)
     return rc;
 
-  rc = ui_component_destroy((struct ui_component *)meter);
+  rc = ui_meter_base_destroy(meter);
   if (rc != UI_ERROR_NONE)
     return rc;
 

@@ -35,8 +35,11 @@ struct ui_engine;
  * @brief Material 3 bottom navigation bar wrapping ui_bottom_nav_base.
  */
 struct md3_navigation_bar {
-  struct ui_bottom_nav_base *base; /**< base field. */
-  size_t selected_index;           /**< selected_index field. */
+  struct ui_bottom_nav_base *base;        /**< base field. */
+  struct ui_bottom_nav_item_base **items; /**< Owned navigation items array. */
+  size_t item_count;     /**< Number of owned navigation items. */
+  size_t item_capacity;  /**< Allocated capacity of items array. */
+  size_t selected_index; /**< selected_index field. */
 };
 
 /**

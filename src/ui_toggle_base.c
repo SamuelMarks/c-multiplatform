@@ -96,9 +96,10 @@ static ui_error_t mock_toggle_gesture_recognizer_process_event(
  */
 static ui_error_t mock_toggle_dom_node_destroy(struct ui_dom_node *node) {
   if (g_toggle_mock_fail == 2) {
+    (ui_dom_node_destroy)(node);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_dom_node_destroy(node);
+  return (ui_dom_node_destroy)(node);
 }
 /** @cond */
 #define ui_dom_node_destroy mock_toggle_dom_node_destroy
@@ -112,9 +113,10 @@ static ui_error_t mock_toggle_dom_node_destroy(struct ui_dom_node *node) {
 static ui_error_t mock_toggle_gesture_recognizer_destroy(
     struct ui_gesture_recognizer *recognizer) {
   if (g_toggle_mock_fail == 3) {
+    (ui_gesture_recognizer_destroy)(recognizer);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_gesture_recognizer_destroy(recognizer);
+  return (ui_gesture_recognizer_destroy)(recognizer);
 }
 /** @cond */
 #define ui_gesture_recognizer_destroy mock_toggle_gesture_recognizer_destroy
@@ -127,9 +129,10 @@ static ui_error_t mock_toggle_gesture_recognizer_destroy(
  */
 static ui_error_t mock_toggle_component_destroy(struct ui_component *comp) {
   if (g_toggle_mock_fail == 4) {
+    (ui_component_destroy)(comp);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_component_destroy(comp);
+  return (ui_component_destroy)(comp);
 }
 /** @cond */
 #define ui_component_destroy mock_toggle_component_destroy
@@ -271,9 +274,8 @@ enforce_radio_exclusion(struct ui_toggle_base *checked_radio) {
 /** @brief ui_toggle_base_create function. */
 ui_error_t ui_toggle_base_create(enum ui_toggle_type type,
                                  struct ui_toggle_base **out_toggle) {
-  struct ui_toggle_base *toggle;
-  ui_error_t rc;
-  ui_error_t rc_cleanup;
+  struct ui_toggle_base *toggle = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
   struct ui_dom_node *root_node = NULL;
 
   if (!out_toggle) {
@@ -286,20 +288,8 @@ ui_error_t ui_toggle_base_create(enum ui_toggle_type type,
     return UI_ERROR_OUT_OF_MEMORY;
   }
 
-  toggle->component = NULL;
-  toggle->gesture_recognizer = NULL;
+  memset(toggle, 0, sizeof(struct ui_toggle_base));
   toggle->type = type;
-  toggle->checked = 0;
-  toggle->disabled = 0;
-  toggle->group_name = NULL;
-  toggle->on_change = NULL;
-  toggle->user_data = NULL;
-  toggle->cva_on_change = NULL;
-  toggle->cva_on_change_user_data = NULL;
-  toggle->cva_on_touched = NULL;
-  toggle->cva_on_touched_user_data = NULL;
-  toggle->next = NULL;
-  toggle->prev = NULL;
 
   rc = ui_component_create(&toggle->component);
   if (rc != UI_ERROR_NONE) {
@@ -363,22 +353,14 @@ ui_error_t ui_toggle_base_create(enum ui_toggle_type type,
 
 cleanup:
   if (root_node) {
-    rc_cleanup = ui_dom_node_destroy(root_node);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
   }
   if (toggle->gesture_recognizer) {
-    rc_cleanup = ui_gesture_recognizer_destroy(toggle->gesture_recognizer);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(
+        rc, ui_gesture_recognizer_destroy(toggle->gesture_recognizer));
   }
   if (toggle->component) {
-    rc_cleanup = ui_component_destroy(toggle->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(toggle->component));
   }
   C_MULTIPLATFORM_FREE(toggle);
   return rc;
@@ -387,11 +369,17 @@ cleanup:
 /** @brief ui_toggle_base_destroy function. */
 ui_error_t ui_toggle_base_destroy(struct ui_toggle_base *toggle) {
   ui_error_t rc = UI_ERROR_NONE;
-  ui_error_t rc_cleanup;
 
   if (!toggle) {
     return UI_ERROR_NONE;
   }
+
+  toggle->on_change = NULL;
+  toggle->user_data = NULL;
+  toggle->cva_on_change = NULL;
+  toggle->cva_on_change_user_data = NULL;
+  toggle->cva_on_touched = NULL;
+  toggle->cva_on_touched_user_data = NULL;
 
   if (toggle->type == UI_TOGGLE_TYPE_RADIO) {
     if (toggle->prev) {
@@ -402,22 +390,19 @@ ui_error_t ui_toggle_base_destroy(struct ui_toggle_base *toggle) {
     if (toggle->next) {
       toggle->next->prev = toggle->prev;
     }
+    toggle->next = NULL;
+    toggle->prev = NULL;
   }
 
   if (toggle->group_name) {
     C_MULTIPLATFORM_FREE(toggle->group_name);
   }
   if (toggle->gesture_recognizer) {
-    rc_cleanup = ui_gesture_recognizer_destroy(toggle->gesture_recognizer);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(
+        rc, ui_gesture_recognizer_destroy(toggle->gesture_recognizer));
   }
   if (toggle->component) {
-    rc_cleanup = ui_component_destroy(toggle->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(toggle->component));
   }
 
   C_MULTIPLATFORM_FREE(toggle);
@@ -512,31 +497,24 @@ ui_error_t ui_toggle_base_set_checked(struct ui_toggle_base *toggle,
 /** @brief ui_toggle_base_set_group_name function. */
 ui_error_t ui_toggle_base_set_group_name(struct ui_toggle_base *toggle,
                                          const char *group_name) {
+  char *new_group = NULL;
   ui_error_t rc;
 
   if (!toggle) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (toggle->group_name) {
-    C_MULTIPLATFORM_FREE(toggle->group_name);
-    toggle->group_name = NULL;
-  }
-
   if (group_name) {
-    rc = ((toggle->group_name = C_MULTIPLATFORM_STRDUP(group_name))
-              ? UI_ERROR_NONE
-              : UI_ERROR_OUT_OF_MEMORY);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
+    new_group = C_MULTIPLATFORM_STRDUP(group_name);
+    if (!new_group) {
+      return UI_ERROR_OUT_OF_MEMORY;
     }
 
-    if (1) {
-      rc = ui_dom_node_set_attribute(toggle->component->shadow_root, "name",
-                                     group_name);
-      if (rc != UI_ERROR_NONE) {
-        return rc;
-      }
+    rc = ui_dom_node_set_attribute(toggle->component->shadow_root, "name",
+                                   group_name);
+    if (rc != UI_ERROR_NONE) {
+      C_MULTIPLATFORM_FREE(new_group);
+      return rc;
     }
   } else {
     rc = ui_dom_node_remove_attribute(toggle->component->shadow_root, "name");
@@ -544,6 +522,11 @@ ui_error_t ui_toggle_base_set_group_name(struct ui_toggle_base *toggle,
       return rc;
     }
   }
+
+  if (toggle->group_name) {
+    C_MULTIPLATFORM_FREE(toggle->group_name);
+  }
+  toggle->group_name = new_group;
 
   /* Re-evaluate exclusion if we just joined a group and are already checked */
   {

@@ -36,9 +36,9 @@ struct ui_ink_base {
  * @return UI_ERROR_NONE on success.
  */
 ui_error_t ui_ink_base_create(struct ui_ink_base **out_ink) {
-  struct ui_ink_base *ink;
+  struct ui_ink_base *ink = NULL;
   struct ui_dom_node *root_node = NULL;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_ink) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -53,36 +53,38 @@ ui_error_t ui_ink_base_create(struct ui_ink_base **out_ink) {
 
   rc = ui_component_create(&ink->component);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(ink);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &root_node);
   if (rc != UI_ERROR_NONE) {
-    ui_component_destroy(ink->component);
-    C_MULTIPLATFORM_FREE(ink);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_dom_node_set_tag_name(root_node, "canvas");
   if (rc != UI_ERROR_NONE) {
-    ui_component_destroy(ink->component);
-    ui_dom_node_destroy(root_node);
-    C_MULTIPLATFORM_FREE(ink);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_dom_node_set_attribute(root_node, "role", "img");
   if (rc != UI_ERROR_NONE) {
-    ui_component_destroy(ink->component);
-    ui_dom_node_destroy(root_node);
-    C_MULTIPLATFORM_FREE(ink);
-    return rc;
+    goto cleanup;
   }
   ink->component->shadow_root = root_node;
+  root_node = NULL;
 
   *out_ink = ink;
   return UI_ERROR_NONE;
+
+cleanup:
+  if (root_node) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
+  }
+  if (ink->component) {
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(ink->component));
+  }
+  C_MULTIPLATFORM_FREE(ink);
+  return rc;
 }
 
 /**
@@ -91,11 +93,13 @@ ui_error_t ui_ink_base_create(struct ui_ink_base **out_ink) {
  * @return UI_ERROR_NONE on success.
  */
 ui_error_t ui_ink_base_destroy(struct ui_ink_base *ink) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!ink) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
   if (ink->component) {
-    ui_component_destroy(ink->component);
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(ink->component));
   }
   if (ink->raw_points) {
     C_MULTIPLATFORM_FREE(ink->raw_points);
@@ -104,7 +108,7 @@ ui_error_t ui_ink_base_destroy(struct ui_ink_base *ink) {
     C_MULTIPLATFORM_FREE(ink->smoothed_points);
   }
   C_MULTIPLATFORM_FREE(ink);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**
@@ -202,6 +206,7 @@ ui_error_t ui_ink_base_add_event(struct ui_ink_base *ink,
     struct ui_ink_event *new_arr = C_MULTIPLATFORM_REALLOC(
         ink->smoothed_points, (size_t)new_cap * sizeof(struct ui_ink_event));
     if (!new_arr) {
+      ink->raw_count--;
       return UI_ERROR_OUT_OF_MEMORY;
     }
     ink->smoothed_points = new_arr;

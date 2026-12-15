@@ -115,12 +115,21 @@ md3_expressive_get_vtable(const struct ui_design_system_vtable **out_vtable) {
 }
 
 /**
- * @brief Unregisters the baseline Material 3 design system during rollback.
+ * @brief Unregisters the baseline Material 3 design system.
  *
  * @return UI_ERROR_NONE on success, or an appropriate error code.
  */
 static ui_error_t md3_registration_destroy(void) {
   return ui_design_system_unregister("material3");
+}
+
+/**
+ * @brief Unregisters the Material 3 Expressive design system.
+ *
+ * @return UI_ERROR_NONE on success, or an appropriate error code.
+ */
+static ui_error_t md3_expressive_registration_destroy(void) {
+  return ui_design_system_unregister("material3-expressive");
 }
 
 /**
@@ -130,7 +139,7 @@ static ui_error_t md3_registration_destroy(void) {
  * @return UI_ERROR_NONE on success, or an appropriate error code.
  */
 ui_error_t md3_initialize(struct ui_engine *engine) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -144,12 +153,15 @@ ui_error_t md3_initialize(struct ui_engine *engine) {
   rc = ui_design_system_register("material3-expressive",
                                  &g_md3_expressive_vtable);
   if (rc != UI_ERROR_NONE) {
-    md3_registration_destroy();
-    return rc;
+    goto cleanup;
   }
 
   g_md3_initialized = 1;
   return UI_ERROR_NONE;
+
+cleanup:
+  md3_registration_destroy();
+  return rc;
 }
 
 /**
@@ -158,22 +170,14 @@ ui_error_t md3_initialize(struct ui_engine *engine) {
  * @return UI_ERROR_NONE on success, or an appropriate error code.
  */
 ui_error_t md3_shutdown(void) {
-  ui_error_t rc_exp;
-  ui_error_t rc_m3;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!g_md3_initialized) {
     return UI_ERROR_NONE;
   }
 
   g_md3_initialized = 0;
-  rc_exp = ui_design_system_unregister("material3-expressive");
-  if (rc_exp != UI_ERROR_NONE) {
-    rc_m3 = ui_design_system_unregister("material3");
-    if (rc_m3 != UI_ERROR_NONE) {
-      return rc_m3;
-    }
-    return rc_exp;
-  }
-
-  return ui_design_system_unregister("material3");
+  rc = ui_error_coalesce_destroy(rc, md3_expressive_registration_destroy());
+  rc = ui_error_coalesce_destroy(rc, md3_registration_destroy());
+  return rc;
 }

@@ -11,21 +11,24 @@
 #include "ui_rating_base.h"
 #include "ui_internal_mem.h"
 #include <stdlib.h>
+#include <string.h>
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Fault-injection flag for icon base destruction. */
 int g_rating_mock_icon_destroy_fail = 0;
 
 /**
- * @brief mock_rating_icon_base_destroy.
+ * @brief Mock wrapper for ui_icon_base_destroy supporting fault injection.
  * @param icon Icon pointer.
  * @return Return value.
  */
 static ui_error_t mock_rating_icon_base_destroy(struct ui_icon_base *icon) {
+  ui_error_t rc = (ui_icon_base_destroy)(icon);
   if (g_rating_mock_icon_destroy_fail != 0) {
     return UI_ERROR_UNKNOWN;
   }
-  return (ui_icon_base_destroy)(icon);
+  return rc;
 }
 #undef ui_icon_base_destroy
 /** @cond */
@@ -200,9 +203,8 @@ static ui_error_t rating_cva_set_disabled_state(void *component,
  */
 ui_error_t ui_rating_base_create(struct ui_rating_base **out_rating,
                                  struct ui_control_value_accessor *out_cva) {
-  struct ui_rating_base *rating;
-  ui_error_t rc;
-  ui_error_t rc_cleanup;
+  struct ui_rating_base *rating = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_rating) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -213,17 +215,8 @@ ui_error_t ui_rating_base_create(struct ui_rating_base **out_rating,
   if (!rating) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
-
+  memset(rating, 0, sizeof(*rating));
   rating->max_rating = 5; /* Default max rating */
-  rating->value = 0.0f;
-  rating->full_icon = NULL;
-  rating->half_icon = NULL;
-  rating->empty_icon = NULL;
-  rating->cva_on_change = NULL;
-  rating->cva_on_change_user_data = NULL;
-  rating->cva_on_touched = NULL;
-  rating->cva_on_touched_user_data = NULL;
-  rating->is_disabled = 0;
 
   rc = ui_icon_base_create(&rating->full_icon);
   if (rc != UI_ERROR_NONE) {
@@ -241,6 +234,7 @@ ui_error_t ui_rating_base_create(struct ui_rating_base **out_rating,
   }
 
   if (out_cva) {
+    out_cva->component = rating;
     out_cva->write_value = rating_cva_write_value;
     out_cva->register_on_change = rating_cva_register_on_change;
     out_cva->register_on_touched = rating_cva_register_on_touched;
@@ -248,47 +242,45 @@ ui_error_t ui_rating_base_create(struct ui_rating_base **out_rating,
   }
 
   *out_rating = rating;
-  return UI_ERROR_NONE;
+  rating = NULL;
 
 cleanup:
-  rc_cleanup = ui_rating_base_destroy(rating);
-  if (rc_cleanup != UI_ERROR_NONE) {
-    rc = rc_cleanup;
+  if (rating) {
+    rc = ui_error_coalesce_destroy(rc, ui_rating_base_destroy(rating));
   }
   return rc;
 }
 
 /**
- * \brief Destroys a rating component and frees all resources.
+ * @brief Destroys a rating component and frees all resources.
  *
- * \param rating The rating component to destroy.
- * \return UI_ERROR_NONE on success.
+ * @param rating The rating component to destroy.
+ * @return UI_ERROR_NONE on success, or the first teardown error code.
  */
 ui_error_t ui_rating_base_destroy(struct ui_rating_base *rating) {
   ui_error_t rc = UI_ERROR_NONE;
-  ui_error_t rc_cleanup;
 
   if (!rating) {
     return UI_ERROR_NONE;
   }
 
+  rating->cva_on_change = NULL;
+  rating->cva_on_change_user_data = NULL;
+  rating->cva_on_touched = NULL;
+  rating->cva_on_touched_user_data = NULL;
+
   if (rating->full_icon) {
-    rc_cleanup = ui_icon_base_destroy(rating->full_icon);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_icon_base_destroy(rating->full_icon));
+    rating->full_icon = NULL;
   }
   if (rating->half_icon) {
-    rc_cleanup = ui_icon_base_destroy(rating->half_icon);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_icon_base_destroy(rating->half_icon));
+    rating->half_icon = NULL;
   }
   if (rating->empty_icon) {
-    rc_cleanup = ui_icon_base_destroy(rating->empty_icon);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc =
+        ui_error_coalesce_destroy(rc, ui_icon_base_destroy(rating->empty_icon));
+    rating->empty_icon = NULL;
   }
 
   C_MULTIPLATFORM_FREE(rating);

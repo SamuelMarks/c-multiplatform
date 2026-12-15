@@ -105,7 +105,8 @@ TEST test_biometrics_invalid_arguments(void) {
     prompt->base = NULL;
     rc = cupertino_biometrics_destroy(prompt);
     ASSERT_EQ(UI_ERROR_NONE, rc);
-    ui_dialog_base_destroy(saved_base);
+    rc = ui_dialog_base_destroy(saved_base);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
 
     PASS();
   }

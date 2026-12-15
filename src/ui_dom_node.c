@@ -14,10 +14,26 @@
 /* Use MSVC Safe CRT internally, string.h is already included. */
 #endif
 
-/** @brief ui_dom_node_create function. */
+#if defined(__EMSCRIPTEN__)
+/**
+ * @brief Destroys the web bridge node representation for a DOM node.
+ * @param node DOM node being destroyed.
+ * @return UI_ERROR_NONE on success, or web bridge error code.
+ */
+static ui_error_t dom_web_bridge_node_destroy(struct ui_dom_node *node) {
+  return ui_web_bridge_destroy_node((ui_uint32)(ui_uintptr)node);
+}
+#endif
+
+/**
+ * @brief Creates a new DOM node of the given type.
+ * @param type Type of DOM node to create.
+ * @param out_node Output pointer receiving the newly allocated DOM node.
+ * @return UI_ERROR_NONE on success, or error code on failure.
+ */
 ui_error_t ui_dom_node_create(enum ui_dom_node_type type,
                               struct ui_dom_node **out_node) {
-  struct ui_dom_node *node;
+  struct ui_dom_node *node = NULL;
 
   if (!out_node) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -41,16 +57,23 @@ ui_error_t ui_dom_node_create(enum ui_dom_node_type type,
   node->previous_sibling = NULL;
   node->next_sibling = NULL;
 
-  *out_node = node;
   /* Phase 3 Web Bridge Hook */
 #if defined(__EMSCRIPTEN__)
   {
     const char *tag = "div";
-    if (type == UI_DOM_NODE_TYPE_TEXT)
+    ui_error_t bridge_rc;
+    if (type == UI_DOM_NODE_TYPE_TEXT) {
       tag = "span";
-    ui_web_bridge_create_node((ui_uint32)(ui_uintptr)node, tag);
+    }
+    bridge_rc = ui_web_bridge_create_node((ui_uint32)(ui_uintptr)node, tag);
+    if (bridge_rc != UI_ERROR_NONE) {
+      C_MULTIPLATFORM_FREE(node);
+      return bridge_rc;
+    }
   }
 #endif
+
+  *out_node = node;
   return UI_ERROR_NONE;
 }
 
@@ -75,7 +98,7 @@ ui_error_t ui_dom_node_destroy(struct ui_dom_node *node) {
   child = node->first_child;
   while (child) {
     next_child = child->next_sibling;
-    rc = ui_dom_node_destroy(child);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(child));
     child = next_child;
   }
 
@@ -102,7 +125,7 @@ ui_error_t ui_dom_node_destroy(struct ui_dom_node *node) {
 
   /* Phase 3 Web Bridge Hook */
 #if defined(__EMSCRIPTEN__)
-  ui_web_bridge_destroy_node((ui_uint32)(ui_uintptr)node);
+  rc = ui_error_coalesce_destroy(rc, dom_web_bridge_node_destroy(node));
 #endif
 
   C_MULTIPLATFORM_FREE(node);
@@ -238,24 +261,18 @@ ui_error_t ui_dom_node_set_attribute(struct ui_dom_node *node, const char *name,
       attr->value = value_copy;
 
 #if defined(__EMSCRIPTEN__)
-      {
-        ui_error_t bridge_rc = ui_web_bridge_set_attribute(
-            (ui_uint32)(ui_uintptr)node, name, value);
-        if (bridge_rc != UI_ERROR_NONE) {
-          C_MULTIPLATFORM_FREE(old_val_ptr);
-          return bridge_rc;
-        }
+      err =
+          ui_web_bridge_set_attribute((ui_uint32)(ui_uintptr)node, name, value);
+      if (err != UI_ERROR_NONE) {
+        attr->value = old_val_ptr;
+        goto cleanup;
       }
 #endif
 
-      {
-        ui_error_t mut_rc =
-            ui_mutation_observer_notify_attribute(node, name, old_val_ptr);
-        if (mut_rc != UI_ERROR_NONE) {
-          attr->value = old_val_ptr;
-          C_MULTIPLATFORM_FREE(value_copy);
-          return mut_rc;
-        }
+      err = ui_mutation_observer_notify_attribute(node, name, old_val_ptr);
+      if (err != UI_ERROR_NONE) {
+        attr->value = old_val_ptr;
+        goto cleanup;
       }
       C_MULTIPLATFORM_FREE(old_val_ptr);
       return UI_ERROR_NONE;
@@ -289,21 +306,17 @@ ui_error_t ui_dom_node_set_attribute(struct ui_dom_node *node, const char *name,
   node->attributes = new_attr;
 
 #if defined(__EMSCRIPTEN__)
-  {
-    ui_error_t bridge_rc =
-        ui_web_bridge_set_attribute((ui_uint32)(ui_uintptr)node, name, value);
-    if (bridge_rc != UI_ERROR_NONE)
-      return bridge_rc;
+  err = ui_web_bridge_set_attribute((ui_uint32)(ui_uintptr)node, name, value);
+  if (err != UI_ERROR_NONE) {
+    node->attributes = new_attr->next;
+    goto cleanup;
   }
 #endif
 
   err = ui_mutation_observer_notify_attribute(node, name, NULL);
   if (err != UI_ERROR_NONE) {
     node->attributes = new_attr->next;
-    C_MULTIPLATFORM_FREE(name_copy);
-    C_MULTIPLATFORM_FREE(value_copy);
-    C_MULTIPLATFORM_FREE(new_attr);
-    return err;
+    goto cleanup;
   }
 
   return UI_ERROR_NONE;
@@ -379,8 +392,12 @@ ui_error_t ui_dom_node_remove_attribute(struct ui_dom_node *node,
       {
         ui_error_t bridge_rc = ui_web_bridge_set_attribute(
             (ui_uint32)(ui_uintptr)node, name, NULL);
-        if (bridge_rc != UI_ERROR_NONE)
+        if (bridge_rc != UI_ERROR_NONE) {
+          C_MULTIPLATFORM_FREE(attr->name);
+          C_MULTIPLATFORM_FREE(old_val_ptr);
+          C_MULTIPLATFORM_FREE(attr);
           return bridge_rc;
+        }
       }
 #endif
 

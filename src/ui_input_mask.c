@@ -156,24 +156,36 @@ ui_error_t ui_input_mask_create(struct ui_input_mask **out_mask) {
 }
 
 /**
+ * @brief Sets or clears an input widget's on_change callback during teardown.
+ * @param input Target input widget.
+ * @param cb Callback function (or NULL to clear).
+ * @param user_data User data pointer.
+ * @return UI_ERROR_NONE on success, or error code on failure.
+ */
+static ui_error_t input_mask_set_on_change_destroy(struct ui_input_base *input,
+                                                   ui_input_on_change_t cb,
+                                                   void *user_data) {
+  return ui_input_base_set_on_change(input, cb, user_data);
+}
+
+/**
  * @brief Destroys an input mask context.
  * @param[in,out] mask The mask context to destroy.
  * @return UI_ERROR_NONE on success.
  */
 ui_error_t ui_input_mask_destroy(struct ui_input_mask *mask) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!mask) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
   if (mask->input) {
-    ui_error_t rc_cleanup =
-        ui_input_base_set_on_change(mask->input, NULL, NULL);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      C_MULTIPLATFORM_FREE(mask);
-      return rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(
+        rc, input_mask_set_on_change_destroy(mask->input, NULL, NULL));
+    mask->input = NULL;
   }
   C_MULTIPLATFORM_FREE(mask);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**
@@ -184,25 +196,46 @@ ui_error_t ui_input_mask_destroy(struct ui_input_mask *mask) {
  */
 ui_error_t ui_input_mask_bind(struct ui_input_mask *mask,
                               struct ui_input_base *input) {
-  const char *tmp_text;
-  ui_error_t rc;
+  struct ui_input_base *prev_input = NULL;
+  const char *tmp_text = NULL;
+  int callback_installed = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!mask || !input) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  prev_input = mask->input;
   mask->input = input;
   rc = ui_input_base_set_on_change(input, on_input_change, mask);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
+  callback_installed = 1;
 
   /* initial formatting */
   rc = ui_input_base_get_text(input, &tmp_text);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
-  return ui_input_mask_process_text(mask, tmp_text);
+  rc = ui_input_mask_process_text(mask, tmp_text);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
+  if (prev_input && prev_input != input) {
+    rc = ui_error_coalesce_destroy(
+        rc, input_mask_set_on_change_destroy(prev_input, NULL, NULL));
+  }
+  return rc;
+
+cleanup:
+  if (callback_installed) {
+    rc = ui_error_coalesce_destroy(
+        rc, input_mask_set_on_change_destroy(input, NULL, NULL));
+  }
+  mask->input = prev_input;
+  return rc;
 }
 
 /**

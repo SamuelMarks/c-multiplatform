@@ -223,8 +223,8 @@ struct ui_button_base {
  * @return Return value.
  */
 ui_error_t ui_button_base_create(struct ui_button_base **out_button) {
-  struct ui_button_base *btn;
-  ui_error_t rc;
+  struct ui_button_base *btn = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
   struct ui_dom_node *root_node = NULL;
   struct ui_css_stylesheet *default_style = NULL;
 
@@ -237,19 +237,12 @@ ui_error_t ui_button_base_create(struct ui_button_base **out_button) {
   if (!btn) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
+  memset(btn, 0, sizeof(*btn));
 
-  btn->component = NULL;
-  btn->gesture_recognizer = NULL;
-  btn->disabled = 0;
-  btn->on_click = NULL;
-  btn->user_data = NULL;
   rc = ui_ripple_config_init(&btn->ripple_config);
   if (rc != UI_ERROR_NONE) {
     goto cleanup;
   }
-  memset(&btn->ripple_state, 0, sizeof(struct ui_ripple_state));
-  btn->disabled_signal = NULL;
-  btn->text_signal = NULL;
 
   rc = ui_component_create(&btn->component);
   if (rc != UI_ERROR_NONE) {
@@ -290,6 +283,7 @@ ui_error_t ui_button_base_create(struct ui_button_base **out_button) {
   if (rc != UI_ERROR_NONE) {
     goto cleanup;
   }
+  default_style = NULL;
 
   btn->component->shadow_root = root_node;
   root_node = NULL; /* Owned by component now */
@@ -298,14 +292,19 @@ ui_error_t ui_button_base_create(struct ui_button_base **out_button) {
   return UI_ERROR_NONE;
 
 cleanup:
+  if (default_style) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_css_stylesheet_destroy(default_style));
+  }
   if (root_node) {
-    ui_dom_node_destroy(root_node);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
   }
   if (btn->gesture_recognizer) {
-    ui_gesture_recognizer_destroy(btn->gesture_recognizer);
+    rc = ui_error_coalesce_destroy(
+        rc, ui_gesture_recognizer_destroy(btn->gesture_recognizer));
   }
   if (btn->component) {
-    ui_component_destroy(btn->component);
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(btn->component));
   }
   C_MULTIPLATFORM_FREE(btn);
   return rc;
@@ -317,19 +316,21 @@ cleanup:
  * @return Return value.
  */
 ui_error_t ui_button_base_destroy(struct ui_button_base *button) {
+  ui_error_t rc = UI_ERROR_NONE;
   if (!button) {
     return UI_ERROR_NONE;
   }
 
   if (button->gesture_recognizer) {
-    ui_gesture_recognizer_destroy(button->gesture_recognizer);
+    rc = ui_error_coalesce_destroy(
+        rc, ui_gesture_recognizer_destroy(button->gesture_recognizer));
   }
   if (button->component) {
-    ui_component_destroy(button->component);
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(button->component));
   }
 
   C_MULTIPLATFORM_FREE(button);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**

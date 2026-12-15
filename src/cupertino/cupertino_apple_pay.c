@@ -10,17 +10,26 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force button base create failure. */
 int g_cupertino_apple_pay_mock_base_create_fail = 0;
+/** @brief Mock flag to force button base set_text failure. */
 int g_cupertino_apple_pay_mock_base_set_text_fail = 0;
+/** @brief Mock flag to force button base destroy failure. */
 int g_cupertino_apple_pay_mock_base_destroy_fail = 0;
+/** @brief Pointer tracking last created button base in mock builds. */
 struct ui_button_base *g_cupertino_apple_pay_last_created_base = NULL;
 
+/**
+ * @brief Mock wrapper for ui_button_base_create.
+ * @param out_base Output button base pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_button_base_create(struct ui_button_base **out_base) {
   ui_error_t rc;
   if (g_cupertino_apple_pay_mock_base_create_fail) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
-  rc = ui_button_base_create(out_base);
+  rc = (ui_button_base_create)(out_base);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
@@ -32,20 +41,35 @@ static ui_error_t mock_button_base_create(struct ui_button_base **out_base) {
 #define ui_button_base_create mock_button_base_create
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_button_base_set_text.
+ * @param button Button base pointer.
+ * @param text Label text.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_button_base_set_text(struct ui_button_base *button,
                                             const char *text) {
   if (g_cupertino_apple_pay_mock_base_set_text_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_button_base_set_text(button, text);
+  return (ui_button_base_set_text)(button, text);
 }
 #undef ui_button_base_set_text
 /** @cond */
 #define ui_button_base_set_text mock_button_base_set_text
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_button_base_destroy.
+ * @param button Button base pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_button_base_destroy(struct ui_button_base *button) {
+  if (button == g_cupertino_apple_pay_last_created_base) {
+    g_cupertino_apple_pay_last_created_base = NULL;
+  }
   if (g_cupertino_apple_pay_mock_base_destroy_fail) {
+    (ui_button_base_destroy)(button);
     return UI_ERROR_UNKNOWN;
   }
   return (ui_button_base_destroy)(button);
@@ -102,16 +126,28 @@ get_apple_id_label(enum cupertino_apple_id_button_type type) {
 }
 
 #ifdef UI_TEST_MOCK_ALLOC
+/**
+ * @brief Test hook exposing get_apple_pay_label.
+ * @param type Apple Pay button type.
+ * @return Label string.
+ */
 const char *
 test_cupertino_get_apple_pay_label(enum cupertino_apple_pay_type type);
+/**
+ * @brief Test hook exposing get_apple_id_label.
+ * @param type Apple ID button type.
+ * @return Label string.
+ */
 const char *
 test_cupertino_get_apple_id_label(enum cupertino_apple_id_button_type type);
 
+/** @brief test_cupertino_get_apple_pay_label implementation. */
 const char *
 test_cupertino_get_apple_pay_label(enum cupertino_apple_pay_type type) {
   return get_apple_pay_label(type);
 }
 
+/** @brief test_cupertino_get_apple_id_label implementation. */
 const char *
 test_cupertino_get_apple_id_label(enum cupertino_apple_id_button_type type) {
   return get_apple_id_label(type);
@@ -143,9 +179,9 @@ ui_error_t
 cupertino_apple_pay_create(struct ui_engine *engine,
                            const struct cupertino_apple_pay_descriptor *desc,
                            struct cupertino_apple_pay_button **out_button) {
-  struct cupertino_apple_pay_button *btn;
-  const char *lbl_text;
-  ui_error_t rc;
+  struct cupertino_apple_pay_button *btn = NULL;
+  const char *lbl_text = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !desc || !out_button) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -190,45 +226,42 @@ cupertino_apple_pay_create(struct ui_engine *engine,
 
   rc = ui_button_base_create(&btn->base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(btn);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_button_base_set_text(btn->base, btn->label);
   if (rc != UI_ERROR_NONE) {
-    ui_error_t destroy_rc;
-    destroy_rc = ui_button_base_destroy(btn->base);
-    if (destroy_rc != UI_ERROR_NONE) {
-      /* Keep original error */
-    }
-    C_MULTIPLATFORM_FREE(btn);
-    return rc;
+    goto cleanup;
   }
 
   *out_button = btn;
   return apply_style_colors(btn->style, &btn->background_color,
                             &btn->foreground_color, &btn->border_color);
+
+cleanup:
+  if (btn->base) {
+    rc = ui_error_coalesce_destroy(rc, ui_button_base_destroy(btn->base));
+  }
+  C_MULTIPLATFORM_FREE(btn);
+  return rc;
 }
 
 /** @brief cupertino_apple_pay_destroy function. */
 ui_error_t
 cupertino_apple_pay_destroy(struct cupertino_apple_pay_button *button) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!button) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (button->base) {
-    rc = ui_button_base_destroy(button->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_button_base_destroy(button->base));
     button->base = NULL;
   }
 
   C_MULTIPLATFORM_FREE(button);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief cupertino_apple_pay_press_start function. */
@@ -300,9 +333,9 @@ cupertino_apple_pay_get_base(struct cupertino_apple_pay_button *button,
 ui_error_t cupertino_apple_id_button_create(
     struct ui_engine *engine, const struct cupertino_apple_id_descriptor *desc,
     struct cupertino_apple_id_button **out_button) {
-  struct cupertino_apple_id_button *btn;
-  const char *lbl_text;
-  ui_error_t rc;
+  struct cupertino_apple_id_button *btn = NULL;
+  const char *lbl_text = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !desc || !out_button) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -347,45 +380,42 @@ ui_error_t cupertino_apple_id_button_create(
 
   rc = ui_button_base_create(&btn->base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(btn);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_button_base_set_text(btn->base, btn->label);
   if (rc != UI_ERROR_NONE) {
-    ui_error_t destroy_rc;
-    destroy_rc = ui_button_base_destroy(btn->base);
-    if (destroy_rc != UI_ERROR_NONE) {
-      /* Keep original error */
-    }
-    C_MULTIPLATFORM_FREE(btn);
-    return rc;
+    goto cleanup;
   }
 
   *out_button = btn;
   return apply_style_colors(btn->style, &btn->background_color,
                             &btn->foreground_color, &btn->border_color);
+
+cleanup:
+  if (btn->base) {
+    rc = ui_error_coalesce_destroy(rc, ui_button_base_destroy(btn->base));
+  }
+  C_MULTIPLATFORM_FREE(btn);
+  return rc;
 }
 
 /** @brief cupertino_apple_id_button_destroy function. */
 ui_error_t
 cupertino_apple_id_button_destroy(struct cupertino_apple_id_button *button) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!button) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (button->base) {
-    rc = ui_button_base_destroy(button->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_button_base_destroy(button->base));
     button->base = NULL;
   }
 
   C_MULTIPLATFORM_FREE(button);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief cupertino_apple_id_button_press_start function. */

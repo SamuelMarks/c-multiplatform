@@ -9,7 +9,7 @@
 #include "ui_css_parser.h"
 #include <stddef.h>
 #include <stdio.h>
-#include <stdio.h>
+#include <string.h>
 #include <math.h>
 /* clang-format on */
 
@@ -32,6 +32,13 @@ int g_slider_mock_comp_destroy_fail = 0;
 int g_slider_mock_dom_destroy_fail = 0;
 int g_slider_mock_bidi_fail = 0;
 
+/**
+ * @brief Mock ui_dom_node_set_attribute for failure testing.
+ * @param node DOM node.
+ * @param name Attribute name.
+ * @param value Attribute value.
+ * @return Error code.
+ */
 static ui_error_t mock_slider_set_attribute(struct ui_dom_node *node,
                                             const char *name,
                                             const char *value) {
@@ -48,6 +55,12 @@ static ui_error_t mock_slider_set_attribute(struct ui_dom_node *node,
 #define ui_dom_node_set_attribute mock_slider_set_attribute
 /** @endcond */
 
+/**
+ * @brief Mock ui_dom_node_remove_attribute for failure testing.
+ * @param node DOM node.
+ * @param name Attribute name.
+ * @return Error code.
+ */
 static ui_error_t mock_slider_remove_attribute(struct ui_dom_node *node,
                                                const char *name) {
   if (g_slider_mock_remove_attribute_fail > 0) {
@@ -63,6 +76,12 @@ static ui_error_t mock_slider_remove_attribute(struct ui_dom_node *node,
 #define ui_dom_node_remove_attribute mock_slider_remove_attribute
 /** @endcond */
 
+/**
+ * @brief Mock ui_css_parse_stylesheet for failure testing.
+ * @param css CSS source string.
+ * @param out_sheet Output stylesheet pointer.
+ * @return Error code.
+ */
 static ui_error_t mock_slider_parse_css(const char *css,
                                         struct ui_css_stylesheet **out_sheet) {
   if (g_slider_mock_parse_css_fail != 0) {
@@ -75,6 +94,12 @@ static ui_error_t mock_slider_parse_css(const char *css,
 #define ui_css_parse_stylesheet mock_slider_parse_css
 /** @endcond */
 
+/**
+ * @brief Mock ui_component_set_default_style for failure testing.
+ * @param comp Component.
+ * @param sheet Stylesheet.
+ * @return Error code.
+ */
 static ui_error_t mock_slider_set_style(struct ui_component *comp,
                                         struct ui_css_stylesheet *sheet) {
   if (g_slider_mock_set_style_fail != 0) {
@@ -87,40 +112,64 @@ static ui_error_t mock_slider_set_style(struct ui_component *comp,
 #define ui_component_set_default_style mock_slider_set_style
 /** @endcond */
 
+/**
+ * @brief Mock ui_gesture_recognizer_destroy for failure testing.
+ * @param recognizer Recognizer to destroy.
+ * @return Error code.
+ */
 static ui_error_t
 mock_slider_gesture_destroy(struct ui_gesture_recognizer *recognizer) {
+  ui_error_t rc = (ui_gesture_recognizer_destroy)(recognizer);
   if (g_slider_mock_gesture_destroy_fail != 0) {
     return UI_ERROR_UNKNOWN;
   }
-  return (ui_gesture_recognizer_destroy)(recognizer);
+  return rc;
 }
 #undef ui_gesture_recognizer_destroy
 /** @cond */
 #define ui_gesture_recognizer_destroy mock_slider_gesture_destroy
 /** @endcond */
 
+/**
+ * @brief Mock ui_component_destroy for failure testing.
+ * @param comp Component to destroy.
+ * @return Error code.
+ */
 static ui_error_t mock_slider_comp_destroy(struct ui_component *comp) {
+  ui_error_t rc = (ui_component_destroy)(comp);
   if (g_slider_mock_comp_destroy_fail != 0) {
     return UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(comp);
+  return rc;
 }
 #undef ui_component_destroy
 /** @cond */
 #define ui_component_destroy mock_slider_comp_destroy
 /** @endcond */
 
+/**
+ * @brief Mock ui_dom_node_destroy for failure testing.
+ * @param node DOM node to destroy.
+ * @return Error code.
+ */
 static ui_error_t mock_slider_dom_destroy(struct ui_dom_node *node) {
+  ui_error_t rc = (ui_dom_node_destroy)(node);
   if (g_slider_mock_dom_destroy_fail != 0) {
     return UI_ERROR_UNKNOWN;
   }
-  return (ui_dom_node_destroy)(node);
+  return rc;
 }
 #undef ui_dom_node_destroy
 /** @cond */
 #define ui_dom_node_destroy mock_slider_dom_destroy
 /** @endcond */
 
+/**
+ * @brief Mock ui_bidi_normalize_horizontal_key for failure testing.
+ * @param key Input key code.
+ * @param out_key Output normalized key code.
+ * @return Error code.
+ */
 static ui_error_t mock_slider_bidi(enum ui_key_code key,
                                    enum ui_key_code *out_key) {
   if (g_slider_mock_bidi_fail != 0) {
@@ -426,8 +475,8 @@ static ui_error_t slider_cva_set_disabled_state(void *component,
  */
 ui_error_t ui_slider_base_create(struct ui_slider_base **out_slider,
                                  struct ui_control_value_accessor *out_cva) {
-  struct ui_slider_base *slider;
-  ui_error_t rc;
+  struct ui_slider_base *slider = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
   struct ui_dom_node *root_node = NULL;
   struct ui_css_stylesheet *default_style = NULL;
 
@@ -440,20 +489,12 @@ ui_error_t ui_slider_base_create(struct ui_slider_base **out_slider,
   if (!slider) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
+  memset(slider, 0, sizeof(*slider));
 
-  slider->component = NULL;
-  slider->gesture_recognizer = NULL;
   slider->min_val = 0.0f;
   slider->max_val = 100.0f;
   slider->value = 0.0f;
   slider->step = 0.0f;
-  slider->disabled = 0;
-  slider->on_change = NULL;
-  slider->user_data = NULL;
-  slider->cva_on_change = NULL;
-  slider->cva_on_change_user_data = NULL;
-  slider->cva_on_touched = NULL;
-  slider->cva_on_touched_user_data = NULL;
 
   rc = ui_component_create(&slider->component);
   if (rc != UI_ERROR_NONE) {
@@ -497,9 +538,9 @@ ui_error_t ui_slider_base_create(struct ui_slider_base **out_slider,
 
   rc = ui_component_set_default_style(slider->component, default_style);
   if (rc != UI_ERROR_NONE) {
-    ui_css_stylesheet_destroy(default_style);
     goto cleanup;
   }
+  default_style = NULL;
 
   slider->component->shadow_root = root_node;
   root_node = NULL; /* Owned by component now */
@@ -521,14 +562,19 @@ ui_error_t ui_slider_base_create(struct ui_slider_base **out_slider,
   return UI_ERROR_NONE;
 
 cleanup:
+  if (default_style) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_css_stylesheet_destroy(default_style));
+  }
   if (root_node) {
-    ui_dom_node_destroy(root_node);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
   }
   if (slider->gesture_recognizer) {
-    ui_gesture_recognizer_destroy(slider->gesture_recognizer);
+    rc = ui_error_coalesce_destroy(
+        rc, ui_gesture_recognizer_destroy(slider->gesture_recognizer));
   }
   if (slider->component) {
-    ui_component_destroy(slider->component);
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(slider->component));
   }
   C_MULTIPLATFORM_FREE(slider);
   return rc;
@@ -541,20 +587,22 @@ cleanup:
  */
 ui_error_t ui_slider_base_destroy(struct ui_slider_base *slider) {
   ui_error_t rc = UI_ERROR_NONE;
-  ui_error_t rc_cleanup;
   if (!slider)
     return UI_ERROR_NONE;
+  slider->on_change = NULL;
+  slider->user_data = NULL;
+  slider->cva_on_change = NULL;
+  slider->cva_on_change_user_data = NULL;
+  slider->cva_on_touched = NULL;
+  slider->cva_on_touched_user_data = NULL;
   if (slider->gesture_recognizer) {
-    rc_cleanup = ui_gesture_recognizer_destroy(slider->gesture_recognizer);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(
+        rc, ui_gesture_recognizer_destroy(slider->gesture_recognizer));
+    slider->gesture_recognizer = NULL;
   }
   if (slider->component) {
-    rc_cleanup = ui_component_destroy(slider->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(slider->component));
+    slider->component = NULL;
   }
   C_MULTIPLATFORM_FREE(slider);
   return rc;

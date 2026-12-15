@@ -157,29 +157,36 @@ ui_error_t ui_accordion_base_create(struct ui_accordion_base **out_accordion) {
 }
 
 /**
+ * @brief Unhooks the toggle callback from a child disclosure during teardown.
+ * @param disclosure Child disclosure component.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t
+accordion_unhook_disclosure_destroy(struct ui_disclosure_base *disclosure) {
+  return ui_disclosure_base_set_on_toggle(disclosure, NULL, NULL);
+}
+
+/**
  * @brief ui_accordion_base_destroy.
  * @param accordion Parameter accordion.
  * @return UI_ERROR_NONE on success.
  */
 ui_error_t ui_accordion_base_destroy(struct ui_accordion_base *accordion) {
   size_t i;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
   if (!accordion) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   /* Unhook callbacks to prevent dangling pointers */
   for (i = 0; i < accordion->count; ++i) {
-    rc =
-        ui_disclosure_base_set_on_toggle(accordion->disclosures[i], NULL, NULL);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(
+        rc, accordion_unhook_disclosure_destroy(accordion->disclosures[i]));
   }
 
   C_MULTIPLATFORM_FREE(accordion->disclosures);
   C_MULTIPLATFORM_FREE(accordion);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**
@@ -192,7 +199,10 @@ ui_error_t
 ui_accordion_base_add_disclosure(struct ui_accordion_base *accordion,
                                  struct ui_disclosure_base *disclosure) {
   size_t i;
-  ui_error_t rc;
+  int check_expanded = 0;
+  int appended = 0;
+  int toggle_hooked = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!accordion || !disclosure) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -218,27 +228,40 @@ ui_accordion_base_add_disclosure(struct ui_accordion_base *accordion,
   }
 
   accordion->disclosures[accordion->count++] = disclosure;
+  appended = 1;
+
   rc = ui_disclosure_base_set_on_toggle(disclosure, on_child_disclosure_toggle,
                                         accordion);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
+  toggle_hooked = 1;
 
-  {
-    int check_expanded = 0;
-    rc = ui_disclosure_base_is_expanded(disclosure, &check_expanded);
+  rc = ui_disclosure_base_is_expanded(disclosure, &check_expanded);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+  if (check_expanded) {
+    rc = on_child_disclosure_toggle(disclosure, 1, accordion);
     if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
-    if (check_expanded) {
-      rc = on_child_disclosure_toggle(disclosure, 1, accordion);
-      if (rc != UI_ERROR_NONE) {
-        return rc;
-      }
+      goto cleanup;
     }
   }
 
   return UI_ERROR_NONE;
+
+cleanup:
+  if (toggle_hooked) {
+    rc = ui_error_coalesce_destroy(
+        rc, accordion_unhook_disclosure_destroy(disclosure));
+  }
+  if (appended) {
+    if (accordion->active_disclosure == disclosure) {
+      accordion->active_disclosure = NULL;
+    }
+    accordion->count--;
+  }
+  return rc;
 }
 
 /**

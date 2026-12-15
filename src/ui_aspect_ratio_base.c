@@ -9,10 +9,17 @@
 #include "ui_css_parser.h"
 #include <stddef.h>
 #include <stdio.h>
+#include <string.h>
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
 int g_aspect_ratio_mock_fail = 0;
+/**
+ * @brief Mock wrapper for ui_component_set_default_style.
+ * @param component Target component.
+ * @param style Default stylesheet.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t
 mock_component_set_default_style(struct ui_component *component,
                                  struct ui_css_stylesheet *style) {
@@ -26,6 +33,11 @@ mock_component_set_default_style(struct ui_component *component,
 #define ui_component_set_default_style mock_component_set_default_style
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_component_destroy.
+ * @param comp Target component.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t
 mock_aspect_ratio_component_destroy(struct ui_component *comp) {
   if (g_aspect_ratio_mock_fail == 2) {
@@ -70,11 +82,15 @@ struct ui_aspect_ratio_base {
   struct ui_signal *ratio_signal; /**< Optional signal for binding the ratio */
 };
 
-/** @brief ui_aspect_ratio_base_create function. */
+/**
+ * @brief Creates a new aspect ratio container base component.
+ * @param out_aspect_ratio Output pointer receiving the created container.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 ui_error_t
 ui_aspect_ratio_base_create(struct ui_aspect_ratio_base **out_aspect_ratio) {
-  struct ui_aspect_ratio_base *ar;
-  ui_error_t rc;
+  struct ui_aspect_ratio_base *ar = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
   struct ui_dom_node *root_node = NULL;
   struct ui_css_stylesheet *default_style = NULL;
 
@@ -87,10 +103,8 @@ ui_aspect_ratio_base_create(struct ui_aspect_ratio_base **out_aspect_ratio) {
   if (!ar) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
-
-  ar->component = NULL;
+  memset(ar, 0, sizeof(*ar));
   ar->ratio = 1.0f; /* Default 1:1 */
-  ar->ratio_signal = NULL;
 
   rc = ui_component_create(&ar->component);
   if (rc != UI_ERROR_NONE) {
@@ -122,6 +136,7 @@ ui_aspect_ratio_base_create(struct ui_aspect_ratio_base **out_aspect_ratio) {
   if (rc != UI_ERROR_NONE) {
     goto cleanup;
   }
+  default_style = NULL;
 
   ar->component->shadow_root = root_node;
   root_node = NULL;
@@ -130,33 +145,45 @@ ui_aspect_ratio_base_create(struct ui_aspect_ratio_base **out_aspect_ratio) {
   return UI_ERROR_NONE;
 
 cleanup:
+  if (default_style) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_css_stylesheet_destroy(default_style));
+  }
   if (root_node) {
-    ui_dom_node_destroy(root_node);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
   }
   if (ar->component) {
-    ui_component_destroy(ar->component);
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(ar->component));
   }
   C_MULTIPLATFORM_FREE(ar);
   return rc;
 }
 
-/** @brief ui_aspect_ratio_base_destroy function. */
+/**
+ * @brief Destroys an aspect ratio container base component.
+ * @param aspect_ratio Container instance to destroy.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 ui_error_t
 ui_aspect_ratio_base_destroy(struct ui_aspect_ratio_base *aspect_ratio) {
   ui_error_t rc = UI_ERROR_NONE;
   if (!aspect_ratio) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  {
-    ui_error_t rc_cleanup = ui_component_destroy(aspect_ratio->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+  if (aspect_ratio->component) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_component_destroy(aspect_ratio->component));
   }
   C_MULTIPLATFORM_FREE(aspect_ratio);
   return rc;
 }
 
+/**
+ * @brief Sets the width-to-height aspect ratio on the container.
+ * @param aspect_ratio Container instance.
+ * @param ratio Positive width/height ratio.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 ui_error_t
 ui_aspect_ratio_base_set_ratio(struct ui_aspect_ratio_base *aspect_ratio,
                                float ratio) {

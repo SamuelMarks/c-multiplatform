@@ -52,6 +52,17 @@ struct ui_router {
 };
 
 /**
+ * @brief Installs platform history hooks onto a validated non-NULL
+ * `cfc_router_t *`.
+ *
+ * @param cfc Non-NULL `cfc_router_t *`.
+ * @return UI_ERROR_NONE.
+ */
+static ui_error_t ui_router_install_hooks_destroy(cfc_router_t *cfc) {
+  return ui_error_map_cfc(cfc_router_install_platform_hooks(cfc));
+}
+
+/**
  * @brief Records a non-zero UI callback error on router and converts to cfc.
  *
  * @param router Non-NULL UI router.
@@ -181,14 +192,13 @@ static ui_error_t ui_router_build_cfc(struct ui_router *router,
   cfc_router_options_t opts;
   cfc_view_ops_t view_ops;
   cfc_router_t *cfc = NULL;
-  struct ui_route_binding *rb;
-  struct ui_guard_binding *gb;
-  ui_error_t rc;
-  cfc_error_e cfc_rc;
+  struct ui_route_binding *rb = NULL;
+  struct ui_guard_binding *gb = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   rc = ui_signal_get_default_graph(&graph);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
 
   memset(&view_ops, 0, sizeof(view_ops));
@@ -200,36 +210,42 @@ static ui_error_t ui_router_build_cfc(struct ui_router *router,
   opts.signal_graph = graph;
   opts.retention = CFC_STACK_KEEP_ALIVE_ON_PUSH;
 
-  cfc_rc = cfc_router_create(&view_ops, &opts, &cfc);
-  if (cfc_rc != CFC_OK) {
-    return ui_error_map_cfc(cfc_rc);
+  rc = ui_error_map_cfc(cfc_router_create(&view_ops, &opts, &cfc));
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   for (rb = router->routes_head; rb != NULL; rb = rb->next) {
-    cfc_rc =
-        cfc_router_register(cfc, rb->pattern, ui_router_factory_bridge, rb);
-    if (cfc_rc != CFC_OK) {
-      return ui_error_coalesce_cfc(ui_error_map_cfc(cfc_rc),
-                                   cfc_router_destroy(&cfc));
+    rc = ui_error_map_cfc(
+        cfc_router_register(cfc, rb->pattern, ui_router_factory_bridge, rb));
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
     }
   }
 
   for (gb = router->guards_head; gb != NULL; gb = gb->next) {
-    cfc_rc = gb->is_deactivate ? cfc_router_add_can_deactivate_guard(
-                                     cfc, ui_router_guard_bridge, gb)
-                               : cfc_router_add_can_activate_guard(
-                                     cfc, ui_router_guard_bridge, gb);
-    if (cfc_rc != CFC_OK) {
-      return ui_error_coalesce_cfc(ui_error_map_cfc(cfc_rc),
-                                   cfc_router_destroy(&cfc));
+    rc = ui_error_map_cfc(gb->is_deactivate
+                              ? cfc_router_add_can_deactivate_guard(
+                                    cfc, ui_router_guard_bridge, gb)
+                              : cfc_router_add_can_activate_guard(
+                                    cfc, ui_router_guard_bridge, gb));
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
     }
   }
 
-  *out_cfc = cfc;
   if (router->os_hooks_installed) {
-    return ui_error_map_cfc(cfc_router_install_platform_hooks(cfc));
+    ui_router_install_hooks_destroy(cfc);
   }
-  return UI_ERROR_NONE;
+
+  *out_cfc = cfc;
+  cfc = NULL;
+
+cleanup:
+  if (cfc != NULL) {
+    rc = ui_error_coalesce_cfc_destroy(rc, cfc_router_destroy(&cfc));
+  }
+  return rc;
 }
 
 ui_error_t ui_route_request_get_param(const struct ui_route_request *req,
@@ -286,8 +302,8 @@ ui_error_t ui_route_request_get_state(const struct ui_route_request *req,
 }
 
 ui_error_t ui_router_create(struct ui_router **out_router) {
-  struct ui_router *router;
-  ui_error_t rc;
+  struct ui_router *router = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_router) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -296,18 +312,24 @@ ui_error_t ui_router_create(struct ui_router **out_router) {
 
   router = (struct ui_router *)C_MULTIPLATFORM_MALLOC(sizeof(struct ui_router));
   if (!router) {
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
   memset(router, 0, sizeof(*router));
 
   rc = ui_router_build_cfc(router, &router->cfc);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(router);
-    return rc;
+    goto cleanup;
   }
 
   *out_router = router;
-  return UI_ERROR_NONE;
+  router = NULL;
+
+cleanup:
+  if (router != NULL) {
+    C_MULTIPLATFORM_FREE(router);
+  }
+  return rc;
 }
 
 /**
@@ -333,18 +355,17 @@ ui_error_t ui_router_create(struct ui_router **out_router) {
   } while (0)
 
 ui_error_t ui_router_destroy(struct ui_router *router) {
-  cfc_error_e cfc_rc;
+  ui_error_t err = UI_ERROR_NONE;
 
   if (!router) {
     return UI_ERROR_NONE;
   }
 
   UI_ROUTER_FREE_BINDINGS(router);
-  cfc_rc = cfc_router_destroy(&router->cfc);
-  if (cfc_rc != CFC_OK) {
-    ui_error_t last_err = router->last_cb_err;
+  err = ui_router_consume_err(router, cfc_router_destroy(&router->cfc));
+  if (err != UI_ERROR_NONE) {
     C_MULTIPLATFORM_FREE(router);
-    return last_err;
+    return err;
   }
 
   C_MULTIPLATFORM_FREE(router);
@@ -353,8 +374,8 @@ ui_error_t ui_router_destroy(struct ui_router *router) {
 
 ui_error_t ui_router_add_route(struct ui_router *router, const char *pattern,
                                ui_route_factory_t factory, void *user_data) {
-  struct ui_route_binding *b;
-  cfc_error_e cfc_rc;
+  struct ui_route_binding *b = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!router || !pattern || !factory) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -363,24 +384,24 @@ ui_error_t ui_router_add_route(struct ui_router *router, const char *pattern,
   b = (struct ui_route_binding *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_route_binding));
   if (!b) {
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
+  memset(b, 0, sizeof(*b));
   b->owner = router;
   b->pattern = C_MULTIPLATFORM_STRDUP(pattern);
   if (!b->pattern) {
-    C_MULTIPLATFORM_FREE(b);
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
   b->factory = factory;
   b->user_data = user_data;
   b->next = NULL;
 
-  cfc_rc =
-      cfc_router_register(router->cfc, pattern, ui_router_factory_bridge, b);
-  if (cfc_rc != CFC_OK) {
-    C_MULTIPLATFORM_FREE(b->pattern);
-    C_MULTIPLATFORM_FREE(b);
-    return ui_error_map_cfc(cfc_rc);
+  rc = ui_error_map_cfc(
+      cfc_router_register(router->cfc, pattern, ui_router_factory_bridge, b));
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   if (router->routes_tail) {
@@ -389,7 +410,14 @@ ui_error_t ui_router_add_route(struct ui_router *router, const char *pattern,
     router->routes_head = b;
   }
   router->routes_tail = b;
-  return UI_ERROR_NONE;
+  b = NULL;
+
+cleanup:
+  if (b != NULL) {
+    C_MULTIPLATFORM_FREE(b->pattern);
+    C_MULTIPLATFORM_FREE(b);
+  }
+  return rc;
 }
 
 /**

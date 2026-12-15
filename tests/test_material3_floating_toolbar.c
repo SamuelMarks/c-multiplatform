@@ -236,6 +236,12 @@ TEST test_md3_floating_toolbar_fab(void) {
   rc = md3_floating_toolbar_set_fab(tb, fab);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_md3_floating_toolbar_mock_fail = 0;
+
+  /* Mock ui_floating_toolbar_base_set_fab_slot failure */
+  g_md3_floating_toolbar_mock_fail = 3;
+  rc = md3_floating_toolbar_set_fab(tb, fab);
+  ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+  g_md3_floating_toolbar_mock_fail = 0;
 #endif
 
   /* Clear FAB */

@@ -577,6 +577,15 @@ TEST test_autocomplete_edge_cases(void) {
     ASSERT_EQ(UI_ERROR_UNKNOWN, ui_autocomplete_base_destroy(ac_detach2));
     g_ac_mock_fail = 0;
   }
+  {
+    /* Also verify no double-free when input shadow_root is still attached and
+     * get_component fails during destroy */
+    struct ui_autocomplete_base *ac_detach3 = NULL;
+    ASSERT_EQ(UI_ERROR_NONE, ui_autocomplete_base_create(&ac_detach3, NULL));
+    g_ac_mock_fail = 5;
+    ASSERT_EQ(UI_ERROR_UNKNOWN, ui_autocomplete_base_destroy(ac_detach3));
+    g_ac_mock_fail = 0;
+  }
 #endif
   PASS();
 }

@@ -71,6 +71,9 @@ TEST test_predictive_back_signals_router_and_transitions(void) {
 
   ASSERT_EQ(UI_ERROR_NONE, ui_predictive_back_create(&t));
   ASSERT_EQ(UI_ERROR_NONE, ui_predictive_back_configure(t, 40, 1000));
+  /* Invalid negative edge_width_px rejected without corrupting tracker->cfg */
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_predictive_back_configure(t, -10, 500));
 
   /* Unbound transition evaluation */
   ASSERT_EQ(UI_ERROR_NONE,

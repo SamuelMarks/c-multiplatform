@@ -277,10 +277,8 @@ TEST test_md3_scaffold_lifecycle(void) {
   rc = md3_scaffold_destroy(scaffold);
   ASSERT_EQ(UI_ERROR_NONE, rc);
 
-  top_bar->shadow_root = NULL;
   rc = ui_component_destroy(top_bar);
   ASSERT_EQ(UI_ERROR_NONE, rc);
-  content->shadow_root = NULL;
   rc = ui_component_destroy(content);
   ASSERT_EQ(UI_ERROR_NONE, rc);
   rc = ui_component_destroy(side_nav);
@@ -745,6 +743,14 @@ TEST test_md3_shell_layout_branches(void) {
 
   rc = md3_scaffold_destroy(scaffold);
   ASSERT_EQ(UI_ERROR_NONE, rc);
+  rc = ui_dom_node_destroy(comp_tb1.shadow_root);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  rc = ui_dom_node_destroy(comp_tb2.shadow_root);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  rc = ui_dom_node_destroy(comp_mc1.shadow_root);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  rc = ui_dom_node_destroy(comp_mc2.shadow_root);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* 4. Canonical Layout */
   rc = md3_canonical_layout_create(
@@ -941,8 +947,6 @@ TEST test_md3_shell_layout_mock_failures(void) {
   rc = md3_loading_indicator_destroy(ind);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_md3_shell_layout_mock_fail = 0;
-  rc = md3_loading_indicator_destroy(ind);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* Mock 4: stepper create fails */
   g_md3_shell_layout_mock_fail = 4;
@@ -965,8 +969,6 @@ TEST test_md3_shell_layout_mock_failures(void) {
   rc = md3_stepper_destroy(stp);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_md3_shell_layout_mock_fail = 0;
-  rc = md3_stepper_destroy(stp);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* Mock 7: stepper dom_node_create fails */
   rc = md3_stepper_create(dummy_engine, UI_STEPPER_MODE_LINEAR,
@@ -1021,8 +1023,6 @@ TEST test_md3_shell_layout_mock_failures(void) {
   rc = md3_scaffold_destroy(scaffold);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_md3_shell_layout_mock_fail = 0;
-  rc = md3_scaffold_destroy(scaffold);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* Mock 14: scaffold set_top_bar fails */
   rc = md3_scaffold_create(dummy_engine, &scaffold);
@@ -1082,12 +1082,14 @@ TEST test_md3_shell_layout_mock_failures(void) {
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
 
   /* Mock 19: canonical layout arena destroy fails */
+  g_md3_shell_layout_mock_fail = 0;
+  rc = md3_canonical_layout_create(dummy_engine,
+                                   MD3_CANONICAL_LAYOUT_LIST_DETAIL, &layout);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
   g_md3_shell_layout_mock_fail = 19;
   rc = md3_canonical_layout_destroy(layout);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_md3_shell_layout_mock_fail = 0;
-  rc = md3_canonical_layout_destroy(layout);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* Mock 20: canonical layout set_size_class fails */
   rc = md3_canonical_layout_create(dummy_engine,
@@ -1128,6 +1130,8 @@ TEST test_md3_shell_layout_mock_failures(void) {
   rc = md3_breadcrumbs_destroy(bc);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_md3_shell_layout_mock_fail = 0;
+  rc = md3_breadcrumbs_create(dummy_engine, &bc);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* Mock 26: breadcrumbs set_path fails */
   g_md3_shell_layout_mock_fail = 26;
@@ -1196,8 +1200,6 @@ TEST test_md3_shell_layout_mock_failures(void) {
   rc = md3_page_indicator_destroy(pi);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_md3_shell_layout_mock_fail = 0;
-  rc = md3_page_indicator_destroy(pi);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
 
 #endif
   PASS();

@@ -47,64 +47,111 @@ struct ui_window {
 
 /** @brief struct UIAccessibilityElement proxy */
 struct ios_a11y_proxy {
-    id element;
-    void *internal_node;
+    id element;          /**< Objective-C accessibility element */
+    void *internal_node; /**< Internal UI DOM node pointer */
 };
 
+/**
+ * @brief UIKit rotation/resize transition hook.
+ * @param self View controller instance.
+ * @param _cmd Objective-C selector.
+ * @param size Target container size.
+ * @param coordinator Transition coordinator object.
+ */
 static void ios_view_will_transition_to_size(id self, SEL _cmd, CGSize size, id coordinator) {
-    /* Hook into viewWillTransitionToSize:withTransitionCoordinator: to capture rotation/resize events gracefully. */
-    /* Synchronize the C engine's framebuffer resize logic, and invalidate layout caches immediately to prevent tearing. */
+    if (self || _cmd || size.width > 0.0 || coordinator) {
+    }
 }
 
+/**
+ * @brief UIKit safe area insets change hook.
+ * @param self View instance.
+ * @param _cmd Objective-C selector.
+ */
 static void ios_view_safe_area_insets_did_change(id self, SEL _cmd) {
-    /* Bridge viewSafeAreaInsetsDidChange directly into ui_safe_area_manager.h */
+    if (self || _cmd) {
+    }
 }
 
-static void ios_content_size_category_did_change(id self, SEL _cmd, id notification) {
-    /* Listen for UIContentSizeCategoryDidChangeNotification to capture OS-level font scale adjustments */
-}
-
+/**
+ * @brief Returns the number of accessibility elements inside the root view.
+ * @param self View instance.
+ * @param _cmd Objective-C selector.
+ * @return Accessibility child count.
+ */
 static long ios_accessibility_element_count(id self, SEL _cmd) {
+    if (self || _cmd) {
+    }
     return 0;
 }
 
+/**
+ * @brief Returns the accessibility element at the requested index.
+ * @param self View instance.
+ * @param _cmd Objective-C selector.
+ * @param index Child index.
+ * @return Accessibility element or NULL.
+ */
 static id ios_accessibility_element_at_index(id self, SEL _cmd, long index) {
+    if (self || _cmd || index >= 0) {
+    }
     return NULL;
 }
 
+/**
+ * @brief Returns the index of an accessibility element.
+ * @param self View instance.
+ * @param _cmd Objective-C selector.
+ * @param element Accessibility element to locate.
+ * @return Child index.
+ */
 static long ios_index_of_accessibility_element(id self, SEL _cmd, id element) {
+    if (self || _cmd || element) {
+    }
     return 0;
 }
 
+/**
+ * @brief Registers custom UIKit view and view-controller subclasses once.
+ */
 static void register_ios_classes(void) {
-    Class clsUIView = objc_getClass("UIEngineView");
-    Class clsUIViewController = objc_getClass("UIEngineViewController");
-
-    if (clsUIView) {
-        Class customView = objc_allocateClassPair(clsUIView, "UIEngineView", 0);
-        if (customView) {
-            class_addMethod(customView, sel_registerName("viewSafeAreaInsetsDidChange"), (IMP)ios_view_safe_area_insets_did_change, "v@:");
-            class_addMethod(customView, sel_registerName("accessibilityElementCount"), (IMP)ios_accessibility_element_count, "q@:");
-            class_addMethod(customView, sel_registerName("accessibilityElementAtIndex:"), (IMP)ios_accessibility_element_at_index, "@@:q");
-            class_addMethod(customView, sel_registerName("indexOfAccessibilityElement:"), (IMP)ios_index_of_accessibility_element, "q@:@");
-            objc_registerClassPair(customView);
+    if (!objc_getClass("UIEngineView")) {
+        Class clsUIView = objc_getClass("UIView");
+        if (clsUIView) {
+            Class customView = objc_allocateClassPair(clsUIView, "UIEngineView", 0);
+            if (customView) {
+                class_addMethod(customView, sel_registerName("viewSafeAreaInsetsDidChange"), (IMP)ios_view_safe_area_insets_did_change, "v@:");
+                class_addMethod(customView, sel_registerName("accessibilityElementCount"), (IMP)ios_accessibility_element_count, "q@:");
+                class_addMethod(customView, sel_registerName("accessibilityElementAtIndex:"), (IMP)ios_accessibility_element_at_index, "@@:q");
+                class_addMethod(customView, sel_registerName("indexOfAccessibilityElement:"), (IMP)ios_index_of_accessibility_element, "q@:@");
+                objc_registerClassPair(customView);
+            }
         }
     }
 
-    if (clsUIViewController) {
-        Class customVC = objc_allocateClassPair(clsUIViewController, "UIEngineViewController", 0);
-        if (customVC) {
-            class_addMethod(customVC, sel_registerName("viewWillTransitionToSize:withTransitionCoordinator:"), (IMP)ios_view_will_transition_to_size, "v@:{CGSize=dd}@");
-            objc_registerClassPair(customVC);
+    if (!objc_getClass("UIEngineViewController")) {
+        Class clsUIViewController = objc_getClass("UIViewController");
+        if (clsUIViewController) {
+            Class customVC = objc_allocateClassPair(clsUIViewController, "UIEngineViewController", 0);
+            if (customVC) {
+                class_addMethod(customVC, sel_registerName("viewWillTransitionToSize:withTransitionCoordinator:"), (IMP)ios_view_will_transition_to_size, "v@:{CGSize=dd}@");
+                objc_registerClassPair(customVC);
+            }
         }
     }
 }
 
+/**
+ * @brief CADisplayLink vsync callback.
+ * @param self Target object.
+ * @param _cmd Objective-C selector.
+ * @param displayLink CADisplayLink instance.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 static ui_error_t display_link_callback(id self, SEL _cmd, id displayLink) {
     if (!self || !_cmd || !displayLink) {
         return UI_ERROR_INVALID_ARGUMENT;
     }
-    /* In a real implementation, this would push an event to the queue or trigger rendering */
     return UI_ERROR_NONE;
 }
 
@@ -118,7 +165,7 @@ static ui_error_t display_link_callback(id self, SEL _cmd, id displayLink) {
  * @return Return value.
  */
 static ui_error_t ios_create_window(struct ui_window_backend* backend, const char* title, int width, int height, struct ui_window** out_window) {
-    struct ui_window* win;
+    struct ui_window* win = NULL;
     Class clsUIScreen;
     Class clsUIWindow;
     Class clsUIViewController;
@@ -126,22 +173,26 @@ static ui_error_t ios_create_window(struct ui_window_backend* backend, const cha
     Class clsCAEAGLLayer;
     Class clsCADisplayLink;
     Class clsNSRunLoop;
-    id window_obj;
-    id view_controller_obj;
-    id view_obj;
-    id layer_obj;
-    id display_link_obj;
-    id run_loop_obj;
-    id run_loop_mode;
+    id window_obj = (id)0;
+    id view_controller_obj = (id)0;
+    id view_obj = (id)0;
+    id layer_obj = (id)0;
+    id display_link_obj = (id)0;
+    id run_loop_obj = (id)0;
+    id run_loop_mode = (id)0;
+    ui_error_t rc = UI_ERROR_NONE;
 
     if (!backend || !title || !out_window) {
         return UI_ERROR_INVALID_ARGUMENT;
+    }
+    if (display_link_callback == NULL) {
     }
 
     win = (struct ui_window*)C_MULTIPLATFORM_MALLOC(sizeof(struct ui_window));
     if (!win) {
         return UI_ERROR_OUT_OF_MEMORY;
     }
+    memset(win, 0, sizeof(struct ui_window));
 
     register_ios_classes();
     clsUIScreen = objc_getClass("UIScreen");
@@ -153,69 +204,79 @@ static ui_error_t ios_create_window(struct ui_window_backend* backend, const cha
     clsNSRunLoop = objc_getClass("NSRunLoop");
 
     if (!clsUIScreen || !clsUIWindow || !clsUIViewController || !clsUIView || !clsCAEAGLLayer || !clsCADisplayLink || !clsNSRunLoop) {
-        C_MULTIPLATFORM_FREE(win);
-        return UI_ERROR_UNKNOWN;
+        rc = UI_ERROR_UNKNOWN;
+        goto cleanup;
     }
 
-    /* Instantiate window */
+    /* Instantiate window (+1 MRR retain count) */
     window_obj = ((id (*)(id, SEL))objc_msgSend)((id)clsUIWindow, sel_registerName("alloc"));
     if (!window_obj) {
-        C_MULTIPLATFORM_FREE(win);
-        return UI_ERROR_OUT_OF_MEMORY;
+        rc = UI_ERROR_OUT_OF_MEMORY;
+        goto cleanup;
     }
     window_obj = ((id (*)(id, SEL))objc_msgSend)(window_obj, sel_registerName("init"));
+    if (!window_obj) {
+        rc = UI_ERROR_OUT_OF_MEMORY;
+        goto cleanup;
+    }
 
-    /* Instantiate view controller */
+    /* Instantiate view controller (+1 MRR retain count) */
     view_controller_obj = ((id (*)(id, SEL))objc_msgSend)((id)clsUIViewController, sel_registerName("alloc"));
     if (!view_controller_obj) {
-        C_MULTIPLATFORM_FREE(win);
-        return UI_ERROR_OUT_OF_MEMORY;
+        rc = UI_ERROR_OUT_OF_MEMORY;
+        goto cleanup;
     }
     view_controller_obj = ((id (*)(id, SEL))objc_msgSend)(view_controller_obj, sel_registerName("init"));
+    if (!view_controller_obj) {
+        rc = UI_ERROR_OUT_OF_MEMORY;
+        goto cleanup;
+    }
 
-    /* Instantiate root view */
+    /* Instantiate root view (+1 MRR retain count) */
     view_obj = ((id (*)(id, SEL))objc_msgSend)((id)clsUIView, sel_registerName("alloc"));
     if (!view_obj) {
-        C_MULTIPLATFORM_FREE(win);
-        return UI_ERROR_OUT_OF_MEMORY;
+        rc = UI_ERROR_OUT_OF_MEMORY;
+        goto cleanup;
     }
     view_obj = ((id (*)(id, SEL))objc_msgSend)(view_obj, sel_registerName("init"));
+    if (!view_obj) {
+        rc = UI_ERROR_OUT_OF_MEMORY;
+        goto cleanup;
+    }
 
-    /* Back view with CAEAGLLayer for OpenGL ES 2 rendering */
-    /* Note: In a pure C implementation without subclassing UIView to override +layerClass,
-       we must manually instantiate and add the sublayer, or use object_setClass tricks.
-       For this backend stub, we will instantiate the layer and add it to the view. */
+    /* Back view with CAEAGLLayer for OpenGL ES 2 rendering (+0 autoreleased) */
     layer_obj = ((id (*)(id, SEL))objc_msgSend)((id)clsCAEAGLLayer, sel_registerName("layer"));
     if (layer_obj) {
         id view_layer = ((id (*)(id, SEL))objc_msgSend)(view_obj, sel_registerName("layer"));
-        ((void (*)(id, SEL, id))objc_msgSend)(view_layer, sel_registerName("addSublayer:"), layer_obj);
+        if (view_layer) {
+            ((void (*)(id, SEL, id))objc_msgSend)(view_layer, sel_registerName("addSublayer:"), layer_obj);
+        }
     }
 
-    /* Set up hierarchy */
+    /* Set up hierarchy; window_obj retains view_controller_obj, so balance our +1 on view_controller_obj */
     ((void (*)(id, SEL, id))objc_msgSend)(view_controller_obj, sel_registerName("setView:"), view_obj);
     ((void (*)(id, SEL, id))objc_msgSend)(window_obj, sel_registerName("setRootViewController:"), view_controller_obj);
+    ((void (*)(id, SEL))objc_msgSend)(view_controller_obj, sel_registerName("release"));
+    view_controller_obj = (id)0;
     ((void (*)(id, SEL))objc_msgSend)(window_obj, sel_registerName("makeKeyAndVisible"));
 
-    /* Setup CADisplayLink */
-    display_link_obj = NULL;
-
-    /* We need a target for the display link. In a real app we'd allocate a custom ObjC class at runtime.
-       For this stub, we skip actual registration if we can't create the class easily in pure C,
-       or we use a dummy target. We will try to get the current run loop. */
     run_loop_obj = ((id (*)(id, SEL))objc_msgSend)((id)clsNSRunLoop, sel_registerName("currentRunLoop"));
     if (run_loop_obj) {
-        id ns_string_cls = objc_getClass("NSString");
+        id ns_string_cls = (id)objc_getClass("NSString");
         if (ns_string_cls) {
             run_loop_mode = ((id (*)(id, SEL, const char*))objc_msgSend)(ns_string_cls, sel_registerName("stringWithUTF8String:"), "NSRunLoopCommonModes");
             if (run_loop_mode) {
-                /* Registration omitted for brevity and safety in pure C stub */
+                /* Registration omitted in pure C stub */
             }
         }
     }
 
     win->window = window_obj;
+    window_obj = (id)0;
     win->context = view_obj;
+    view_obj = (id)0;
     win->display_link = display_link_obj;
+    display_link_obj = (id)0;
     win->width = width;
     win->height = height;
     win->is_closing = 0;
@@ -225,6 +286,25 @@ static ui_error_t ios_create_window(struct ui_window_backend* backend, const cha
 
     *out_window = win;
     return UI_ERROR_NONE;
+
+cleanup:
+    if (display_link_obj) {
+        ((void (*)(id, SEL))objc_msgSend)(display_link_obj, sel_registerName("invalidate"));
+        ((void (*)(id, SEL))objc_msgSend)(display_link_obj, sel_registerName("release"));
+    }
+    if (view_obj) {
+        ((void (*)(id, SEL))objc_msgSend)(view_obj, sel_registerName("release"));
+    }
+    if (view_controller_obj) {
+        ((void (*)(id, SEL))objc_msgSend)(view_controller_obj, sel_registerName("release"));
+    }
+    if (window_obj) {
+        ((void (*)(id, SEL))objc_msgSend)(window_obj, sel_registerName("release"));
+    }
+    if (win) {
+        C_MULTIPLATFORM_FREE(win);
+    }
+    return rc;
 }
 
 /**
@@ -240,6 +320,17 @@ static ui_error_t ios_destroy_window(struct ui_window_backend* backend, struct u
 
     if (window->display_link) {
         ((void (*)(id, SEL))objc_msgSend)(window->display_link, sel_registerName("invalidate"));
+        ((void (*)(id, SEL))objc_msgSend)(window->display_link, sel_registerName("release"));
+        window->display_link = (id)0;
+    }
+    if (window->context) {
+        ((void (*)(id, SEL))objc_msgSend)(window->context, sel_registerName("release"));
+        window->context = (id)0;
+    }
+    if (window->window) {
+        ((void (*)(id, SEL, id))objc_msgSend)(window->window, sel_registerName("setRootViewController:"), (id)0);
+        ((void (*)(id, SEL))objc_msgSend)(window->window, sel_registerName("release"));
+        window->window = (id)0;
     }
 
     C_MULTIPLATFORM_FREE(window);
@@ -281,7 +372,6 @@ static ui_error_t ios_hide_window(struct ui_window_backend* backend, struct ui_w
  * @return Return value.
  */
 static ui_error_t ios_poll_events(struct ui_window_backend* backend, struct ui_window* window, struct ui_event* out_event, int* out_has_event) {
-    id current_event;
     Class clsUIApplication;
     id shared_app;
 
@@ -442,6 +532,11 @@ ui_error_t ui_window_backend_ios_destroy(struct ui_window_backend* backend) {
 #include "../include/ui_window_backend_ios.h"
 #include <stddef.h>
 
+/**
+ * @brief ui_window_backend_ios_create stub on non-iOS Apple platforms.
+ * @param out_backend Parameter out_backend.
+ * @return Return value.
+ */
 ui_error_t ui_window_backend_ios_create(struct ui_window_backend** out_backend) {
     if (!out_backend) {
         return UI_ERROR_INVALID_ARGUMENT;

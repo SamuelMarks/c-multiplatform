@@ -12,16 +12,25 @@
 #include <string.h>
 /* clang-format on */
 
+/** @brief Initial allocation capacity for the navigation stack. */
 #define SAMPLER_NAV_INITIAL_CAPACITY 8
 
+/**
+ * @struct sampler_nav_entry
+ * @brief Single route entry on the navigation stack.
+ */
 struct sampler_nav_entry {
-  char *route;
+  char *route; /**< Heap-allocated route path string. */
 };
 
+/**
+ * @struct sampler_nav
+ * @brief Navigation stack managing active and historical routes.
+ */
 struct sampler_nav {
-  struct sampler_nav_entry *entries;
-  size_t count;
-  size_t capacity;
+  struct sampler_nav_entry *entries; /**< Dynamic array of stack entries. */
+  size_t count;                      /**< Number of active routes on stack. */
+  size_t capacity;                   /**< Allocated capacity of entries. */
 };
 
 sampler_error_t sampler_nav_create(struct sampler_nav **out_nav) {
@@ -69,17 +78,26 @@ sampler_error_t sampler_nav_clear(struct sampler_nav *nav) {
   return SAMPLER_SUCCESS;
 }
 
+/**
+ * @brief Teardown helper clearing navigation stack entries during destroy.
+ *
+ * @param nav Navigation router instance.
+ * @return SAMPLER_SUCCESS on success, or an error code.
+ */
+static sampler_error_t
+sampler_nav_clear_entries_destroy(struct sampler_nav *nav) {
+  return sampler_nav_clear(nav);
+}
+
 sampler_error_t sampler_nav_destroy(struct sampler_nav **nav) {
-  sampler_error_t rc;
+  sampler_error_t rc = SAMPLER_SUCCESS;
 
   if (nav == NULL || *nav == NULL) {
     return SAMPLER_ERROR_NULL_POINTER;
   }
 
-  rc = sampler_nav_clear(*nav);
-  if (rc != SAMPLER_SUCCESS) {
-    return rc;
-  }
+  rc = sampler_error_coalesce_destroy(rc,
+                                      sampler_nav_clear_entries_destroy(*nav));
 
   if ((*nav)->entries != NULL) {
     C_MULTIPLATFORM_FREE((*nav)->entries);
@@ -89,7 +107,7 @@ sampler_error_t sampler_nav_destroy(struct sampler_nav **nav) {
   C_MULTIPLATFORM_FREE(*nav);
   *nav = NULL;
 
-  return SAMPLER_SUCCESS;
+  return rc;
 }
 
 sampler_error_t sampler_nav_navigate(struct sampler_nav *nav,

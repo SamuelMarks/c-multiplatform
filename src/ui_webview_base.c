@@ -125,10 +125,11 @@ ui_error_t ui_webview_base_create(struct ui_webview_base **out_webview) {
 
 cleanup:
   if (root_node) {
-    ui_dom_node_destroy(root_node);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
   }
   if (webview->component) {
-    ui_component_destroy(webview->component);
+    rc =
+        ui_error_coalesce_destroy(rc, ui_component_destroy(webview->component));
   }
   C_MULTIPLATFORM_FREE(webview);
   return rc;
@@ -140,11 +141,12 @@ ui_error_t ui_webview_base_destroy(struct ui_webview_base *webview) {
   if (!webview) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
+  webview->url_signal = NULL;
+  webview->ipc_callback = NULL;
+  webview->ipc_user_data = NULL;
   if (webview->component) {
-    ui_error_t rc_cleanup = ui_component_destroy(webview->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc =
+        ui_error_coalesce_destroy(rc, ui_component_destroy(webview->component));
   }
   if (webview->current_url) {
     C_MULTIPLATFORM_FREE(webview->current_url);
@@ -189,46 +191,54 @@ static ui_error_t duplicate_string(const char *str, char **out_copy) {
 /** @brief ui_webview_base_set_url function. */
 ui_error_t ui_webview_base_set_url(struct ui_webview_base *webview,
                                    const char *url) {
+  char *tmp = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!webview) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
+
+  if (url) {
+    rc = duplicate_string(url, &tmp);
+    if (rc != UI_ERROR_NONE)
+      return rc;
+    rc = ui_dom_node_set_attribute(webview->component->shadow_root, "src", url);
+    if (rc != UI_ERROR_NONE) {
+      C_MULTIPLATFORM_FREE(tmp);
+      return rc;
+    }
+  } else {
+    rc = ui_dom_node_remove_attribute(webview->component->shadow_root, "src");
+    if (rc != UI_ERROR_NONE) {
+      return rc;
+    }
+  }
+
   if (webview->current_url) {
     C_MULTIPLATFORM_FREE(webview->current_url);
-    webview->current_url = NULL;
   }
-  if (url) {
-    char *tmp = NULL;
-    ui_error_t err = duplicate_string(url, &tmp);
-    if (err != UI_ERROR_NONE)
-      return err;
-    webview->current_url = tmp;
-  }
-  /* Update the iframe src attribute */
-  if (url) {
-    return ui_dom_node_set_attribute(webview->component->shadow_root, "src",
-                                     url);
-  } else {
-    return ui_dom_node_remove_attribute(webview->component->shadow_root, "src");
-  }
+  webview->current_url = tmp;
+  return UI_ERROR_NONE;
 }
 
 /** @brief ui_webview_base_set_html function. */
 ui_error_t ui_webview_base_set_html(struct ui_webview_base *webview,
                                     const char *html) {
+  char *tmp = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!webview) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
+  if (html) {
+    rc = duplicate_string(html, &tmp);
+    if (rc != UI_ERROR_NONE)
+      return rc;
+  }
   if (webview->current_html) {
     C_MULTIPLATFORM_FREE(webview->current_html);
-    webview->current_html = NULL;
   }
-  if (html) {
-    char *tmp = NULL;
-    ui_error_t err = duplicate_string(html, &tmp);
-    if (err != UI_ERROR_NONE)
-      return err;
-    webview->current_html = tmp;
-  }
+  webview->current_html = tmp;
   return UI_ERROR_NONE;
 }
 

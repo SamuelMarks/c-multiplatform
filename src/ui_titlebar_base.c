@@ -6,6 +6,7 @@
 #include "ui_titlebar_base.h"
 #include "ui_arena.h"
 #include <stddef.h>
+#include <string.h>
 /* clang-format on */
 
 /**
@@ -47,6 +48,7 @@ ui_error_t ui_titlebar_base_create(struct ui_arena *arena,
                                    const struct ui_titlebar_config *config,
                                    struct ui_titlebar_base **out_titlebar) {
   void *ptr = NULL;
+  struct ui_titlebar_base *tb = NULL;
   ui_error_t rc;
 
   if (!arena || !config || !out_titlebar) {
@@ -58,11 +60,12 @@ ui_error_t ui_titlebar_base_create(struct ui_arena *arena,
     return rc;
   }
 
-  *out_titlebar = (struct ui_titlebar_base *)ptr;
-  (*out_titlebar)->arena = arena;
-  (*out_titlebar)->config = *config;
-  (*out_titlebar)->buttons = NULL;
+  tb = (struct ui_titlebar_base *)ptr;
+  memset(tb, 0, sizeof(struct ui_titlebar_base));
+  tb->arena = arena;
+  tb->config = *config;
 
+  *out_titlebar = tb;
   return UI_ERROR_NONE;
 }
 
@@ -70,6 +73,8 @@ ui_error_t ui_titlebar_base_create(struct ui_arena *arena,
 ui_error_t ui_titlebar_base_destroy(struct ui_titlebar_base *titlebar) {
   if (!titlebar)
     return UI_ERROR_INVALID_ARGUMENT;
+  titlebar->buttons = NULL;
+  titlebar->arena = NULL;
   return UI_ERROR_NONE;
 }
 

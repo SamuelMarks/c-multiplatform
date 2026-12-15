@@ -6,6 +6,7 @@
 #include "ui_side_sheet_base.h"
 #include "ui_component.h"
 #include <stdlib.h>
+#include <string.h>
 #include "ui_internal_mem.h"
 /* clang-format on */
 
@@ -39,8 +40,8 @@ struct ui_side_sheet_base {
  * \return UI_ERROR_NONE on success.
  */
 ui_error_t ui_side_sheet_base_create(struct ui_side_sheet_base **out_sheet) {
-  struct ui_side_sheet_base *sheet;
-  ui_error_t rc;
+  struct ui_side_sheet_base *sheet = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_sheet) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -51,24 +52,22 @@ ui_error_t ui_side_sheet_base_create(struct ui_side_sheet_base **out_sheet) {
   if (!sheet) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
+  memset(sheet, 0, sizeof(*sheet));
 
   rc = ui_component_create(&sheet->component);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(sheet);
-    return rc;
+    goto cleanup;
   }
 
-  sheet->content_component = NULL;
-  sheet->director = NULL;
-  sheet->open_signal = NULL;
   sheet->edge = UI_SIDE_SHEET_EDGE_LEFT;
   sheet->mode = UI_SIDE_SHEET_MODE_SLIDE_OVER;
-  sheet->is_open = 0;
-  sheet->on_close = NULL;
-  sheet->on_close_user_data = NULL;
 
   *out_sheet = sheet;
   return UI_ERROR_NONE;
+
+cleanup:
+  C_MULTIPLATFORM_FREE(sheet);
+  return rc;
 }
 
 /**
@@ -81,7 +80,15 @@ ui_error_t ui_side_sheet_base_destroy(struct ui_side_sheet_base *sheet) {
   if (!sheet) {
     return UI_ERROR_NONE;
   }
-  rc = ui_component_destroy(sheet->component);
+  sheet->on_close = NULL;
+  sheet->on_close_user_data = NULL;
+  sheet->content_component = NULL;
+  sheet->director = NULL;
+  sheet->open_signal = NULL;
+  if (sheet->component) {
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(sheet->component));
+    sheet->component = NULL;
+  }
   C_MULTIPLATFORM_FREE(sheet);
   return rc;
 }

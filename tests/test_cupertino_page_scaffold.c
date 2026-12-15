@@ -270,6 +270,8 @@ TEST test_page_scaffold_lifecycle_and_insets(void) {
   ASSERT_EQ(UI_ERROR_NONE, rc);
   rc = cupertino_page_scaffold_destroy(scaffold);
   ASSERT_EQ(UI_ERROR_NONE, rc);
+  rc = ui_scaffold_base_destroy(base);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* Test create with negative bottom_inset */
   memset(&desc, 0, sizeof(desc));
@@ -378,13 +380,10 @@ TEST test_page_scaffold_oom_simulation(void) {
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_cupertino_page_scaffold_mock_destroy_fail = 0;
 
-  rc = cupertino_page_scaffold_destroy(scaffold);
+  rc = ui_component_destroy(nav_bar);
   ASSERT_EQ(UI_ERROR_NONE, rc);
-
-  nav_bar->shadow_root = NULL;
-  ui_component_destroy(nav_bar);
-  body->shadow_root = NULL;
-  ui_component_destroy(body);
+  rc = ui_component_destroy(body);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
 #else
   rc = cupertino_page_scaffold_create(dummy_engine, NULL, &scaffold);
   ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);

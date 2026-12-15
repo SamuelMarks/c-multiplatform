@@ -11,14 +11,26 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force ui_button_base_create failure. */
 int g_cupertino_control_center_mock_button_create_fail = 0;
+/** @brief Mock flag to force ui_slider_base_create failure. */
 int g_cupertino_control_center_mock_slider_create_fail = 0;
+/** @brief Mock flag to force ui_button_base_destroy failure. */
 int g_cupertino_control_center_mock_button_destroy_fail = 0;
+/** @brief Mock flag to force ui_slider_base_destroy failure. */
 int g_cupertino_control_center_mock_slider_destroy_fail = 0;
+/** @brief Mock flag to force cupertino_haptic_impact failure. */
 int g_cupertino_control_center_mock_haptic_fail = 0;
+/** @brief Mock flag to force geometry update failure. */
 int g_cupertino_control_center_mock_geometry_fail = 0;
+/** @brief Mock flag to force appearance update failure. */
 int g_cupertino_control_center_mock_appearance_fail = 0;
 
+/**
+ * @brief Mock wrapper for ui_button_base_create.
+ * @param out_base Output button base pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t mock_button_base_create(struct ui_button_base **out_base) {
   if (g_cupertino_control_center_mock_button_create_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -30,6 +42,12 @@ static ui_error_t mock_button_base_create(struct ui_button_base **out_base) {
 #define ui_button_base_create mock_button_base_create
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_slider_base_create.
+ * @param out_base Output slider base pointer.
+ * @param out_cva Optional CVA pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t
 mock_slider_base_create(struct ui_slider_base **out_base,
                         struct ui_control_value_accessor *out_cva) {
@@ -43,30 +61,46 @@ mock_slider_base_create(struct ui_slider_base **out_base,
 #define ui_slider_base_create mock_slider_base_create
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_button_base_destroy.
+ * @param button Button base pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t mock_button_base_destroy(struct ui_button_base *button) {
   if (g_cupertino_control_center_mock_button_destroy_fail) {
-    ui_button_base_destroy(button);
+    (ui_button_base_destroy)(button);
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_button_base_destroy(button);
+  return (ui_button_base_destroy)(button);
 }
 #undef ui_button_base_destroy
 /** @cond */
 #define ui_button_base_destroy mock_button_base_destroy
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_slider_base_destroy.
+ * @param slider Slider base pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t mock_slider_base_destroy(struct ui_slider_base *slider) {
   if (g_cupertino_control_center_mock_slider_destroy_fail) {
-    ui_slider_base_destroy(slider);
+    (ui_slider_base_destroy)(slider);
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_slider_base_destroy(slider);
+  return (ui_slider_base_destroy)(slider);
 }
 #undef ui_slider_base_destroy
 /** @cond */
 #define ui_slider_base_destroy mock_slider_base_destroy
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for cupertino_haptic_impact.
+ * @param style Haptic impact style.
+ * @param intensity Impact intensity.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t
 mock_cupertino_haptic_impact(enum cupertino_haptic_impact_style style,
                              float intensity) {
@@ -161,8 +195,8 @@ ui_error_t cupertino_control_center_module_create(
     struct ui_engine *engine,
     const struct cupertino_control_center_module_descriptor *desc,
     struct cupertino_control_center_module **out_module) {
-  struct cupertino_control_center_module *mod;
-  ui_error_t rc;
+  struct cupertino_control_center_module *mod = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !desc || !out_module) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -219,67 +253,66 @@ ui_error_t cupertino_control_center_module_create(
 
   rc = cupertino_control_center_update_geometry(mod);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(mod);
-    return rc;
+    goto cleanup;
   }
 
   rc = cupertino_control_center_update_appearance(mod);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(mod);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_button_base_create(&mod->button_base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(mod);
-    return rc;
+    goto cleanup;
   }
 
   if (mod->has_slider) {
     rc = ui_slider_base_create(&mod->slider_base, NULL);
     if (rc != UI_ERROR_NONE) {
-      ui_button_base_destroy(mod->button_base);
-      C_MULTIPLATFORM_FREE(mod);
-      return rc;
+      goto cleanup;
     }
   }
 
   *out_module = mod;
-  return UI_ERROR_NONE;
+  mod = NULL;
+
+cleanup:
+  if (mod) {
+    rc = ui_error_coalesce_destroy(
+        rc, cupertino_control_center_module_destroy(mod));
+  }
+  return rc;
 }
 
 /** @brief cupertino_control_center_module_destroy function. */
 ui_error_t cupertino_control_center_module_destroy(
     struct cupertino_control_center_module *module) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!module) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (module->button_base) {
-    rc = ui_button_base_destroy(module->button_base);
-    if (rc != UI_ERROR_NONE) {
-      /* Continue cleanup */
-    }
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_button_base_destroy(module->button_base));
     module->button_base = NULL;
   }
 
   if (module->slider_base) {
-    rc = ui_slider_base_destroy(module->slider_base);
-    if (rc != UI_ERROR_NONE) {
-      /* Continue cleanup */
-    }
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_slider_base_destroy(module->slider_base));
     module->slider_base = NULL;
   }
 
   C_MULTIPLATFORM_FREE(module);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief cupertino_control_center_module_set_active function. */
 ui_error_t cupertino_control_center_module_set_active(
     struct cupertino_control_center_module *module, int is_active) {
+  int prev_active;
   int new_active;
   ui_error_t rc;
 
@@ -289,13 +322,15 @@ ui_error_t cupertino_control_center_module_set_active(
 
   new_active = is_active ? 1 : 0;
   if (module->is_active != new_active) {
-    module->is_active = new_active;
+    prev_active = module->is_active;
     rc = cupertino_haptic_impact(CUPERTINO_HAPTIC_IMPACT_LIGHT, 1.0f);
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
+    module->is_active = new_active;
     rc = cupertino_control_center_update_appearance(module);
     if (rc != UI_ERROR_NONE) {
+      module->is_active = prev_active;
       return rc;
     }
   }
@@ -327,12 +362,21 @@ ui_error_t cupertino_control_center_module_toggle(
 /** @brief cupertino_control_center_module_set_expanded function. */
 ui_error_t cupertino_control_center_module_set_expanded(
     struct cupertino_control_center_module *module, int is_expanded) {
+  int prev_expanded;
+  ui_error_t rc;
+
   if (!module) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  prev_expanded = module->is_expanded;
   module->is_expanded = is_expanded ? 1 : 0;
-  return cupertino_control_center_update_geometry(module);
+  rc = cupertino_control_center_update_geometry(module);
+  if (rc != UI_ERROR_NONE) {
+    module->is_expanded = prev_expanded;
+    return rc;
+  }
+  return UI_ERROR_NONE;
 }
 
 /** @brief cupertino_control_center_module_is_expanded function. */

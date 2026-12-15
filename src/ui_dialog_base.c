@@ -7,10 +7,55 @@
 #include "ui_internal_mem.h"
 #include "ui_css_parser.h"
 #include <stddef.h>
+#include <string.h>
 /* clang-format on */
 
 #if defined(_MSC_VER)
 /* MSVC Safe CRT */
+#endif
+
+#ifdef UI_TEST_MOCK_ALLOC
+/** @brief Fault-injection selector for dialog base unit tests. */
+int g_dialog_mock_fail = 0;
+
+/**
+ * @brief Mock wrapper for ui_component_set_default_style.
+ * @param comp Target component.
+ * @param sheet Parsed CSS stylesheet.
+ * @return UI_ERROR_NONE or simulated error.
+ */
+static ui_error_t
+mock_dialog_component_set_default_style(struct ui_component *comp,
+                                        struct ui_css_stylesheet *sheet) {
+  if (g_dialog_mock_fail == 1) {
+    return UI_ERROR_UNKNOWN;
+  }
+  return (ui_component_set_default_style)(comp, sheet);
+}
+#undef ui_component_set_default_style
+/** @cond */
+#define ui_component_set_default_style mock_dialog_component_set_default_style
+/** @endcond */
+
+/**
+ * @brief Mock wrapper for ui_overlay_director_unmount.
+ * @param director Overlay director instance.
+ * @param overlay Mounted overlay handle.
+ * @return UI_ERROR_NONE or simulated error after unmounting.
+ */
+static ui_error_t
+mock_dialog_overlay_director_unmount(struct ui_overlay_director *director,
+                                     struct ui_overlay *overlay) {
+  if (g_dialog_mock_fail == 2) {
+    return ui_error_coalesce_destroy(
+        UI_ERROR_UNKNOWN, (ui_overlay_director_unmount)(director, overlay));
+  }
+  return (ui_overlay_director_unmount)(director, overlay);
+}
+#undef ui_overlay_director_unmount
+/** @cond */
+#define ui_overlay_director_unmount mock_dialog_overlay_director_unmount
+/** @endcond */
 #endif
 
 /** @brief Default CSS stylesheet for dialog base component */
@@ -61,8 +106,8 @@ struct ui_dialog_base {
  * @return Return value.
  */
 ui_error_t ui_dialog_base_create(struct ui_dialog_base **out_dialog) {
-  struct ui_dialog_base *dialog;
-  ui_error_t rc;
+  struct ui_dialog_base *dialog = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
   struct ui_dom_node *root_node = NULL;
   struct ui_css_stylesheet *default_style = NULL;
 
@@ -76,15 +121,7 @@ ui_error_t ui_dialog_base_create(struct ui_dialog_base **out_dialog) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
 
-  dialog->component = NULL;
-  dialog->content_component = NULL;
-  dialog->director = NULL;
-  dialog->focus_manager = NULL;
-  dialog->backdrop = NULL;
-  dialog->overlay = NULL;
-  dialog->is_open = 0;
-  dialog->on_close = NULL;
-  dialog->user_data = NULL;
+  memset(dialog, 0, sizeof(*dialog));
 
   rc = ui_component_create(&dialog->component);
   if (rc != UI_ERROR_NONE) {
@@ -126,7 +163,11 @@ ui_error_t ui_dialog_base_create(struct ui_dialog_base **out_dialog) {
     goto cleanup;
   }
 
-  /* fix default style */
+  rc = ui_component_set_default_style(dialog->component, default_style);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+  default_style = NULL;
 
   dialog->component->shadow_root = root_node;
   root_node = NULL; /* Owned by component now */
@@ -135,14 +176,18 @@ ui_error_t ui_dialog_base_create(struct ui_dialog_base **out_dialog) {
   return UI_ERROR_NONE;
 
 cleanup:
+  if (default_style) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_css_stylesheet_destroy(default_style));
+  }
   if (root_node) {
-    ui_dom_node_destroy(root_node);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
   }
   if (dialog->backdrop) {
-    ui_backdrop_destroy(dialog->backdrop);
+    rc = ui_error_coalesce_destroy(rc, ui_backdrop_destroy(dialog->backdrop));
   }
   if (dialog->component) {
-    ui_component_destroy(dialog->component);
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(dialog->component));
   }
   C_MULTIPLATFORM_FREE(dialog);
   return rc;
@@ -154,12 +199,22 @@ cleanup:
  * @return UI_ERROR_NONE on success, or an error code.
  */
 static ui_error_t dialog_overlay_free(struct ui_dialog_base *dialog) {
-  if (dialog->director) {
+  if (dialog->director && dialog->overlay) {
     struct ui_overlay *ov = dialog->overlay;
     dialog->overlay = NULL;
     return ui_overlay_director_unmount(dialog->director, ov);
   }
   return UI_ERROR_NONE;
+}
+
+/**
+ * @brief Pops the focus trap during teardown.
+ * @param focus_manager Parameter focus_manager.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t
+dialog_pop_trap_destroy(struct ui_focus_manager *focus_manager) {
+  return ui_focus_manager_pop_trap(focus_manager);
 }
 
 /**
@@ -173,20 +228,23 @@ ui_error_t ui_dialog_base_destroy(struct ui_dialog_base *dialog) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  dialog->content_component = NULL;
+
   if (dialog->is_open && dialog->director) {
-    dialog_overlay_free(dialog);
+    rc = ui_error_coalesce_destroy(rc, dialog_overlay_free(dialog));
   }
 
   if (dialog->is_open && dialog->focus_manager) {
-    rc = ui_focus_manager_pop_trap(dialog->focus_manager);
-    if (rc != UI_ERROR_NONE) {
-      goto cleanup;
-    }
+    rc = ui_error_coalesce_destroy(
+        rc, dialog_pop_trap_destroy(dialog->focus_manager));
   }
 
-cleanup:
-  ui_backdrop_destroy(dialog->backdrop);
-  ui_component_destroy(dialog->component);
+  if (dialog->backdrop) {
+    rc = ui_error_coalesce_destroy(rc, ui_backdrop_destroy(dialog->backdrop));
+  }
+  if (dialog->component) {
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(dialog->component));
+  }
 
   C_MULTIPLATFORM_FREE(dialog);
   return rc;
@@ -205,7 +263,6 @@ ui_error_t ui_dialog_base_set_content(struct ui_dialog_base *dialog,
   }
 
   dialog->content_component = content;
-
   if (content) {
     return ui_component_mount(content, dialog->component->shadow_root);
   }
@@ -276,24 +333,28 @@ ui_error_t ui_dialog_base_set_open(struct ui_dialog_base *dialog, int is_open) {
       rc = ui_focus_manager_push_trap(dialog->focus_manager,
                                       dialog->component->shadow_root);
       if (rc != UI_ERROR_NONE) {
-        /* Rollback mount */
-        dialog_overlay_free(dialog);
-        return rc;
+        goto cleanup;
       }
     }
   } else {
     if (dialog->focus_manager) {
       rc = ui_focus_manager_pop_trap(dialog->focus_manager);
       if (rc != UI_ERROR_NONE) {
-        dialog_overlay_free(dialog);
-        return rc;
+        goto cleanup;
       }
     }
-    dialog_overlay_free(dialog);
+    rc = dialog_overlay_free(dialog);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
+    }
   }
 
   dialog->is_open = is_open;
   return UI_ERROR_NONE;
+
+cleanup:
+  rc = ui_error_coalesce_destroy(rc, dialog_overlay_free(dialog));
+  return rc;
 }
 
 /**

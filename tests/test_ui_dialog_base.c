@@ -16,6 +16,7 @@
 extern int g_malloc_fail_countdown;
 #ifdef UI_TEST_MOCK_ALLOC
 extern int g_backdrop_mock_fail;
+extern int g_dialog_mock_fail;
 #endif
 
 static ui_error_t mock_on_close(struct ui_dialog_base *dialog,
@@ -107,7 +108,8 @@ static int test_errors(void) {
       UI_ERROR_INVALID_ARGUMENT)
     return 1;
 
-  for (i = 0; i < 15; i++) {
+  for (i = 0; i < 200; i++) {
+    dialog = NULL;
     g_malloc_fail_countdown = i;
     if (ui_dialog_base_create(&dialog) == UI_ERROR_NONE) {
       g_malloc_fail_countdown = -1;
@@ -117,9 +119,18 @@ static int test_errors(void) {
           assert(rc_cleanup == UI_ERROR_NONE);
         }
       }
+      break;
     }
   }
   g_malloc_fail_countdown = -1;
+
+#ifdef UI_TEST_MOCK_ALLOC
+  dialog = NULL;
+  g_dialog_mock_fail = 1;
+  assert(ui_dialog_base_create(&dialog) == UI_ERROR_UNKNOWN);
+  assert(dialog == NULL);
+  g_dialog_mock_fail = 0;
+#endif
 
   return 0;
 }
@@ -486,6 +497,36 @@ static int test_oom_open(void) {
     assert(ui_dialog_base_destroy(dialog) == UI_ERROR_INVALID_ARGUMENT);
     assert(ui_focus_manager_destroy(focus_manager) == UI_ERROR_NONE);
   }
+#ifdef UI_TEST_MOCK_ALLOC
+  /* Cover dialog_overlay_free failure in set_open(0) and borrowed content
+   * destruction before replacement */
+  {
+    struct ui_component *borrowed1 = NULL;
+    struct ui_component *borrowed2 = NULL;
+    assert(ui_dialog_base_create(&dialog) == UI_ERROR_NONE);
+    assert(ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &root_node) ==
+           UI_ERROR_NONE);
+    assert(ui_overlay_director_create(root_node, &director) == UI_ERROR_NONE);
+    assert(ui_dialog_base_set_overlay_director(dialog, director) ==
+           UI_ERROR_NONE);
+    assert(ui_component_create(&borrowed1) == UI_ERROR_NONE);
+    assert(ui_component_create(&borrowed2) == UI_ERROR_NONE);
+    assert(ui_dialog_base_set_content(dialog, borrowed1) == UI_ERROR_NONE);
+    /* Destroy borrowed1 BEFORE replacing content to ensure no UAF */
+    assert(ui_component_destroy(borrowed1) == UI_ERROR_NONE);
+    assert(ui_dialog_base_set_content(dialog, borrowed2) == UI_ERROR_NONE);
+    assert(ui_component_destroy(borrowed2) == UI_ERROR_NONE);
+
+    assert(ui_dialog_base_set_open(dialog, 1) == UI_ERROR_NONE);
+    g_dialog_mock_fail = 2;
+    assert(ui_dialog_base_set_open(dialog, 0) == UI_ERROR_UNKNOWN);
+    g_dialog_mock_fail = 0;
+
+    assert(ui_dialog_base_destroy(dialog) == UI_ERROR_NONE);
+    assert(ui_overlay_director_destroy(director) == UI_ERROR_NONE);
+    assert(ui_dom_node_destroy(root_node) == UI_ERROR_NONE);
+  }
+#endif
   return 0;
 }
 int main(void) {

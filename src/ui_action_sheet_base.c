@@ -12,8 +12,15 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Fault-injection selector for action sheet unit tests. */
 int g_action_sheet_mock_fail = 0;
 
+/**
+ * @brief Mock wrapper for ui_dom_node_append_child.
+ * @param parent Parent DOM node.
+ * @param child Child DOM node.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t mock_dom_node_append_child(struct ui_dom_node *parent,
                                              struct ui_dom_node *child) {
   if (g_action_sheet_mock_fail == 1) {
@@ -31,6 +38,12 @@ static ui_error_t mock_dom_node_append_child(struct ui_dom_node *parent,
 #define ui_dom_node_append_child mock_dom_node_append_child
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_bottom_sheet_base_set_content.
+ * @param sheet Bottom sheet.
+ * @param content Content component.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t
 mock_bottom_sheet_set_content(struct ui_bottom_sheet_base *sheet,
                               struct ui_component *content) {
@@ -44,8 +57,16 @@ mock_bottom_sheet_set_content(struct ui_bottom_sheet_base *sheet,
 #define ui_bottom_sheet_base_set_content mock_bottom_sheet_set_content
 /** @endcond */
 
+/** @brief Captured bottom sheet close callback for testing. */
 ui_bottom_sheet_on_close_t g_action_sheet_close_cb = NULL;
 
+/**
+ * @brief Mock wrapper for ui_bottom_sheet_base_set_on_close.
+ * @param sheet Bottom sheet.
+ * @param cb Close callback.
+ * @param u User data.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t
 mock_bottom_sheet_set_on_close(struct ui_bottom_sheet_base *sheet,
                                ui_bottom_sheet_on_close_t cb, void *u) {
@@ -60,6 +81,11 @@ mock_bottom_sheet_set_on_close(struct ui_bottom_sheet_base *sheet,
 #define ui_bottom_sheet_base_set_on_close mock_bottom_sheet_set_on_close
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_focus_trap_create.
+ * @param ft Output focus trap pointer.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t mock_focus_trap_create(struct ui_focus_trap **ft) {
   if (g_action_sheet_mock_fail == 4) {
     return UI_ERROR_UNKNOWN;
@@ -71,6 +97,12 @@ static ui_error_t mock_focus_trap_create(struct ui_focus_trap **ft) {
 #define ui_focus_trap_create mock_focus_trap_create
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_focus_trap_deactivate.
+ * @param ft Focus trap.
+ * @param fm Focus manager.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t mock_focus_trap_deactivate(struct ui_focus_trap *ft,
                                              struct ui_focus_manager *fm) {
   if (g_action_sheet_mock_fail == 5) {
@@ -89,6 +121,13 @@ static ui_error_t mock_focus_trap_deactivate(struct ui_focus_trap *ft,
 #define ui_focus_trap_deactivate mock_focus_trap_deactivate
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_focus_trap_activate.
+ * @param ft Focus trap.
+ * @param fm Focus manager.
+ * @param root Trap root DOM node.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t mock_focus_trap_activate(struct ui_focus_trap *ft,
                                            struct ui_focus_manager *fm,
                                            struct ui_dom_node *root) {
@@ -102,6 +141,12 @@ static ui_error_t mock_focus_trap_activate(struct ui_focus_trap *ft,
 #define ui_focus_trap_activate mock_focus_trap_activate
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_dom_node_remove_child.
+ * @param parent Parent DOM node.
+ * @param child Child DOM node.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t mock_dom_node_remove_child(struct ui_dom_node *parent,
                                              struct ui_dom_node *child) {
   if (g_action_sheet_mock_fail == 7) {
@@ -114,6 +159,12 @@ static ui_error_t mock_dom_node_remove_child(struct ui_dom_node *parent,
 #define ui_dom_node_remove_child mock_dom_node_remove_child
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_bottom_sheet_base_is_open.
+ * @param sheet Bottom sheet.
+ * @param out Output open flag.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t
 mock_bottom_sheet_is_open(const struct ui_bottom_sheet_base *sheet, int *out) {
   if (g_action_sheet_mock_fail == 8) {
@@ -126,6 +177,12 @@ mock_bottom_sheet_is_open(const struct ui_bottom_sheet_base *sheet, int *out) {
 #define ui_bottom_sheet_base_is_open mock_bottom_sheet_is_open
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_bottom_sheet_base_set_open.
+ * @param sheet Bottom sheet.
+ * @param is_open Open flag.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t mock_bottom_sheet_set_open(struct ui_bottom_sheet_base *sheet,
                                              int is_open) {
   if (g_action_sheet_mock_fail == 9) {
@@ -197,6 +254,62 @@ static ui_error_t on_bottom_sheet_close(struct ui_bottom_sheet_base *bs,
 }
 
 /**
+ * @brief Detaches a single child DOM node during teardown.
+ * @param parent Parent DOM node.
+ * @param child Borrowed child DOM node.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t action_sheet_detach_child_destroy(struct ui_dom_node *parent,
+                                                    struct ui_dom_node *child) {
+  return ui_dom_node_remove_child(parent, child);
+}
+
+/**
+ * @brief Detaches all borrowed direct child DOM nodes from a container node so
+ * caller-owned action/cancel component shadow roots are never double-freed.
+ * @param container_root Container DOM node holding borrowed child shadow roots.
+ * @return First detach error encountered, or UI_ERROR_NONE.
+ */
+static ui_error_t
+action_sheet_detach_children_destroy(struct ui_dom_node *container_root) {
+  ui_error_t rc = UI_ERROR_NONE;
+  struct ui_dom_node *child;
+
+  if (!container_root) {
+    return UI_ERROR_NONE;
+  }
+
+  child = container_root->first_child;
+  while (child) {
+    struct ui_dom_node *next = child->next_sibling;
+    ui_error_t detach_rc =
+        action_sheet_detach_child_destroy(container_root, child);
+    if (detach_rc != UI_ERROR_NONE) {
+      rc = ui_error_coalesce_destroy(rc, detach_rc);
+      child->parent = NULL;
+      child->previous_sibling = NULL;
+      child->next_sibling = NULL;
+    }
+    child = next;
+  }
+  container_root->first_child = NULL;
+  container_root->last_child = NULL;
+  return rc;
+}
+
+/**
+ * @brief Deactivates the action sheet focus trap during teardown.
+ * @param trap Focus trap instance.
+ * @param manager Focus manager instance.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t
+action_sheet_deactivate_trap_destroy(struct ui_focus_trap *trap,
+                                     struct ui_focus_manager *manager) {
+  return ui_focus_trap_deactivate(trap, manager);
+}
+
+/**
  * @brief partially_created_action_sheet_destroy.
  * @param sheet Parameter sheet.
  * @param actions_attached Parameter actions_attached.
@@ -207,30 +320,46 @@ static ui_error_t
 partially_created_action_sheet_destroy(struct ui_action_sheet_base *sheet,
                                        int actions_attached,
                                        int cancel_attached) {
-  if (sheet->cancel_container) {
-    if (cancel_attached) {
-      sheet->cancel_container->shadow_root = NULL;
-    }
-    ui_component_destroy(sheet->cancel_container);
+  ui_error_t rc = UI_ERROR_NONE;
+
+  if (sheet->focus_trap) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_focus_trap_destroy(sheet->focus_trap));
   }
   if (sheet->actions_container) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   action_sheet_detach_children_destroy(
+                                       sheet->actions_container->shadow_root));
     if (actions_attached) {
       sheet->actions_container->shadow_root = NULL;
     }
-    ui_component_destroy(sheet->actions_container);
+    rc = ui_error_coalesce_destroy(
+        rc, ui_component_destroy(sheet->actions_container));
+  }
+  if (sheet->cancel_container) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   action_sheet_detach_children_destroy(
+                                       sheet->cancel_container->shadow_root));
+    if (cancel_attached) {
+      sheet->cancel_container->shadow_root = NULL;
+    }
+    rc = ui_error_coalesce_destroy(
+        rc, ui_component_destroy(sheet->cancel_container));
   }
   if (sheet->container) {
     if (sheet->container->shadow_root) {
-      ui_dom_node_destroy(sheet->container->shadow_root);
+      rc = ui_error_coalesce_destroy(
+          rc, ui_dom_node_destroy(sheet->container->shadow_root));
       sheet->container->shadow_root = NULL;
     }
-    ui_component_destroy(sheet->container);
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(sheet->container));
   }
   if (sheet->bottom_sheet) {
-    ui_bottom_sheet_base_destroy(sheet->bottom_sheet);
+    rc = ui_error_coalesce_destroy(
+        rc, ui_bottom_sheet_base_destroy(sheet->bottom_sheet));
   }
   C_MULTIPLATFORM_FREE(sheet);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**
@@ -356,8 +485,9 @@ ui_action_sheet_base_create(struct ui_action_sheet_base **out_sheet) {
   return UI_ERROR_NONE;
 
 cleanup:
-  partially_created_action_sheet_destroy(sheet, actions_attached,
-                                         cancel_attached);
+  rc = ui_error_coalesce_destroy(
+      rc, partially_created_action_sheet_destroy(sheet, actions_attached,
+                                                 cancel_attached));
   return rc;
 }
 
@@ -372,22 +502,13 @@ ui_error_t ui_action_sheet_base_destroy(struct ui_action_sheet_base *sheet) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
   if (sheet->focus_manager) {
-    rc = ui_focus_trap_deactivate(sheet->focus_trap, sheet->focus_manager);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(
+        rc, action_sheet_deactivate_trap_destroy(sheet->focus_trap,
+                                                 sheet->focus_manager));
   }
-  ui_focus_trap_destroy(sheet->focus_trap);
-  ui_dom_node_destroy(sheet->container->shadow_root);
-  sheet->container->shadow_root = NULL;
-  ui_component_destroy(sheet->container);
-  sheet->cancel_container->shadow_root = NULL;
-  ui_component_destroy(sheet->cancel_container);
-  sheet->actions_container->shadow_root = NULL;
-  ui_component_destroy(sheet->actions_container);
-  ui_bottom_sheet_base_destroy(sheet->bottom_sheet);
-  C_MULTIPLATFORM_FREE(sheet);
-  return UI_ERROR_NONE;
+  rc = ui_error_coalesce_destroy(
+      rc, partially_created_action_sheet_destroy(sheet, 1, 1));
+  return rc;
 }
 
 /**

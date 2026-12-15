@@ -11,11 +11,19 @@
 #include "ui_internal_mem.h"
 #include "ui_css_parser.h"
 #include <stddef.h>
+#include <string.h>
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock failure selector for hover card tests. */
 int g_hover_card_mock_fail = 0;
 
+/**
+ * @brief Mock wrapper for ui_component_set_default_style.
+ * @param comp Target component.
+ * @param style Default stylesheet.
+ * @return UI_ERROR_NONE or simulated failure.
+ */
 static ui_error_t
 mock_hover_card_component_set_default_style(struct ui_component *comp,
                                             struct ui_css_stylesheet *style) {
@@ -58,8 +66,8 @@ struct ui_hover_card_base {
  */
 ui_error_t
 ui_hover_card_base_create(struct ui_hover_card_base **out_hover_card) {
-  struct ui_hover_card_base *hover_card;
-  ui_error_t rc;
+  struct ui_hover_card_base *hover_card = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
   struct ui_dom_node *root_node = NULL;
   struct ui_css_stylesheet *default_style = NULL;
 
@@ -73,7 +81,7 @@ ui_hover_card_base_create(struct ui_hover_card_base **out_hover_card) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
 
-  hover_card->component = NULL;
+  memset(hover_card, 0, sizeof(*hover_card));
 
   rc = ui_component_create(&hover_card->component);
   if (rc != UI_ERROR_NONE) {
@@ -109,6 +117,7 @@ ui_hover_card_base_create(struct ui_hover_card_base **out_hover_card) {
   if (rc != UI_ERROR_NONE) {
     goto cleanup;
   }
+  default_style = NULL;
 
   hover_card->component->shadow_root = root_node;
   root_node = NULL;
@@ -117,11 +126,16 @@ ui_hover_card_base_create(struct ui_hover_card_base **out_hover_card) {
   return UI_ERROR_NONE;
 
 cleanup:
+  if (default_style) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_css_stylesheet_destroy(default_style));
+  }
   if (root_node) {
-    ui_dom_node_destroy(root_node);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
   }
   if (hover_card->component) {
-    ui_component_destroy(hover_card->component);
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_component_destroy(hover_card->component));
   }
   C_MULTIPLATFORM_FREE(hover_card);
   return rc;
@@ -133,14 +147,17 @@ cleanup:
  * @return UI_ERROR_NONE on success.
  */
 ui_error_t ui_hover_card_base_destroy(struct ui_hover_card_base *hover_card) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!hover_card) {
     return UI_ERROR_NONE;
   }
   if (hover_card->component) {
-    ui_component_destroy(hover_card->component);
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_component_destroy(hover_card->component));
   }
   C_MULTIPLATFORM_FREE(hover_card);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**

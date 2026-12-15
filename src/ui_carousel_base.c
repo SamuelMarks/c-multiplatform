@@ -16,8 +16,15 @@
 #endif
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Countdown fault-injection selector for carousel unit tests. */
 int g_carousel_mock_fail = -1;
 
+/**
+ * @brief Mock wrapper for ui_dom_node_append_child.
+ * @param parent Parent DOM node.
+ * @param child Child DOM node.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t mock_dom_node_append_child(struct ui_dom_node *parent,
                                              struct ui_dom_node *child) {
   if (g_carousel_mock_fail == 0) {
@@ -33,6 +40,12 @@ static ui_error_t mock_dom_node_append_child(struct ui_dom_node *parent,
 #define ui_dom_node_append_child mock_dom_node_append_child
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_css_parse_stylesheet.
+ * @param css CSS source string.
+ * @param out Output stylesheet pointer.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t mock_css_parse_stylesheet(const char *css,
                                             struct ui_css_stylesheet **out) {
   if (g_carousel_mock_fail == 0) {
@@ -48,6 +61,12 @@ static ui_error_t mock_css_parse_stylesheet(const char *css,
 #define ui_css_parse_stylesheet mock_css_parse_stylesheet
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_component_set_default_style.
+ * @param component Target component.
+ * @param stylesheet Default stylesheet.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t
 mock_component_set_default_style(struct ui_component *component,
                                  struct ui_css_stylesheet *stylesheet) {
@@ -64,6 +83,12 @@ mock_component_set_default_style(struct ui_component *component,
 #define ui_component_set_default_style mock_component_set_default_style
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_virtual_scroll_base_render.
+ * @param vs Virtual scroll instance.
+ * @param scroll_offset Current scroll offset.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t
 mock_virtual_scroll_base_render(struct ui_virtual_scroll_base *vs,
                                 float scroll_offset) {
@@ -120,7 +145,12 @@ struct ui_carousel_base {
   struct ui_computed *data_signal; /**< Optional bound data signal */
 };
 
-/** @brief ui_carousel_base_create function. */
+/**
+ * @brief Creates a new carousel base component.
+ * @param out_carousel Output pointer receiving the created carousel.
+ * @param config Carousel configuration.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 ui_error_t ui_carousel_base_create(struct ui_carousel_base **out_carousel,
                                    const struct ui_carousel_config *config) {
   struct ui_carousel_base *carousel;
@@ -176,7 +206,7 @@ ui_error_t ui_carousel_base_create(struct ui_carousel_base **out_carousel,
 
   rc = ui_component_set_default_style(carousel->component, default_style);
 #ifdef UI_TEST_MOCK_ALLOC
-  {
+  if (rc == UI_ERROR_NONE) {
     void *dummy = C_MULTIPLATFORM_MALLOC(1);
     if (!dummy) {
       carousel->component->internal_style = NULL;
@@ -187,9 +217,9 @@ ui_error_t ui_carousel_base_create(struct ui_carousel_base **out_carousel,
   }
 #endif
   if (rc != UI_ERROR_NONE) {
-    ui_css_stylesheet_destroy(default_style);
     goto cleanup;
   }
+  default_style = NULL;
   carousel->component->shadow_root = carousel->root_node;
 
   memset(&vs_config, 0, sizeof(vs_config));
@@ -245,48 +275,60 @@ ui_error_t ui_carousel_base_create(struct ui_carousel_base **out_carousel,
   return UI_ERROR_NONE;
 
 cleanup:
+  if (default_style) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_css_stylesheet_destroy(default_style));
+  }
   if (carousel->virtual_scroll) {
-    ui_virtual_scroll_base_destroy(carousel->virtual_scroll);
+    rc = ui_error_coalesce_destroy(
+        rc, ui_virtual_scroll_base_destroy(carousel->virtual_scroll));
   }
-
-  if (carousel->component &&
-      carousel->component->shadow_root == carousel->root_node) {
+  if (carousel->track_node && carousel->track_node->parent == NULL) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_dom_node_destroy(carousel->track_node));
+    carousel->track_node = NULL;
+  }
+  if (carousel->root_node &&
+      (!carousel->component ||
+       carousel->component->shadow_root != carousel->root_node)) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_dom_node_destroy(carousel->root_node));
     carousel->root_node = NULL;
-    carousel->track_node = NULL;
-  } else if (carousel->root_node) {
-    /* If track_node was created, it was appended to root_node, so root_node
-     * owns it. */
-    carousel->track_node = NULL;
-  }
-
-  if (carousel->root_node) {
-    ui_dom_node_destroy(carousel->root_node);
   }
   if (carousel->component) {
-    ui_component_destroy(carousel->component);
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_component_destroy(carousel->component));
   }
 
   C_MULTIPLATFORM_FREE(carousel);
   return rc;
 }
 
-/** @brief ui_carousel_base_destroy function. */
+/**
+ * @brief Destroys a carousel base component.
+ * @param carousel Carousel instance to destroy.
+ * @return UI_ERROR_NONE on success, or first teardown error.
+ */
 ui_error_t ui_carousel_base_destroy(struct ui_carousel_base *carousel) {
+  ui_error_t rc = UI_ERROR_NONE;
   if (!carousel)
     return UI_ERROR_NONE;
 
   if (carousel->gesture) {
-    ui_gesture_recognizer_destroy(carousel->gesture);
+    rc = ui_error_coalesce_destroy(
+        rc, ui_gesture_recognizer_destroy(carousel->gesture));
   }
   if (carousel->virtual_scroll) {
-    ui_virtual_scroll_base_destroy(carousel->virtual_scroll);
+    rc = ui_error_coalesce_destroy(
+        rc, ui_virtual_scroll_base_destroy(carousel->virtual_scroll));
   }
   if (carousel->component) {
-    ui_component_destroy(carousel->component);
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_component_destroy(carousel->component));
   }
 
   C_MULTIPLATFORM_FREE(carousel);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**
@@ -304,7 +346,13 @@ ui_error_t ui_carousel_base_set_item_count(struct ui_carousel_base *carousel,
   return ui_virtual_scroll_base_set_item_count(carousel->virtual_scroll, count);
 }
 
-/** @brief ui_carousel_base_set_viewport_size function. */
+/**
+ * @brief Sets the viewport dimensions of the carousel.
+ * @param carousel Carousel instance.
+ * @param width Viewport width.
+ * @param height Viewport height.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 ui_error_t ui_carousel_base_set_viewport_size(struct ui_carousel_base *carousel,
                                               float width, float height) {
   if (!carousel)
@@ -313,7 +361,12 @@ ui_error_t ui_carousel_base_set_viewport_size(struct ui_carousel_base *carousel,
                                                   width, height);
 }
 
-/** @brief ui_carousel_base_get_component function. */
+/**
+ * @brief Retrieves the underlying root component of the carousel.
+ * @param carousel Carousel instance.
+ * @param out_component Output pointer receiving the root component.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 ui_error_t ui_carousel_base_get_component(struct ui_carousel_base *carousel,
                                           struct ui_component **out_component) {
   if (!carousel || !out_component) {
@@ -323,7 +376,13 @@ ui_error_t ui_carousel_base_get_component(struct ui_carousel_base *carousel,
   return UI_ERROR_NONE;
 }
 
-/** @brief ui_carousel_base_process_event function. */
+/**
+ * @brief Processes an input event for carousel swipe/pan gestures.
+ * @param carousel Carousel instance.
+ * @param event Input event.
+ * @param timestamp_ms Event timestamp in milliseconds.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 ui_error_t ui_carousel_base_process_event(struct ui_carousel_base *carousel,
                                           const struct ui_event *event,
                                           double timestamp_ms) {
@@ -393,7 +452,12 @@ ui_error_t ui_carousel_base_process_event(struct ui_carousel_base *carousel,
   return UI_ERROR_NONE;
 }
 
-/** @brief ui_carousel_base_tick function. */
+/**
+ * @brief Advances carousel snap animation and renders virtual scroll items.
+ * @param carousel Carousel instance.
+ * @param timestamp_ms Current frame timestamp in milliseconds.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 ui_error_t ui_carousel_base_tick(struct ui_carousel_base *carousel,
                                  double timestamp_ms) {
   if (timestamp_ms > 0.0) {
@@ -450,7 +514,12 @@ ui_error_t ui_carousel_base_scroll_to_index(struct ui_carousel_base *carousel,
   return UI_ERROR_NONE;
 }
 
-/** @brief ui_carousel_base_bind_data function. */
+/**
+ * @brief Binds a computed data signal to the carousel.
+ * @param widget Carousel instance.
+ * @param signal Computed signal, or NULL to clear.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 ui_error_t ui_carousel_base_bind_data(struct ui_carousel_base *widget,
                                       struct ui_computed *signal) {
   if (!widget) {

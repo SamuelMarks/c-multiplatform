@@ -1108,5 +1108,48 @@ int main(void) {
     return 1;
   if (test_cssom_part7_vars() != 0)
     return 1;
+  {
+    struct ui_css_stylesheet *sheet = NULL;
+    struct ui_css_rule *r1 = NULL;
+    struct ui_css_rule *r2 = NULL;
+    struct ui_dom_node *node = NULL;
+    struct ui_css_computed_style *st = NULL;
+    int k;
+
+    TEST_ASSERT(ui_css_stylesheet_create(&sheet) == UI_ERROR_NONE);
+    TEST_ASSERT(ui_css_rule_create(UI_CSS_RULE_TYPE_STYLE, &r1) ==
+                UI_ERROR_NONE);
+    TEST_ASSERT(ui_css_rule_append_selector(r1, UI_CSS_SELECTOR_TYPE_TAG,
+                                            "div") == UI_ERROR_NONE);
+    TEST_ASSERT(ui_css_rule_append_declaration(r1, "color", "red", 0) ==
+                UI_ERROR_NONE);
+    TEST_ASSERT(ui_css_stylesheet_append_rule(sheet, r1) == UI_ERROR_NONE);
+
+    TEST_ASSERT(ui_css_rule_create(UI_CSS_RULE_TYPE_STYLE, &r2) ==
+                UI_ERROR_NONE);
+    TEST_ASSERT(ui_css_rule_append_selector(r2, UI_CSS_SELECTOR_TYPE_TAG,
+                                            "div") == UI_ERROR_NONE);
+    TEST_ASSERT(ui_css_rule_append_declaration(r2, "color", "blue", 0) ==
+                UI_ERROR_NONE);
+    TEST_ASSERT(ui_css_stylesheet_append_rule(sheet, r2) == UI_ERROR_NONE);
+
+    TEST_ASSERT(ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &node) ==
+                UI_ERROR_NONE);
+    TEST_ASSERT(ui_dom_node_set_tag_name(node, "div") == UI_ERROR_NONE);
+
+    for (k = 0; k < 20; k++) {
+      ui_error_t rc_res;
+      g_malloc_fail_countdown = k;
+      rc_res = ui_css_resolve_style(sheet, node, &st);
+      g_malloc_fail_countdown = -1;
+      if (rc_res == UI_ERROR_NONE) {
+        TEST_ASSERT(ui_css_computed_style_destroy(st) == UI_ERROR_NONE);
+        break;
+      }
+    }
+
+    TEST_ASSERT(ui_dom_node_destroy(node) == UI_ERROR_NONE);
+    TEST_ASSERT(ui_css_stylesheet_destroy(sheet) == UI_ERROR_NONE);
+  }
   return 0;
 }

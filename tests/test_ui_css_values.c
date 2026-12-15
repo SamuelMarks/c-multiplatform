@@ -1294,5 +1294,24 @@ int main(void) {
     return 1;
   if (test_css_values_animation() != 0)
     return 1;
+  {
+    struct ui_css_value_ext *mval = NULL;
+    struct ui_css_value_ext *rval = NULL;
+    struct ui_css_value_ext *eval = NULL;
+    struct ui_css_value_ext *empty_math =
+        (struct ui_css_value_ext *)C_MULTIPLATFORM_MALLOC(
+            sizeof(struct ui_css_value_ext));
+    EXPECT_EQ(1, empty_math != NULL);
+    empty_math->type = UI_CSS_VALUE_TYPE_MATH;
+    empty_math->value.math = NULL;
+    EXPECT_EQ(UI_ERROR_NONE, ui_css_value_ext_destroy(empty_math));
+
+    EXPECT_EQ(UI_ERROR_NONE, ui_css_parse_value_ext("min(10px, 20px)", &mval));
+    EXPECT_EQ(UI_ERROR_NONE, ui_css_parse_value_ext("30px", &rval));
+    EXPECT_EQ(UI_ERROR_NONE, ui_css_parse_value_ext("40px", &eval));
+    mval->value.math->next->right = rval;
+    mval->value.math->next->ext = eval;
+    EXPECT_EQ(UI_ERROR_NONE, ui_css_value_ext_destroy(mval));
+  }
   return 0;
 }

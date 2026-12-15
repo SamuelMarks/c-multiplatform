@@ -15,8 +15,8 @@ ui_error_t md3_icon_button_create(struct ui_engine *engine,
                                   enum md3_icon_button_variant variant,
                                   const char *icon_name,
                                   struct md3_icon_button **out_button) {
-  struct md3_icon_button *btn;
-  ui_error_t rc;
+  struct md3_icon_button *btn = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_button ||
       (unsigned)variant >= MD3_ICON_BUTTON_VARIANT_COUNT) {
@@ -34,32 +34,37 @@ ui_error_t md3_icon_button_create(struct ui_engine *engine,
 
   rc = ui_button_base_create(&btn->base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(btn);
-    return rc;
+    goto cleanup;
   }
 
   if (icon_name) {
     rc = md3_icon_button_set_icon(btn, icon_name);
     if (rc != UI_ERROR_NONE) {
-      ui_button_base_destroy(btn->base);
-      C_MULTIPLATFORM_FREE(btn);
-      return rc;
+      goto cleanup;
     }
   }
 
   *out_button = btn;
-  return UI_ERROR_NONE;
+  btn = NULL;
+
+cleanup:
+  if (btn) {
+    md3_icon_button_destroy(btn);
+  }
+  return rc;
 }
 
 /** @brief md3_icon_button_destroy function. */
 ui_error_t md3_icon_button_destroy(struct md3_icon_button *button) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!button) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_button_base_destroy(button->base);
+  if (button->base) {
+    rc = ui_error_coalesce_destroy(rc, ui_button_base_destroy(button->base));
+  }
   C_MULTIPLATFORM_FREE(button);
   return rc;
 }
@@ -92,17 +97,18 @@ ui_error_t md3_icon_button_set_toggleable(struct md3_icon_button *button,
 /** @brief md3_icon_button_set_selected function. */
 ui_error_t md3_icon_button_set_selected(struct md3_icon_button *button,
                                         int selected) {
-  struct ui_component *comp;
-  ui_error_t rc;
+  struct ui_component *comp = NULL;
+  int normalized = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!button) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  button->is_selected = selected ? 1 : 0;
+  normalized = selected ? 1 : 0;
 
   if (button->is_toggleable && button->selected_icon_name[0] != '\0' &&
-      button->is_selected) {
+      normalized) {
     rc = ui_button_base_set_text(button->base, button->selected_icon_name);
     if (rc != UI_ERROR_NONE) {
       return rc;
@@ -119,8 +125,13 @@ ui_error_t md3_icon_button_set_selected(struct md3_icon_button *button,
     return rc;
   }
 
-  return ui_dom_node_set_attribute(comp->shadow_root, "aria-pressed",
-                                   button->is_selected ? "true" : "false");
+  rc = ui_dom_node_set_attribute(comp->shadow_root, "aria-pressed",
+                                 normalized ? "true" : "false");
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+  button->is_selected = normalized;
+  return UI_ERROR_NONE;
 }
 
 /** @brief md3_icon_button_is_selected function. */
@@ -158,11 +169,17 @@ ui_error_t md3_icon_button_set_on_click(struct md3_icon_button *button,
 /** @brief md3_icon_button_set_icon function. */
 ui_error_t md3_icon_button_set_icon(struct md3_icon_button *button,
                                     const char *icon_name) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!button) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (icon_name) {
+    rc = ui_button_base_set_text(button->base, icon_name);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
+    }
 #if defined(_MSC_VER)
     strncpy_s(button->icon_name, sizeof(button->icon_name), icon_name,
               sizeof(button->icon_name) - 1);
@@ -170,7 +187,7 @@ ui_error_t md3_icon_button_set_icon(struct md3_icon_button *button,
     strncpy(button->icon_name, icon_name, sizeof(button->icon_name) - 1);
     button->icon_name[sizeof(button->icon_name) - 1] = '\0';
 #endif
-    return ui_button_base_set_text(button->base, icon_name);
+    return UI_ERROR_NONE;
   } else {
     button->icon_name[0] = '\0';
     return UI_ERROR_NONE;

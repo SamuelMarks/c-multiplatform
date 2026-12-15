@@ -10,57 +10,84 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force scaffold base create failure. */
 int g_cupertino_page_scaffold_mock_create_fail = 0;
+/** @brief Mock flag to force scaffold base set_top_bar failure. */
 int g_cupertino_page_scaffold_mock_set_top_bar_fail = 0;
+/** @brief Mock flag to force scaffold base set_main_content failure. */
 int g_cupertino_page_scaffold_mock_set_main_fail = 0;
+/** @brief Mock flag to force scaffold base destroy failure. */
 int g_cupertino_page_scaffold_mock_destroy_fail = 0;
 
+/**
+ * @brief Mock wrapper for ui_scaffold_base_create.
+ * @param out_base Output base pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_scaffold_base_create(struct ui_scaffold_base **out_base) {
   if (g_cupertino_page_scaffold_mock_create_fail) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
-  return ui_scaffold_base_create(out_base);
+  return (ui_scaffold_base_create)(out_base);
 }
 #undef ui_scaffold_base_create
 /** @cond */
 #define ui_scaffold_base_create mock_scaffold_base_create
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_scaffold_base_set_top_bar.
+ * @param base Scaffold base pointer.
+ * @param top_bar Top bar component.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_scaffold_base_set_top_bar(struct ui_scaffold_base *base,
                                                  struct ui_component *top_bar) {
   if (g_cupertino_page_scaffold_mock_set_top_bar_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_scaffold_base_set_top_bar(base, top_bar);
+  return (ui_scaffold_base_set_top_bar)(base, top_bar);
 }
 #undef ui_scaffold_base_set_top_bar
 /** @cond */
 #define ui_scaffold_base_set_top_bar mock_scaffold_base_set_top_bar
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_scaffold_base_set_main_content.
+ * @param base Scaffold base pointer.
+ * @param content Main content component.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_scaffold_base_set_main_content(struct ui_scaffold_base *base,
                                     struct ui_component *content) {
   if (g_cupertino_page_scaffold_mock_set_main_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_scaffold_base_set_main_content(base, content);
+  return (ui_scaffold_base_set_main_content)(base, content);
 }
 #undef ui_scaffold_base_set_main_content
 /** @cond */
 #define ui_scaffold_base_set_main_content mock_scaffold_base_set_main_content
 /** @endcond */
 
-static ui_error_t mock_scaffold_component_destroy(struct ui_component *comp) {
+/**
+ * @brief Mock wrapper for ui_scaffold_base_destroy.
+ * @param base Scaffold base pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
+static ui_error_t mock_scaffold_base_destroy(struct ui_scaffold_base *base) {
   if (g_cupertino_page_scaffold_mock_destroy_fail) {
+    (ui_scaffold_base_destroy)(base);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_component_destroy(comp);
+  return (ui_scaffold_base_destroy)(base);
 }
-#undef ui_component_destroy
+#undef ui_scaffold_base_destroy
 /** @cond */
-#define ui_component_destroy mock_scaffold_component_destroy
+#define ui_scaffold_base_destroy mock_scaffold_base_destroy
 /** @endcond */
 #endif
 
@@ -108,22 +135,20 @@ ui_error_t cupertino_page_scaffold_create(
 /** @brief cupertino_page_scaffold_destroy function. */
 ui_error_t
 cupertino_page_scaffold_destroy(struct cupertino_page_scaffold *scaffold) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!scaffold) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (scaffold->base) {
-    rc = ui_component_destroy(&scaffold->base->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc =
+        ui_error_coalesce_destroy(rc, ui_scaffold_base_destroy(scaffold->base));
     scaffold->base = NULL;
   }
 
   C_MULTIPLATFORM_FREE(scaffold);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief cupertino_page_scaffold_set_nav_bar function. */
@@ -136,13 +161,13 @@ cupertino_page_scaffold_set_nav_bar(struct cupertino_page_scaffold *scaffold,
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  scaffold->nav_bar = nav_bar;
   if (scaffold->base && nav_bar && nav_bar->shadow_root) {
     rc = ui_scaffold_base_set_top_bar(scaffold->base, nav_bar);
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
   }
+  scaffold->nav_bar = nav_bar;
 
   return UI_ERROR_NONE;
 }
@@ -168,13 +193,13 @@ cupertino_page_scaffold_set_body(struct cupertino_page_scaffold *scaffold,
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  scaffold->body = body;
   if (scaffold->base && body && body->shadow_root) {
     rc = ui_scaffold_base_set_main_content(scaffold->base, body);
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
   }
+  scaffold->body = body;
 
   return UI_ERROR_NONE;
 }

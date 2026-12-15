@@ -20,6 +20,8 @@
 /** @cond */
 #define UI_STRTOK(str, delim, ctx) strtok_r((str), (delim), (ctx))
 /** @endcond */
+#endif
+
 /**
  * @brief dup_string.
  * @param s Parameter s.
@@ -39,7 +41,6 @@ static ui_error_t dup_string(const char *s, char **out_str) {
   *out_str = p;
   return UI_ERROR_NONE;
 }
-#endif
 
 /**
  * @brief trim_whitespace.
@@ -134,12 +135,15 @@ static void parse_pause_or_rest(const char *str,
  * @brief parse_cue.
  * @param str Parameter str.
  * @param out_val Parameter out_val.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_OUT_OF_MEMORY on allocation
+ * failure.
  */
-static void parse_cue(const char *str, struct ui_css_speech_cue *out_val) {
+static ui_error_t parse_cue(const char *str,
+                            struct ui_css_speech_cue *out_val) {
   out_val->uri = NULL;
   out_val->has_volume = 0;
   if (strcmp(str, "none") == 0)
-    return;
+    return UI_ERROR_NONE;
 
   if (strncmp(str, "url(", 4) == 0) {
     const char *start = str + 4;
@@ -147,15 +151,16 @@ static void parse_cue(const char *str, struct ui_css_speech_cue *out_val) {
     if (end) {
       size_t len = (size_t)(end - start);
       const char *after = end + 1;
-      if (start[0] == '"' || start[0] == '\'') {
+      if (len >= 2 && (start[0] == '"' || start[0] == '\'')) {
         start++;
         len -= 2;
       }
       out_val->uri = (char *)C_MULTIPLATFORM_MALLOC(len + 1);
-      if (out_val->uri) {
-        memcpy(out_val->uri, start, len);
-        out_val->uri[len] = '\0';
+      if (!out_val->uri) {
+        return UI_ERROR_OUT_OF_MEMORY;
       }
+      memcpy(out_val->uri, start, len);
+      out_val->uri[len] = '\0';
 
       /* Look for decibel value after url(...) */
       trim_whitespace(&after);
@@ -164,6 +169,7 @@ static void parse_cue(const char *str, struct ui_css_speech_cue *out_val) {
       }
     }
   }
+  return UI_ERROR_NONE;
 }
 
 /**
@@ -295,6 +301,26 @@ static void parse_voice_pitch(const char *str,
 }
 
 /**
+ * @brief Releases allocated fields on a speech properties structure.
+ * @param props Non-NULL speech properties structure.
+ * @return UI_ERROR_NONE on success.
+ */
+static ui_error_t
+speech_properties_fields_destroy(struct ui_css_speech_properties *props) {
+  if (props->cue_before.uri)
+    C_MULTIPLATFORM_FREE(props->cue_before.uri);
+  if (props->cue_after.uri)
+    C_MULTIPLATFORM_FREE(props->cue_after.uri);
+  if (props->voice_family)
+    C_MULTIPLATFORM_FREE(props->voice_family);
+
+  props->cue_before.uri = NULL;
+  props->cue_after.uri = NULL;
+  props->voice_family = NULL;
+  return UI_ERROR_NONE;
+}
+
+/**
  * @brief ui_css_speech_parse.
  * @param style Parameter style.
  * @param out_props Parameter out_props.
@@ -303,6 +329,7 @@ static void parse_voice_pitch(const char *str,
 ui_error_t ui_css_speech_parse(const struct ui_css_computed_style *style,
                                struct ui_css_speech_properties *out_props) {
   const char *val_str;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!style || !out_props)
     return UI_ERROR_INVALID_ARGUMENT;
@@ -358,12 +385,18 @@ ui_error_t ui_css_speech_parse(const struct ui_css_computed_style *style,
 
   val_str = find_computed_prop(style, "cue-before");
   if (val_str) {
-    parse_cue(val_str, &out_props->cue_before);
+    rc = parse_cue(val_str, &out_props->cue_before);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
   }
 
   val_str = find_computed_prop(style, "cue-after");
   if (val_str) {
-    parse_cue(val_str, &out_props->cue_after);
+    rc = parse_cue(val_str, &out_props->cue_after);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
   }
 
   val_str = find_computed_prop(style, "voice-volume");
@@ -373,13 +406,10 @@ ui_error_t ui_css_speech_parse(const struct ui_css_computed_style *style,
 
   val_str = find_computed_prop(style, "voice-family");
   if (val_str) {
-#if defined(_MSC_VER)
-    out_props->voice_family = C_MULTIPLATFORM_STRDUP(val_str);
-#else
-    ui_error_t dup_rc = dup_string(val_str, &out_props->voice_family);
-    if (dup_rc != UI_ERROR_NONE)
-      return dup_rc;
-#endif
+    rc = dup_string(val_str, &out_props->voice_family);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
   }
 
   val_str = find_computed_prop(style, "voice-rate");
@@ -417,6 +447,10 @@ ui_error_t ui_css_speech_parse(const struct ui_css_computed_style *style,
   }
 
   return UI_ERROR_NONE;
+
+cleanup:
+  speech_properties_fields_destroy(out_props);
+  return rc;
 }
 
 /**
@@ -428,17 +462,7 @@ ui_error_t ui_css_speech_cleanup(struct ui_css_speech_properties *props) {
   if (!props)
     return UI_ERROR_INVALID_ARGUMENT;
 
-  if (props->cue_before.uri)
-    C_MULTIPLATFORM_FREE(props->cue_before.uri);
-  if (props->cue_after.uri)
-    C_MULTIPLATFORM_FREE(props->cue_after.uri);
-  if (props->voice_family)
-    C_MULTIPLATFORM_FREE(props->voice_family);
-
-  props->cue_before.uri = NULL;
-  props->cue_after.uri = NULL;
-  props->voice_family = NULL;
-  return UI_ERROR_NONE;
+  return speech_properties_fields_destroy(props);
 }
 
 #ifdef UI_TEST_MOCK_ALLOC

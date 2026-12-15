@@ -13,6 +13,9 @@
 #endif
 
 extern int g_malloc_fail_countdown;
+#ifdef UI_TEST_MOCK_ALLOC
+extern int g_vs_mock_append_fail;
+#endif
 
 static float variable_size_getter(size_t index, void *user_data) {
   if (user_data) {
@@ -657,6 +660,31 @@ static int test_render_dom_attr_and_append_failures(void) {
     ui_error_t rc_cleanup = ui_dom_node_destroy(container);
     assert(rc_cleanup == UI_ERROR_NONE);
   }
+
+  /* 1b. append_child failure after create_node allocated a non-NULL node */
+#ifdef UI_TEST_MOCK_ALLOC
+  vs = NULL;
+  container = NULL;
+  config.create_node = create_mock_node;
+  rc = ui_virtual_scroll_base_create(&vs, &config);
+  failed |= (rc != UI_ERROR_NONE);
+  ui_virtual_scroll_base_set_item_count(vs, 10);
+  ui_virtual_scroll_base_set_viewport_size(vs, 200.0f, 200.0f);
+  ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &container);
+  ui_virtual_scroll_base_mount(vs, container);
+  g_vs_mock_append_fail = 1;
+  rc = ui_virtual_scroll_base_render(vs, 0.0f);
+  g_vs_mock_append_fail = 0;
+  failed |= (rc != UI_ERROR_UNKNOWN);
+  {
+    ui_error_t rc_cleanup = ui_virtual_scroll_base_destroy(vs);
+    assert(rc_cleanup == UI_ERROR_NONE);
+  }
+  {
+    ui_error_t rc_cleanup = ui_dom_node_destroy(container);
+    assert(rc_cleanup == UI_ERROR_NONE);
+  }
+#endif
 
 #ifdef UI_TEST_MOCK_ALLOC
   /* 2. OOM on style set_attribute, recycle loop, and item_count == 0 hide loop

@@ -12,10 +12,13 @@
 #include "ui_arena.h"
 #include "ui_error.h"
 #include <stddef.h>
+#include <string.h>
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Fault-injection countdown for signal updates in ribbon tests. */
 int g_ribbon_mock_signal_fail = 0;
+/** @brief Fault-injection flag for priority sorting in ribbon tests. */
 int g_ribbon_mock_sort_fail = 0;
 
 /**
@@ -115,7 +118,8 @@ static ui_error_t group_id_equality(union ui_signal_payload a,
 ui_error_t ui_ribbon_base_create(struct ui_arena *arena,
                                  struct ui_ribbon_base **out_ribbon) {
   void *ptr = NULL;
-  ui_error_t rc;
+  struct ui_ribbon_base *ribbon = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
   union ui_signal_payload initial_payload;
 
   if (!arena || !out_ribbon) {
@@ -126,35 +130,50 @@ ui_error_t ui_ribbon_base_create(struct ui_arena *arena,
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+  memset(ptr, 0, sizeof(struct ui_ribbon_base));
 
-  *out_ribbon = (struct ui_ribbon_base *)ptr;
-  (*out_ribbon)->arena = arena;
-  (*out_ribbon)->num_groups = 0;
-  (*out_ribbon)->num_contextual_tabs = 0;
+  ribbon = (struct ui_ribbon_base *)ptr;
+  ribbon->arena = arena;
 
+  memset(&initial_payload, 0, sizeof(initial_payload));
   initial_payload.int_val = -1; /* -1 means no group has changed yet */
   rc = ui_signal_create(arena, initial_payload, UI_SIGNAL_TYPE_INT32,
                         group_id_equality, NULL, UI_SIGNAL_MODE_SINGLE_THREADED,
-                        &(*out_ribbon)->group_state_changed_signal);
+                        &ribbon->group_state_changed_signal);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
 
-  return UI_ERROR_NONE;
+  *out_ribbon = ribbon;
+  ribbon = NULL;
+
+cleanup:
+  if (ribbon) {
+    rc = ui_error_coalesce_destroy(rc, ui_ribbon_base_destroy(ribbon));
+  }
+  return rc;
 }
 
 /**
- * \brief Destroys a ribbon base component.
+ * @brief Destroys a ribbon base component.
  *
- * \param ribbon The component to destroy.
- * \return UI_ERROR_NONE on success, or an appropriate error code.
+ * @param ribbon The component to destroy.
+ * @return UI_ERROR_NONE on success, or the first teardown error code.
  */
 ui_error_t ui_ribbon_base_destroy(struct ui_ribbon_base *ribbon) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!ribbon) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  return ui_signal_destroy(ribbon->group_state_changed_signal);
+  if (ribbon->group_state_changed_signal) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_signal_destroy(ribbon->group_state_changed_signal));
+    ribbon->group_state_changed_signal = NULL;
+  }
+
+  return rc;
 }
 
 /**

@@ -40,34 +40,25 @@ ui_error_t md3_card_create(struct ui_engine *engine,
 
 /** @brief md3_card_destroy function. */
 ui_error_t md3_card_destroy(struct md3_card *card) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!card) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_card_base_destroy(card->base);
+  if (card->base) {
+    rc = ui_error_coalesce_destroy(rc, ui_card_base_destroy(card->base));
+  }
   C_MULTIPLATFORM_FREE(card);
   return rc;
 }
 
 /** @brief md3_card_set_title function. */
 ui_error_t md3_card_set_title(struct md3_card *card, const char *title) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!card) {
     return UI_ERROR_INVALID_ARGUMENT;
-  }
-
-  if (title) {
-#if defined(_MSC_VER)
-    strncpy_s(card->title, sizeof(card->title), title, sizeof(card->title) - 1);
-#else
-    strncpy(card->title, title, sizeof(card->title) - 1);
-    card->title[sizeof(card->title) - 1] = '\0';
-#endif
-  } else {
-    card->title[0] = '\0';
   }
 
   rc = ui_card_base_set_title(card->base, title);
@@ -75,33 +66,36 @@ ui_error_t md3_card_set_title(struct md3_card *card, const char *title) {
     return rc;
   }
 
+#if defined(_MSC_VER)
+  strncpy_s(card->title, sizeof(card->title), title, sizeof(card->title) - 1);
+#else
+  strncpy(card->title, title, sizeof(card->title) - 1);
+  card->title[sizeof(card->title) - 1] = '\0';
+#endif
+
   return UI_ERROR_NONE;
 }
 
 /** @brief md3_card_set_subtitle function. */
 ui_error_t md3_card_set_subtitle(struct md3_card *card, const char *subtitle) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!card) {
     return UI_ERROR_INVALID_ARGUMENT;
-  }
-
-  if (subtitle) {
-#if defined(_MSC_VER)
-    strncpy_s(card->subtitle, sizeof(card->subtitle), subtitle,
-              sizeof(card->subtitle) - 1);
-#else
-    strncpy(card->subtitle, subtitle, sizeof(card->subtitle) - 1);
-    card->subtitle[sizeof(card->subtitle) - 1] = '\0';
-#endif
-  } else {
-    card->subtitle[0] = '\0';
   }
 
   rc = ui_card_base_set_subtitle(card->base, subtitle);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+
+#if defined(_MSC_VER)
+  strncpy_s(card->subtitle, sizeof(card->subtitle), subtitle,
+            sizeof(card->subtitle) - 1);
+#else
+  strncpy(card->subtitle, subtitle, sizeof(card->subtitle) - 1);
+  card->subtitle[sizeof(card->subtitle) - 1] = '\0';
+#endif
 
   return UI_ERROR_NONE;
 }

@@ -126,7 +126,8 @@ TEST test_button_lifecycle_and_properties(void) {
   ASSERT_EQ(UI_ERROR_NONE, rc);
   rc = cupertino_button_destroy(button2);
   ASSERT_EQ(UI_ERROR_NONE, rc);
-  ui_button_base_destroy(saved_base);
+  rc = ui_button_base_destroy(saved_base);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* Destroy */
   rc = cupertino_button_destroy(NULL);
@@ -171,7 +172,7 @@ TEST test_button_oom_mock(void) {
   /* Mock set_text failure + destroy failure */
   g_cupertino_button_mock_destroy_fail = 1;
   rc = cupertino_button_create(dummy_engine, &desc, &button);
-  ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
   ASSERT_EQ(NULL, button);
   g_cupertino_button_mock_set_text_fail = 0;
   g_cupertino_button_mock_destroy_fail = 0;
@@ -186,7 +187,7 @@ TEST test_button_oom_mock(void) {
   /* Mock set_disabled failure + destroy failure */
   g_cupertino_button_mock_destroy_fail = 1;
   rc = cupertino_button_create(dummy_engine, &desc, &button);
-  ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
   ASSERT_EQ(NULL, button);
   g_cupertino_button_mock_set_disabled_fail = 0;
   g_cupertino_button_mock_destroy_fail = 0;

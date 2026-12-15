@@ -47,9 +47,10 @@ mock_progress_base_set_indeterminate(struct ui_progress_base *b) {
  */
 static ui_error_t mock_progress_base_destroy(struct ui_progress_base *b) {
   if (g_md3_shell_layout_mock_fail == 3) {
+    (ui_progress_base_destroy)(b);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_progress_base_destroy(b);
+  return (ui_progress_base_destroy)(b);
 }
 
 /**
@@ -85,9 +86,10 @@ static ui_error_t mock_stepper_base_set_mode(struct ui_stepper_base *b,
  */
 static ui_error_t mock_stepper_base_destroy(struct ui_stepper_base *b) {
   if (g_md3_shell_layout_mock_fail == 6) {
+    (ui_stepper_base_destroy)(b);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_stepper_base_destroy(b);
+  return (ui_stepper_base_destroy)(b);
 }
 
 /**
@@ -189,15 +191,16 @@ static ui_error_t mock_scaffold_base_create(struct ui_scaffold_base **out) {
 }
 
 /**
- * @brief Mock for ui_component_destroy.
- * @param c Component pointer.
+ * @brief Mock for ui_scaffold_base_destroy.
+ * @param b Scaffold base pointer.
  * @return ui_error_t result code.
  */
-static ui_error_t mock_component_destroy(struct ui_component *c) {
+static ui_error_t mock_scaffold_base_destroy(struct ui_scaffold_base *b) {
   if (g_md3_shell_layout_mock_fail == 13) {
+    (ui_scaffold_base_destroy)(b);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_component_destroy(c);
+  return (ui_scaffold_base_destroy)(b);
 }
 
 /**
@@ -267,9 +270,10 @@ mock_canonical_layout_base_create(struct ui_arena *a,
 static ui_error_t
 mock_canonical_layout_base_destroy(struct ui_canonical_layout_base *b) {
   if (g_md3_shell_layout_mock_fail == 18) {
+    (ui_canonical_layout_base_destroy)(b);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_canonical_layout_base_destroy(b);
+  return (ui_canonical_layout_base_destroy)(b);
 }
 
 /**
@@ -279,9 +283,10 @@ mock_canonical_layout_base_destroy(struct ui_canonical_layout_base *b) {
  */
 static ui_error_t mock_arena_destroy(struct ui_arena *a) {
   if (g_md3_shell_layout_mock_fail == 19) {
+    (ui_arena_destroy)(a);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_arena_destroy(a);
+  return (ui_arena_destroy)(a);
 }
 
 /**
@@ -366,9 +371,10 @@ mock_breadcrumbs_base_create(struct ui_router *r,
  */
 static ui_error_t mock_breadcrumbs_base_destroy(struct ui_breadcrumbs_base *b) {
   if (g_md3_shell_layout_mock_fail == 25) {
+    (ui_breadcrumbs_base_destroy)(b);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_breadcrumbs_base_destroy(b);
+  return (ui_breadcrumbs_base_destroy)(b);
 }
 
 /**
@@ -461,11 +467,13 @@ mock_page_control_base_set_current_page(struct ui_page_control_base *b, int p) {
  */
 static ui_error_t mock_dom_node_destroy(struct ui_dom_node *n) {
   if (g_md3_shell_layout_mock_fail == 31) {
+    (ui_dom_node_destroy)(n);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_dom_node_destroy(n);
+  return (ui_dom_node_destroy)(n);
 }
 
+/** @cond */
 #undef ui_progress_base_create
 #define ui_progress_base_create mock_progress_base_create
 #undef ui_progress_base_set_indeterminate
@@ -492,8 +500,8 @@ static ui_error_t mock_dom_node_destroy(struct ui_dom_node *n) {
 #define ui_stepper_base_set_validate_hook mock_stepper_base_set_validate_hook
 #undef ui_scaffold_base_create
 #define ui_scaffold_base_create mock_scaffold_base_create
-#undef ui_component_destroy
-#define ui_component_destroy mock_component_destroy
+#undef ui_scaffold_base_destroy
+#define ui_scaffold_base_destroy mock_scaffold_base_destroy
 #undef ui_scaffold_base_set_top_bar
 #define ui_scaffold_base_set_top_bar mock_scaffold_base_set_top_bar
 #undef ui_scaffold_base_set_main_content
@@ -533,6 +541,7 @@ static ui_error_t mock_dom_node_destroy(struct ui_dom_node *n) {
 #undef ui_page_control_base_set_current_page
 #define ui_page_control_base_set_current_page                                  \
   mock_page_control_base_set_current_page
+/** @endcond */
 #endif
 
 /* ========================================================================= */
@@ -544,8 +553,8 @@ ui_error_t
 md3_loading_indicator_create(struct ui_engine *engine,
                              enum md3_loading_indicator_style style,
                              struct md3_loading_indicator **out_indicator) {
-  struct md3_loading_indicator *ind;
-  ui_error_t rc;
+  struct md3_loading_indicator *ind = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_indicator ||
       (style != MD3_LOADING_INDICATOR_CONTAINED &&
@@ -569,39 +578,40 @@ md3_loading_indicator_create(struct ui_engine *engine,
 
   rc = ui_progress_base_create(&ind->base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(ind);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_progress_base_set_indeterminate(ind->base);
   if (rc != UI_ERROR_NONE) {
-    ui_progress_base_destroy(ind->base);
-    C_MULTIPLATFORM_FREE(ind);
-    return rc;
+    goto cleanup;
   }
 
   *out_indicator = ind;
-  return UI_ERROR_NONE;
+  ind = NULL;
+
+cleanup:
+  if (ind) {
+    md3_loading_indicator_destroy(ind);
+  }
+  return rc;
 }
 
 /** @brief md3_loading_indicator_destroy function. */
 ui_error_t
 md3_loading_indicator_destroy(struct md3_loading_indicator *indicator) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!indicator) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (indicator->base) {
-    rc = ui_progress_base_destroy(indicator->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_progress_base_destroy(indicator->base));
   }
 
   C_MULTIPLATFORM_FREE(indicator);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md3_loading_indicator_set_size function. */
@@ -661,8 +671,8 @@ ui_error_t md3_stepper_create(struct ui_engine *engine,
                               enum ui_stepper_mode mode,
                               enum md3_stepper_orientation orientation,
                               struct md3_stepper **out_stepper) {
-  struct md3_stepper *stp;
-  ui_error_t rc;
+  struct md3_stepper *stp = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_stepper ||
       (mode != UI_STEPPER_MODE_LINEAR && mode != UI_STEPPER_MODE_NON_LINEAR) ||
@@ -685,52 +695,69 @@ ui_error_t md3_stepper_create(struct ui_engine *engine,
 
   rc = ui_stepper_base_create(&stp->base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(stp);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_stepper_base_set_mode(stp->base, mode);
   if (rc != UI_ERROR_NONE) {
-    ui_stepper_base_destroy(stp->base);
-    C_MULTIPLATFORM_FREE(stp);
-    return rc;
+    goto cleanup;
   }
 
   *out_stepper = stp;
-  return UI_ERROR_NONE;
+  stp = NULL;
+
+cleanup:
+  if (stp) {
+    md3_stepper_destroy(stp);
+  }
+  return rc;
 }
 
 /** @brief md3_stepper_destroy function. */
 ui_error_t md3_stepper_destroy(struct md3_stepper *stepper) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!stepper) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (stepper->base) {
-    rc = ui_stepper_base_destroy(stepper->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_stepper_base_destroy(stepper->base));
   }
 
   C_MULTIPLATFORM_FREE(stepper);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md3_stepper_add_step function. */
 ui_error_t md3_stepper_add_step(struct md3_stepper *stepper,
                                 const char *step_id, const char *title,
                                 const char *subtitle) {
-  struct md3_step *step;
-  struct ui_dom_node *hdr_node;
-  struct ui_dom_node *cnt_node;
-  ui_error_t rc;
+  struct md3_step *step = NULL;
+  struct ui_dom_node *hdr_node = NULL;
+  struct ui_dom_node *cnt_node = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!stepper || !step_id || !title || stepper->step_count >= 32) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
+
+  rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &hdr_node);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
+  rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &cnt_node);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
+  rc = ui_stepper_base_add_step(stepper->base, step_id, hdr_node, cnt_node);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+  hdr_node = NULL;
+  cnt_node = NULL;
 
   step = &stepper->steps[stepper->step_count];
   memset(step, 0, sizeof(struct md3_step));
@@ -755,34 +782,23 @@ ui_error_t md3_stepper_add_step(struct md3_stepper *stepper,
   step->state = (stepper->step_count == 0) ? UI_STEPPER_STEP_STATE_ACTIVE
                                            : UI_STEPPER_STEP_STATE_DEFAULT;
   step->is_editable = 1;
-
-  rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &hdr_node);
-  if (rc != UI_ERROR_NONE) {
-    return rc;
-  }
-
-  rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &cnt_node);
-  if (rc != UI_ERROR_NONE) {
-    ui_dom_node_destroy(hdr_node);
-    return rc;
-  }
-
-  rc = ui_stepper_base_add_step(stepper->base, step_id, hdr_node, cnt_node);
-  if (rc != UI_ERROR_NONE) {
-    ui_dom_node_destroy(cnt_node);
-    ui_dom_node_destroy(hdr_node);
-    return rc;
-  }
-
   stepper->step_count++;
-  return UI_ERROR_NONE;
+
+cleanup:
+  if (cnt_node) {
+    ui_dom_node_destroy(cnt_node);
+  }
+  if (hdr_node) {
+    ui_dom_node_destroy(hdr_node);
+  }
+  return rc;
 }
 
 /** @brief md3_stepper_set_step_state function. */
 ui_error_t md3_stepper_set_step_state(struct md3_stepper *stepper,
                                       int step_index,
                                       enum ui_stepper_step_state state) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!stepper || step_index < 0 || (size_t)step_index >= stepper->step_count ||
       (state != UI_STEPPER_STEP_STATE_DEFAULT &&
@@ -792,11 +808,11 @@ ui_error_t md3_stepper_set_step_state(struct md3_stepper *stepper,
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  stepper->steps[step_index].state = state;
   rc = ui_stepper_base_set_step_state(stepper->base, step_index, state);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+  stepper->steps[step_index].state = state;
 
   return UI_ERROR_NONE;
 }
@@ -817,8 +833,8 @@ ui_error_t md3_stepper_get_step_state(const struct md3_stepper *stepper,
 /** @brief md3_stepper_set_active_index function. */
 ui_error_t md3_stepper_set_active_index(struct md3_stepper *stepper,
                                         int index) {
-  int i;
-  ui_error_t rc;
+  int i = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!stepper || index < 0 || (size_t)index >= stepper->step_count) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -835,13 +851,19 @@ ui_error_t md3_stepper_set_active_index(struct md3_stepper *stepper,
           return UI_ERROR_INVALID_ARGUMENT;
         }
       }
-      stepper->steps[i].state = UI_STEPPER_STEP_STATE_COMPLETED;
     }
   }
 
   rc = ui_stepper_base_set_active_index(stepper->base, index);
   if (rc != UI_ERROR_NONE) {
     return rc;
+  }
+
+  if (stepper->mode == UI_STEPPER_MODE_LINEAR &&
+      index > stepper->active_index) {
+    for (i = stepper->active_index; i < index; i++) {
+      stepper->steps[i].state = UI_STEPPER_STEP_STATE_COMPLETED;
+    }
   }
 
   if (stepper->active_index != index &&
@@ -898,19 +920,19 @@ ui_error_t md3_stepper_prev_step(struct md3_stepper *stepper) {
 ui_error_t md3_stepper_set_validate_hook(struct md3_stepper *stepper,
                                          ui_stepper_validate_t hook,
                                          void *user_data) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!stepper) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  stepper->validate_hook = hook;
-  stepper->validate_user_data = user_data;
-
   rc = ui_stepper_base_set_validate_hook(stepper->base, hook, user_data);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+
+  stepper->validate_hook = hook;
+  stepper->validate_user_data = user_data;
 
   return UI_ERROR_NONE;
 }
@@ -960,27 +982,26 @@ ui_error_t md3_scaffold_create(struct ui_engine *engine,
 
 /** @brief md3_scaffold_destroy function. */
 ui_error_t md3_scaffold_destroy(struct md3_scaffold *scaffold) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!scaffold) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (scaffold->base) {
-    rc = ui_component_destroy((struct ui_component *)scaffold->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc =
+        ui_error_coalesce_destroy(rc, ui_scaffold_base_destroy(scaffold->base));
   }
 
   C_MULTIPLATFORM_FREE(scaffold);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md3_scaffold_set_top_bar function. */
 ui_error_t md3_scaffold_set_top_bar(struct md3_scaffold *scaffold,
                                     struct ui_component *top_bar) {
-  ui_error_t rc;
+  int created_shadow = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!scaffold || !top_bar) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -991,15 +1012,22 @@ ui_error_t md3_scaffold_set_top_bar(struct md3_scaffold *scaffold,
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
+    created_shadow = 1;
   }
 
-  scaffold->top_bar = top_bar;
   rc = ui_scaffold_base_set_top_bar(scaffold->base, top_bar);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
+  created_shadow = 0;
+  scaffold->top_bar = top_bar;
 
-  return UI_ERROR_NONE;
+cleanup:
+  if (created_shadow && top_bar->shadow_root) {
+    ui_dom_node_destroy(top_bar->shadow_root);
+    top_bar->shadow_root = NULL;
+  }
+  return rc;
 }
 
 /** @brief md3_scaffold_set_bottom_bar function. */
@@ -1027,7 +1055,8 @@ ui_error_t md3_scaffold_set_side_nav(struct md3_scaffold *scaffold,
 /** @brief md3_scaffold_set_main_content function. */
 ui_error_t md3_scaffold_set_main_content(struct md3_scaffold *scaffold,
                                          struct ui_component *content) {
-  ui_error_t rc;
+  int created_shadow = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!scaffold || !content) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -1038,15 +1067,22 @@ ui_error_t md3_scaffold_set_main_content(struct md3_scaffold *scaffold,
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
+    created_shadow = 1;
   }
 
-  scaffold->main_content = content;
   rc = ui_scaffold_base_set_main_content(scaffold->base, content);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
+  created_shadow = 0;
+  scaffold->main_content = content;
 
-  return UI_ERROR_NONE;
+cleanup:
+  if (created_shadow && content->shadow_root) {
+    ui_dom_node_destroy(content->shadow_root);
+    content->shadow_root = NULL;
+  }
+  return rc;
 }
 
 /** @brief md3_scaffold_set_fab function. */
@@ -1103,9 +1139,9 @@ ui_error_t
 md3_canonical_layout_create(struct ui_engine *engine,
                             enum md3_canonical_layout_type type,
                             struct md3_canonical_layout **out_layout) {
-  struct md3_canonical_layout *lay;
+  struct md3_canonical_layout *lay = NULL;
   struct ui_canonical_layout_config config;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_layout ||
       (type != MD3_CANONICAL_LAYOUT_LIST_DETAIL &&
@@ -1129,8 +1165,7 @@ md3_canonical_layout_create(struct ui_engine *engine,
 
   rc = ui_arena_create(4096, &lay->arena);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(lay);
-    return rc;
+    goto cleanup;
   }
 
   memset(&config, 0, sizeof(config));
@@ -1142,51 +1177,55 @@ md3_canonical_layout_create(struct ui_engine *engine,
 
   rc = ui_canonical_layout_base_create(lay->arena, &config, &lay->base);
   if (rc != UI_ERROR_NONE) {
-    ui_arena_destroy(lay->arena);
-    C_MULTIPLATFORM_FREE(lay);
-    return rc;
+    goto cleanup;
   }
 
   *out_layout = lay;
-  return UI_ERROR_NONE;
+  lay = NULL;
+
+cleanup:
+  if (lay) {
+    md3_canonical_layout_destroy(lay);
+  }
+  return rc;
 }
 
 /** @brief md3_canonical_layout_destroy function. */
 ui_error_t md3_canonical_layout_destroy(struct md3_canonical_layout *layout) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!layout) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (layout->base) {
-    rc = ui_canonical_layout_base_destroy(layout->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(
+        rc, ui_canonical_layout_base_destroy(layout->base));
   }
 
   if (layout->arena) {
-    rc = ui_arena_destroy(layout->arena);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_arena_destroy(layout->arena));
   }
 
   C_MULTIPLATFORM_FREE(layout);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md3_canonical_layout_set_size_class function. */
 ui_error_t
 md3_canonical_layout_set_size_class(struct md3_canonical_layout *layout,
                                     enum ui_window_size_class size_class) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!layout || (size_class != UI_WINDOW_SIZE_CLASS_COMPACT &&
                   size_class != UI_WINDOW_SIZE_CLASS_MEDIUM &&
                   size_class != UI_WINDOW_SIZE_CLASS_EXPANDED)) {
     return UI_ERROR_INVALID_ARGUMENT;
+  }
+
+  rc = ui_canonical_layout_base_set_size_class(layout->base, size_class);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
 
   layout->size_class = size_class;
@@ -1198,11 +1237,6 @@ md3_canonical_layout_set_size_class(struct md3_canonical_layout *layout,
     } else {
       layout->feed_columns = 3;
     }
-  }
-
-  rc = ui_canonical_layout_base_set_size_class(layout->base, size_class);
-  if (rc != UI_ERROR_NONE) {
-    return rc;
   }
 
   return UI_ERROR_NONE;
@@ -1223,17 +1257,17 @@ md3_canonical_layout_get_size_class(const struct md3_canonical_layout *layout,
 /** @brief md3_canonical_layout_set_body function. */
 ui_error_t md3_canonical_layout_set_body(struct md3_canonical_layout *layout,
                                          struct ui_component *body) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!layout || !body) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  layout->body = body;
   rc = ui_canonical_layout_base_set_body(layout->base, body);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+  layout->body = body;
 
   return UI_ERROR_NONE;
 }
@@ -1242,17 +1276,17 @@ ui_error_t md3_canonical_layout_set_body(struct md3_canonical_layout *layout,
 ui_error_t
 md3_canonical_layout_set_leading_pane(struct md3_canonical_layout *layout,
                                       struct ui_component *leading) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!layout || !leading) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  layout->leading_pane = leading;
   rc = ui_canonical_layout_base_set_leading_pane(layout->base, leading);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+  layout->leading_pane = leading;
 
   return UI_ERROR_NONE;
 }
@@ -1261,17 +1295,17 @@ md3_canonical_layout_set_leading_pane(struct md3_canonical_layout *layout,
 ui_error_t
 md3_canonical_layout_set_trailing_pane(struct md3_canonical_layout *layout,
                                        struct ui_component *trailing) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!layout || !trailing) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  layout->trailing_pane = trailing;
   rc = ui_canonical_layout_base_set_trailing_pane(layout->base, trailing);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+  layout->trailing_pane = trailing;
 
   return UI_ERROR_NONE;
 }
@@ -1332,54 +1366,41 @@ ui_error_t md3_breadcrumbs_create(struct ui_engine *engine,
 
 /** @brief md3_breadcrumbs_destroy function. */
 ui_error_t md3_breadcrumbs_destroy(struct md3_breadcrumbs *breadcrumbs) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!breadcrumbs) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (breadcrumbs->base) {
-    rc = ui_breadcrumbs_base_destroy(breadcrumbs->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(
+        rc, ui_breadcrumbs_base_destroy(breadcrumbs->base));
   }
 
   C_MULTIPLATFORM_FREE(breadcrumbs);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md3_breadcrumbs_add_item function. */
 ui_error_t md3_breadcrumbs_add_item(struct md3_breadcrumbs *breadcrumbs,
                                     const char *label, const char *href) {
-  struct md3_breadcrumb_item *item;
+  struct md3_breadcrumb_item *item = NULL;
+  char candidate_label[128];
   char full_path[512];
-  size_t i;
-  ui_error_t rc;
+  size_t i = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!breadcrumbs || !label || breadcrumbs->item_count >= 32) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  item = &breadcrumbs->items[breadcrumbs->item_count];
-  memset(item, 0, sizeof(struct md3_breadcrumb_item));
-
+  memset(candidate_label, 0, sizeof(candidate_label));
 #if defined(_MSC_VER)
-  strncpy_s(item->label, sizeof(item->label), label, _TRUNCATE);
-  if (href) {
-    strncpy_s(item->href, sizeof(item->href), href, _TRUNCATE);
-  }
+  strncpy_s(candidate_label, sizeof(candidate_label), label, _TRUNCATE);
 #else
-  strncpy(item->label, label, sizeof(item->label) - 1);
-  item->label[sizeof(item->label) - 1] = '\0';
-  if (href) {
-    strncpy(item->href, href, sizeof(item->href) - 1);
-    item->href[sizeof(item->href) - 1] = '\0';
-  }
+  strncpy(candidate_label, label, sizeof(candidate_label) - 1);
+  candidate_label[sizeof(candidate_label) - 1] = '\0';
 #endif
-
-  breadcrumbs->active_index = breadcrumbs->item_count;
-  breadcrumbs->item_count++;
 
   full_path[0] = '\0';
   for (i = 0; i < breadcrumbs->item_count; i++) {
@@ -1392,11 +1413,36 @@ ui_error_t md3_breadcrumbs_add_item(struct md3_breadcrumbs *breadcrumbs,
             sizeof(full_path) - strlen(full_path) - 1);
 #endif
   }
+#if defined(_MSC_VER)
+  strcat_s(full_path, sizeof(full_path), "/");
+  strcat_s(full_path, sizeof(full_path), candidate_label);
+#else
+  strncat(full_path, "/", sizeof(full_path) - strlen(full_path) - 1);
+  strncat(full_path, candidate_label,
+          sizeof(full_path) - strlen(full_path) - 1);
+#endif
 
   rc = ui_breadcrumbs_base_set_path(breadcrumbs->base, full_path);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+
+  item = &breadcrumbs->items[breadcrumbs->item_count];
+  memset(item, 0, sizeof(struct md3_breadcrumb_item));
+  memcpy(item->label, candidate_label, sizeof(item->label));
+#if defined(_MSC_VER)
+  if (href) {
+    strncpy_s(item->href, sizeof(item->href), href, _TRUNCATE);
+  }
+#else
+  if (href) {
+    strncpy(item->href, href, sizeof(item->href) - 1);
+    item->href[sizeof(item->href) - 1] = '\0';
+  }
+#endif
+
+  breadcrumbs->active_index = breadcrumbs->item_count;
+  breadcrumbs->item_count++;
 
   return UI_ERROR_NONE;
 }
@@ -1434,17 +1480,17 @@ ui_error_t md3_breadcrumbs_set_max_items(struct md3_breadcrumbs *breadcrumbs,
 /** @brief md3_breadcrumbs_simulate_click function. */
 ui_error_t md3_breadcrumbs_simulate_click(struct md3_breadcrumbs *breadcrumbs,
                                           size_t index) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!breadcrumbs || index >= breadcrumbs->item_count) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  breadcrumbs->active_index = index;
   rc = ui_breadcrumbs_base_simulate_click(breadcrumbs->base, index);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+  breadcrumbs->active_index = index;
 
   return UI_ERROR_NONE;
 }
@@ -1457,8 +1503,8 @@ ui_error_t md3_breadcrumbs_simulate_click(struct md3_breadcrumbs *breadcrumbs,
 ui_error_t
 md3_page_indicator_create(struct ui_engine *engine, int page_count,
                           struct md3_page_indicator **out_indicator) {
-  struct md3_page_indicator *ind;
-  ui_error_t rc;
+  struct md3_page_indicator *ind = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_indicator || page_count <= 0) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -1477,37 +1523,32 @@ md3_page_indicator_create(struct ui_engine *engine, int page_count,
 
   rc = ui_page_control_base_create(&ind->base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(ind);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_page_control_base_set_number_of_pages(ind->base, page_count);
   if (rc != UI_ERROR_NONE) {
-    if (ind->base->base.shadow_root) {
-      ui_dom_node_destroy(ind->base->base.shadow_root);
-    }
-    C_MULTIPLATFORM_FREE(ind->base);
-    C_MULTIPLATFORM_FREE(ind);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_page_control_base_set_current_page(ind->base, 0);
   if (rc != UI_ERROR_NONE) {
-    if (ind->base->base.shadow_root) {
-      ui_dom_node_destroy(ind->base->base.shadow_root);
-    }
-    C_MULTIPLATFORM_FREE(ind->base);
-    C_MULTIPLATFORM_FREE(ind);
-    return rc;
+    goto cleanup;
   }
 
   *out_indicator = ind;
-  return UI_ERROR_NONE;
+  ind = NULL;
+
+cleanup:
+  if (ind) {
+    md3_page_indicator_destroy(ind);
+  }
+  return rc;
 }
 
 /** @brief md3_page_indicator_destroy function. */
 ui_error_t md3_page_indicator_destroy(struct md3_page_indicator *indicator) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!indicator) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -1515,36 +1556,34 @@ ui_error_t md3_page_indicator_destroy(struct md3_page_indicator *indicator) {
 
   if (indicator->base) {
     if (indicator->base->base.shadow_root) {
-      rc = ui_dom_node_destroy(indicator->base->base.shadow_root);
-      if (rc != UI_ERROR_NONE) {
-        return rc;
-      }
+      rc = ui_error_coalesce_destroy(
+          rc, ui_dom_node_destroy(indicator->base->base.shadow_root));
     }
     C_MULTIPLATFORM_FREE(indicator->base);
   }
 
   C_MULTIPLATFORM_FREE(indicator);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md3_page_indicator_set_page_count function. */
 ui_error_t
 md3_page_indicator_set_page_count(struct md3_page_indicator *indicator,
                                   int page_count) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!indicator || page_count <= 0) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  indicator->page_count = page_count;
-  if (indicator->current_page >= page_count) {
-    indicator->current_page = page_count - 1;
-  }
-
   rc = ui_page_control_base_set_number_of_pages(indicator->base, page_count);
   if (rc != UI_ERROR_NONE) {
     return rc;
+  }
+
+  indicator->page_count = page_count;
+  if (indicator->current_page >= page_count) {
+    indicator->current_page = page_count - 1;
   }
 
   return UI_ERROR_NONE;
@@ -1554,17 +1593,17 @@ md3_page_indicator_set_page_count(struct md3_page_indicator *indicator,
 ui_error_t
 md3_page_indicator_set_current_page(struct md3_page_indicator *indicator,
                                     int current_page) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!indicator || current_page < 0 || current_page >= indicator->page_count) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  indicator->current_page = current_page;
   rc = ui_page_control_base_set_current_page(indicator->base, current_page);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+  indicator->current_page = current_page;
 
   return UI_ERROR_NONE;
 }

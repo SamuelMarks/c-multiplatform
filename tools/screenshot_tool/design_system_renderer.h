@@ -81,9 +81,11 @@ ds_registry_get_all(const struct design_system_driver *const **out_drivers,
  */
 ui_error_t ds_registry_reset(void);
 
-/* Driver forward declarations */
+/** @brief Built-in Material 3 screenshot driver descriptor. */
 extern const struct design_system_driver g_driver_material3;
+/** @brief Built-in Cupertino screenshot driver descriptor. */
 extern const struct design_system_driver g_driver_cupertino;
+/** @brief Built-in Fluent 2 screenshot driver descriptor. */
 extern const struct design_system_driver g_driver_fluent2;
 
 #ifdef __cplusplus

@@ -16,12 +16,16 @@
 #include <string.h>
 /* clang-format on */
 
+/**
+ * @struct m2_home_screen
+ * @brief Material 2 Catalog Home Screen state and owned widgets.
+ */
 struct m2_home_screen {
-  struct ui_dom_node *root_node;
-  struct md2_top_app_bar *top_bar;
-  struct ui_dom_node *grid_node;
-  struct md2_card **cards;
-  size_t num_cards;
+  struct ui_dom_node *root_node;   /**< Root screen DOM node. */
+  struct md2_top_app_bar *top_bar; /**< Material 2 top app bar widget. */
+  struct ui_dom_node *grid_node;   /**< Grid container DOM node. */
+  struct md2_card **cards;         /**< Array of Material 2 component cards. */
+  size_t num_cards;                /**< Number of cards in the cards array. */
 };
 
 /**
@@ -33,65 +37,79 @@ struct m2_home_screen {
  */
 static sampler_error_t sampler_from_ui_error(ui_error_t u_rc,
                                              sampler_error_t fallback) {
+  if (u_rc == UI_ERROR_NONE) {
+    return SAMPLER_SUCCESS;
+  }
   return (u_rc == UI_ERROR_OUT_OF_MEMORY) ? SAMPLER_ERROR_OUT_OF_MEMORY
                                           : fallback;
 }
 
 /**
- * @brief Creates a Material 2 component card for a catalog entry.
+ * @brief Creates a Material 2 component card and appends its DOM subtree to the
+ * parent grid.
  *
  * @param engine UI engine instance.
  * @param comp_model Catalog component metadata.
- * @param out_card Pointer receiving the created M2 card.
- * @param out_node Pointer receiving the card root DOM node.
+ * @param parent_grid Parent grid DOM node.
+ * @param out_card Pointer receiving the created M2 card wrapper.
  * @return SAMPLER_SUCCESS on success, or an error code.
  */
 static sampler_error_t create_m2_component_card(
     struct ui_engine *engine, const struct sampler_component *comp_model,
-    struct md2_card **out_card, struct ui_dom_node **out_node) {
+    struct ui_dom_node *parent_grid, struct md2_card **out_card) {
   struct md2_card *card = NULL;
   struct ui_card_base *card_base = NULL;
   struct ui_component *comp = NULL;
-  struct ui_dom_node *card_root = NULL;
-  ui_error_t u_rc;
+  sampler_error_t rc = SAMPLER_SUCCESS;
 
-  u_rc = md2_card_create(
-      engine, 0 /* MD2_CARD_ELEVATED or OUTLINED, assuming 0 is elevated */,
-      &card);
-  if (u_rc != UI_ERROR_NONE) {
-    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_OUT_OF_MEMORY);
+  rc = sampler_from_ui_error(
+      md2_card_create(engine, 0 /* MD2_CARD_ELEVATED */, &card),
+      SAMPLER_ERROR_OUT_OF_MEMORY);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
   }
 
-  u_rc = md2_card_set_title(card, comp_model->name);
-  if (u_rc != UI_ERROR_NONE) {
-    md2_card_destroy(card);
-    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_STYLE_PROP_FAILED);
+  rc = sampler_from_ui_error(md2_card_set_title(card, comp_model->name),
+                             SAMPLER_ERROR_STYLE_PROP_FAILED);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
   }
 
-  u_rc = md2_card_get_base(card, &card_base);
-  if (u_rc != UI_ERROR_NONE) {
-    md2_card_destroy(card);
-    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  rc = sampler_from_ui_error(md2_card_get_base(card, &card_base),
+                             SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
   }
   if (card_base != NULL) {
-    u_rc = ui_card_base_get_component(card_base, &comp);
-    if (u_rc != UI_ERROR_NONE) {
-      md2_card_destroy(card);
-      return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
-    }
-    if (comp != NULL) {
-      card_root = comp->shadow_root;
+    rc = sampler_from_ui_error(ui_card_base_get_component(card_base, &comp),
+                               SAMPLER_ERROR_DOM_ATTACH_FAILED);
+    if (rc != SAMPLER_SUCCESS) {
+      goto cleanup;
     }
   }
 
-  if (card_root == NULL) {
-    md2_card_destroy(card);
-    return SAMPLER_ERROR_DOM_ATTACH_FAILED;
+  if (comp == NULL || comp->shadow_root == NULL) {
+    rc = SAMPLER_ERROR_DOM_ATTACH_FAILED;
+    goto cleanup;
   }
+
+  rc = sampler_from_ui_error(
+      ui_dom_node_append_child(parent_grid, comp->shadow_root),
+      SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
+  }
+  comp->shadow_root = NULL;
 
   *out_card = card;
-  *out_node = card_root;
-  return SAMPLER_SUCCESS;
+  card = NULL;
+
+cleanup:
+  if (card != NULL) {
+    rc = sampler_error_coalesce_ui_destroy(rc, md2_card_destroy(card),
+                                           SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  }
+  return rc;
 }
 
 /**
@@ -107,10 +125,11 @@ sampler_error_t m2_home_create(struct ui_engine *engine,
                                struct m2_home_screen **out_screen) {
   struct m2_home_screen *screen = NULL;
   const struct sampler_component *const *components = NULL;
+  struct ui_top_app_bar_base *base_bar = NULL;
+  struct ui_component *base_comp = NULL;
   size_t num_components = 0;
   size_t i;
-  sampler_error_t rc;
-  ui_error_t u_rc;
+  sampler_error_t rc = SAMPLER_SUCCESS;
 
   if (engine == NULL || nav == NULL || out_screen == NULL) {
     return SAMPLER_ERROR_NULL_POINTER;
@@ -129,130 +148,125 @@ sampler_error_t m2_home_create(struct ui_engine *engine,
   memset(screen, 0, sizeof(*screen));
 
   /* 1. Create root container */
-  u_rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &screen->root_node);
-  if (u_rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(screen);
-    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_OUT_OF_MEMORY);
+  rc = sampler_from_ui_error(
+      ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &screen->root_node),
+      SAMPLER_ERROR_OUT_OF_MEMORY);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
   }
 
-  u_rc = ui_dom_node_set_tag_name(screen->root_node, "div");
-  if (u_rc != UI_ERROR_NONE) {
-    ui_dom_node_destroy(screen->root_node);
-    C_MULTIPLATFORM_FREE(screen);
-    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  rc = sampler_from_ui_error(ui_dom_node_set_tag_name(screen->root_node, "div"),
+                             SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
   }
 
-  u_rc = ui_dom_node_set_attribute(screen->root_node, "class",
-                                   "m2-catalog-screen m2-home-screen");
-  if (u_rc != UI_ERROR_NONE) {
-    ui_dom_node_destroy(screen->root_node);
-    C_MULTIPLATFORM_FREE(screen);
-    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  rc = sampler_from_ui_error(
+      ui_dom_node_set_attribute(screen->root_node, "class",
+                                "m2-catalog-screen m2-home-screen"),
+      SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
   }
 
   /* 2. M2 Top App Bar */
-  u_rc = md2_top_app_bar_create(engine, 0 /* variant */, "Material Design",
-                                &screen->top_bar);
-  if (u_rc != UI_ERROR_NONE) {
-    ui_dom_node_destroy(screen->root_node);
-    C_MULTIPLATFORM_FREE(screen);
-    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  rc = sampler_from_ui_error(
+      md2_top_app_bar_create(engine, 0, "Material Design", &screen->top_bar),
+      SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
   }
 
-  {
-    struct ui_top_app_bar_base *base_bar = NULL;
-    struct ui_component *base_comp = NULL;
-    struct ui_dom_node *top_bar_elem = NULL;
-
-    u_rc = md2_top_app_bar_get_base(screen->top_bar, &base_bar);
-    if (u_rc != UI_ERROR_NONE) {
-      m2_home_destroy(&screen);
-      return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
-    }
-    if (base_bar != NULL) {
-      u_rc = ui_top_app_bar_base_get_component(base_bar, &base_comp);
-      if (u_rc != UI_ERROR_NONE) {
-        m2_home_destroy(&screen);
-        return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
-      }
-      if (base_comp != NULL) {
-        top_bar_elem = base_comp->shadow_root;
-      }
-    }
-
-    if (top_bar_elem == NULL) {
-      m2_home_destroy(&screen);
-      return SAMPLER_ERROR_DOM_ATTACH_FAILED;
-    }
-    u_rc = ui_dom_node_append_child(screen->root_node, top_bar_elem);
-    if (u_rc != UI_ERROR_NONE) {
-      m2_home_destroy(&screen);
-      return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  rc = sampler_from_ui_error(
+      md2_top_app_bar_get_base(screen->top_bar, &base_bar),
+      SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
+  }
+  if (base_bar != NULL) {
+    rc = sampler_from_ui_error(
+        ui_top_app_bar_base_get_component(base_bar, &base_comp),
+        SAMPLER_ERROR_DOM_ATTACH_FAILED);
+    if (rc != SAMPLER_SUCCESS) {
+      goto cleanup;
     }
   }
+  if (base_comp == NULL || base_comp->shadow_root == NULL) {
+    rc = SAMPLER_ERROR_DOM_ATTACH_FAILED;
+    goto cleanup;
+  }
+  rc = sampler_from_ui_error(
+      ui_dom_node_append_child(screen->root_node, base_comp->shadow_root),
+      SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
+  }
+  base_comp->shadow_root = NULL;
 
   /* 3. Grid: Adaptive vertical grid hosting md2_card */
-  u_rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &screen->grid_node);
-  if (u_rc != UI_ERROR_NONE) {
-    m2_home_destroy(&screen);
-    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_OUT_OF_MEMORY);
+  rc = sampler_from_ui_error(
+      ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &screen->grid_node),
+      SAMPLER_ERROR_OUT_OF_MEMORY);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
   }
 
-  u_rc = ui_dom_node_set_tag_name(screen->grid_node, "main");
-  if (u_rc != UI_ERROR_NONE) {
-    ui_dom_node_destroy(screen->grid_node);
-    m2_home_destroy(&screen);
-    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  rc =
+      sampler_from_ui_error(ui_dom_node_set_tag_name(screen->grid_node, "main"),
+                            SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
   }
 
-  u_rc = ui_dom_node_set_attribute(screen->grid_node, "class", "m2-home-grid");
-  if (u_rc != UI_ERROR_NONE) {
-    ui_dom_node_destroy(screen->grid_node);
-    m2_home_destroy(&screen);
-    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  rc = sampler_from_ui_error(
+      ui_dom_node_set_attribute(screen->grid_node, "class", "m2-home-grid"),
+      SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
   }
 
-  u_rc = ui_dom_node_append_child(screen->root_node, screen->grid_node);
-  if (u_rc != UI_ERROR_NONE) {
-    ui_dom_node_destroy(screen->grid_node);
-    m2_home_destroy(&screen);
-    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  rc = sampler_from_ui_error(
+      ui_dom_node_append_child(screen->root_node, screen->grid_node),
+      SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
   }
 
   screen->num_cards = num_components;
   screen->cards = (struct md2_card **)C_MULTIPLATFORM_MALLOC(
       sizeof(struct md2_card *) * num_components);
-
   if (screen->cards == NULL) {
-    m2_home_destroy(&screen);
-    return SAMPLER_ERROR_OUT_OF_MEMORY;
+    rc = SAMPLER_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
   memset(screen->cards, 0, sizeof(struct md2_card *) * num_components);
 
   for (i = 0; i < num_components; i++) {
-    struct md2_card *card = NULL;
-    struct ui_dom_node *card_node = NULL;
-
-    rc = create_m2_component_card(engine, components[i], &card, &card_node);
+    rc = create_m2_component_card(engine, components[i], screen->grid_node,
+                                  &screen->cards[i]);
     if (rc != SAMPLER_SUCCESS) {
-      m2_home_destroy(&screen);
-      return rc;
-    }
-
-    screen->cards[i] = card;
-
-    u_rc = ui_dom_node_append_child(screen->grid_node, card_node);
-    if (u_rc != UI_ERROR_NONE) {
-      m2_home_destroy(&screen);
-      return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
+      goto cleanup;
     }
   }
 
   *out_screen = screen;
-  return SAMPLER_SUCCESS;
+  screen = NULL;
+
+cleanup:
+  if (screen != NULL) {
+    rc = sampler_error_coalesce_destroy(rc, m2_home_destroy(&screen));
+  }
+  return rc;
 }
 
+/**
+ * @brief Retrieves the root DOM node of the Material 2 home screen.
+ *
+ * @param screen M2 home screen instance.
+ * @param out_root Pointer receiving the root DOM node.
+ * @return SAMPLER_SUCCESS on success, or SAMPLER_ERROR_NULL_POINTER.
+ */
 sampler_error_t m2_home_get_root(const struct m2_home_screen *screen,
                                  struct ui_dom_node **out_root) {
   if (screen == NULL || out_root == NULL) {
@@ -263,8 +277,17 @@ sampler_error_t m2_home_get_root(const struct m2_home_screen *screen,
   return SAMPLER_SUCCESS;
 }
 
+/**
+ * @brief Destroys the Material 2 home screen and all owned widgets and DOM
+ * nodes.
+ *
+ * @param screen Pointer to screen pointer (set to NULL on completion).
+ * @return SAMPLER_SUCCESS on success, or the first teardown error code.
+ */
 sampler_error_t m2_home_destroy(struct m2_home_screen **screen) {
   size_t i;
+  sampler_error_t rc = SAMPLER_SUCCESS;
+
   if (screen == NULL || *screen == NULL) {
     return SAMPLER_ERROR_NULL_POINTER;
   }
@@ -272,19 +295,34 @@ sampler_error_t m2_home_destroy(struct m2_home_screen **screen) {
   if ((*screen)->cards != NULL) {
     for (i = 0; i < (*screen)->num_cards; i++) {
       if ((*screen)->cards[i] != NULL) {
-        md2_card_destroy((*screen)->cards[i]);
+        rc = sampler_error_coalesce_ui_destroy(
+            rc, md2_card_destroy((*screen)->cards[i]),
+            SAMPLER_ERROR_DOM_ATTACH_FAILED);
       }
     }
     C_MULTIPLATFORM_FREE((*screen)->cards);
   }
 
   if ((*screen)->top_bar != NULL) {
-    md2_top_app_bar_destroy((*screen)->top_bar);
+    rc = sampler_error_coalesce_ui_destroy(
+        rc, md2_top_app_bar_destroy((*screen)->top_bar),
+        SAMPLER_ERROR_DOM_ATTACH_FAILED);
   }
 
-  /* Nodes managed by widgets or parent destroy. */
+  if ((*screen)->grid_node != NULL && (*screen)->grid_node->parent == NULL) {
+    rc = sampler_error_coalesce_ui_destroy(
+        rc, ui_dom_node_destroy((*screen)->grid_node),
+        SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  }
+
+  if ((*screen)->root_node != NULL && (*screen)->root_node->parent == NULL) {
+    rc = sampler_error_coalesce_ui_destroy(
+        rc, ui_dom_node_destroy((*screen)->root_node),
+        SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  }
+
   C_MULTIPLATFORM_FREE(*screen);
   *screen = NULL;
 
-  return SAMPLER_SUCCESS;
+  return rc;
 }

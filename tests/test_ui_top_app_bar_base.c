@@ -1,5 +1,6 @@
 /* clang-format off */
 #include "ui_top_app_bar_base.h"
+#include "ui_component.h"
 #include "ui_arena.h"
 #include "ui_error.h"
 #include "ui_signal.h"
@@ -14,6 +15,7 @@ struct ui_top_app_bar_base {
   struct ui_top_app_bar_config config;
   ui_signal_t *state_signal;
   ui_signal_t *height_signal;
+  struct ui_component *component;
 };
 
 #ifdef UI_TEST_MOCK_ALLOC
@@ -137,7 +139,16 @@ static int test_top_app_bar_lifecycle(void) {
     failed = 1;
   }
 
-  /* Test destroying with NULL signals */
+  /* Test destroying with NULL component and NULL signals */
+  {
+    struct ui_component *out_comp = NULL;
+    if (ui_top_app_bar_base_get_component(bar, &out_comp) != UI_ERROR_NONE ||
+        out_comp == NULL) {
+      failed = 1;
+    }
+  }
+  ui_component_destroy(bar->component);
+  bar->component = NULL;
   ui_signal_destroy(bar->state_signal);
   bar->state_signal = NULL;
   ui_signal_destroy(bar->height_signal);
@@ -288,21 +299,27 @@ static int test_top_app_bar_edge_cases(void) {
 
 #ifdef UI_TEST_MOCK_ALLOC
   for (i = 0; i < 50; i++) {
-    struct ui_arena *arena;
+    struct ui_arena *arena = NULL;
     struct ui_top_app_bar_config config;
+    ui_error_t rc_cleanup;
     memset(&config, 0, sizeof(config));
 
     rc = ui_arena_create(4, &arena);
     assert(rc == UI_ERROR_NONE);
 
+    bar = NULL;
     g_malloc_fail_countdown = i;
     rc = ui_top_app_bar_base_create(arena, &config, &bar);
-    if (rc != UI_ERROR_NONE && bar) {
-      ui_top_app_bar_base_destroy(bar);
-    }
     g_malloc_fail_countdown = -1;
+    if (rc == UI_ERROR_NONE) {
+      rc_cleanup = ui_top_app_bar_base_destroy(bar);
+      assert(rc_cleanup == UI_ERROR_NONE);
+    } else {
+      assert(bar == NULL);
+    }
 
-    ui_arena_destroy(arena);
+    rc_cleanup = ui_arena_destroy(arena);
+    assert(rc_cleanup == UI_ERROR_NONE);
   }
 #endif
 

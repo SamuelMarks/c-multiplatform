@@ -67,6 +67,13 @@ static ui_error_t mock_dom_node_append_child(struct ui_dom_node *parent,
 #define ui_dom_node_append_child mock_dom_node_append_child
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_dom_node_set_attribute.
+ * @param node Target DOM node.
+ * @param name Attribute name.
+ * @param value Attribute value.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t mock_dom_node_set_attribute(struct ui_dom_node *node,
                                               const char *name,
                                               const char *value) {
@@ -80,6 +87,12 @@ static ui_error_t mock_dom_node_set_attribute(struct ui_dom_node *node,
 #define ui_dom_node_set_attribute mock_dom_node_set_attribute
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_dom_node_remove_attribute.
+ * @param node Target DOM node.
+ * @param name Attribute name.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t mock_dom_node_remove_attribute(struct ui_dom_node *node,
                                                  const char *name) {
   if (g_bottom_sheet_mock_fail == 5) {
@@ -92,6 +105,12 @@ static ui_error_t mock_dom_node_remove_attribute(struct ui_dom_node *node,
 #define ui_dom_node_remove_attribute mock_dom_node_remove_attribute
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_component_set_default_style.
+ * @param component Target component.
+ * @param style Default stylesheet.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t
 mock_ui_component_set_default_style(struct ui_component *component,
                                     struct ui_css_stylesheet *style) {
@@ -105,6 +124,12 @@ mock_ui_component_set_default_style(struct ui_component *component,
 #define ui_component_set_default_style mock_ui_component_set_default_style
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_overlay_director_unmount.
+ * @param director Overlay director.
+ * @param overlay Overlay handle.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t
 mock_ui_overlay_director_unmount(struct ui_overlay_director *director,
                                  struct ui_overlay *overlay) {
@@ -118,9 +143,15 @@ mock_ui_overlay_director_unmount(struct ui_overlay_director *director,
 #define ui_overlay_director_unmount mock_ui_overlay_director_unmount
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_gesture_recognizer_destroy.
+ * @param recognizer Gesture recognizer to destroy.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t
 mock_ui_gesture_recognizer_destroy(struct ui_gesture_recognizer *recognizer) {
   if (g_bottom_sheet_mock_fail == 8) {
+    (ui_gesture_recognizer_destroy)(recognizer);
     return UI_ERROR_UNKNOWN;
   }
   return (ui_gesture_recognizer_destroy)(recognizer);
@@ -130,8 +161,14 @@ mock_ui_gesture_recognizer_destroy(struct ui_gesture_recognizer *recognizer) {
 #define ui_gesture_recognizer_destroy mock_ui_gesture_recognizer_destroy
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_backdrop_destroy.
+ * @param backdrop Backdrop to destroy.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t mock_ui_backdrop_destroy(struct ui_backdrop *backdrop) {
   if (g_bottom_sheet_mock_fail == 9) {
+    (ui_backdrop_destroy)(backdrop);
     return UI_ERROR_UNKNOWN;
   }
   return (ui_backdrop_destroy)(backdrop);
@@ -141,8 +178,14 @@ static ui_error_t mock_ui_backdrop_destroy(struct ui_backdrop *backdrop) {
 #define ui_backdrop_destroy mock_ui_backdrop_destroy
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_component_destroy.
+ * @param component Component to destroy.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t mock_ui_component_destroy(struct ui_component *component) {
   if (g_bottom_sheet_mock_fail == 10) {
+    (ui_component_destroy)(component);
     return UI_ERROR_UNKNOWN;
   }
   return (ui_component_destroy)(component);
@@ -152,6 +195,12 @@ static ui_error_t mock_ui_component_destroy(struct ui_component *component) {
 #define ui_component_destroy mock_ui_component_destroy
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_signal_set.
+ * @param signal Target signal.
+ * @param value Signal payload.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t mock_ui_signal_set(struct ui_signal *signal,
                                      union ui_signal_payload value) {
   if (g_bottom_sheet_mock_fail == 11) {
@@ -164,6 +213,15 @@ static ui_error_t mock_ui_signal_set(struct ui_signal *signal,
 #define ui_signal_set mock_ui_signal_set
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_spring_update.
+ * @param config Spring configuration.
+ * @param state Spring state.
+ * @param target Target value.
+ * @param dt Delta time.
+ * @param out Output spring state.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t mock_ui_spring_update(struct ui_spring_config *config,
                                         struct ui_spring_state *state,
                                         float target, float dt,
@@ -178,6 +236,12 @@ static ui_error_t mock_ui_spring_update(struct ui_spring_config *config,
 #define ui_spring_update mock_ui_spring_update
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_css_parse_stylesheet.
+ * @param css CSS source string.
+ * @param out Output stylesheet pointer.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t mock_ui_css_parse_stylesheet(const char *css,
                                                struct ui_css_stylesheet **out) {
   if (g_bottom_sheet_mock_fail == 13) {
@@ -190,6 +254,12 @@ static ui_error_t mock_ui_css_parse_stylesheet(const char *css,
 #define ui_css_parse_stylesheet mock_ui_css_parse_stylesheet
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_dom_node_create.
+ * @param type DOM node type.
+ * @param out Output DOM node pointer.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t mock_ui_dom_node_create(enum ui_dom_node_type type,
                                           struct ui_dom_node **out) {
   if (g_bottom_sheet_mock_fail == 14) {
@@ -202,6 +272,12 @@ static ui_error_t mock_ui_dom_node_create(enum ui_dom_node_type type,
 #define ui_dom_node_create mock_ui_dom_node_create
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_dom_node_set_tag_name.
+ * @param node Target DOM node.
+ * @param tag_name Tag name string.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t mock_ui_dom_node_set_tag_name(struct ui_dom_node *node,
                                                 const char *tag_name) {
   if (g_bottom_sheet_mock_fail == 15) {
@@ -214,6 +290,17 @@ static ui_error_t mock_ui_dom_node_set_tag_name(struct ui_dom_node *node,
 #define ui_dom_node_set_tag_name mock_ui_dom_node_set_tag_name
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_backdrop_process_event.
+ * @param backdrop Backdrop instance.
+ * @param event UI event.
+ * @param x Bounds x.
+ * @param y Bounds y.
+ * @param w Bounds width.
+ * @param h Bounds height.
+ * @param out_should_dismiss Output dismiss flag.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t mock_ui_backdrop_process_event(struct ui_backdrop *backdrop,
                                                  const struct ui_event *event,
                                                  float x, float y, float w,
@@ -459,6 +546,7 @@ ui_bottom_sheet_base_create(struct ui_bottom_sheet_base **out_sheet) {
   if (rc != UI_ERROR_NONE) {
     goto cleanup;
   }
+  default_style = NULL;
 
   sheet->component->shadow_root = sheet->root_node;
 
@@ -480,23 +568,52 @@ ui_bottom_sheet_base_create(struct ui_bottom_sheet_base **out_sheet) {
   return UI_ERROR_NONE;
 
 cleanup:
+  if (default_style) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_css_stylesheet_destroy(default_style));
+  }
+  if (sheet->content_node && !sheet->content_node->parent) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_dom_node_destroy(sheet->content_node));
+  }
+  if (sheet->drag_handle_node && !sheet->drag_handle_node->parent) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_dom_node_destroy(sheet->drag_handle_node));
+  }
+  if (sheet->sheet_node && !sheet->sheet_node->parent) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(sheet->sheet_node));
+  }
   if (sheet->root_node) {
-    if (sheet->component->shadow_root == sheet->root_node) {
+    if (sheet->component && sheet->component->shadow_root == sheet->root_node) {
       sheet->component->shadow_root = NULL;
     }
-    ui_dom_node_destroy(sheet->root_node);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(sheet->root_node));
   }
   if (sheet->gesture_recognizer) {
-    ui_gesture_recognizer_destroy(sheet->gesture_recognizer);
+    rc = ui_error_coalesce_destroy(
+        rc, ui_gesture_recognizer_destroy(sheet->gesture_recognizer));
   }
   if (sheet->backdrop_logic) {
-    ui_backdrop_destroy(sheet->backdrop_logic);
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_backdrop_destroy(sheet->backdrop_logic));
   }
   if (sheet->component) {
-    ui_component_destroy(sheet->component);
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(sheet->component));
   }
   C_MULTIPLATFORM_FREE(sheet);
   return rc;
+}
+
+/**
+ * @brief Unmounts an active bottom sheet overlay during teardown.
+ * @param director Overlay director.
+ * @param overlay Active overlay handle.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t
+bottom_sheet_unmount_overlay_destroy(struct ui_overlay_director *director,
+                                     struct ui_overlay *overlay) {
+  return ui_overlay_director_unmount(director, overlay);
 }
 
 /**
@@ -511,27 +628,25 @@ ui_error_t ui_bottom_sheet_base_destroy(struct ui_bottom_sheet_base *sheet) {
   }
 
   if (sheet->director && sheet->overlay) {
-    rc = ui_overlay_director_unmount(sheet->director, sheet->overlay);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, bottom_sheet_unmount_overlay_destroy(
+                                           sheet->director, sheet->overlay));
+    sheet->overlay = NULL;
   }
 
-  rc = ui_gesture_recognizer_destroy(sheet->gesture_recognizer);
-  if (rc != UI_ERROR_NONE) {
-    return rc;
+  if (sheet->gesture_recognizer) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_gesture_recognizer_destroy(sheet->gesture_recognizer));
   }
-  rc = ui_backdrop_destroy(sheet->backdrop_logic);
-  if (rc != UI_ERROR_NONE) {
-    return rc;
+  if (sheet->backdrop_logic) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_backdrop_destroy(sheet->backdrop_logic));
   }
-  rc = ui_component_destroy(sheet->component);
-  if (rc != UI_ERROR_NONE) {
-    return rc;
+  if (sheet->component) {
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(sheet->component));
   }
 
   C_MULTIPLATFORM_FREE(sheet);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**

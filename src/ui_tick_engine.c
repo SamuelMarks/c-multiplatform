@@ -50,11 +50,15 @@ static ui_error_t ui_tick_engine_enqueue(struct ui_tick_engine *engine,
                                          cfc_dispatch_task_fn cfc_cb,
                                          void *user_data) {
   struct ui_task_node *node = NULL;
+  struct ui_task_node *prev_tail = NULL;
+  int linked = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   node = (struct ui_task_node *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_task_node));
   if (!node) {
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
   node->callback = ui_cb;
@@ -62,17 +66,43 @@ static ui_error_t ui_tick_engine_enqueue(struct ui_tick_engine *engine,
   node->user_data = user_data;
   node->next = NULL;
 
-  if (engine->tail) {
-    engine->tail->next = node;
+  prev_tail = engine->tail;
+  if (prev_tail) {
+    prev_tail->next = node;
   } else {
     engine->head = node;
   }
   engine->tail = node;
+  linked = 1;
 
   if (engine->on_dirty) {
-    return engine->on_dirty(engine->dirty_user_data);
+    rc = engine->on_dirty(engine->dirty_user_data);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
   }
-  return UI_ERROR_NONE;
+
+  node = NULL;
+  linked = 0;
+
+cleanup:
+  if (linked) {
+    if (prev_tail) {
+      prev_tail->next = node->next;
+      if (engine->tail == node) {
+        engine->tail = prev_tail;
+      }
+    } else {
+      engine->head = node->next;
+      if (engine->tail == node) {
+        engine->tail = NULL;
+      }
+    }
+  }
+  if (node != NULL) {
+    C_MULTIPLATFORM_FREE(node);
+  }
+  return rc;
 }
 
 /**
@@ -106,6 +136,7 @@ ui_error_t ui_tick_engine_create(struct ui_tick_engine **out_engine) {
   if (!out_engine) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
+  *out_engine = NULL;
 
   engine = (struct ui_tick_engine *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_tick_engine));

@@ -48,9 +48,10 @@ mock_md3_top_app_bar_base_create(struct ui_arena *arena,
 static ui_error_t
 mock_md3_top_app_bar_base_destroy(struct ui_top_app_bar_base *base) {
   if (g_md3_top_app_bar_destroy_mock_fail == 1) {
+    (ui_top_app_bar_base_destroy)(base);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_top_app_bar_base_destroy(base);
+  return (ui_top_app_bar_base_destroy)(base);
 }
 #undef ui_top_app_bar_base_destroy
 /** @cond */
@@ -65,9 +66,10 @@ mock_md3_top_app_bar_base_destroy(struct ui_top_app_bar_base *base) {
  */
 static ui_error_t mock_md3_top_app_bar_arena_destroy(struct ui_arena *arena) {
   if (g_md3_top_app_bar_destroy_mock_fail == 2) {
+    (ui_arena_destroy)(arena);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_arena_destroy(arena);
+  return (ui_arena_destroy)(arena);
 }
 #undef ui_arena_destroy
 /** @cond */
@@ -183,10 +185,9 @@ ui_error_t md3_top_app_bar_test_duplicate_string(struct ui_arena *arena,
 ui_error_t md3_top_app_bar_create(struct ui_engine *engine,
                                   const struct md3_top_app_bar_config *config,
                                   struct md3_top_app_bar **out_bar) {
-  struct md3_top_app_bar *bar;
+  struct md3_top_app_bar *bar = NULL;
   struct ui_top_app_bar_config base_config;
-  ui_error_t rc;
-  ui_error_t rc_cleanup;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !config || !out_bar) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -204,8 +205,7 @@ ui_error_t md3_top_app_bar_create(struct ui_engine *engine,
 
   rc = ui_arena_create(4096, &bar->arena);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(bar);
-    return rc;
+    goto cleanup;
   }
 
   rc = duplicate_string(bar->arena, config->title, &bar->title);
@@ -250,39 +250,30 @@ ui_error_t md3_top_app_bar_create(struct ui_engine *engine,
   return UI_ERROR_NONE;
 
 cleanup:
-  rc_cleanup = ui_arena_destroy(bar->arena);
-  if (rc_cleanup != UI_ERROR_NONE) {
-    rc = rc_cleanup;
+  if (bar) {
+    rc = ui_error_coalesce_destroy(rc, md3_top_app_bar_destroy(bar));
   }
-  C_MULTIPLATFORM_FREE(bar);
   return rc;
 }
 
 /** @brief md3_top_app_bar_destroy function. */
 ui_error_t md3_top_app_bar_destroy(struct md3_top_app_bar *bar) {
-  ui_error_t rc;
-  ui_error_t final_rc = UI_ERROR_NONE;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!bar) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (bar->base) {
-    rc = ui_top_app_bar_base_destroy(bar->base);
-    if (rc != UI_ERROR_NONE) {
-      final_rc = rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_top_app_bar_base_destroy(bar->base));
   }
 
   if (bar->arena) {
-    rc = ui_arena_destroy(bar->arena);
-    if (rc != UI_ERROR_NONE) {
-      final_rc = rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_arena_destroy(bar->arena));
   }
 
   C_MULTIPLATFORM_FREE(bar);
-  return final_rc;
+  return rc;
 }
 
 /** @brief md3_top_app_bar_handle_scroll function. */

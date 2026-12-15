@@ -8,6 +8,7 @@
 #include "ui_arena.h"
 #include "ui_error.h"
 #include <stddef.h>
+#include <string.h>
 /* clang-format on */
 
 /**
@@ -59,7 +60,8 @@ ui_error_t
 ui_window_controls_base_create(struct ui_arena *arena,
                                struct ui_window_controls_base **out_controls) {
   ui_error_t err;
-  void *ptr;
+  void *ptr = NULL;
+  struct ui_window_controls_base *controls = NULL;
   union ui_signal_payload initial_payload;
 
   if (!arena || !out_controls) {
@@ -71,19 +73,20 @@ ui_window_controls_base_create(struct ui_arena *arena,
     return err;
   }
 
-  *out_controls = (struct ui_window_controls_base *)ptr;
-  (*out_controls)->arena = arena;
-  (*out_controls)->state = UI_WINDOW_STATE_NORMAL;
-  (*out_controls)->num_regions = 0;
+  controls = (struct ui_window_controls_base *)ptr;
+  memset(controls, 0, sizeof(struct ui_window_controls_base));
+  controls->arena = arena;
+  controls->state = UI_WINDOW_STATE_NORMAL;
 
   initial_payload.int_val = (ui_int32)UI_WINDOW_STATE_NORMAL;
   err = ui_signal_create(arena, initial_payload, UI_SIGNAL_TYPE_INT32,
                          state_equality, NULL, UI_SIGNAL_MODE_SINGLE_THREADED,
-                         &(*out_controls)->state_signal);
+                         &controls->state_signal);
   if (err != UI_ERROR_NONE) {
     return err;
   }
 
+  *out_controls = controls;
   return UI_ERROR_NONE;
 }
 

@@ -11,16 +11,24 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force tab controller destroy failure. */
 int g_cupertino_tab_scaffold_mock_controller_destroy_fail = 0;
+/** @brief Mock flag to force tab bar set_selected failure. */
 int g_cupertino_tab_scaffold_mock_set_selected_fail = 0;
 
+/**
+ * @brief Mock wrapper for cupertino_tab_bar_set_selected.
+ * @param tab_bar Tab bar pointer.
+ * @param selected_index Selected tab index.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_cupertino_tab_bar_set_selected(struct cupertino_tab_bar *tab_bar,
                                     size_t selected_index) {
   if (g_cupertino_tab_scaffold_mock_set_selected_fail) {
     return UI_ERROR_UNKNOWN;
   }
-  return cupertino_tab_bar_set_selected(tab_bar, selected_index);
+  return (cupertino_tab_bar_set_selected)(tab_bar, selected_index);
 }
 #undef cupertino_tab_bar_set_selected
 /** @cond */
@@ -58,12 +66,12 @@ cupertino_tab_controller_destroy(struct cupertino_tab_controller *controller) {
   if (!controller) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
+  C_MULTIPLATFORM_FREE(controller);
 #ifdef UI_TEST_MOCK_ALLOC
   if (g_cupertino_tab_scaffold_mock_controller_destroy_fail) {
     return UI_ERROR_UNKNOWN;
   }
 #endif
-  C_MULTIPLATFORM_FREE(controller);
   return UI_ERROR_NONE;
 }
 
@@ -142,22 +150,21 @@ ui_error_t cupertino_tab_scaffold_create(
 /** @brief cupertino_tab_scaffold_destroy function. */
 ui_error_t
 cupertino_tab_scaffold_destroy(struct cupertino_tab_scaffold *scaffold) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!scaffold) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (scaffold->owns_controller && scaffold->controller) {
-    rc = cupertino_tab_controller_destroy(scaffold->controller);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(
+        rc, cupertino_tab_controller_destroy(scaffold->controller));
     scaffold->controller = NULL;
+    scaffold->owns_controller = 0;
   }
 
   C_MULTIPLATFORM_FREE(scaffold);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief cupertino_tab_scaffold_set_tab_bar function. */
@@ -170,7 +177,6 @@ cupertino_tab_scaffold_set_tab_bar(struct cupertino_tab_scaffold *scaffold,
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  scaffold->tab_bar = tab_bar;
   if (tab_bar && scaffold->controller) {
     rc = cupertino_tab_bar_set_selected(tab_bar,
                                         scaffold->controller->selected_index);
@@ -178,6 +184,7 @@ cupertino_tab_scaffold_set_tab_bar(struct cupertino_tab_scaffold *scaffold,
       return rc;
     }
   }
+  scaffold->tab_bar = tab_bar;
 
   return UI_ERROR_NONE;
 }
@@ -197,22 +204,13 @@ ui_error_t cupertino_tab_scaffold_get_tab_bar(
 ui_error_t cupertino_tab_scaffold_set_controller(
     struct cupertino_tab_scaffold *scaffold,
     struct cupertino_tab_controller *controller) {
-  ui_error_t rc;
+  struct cupertino_tab_controller *old_controller = NULL;
+  int old_owned = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!scaffold || !controller) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-
-  if (scaffold->owns_controller && scaffold->controller) {
-    rc = cupertino_tab_controller_destroy(scaffold->controller);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
-    scaffold->owns_controller = 0;
-  }
-
-  scaffold->controller = controller;
-  scaffold->owns_controller = 0;
 
   if (scaffold->tab_bar) {
     rc = cupertino_tab_bar_set_selected(scaffold->tab_bar,
@@ -222,7 +220,17 @@ ui_error_t cupertino_tab_scaffold_set_controller(
     }
   }
 
-  return UI_ERROR_NONE;
+  old_controller = scaffold->controller;
+  old_owned = scaffold->owns_controller;
+  scaffold->controller = controller;
+  scaffold->owns_controller = 0;
+
+  if (old_owned && old_controller && old_controller != controller) {
+    rc = ui_error_coalesce_destroy(
+        rc, cupertino_tab_controller_destroy(old_controller));
+  }
+
+  return rc;
 }
 
 /** @brief cupertino_tab_scaffold_get_controller function. */

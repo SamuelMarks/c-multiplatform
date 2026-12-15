@@ -44,30 +44,23 @@ struct ui_timeline_base {
  * @return UI_ERROR_NONE on success, or an error code on failure.
  */
 ui_error_t ui_timeline_base_create(struct ui_timeline_base **out_timeline) {
-  struct ui_timeline_base *tb;
-  ui_error_t rc = UI_ERROR_NONE;
+  struct ui_timeline_base *tb = NULL;
 
   if (!out_timeline) {
-    rc = UI_ERROR_INVALID_ARGUMENT;
-    goto cleanup;
+    return UI_ERROR_INVALID_ARGUMENT;
   }
 
   tb = (struct ui_timeline_base *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_timeline_base));
   if (!tb) {
-    rc = UI_ERROR_OUT_OF_MEMORY;
-    goto cleanup;
+    return UI_ERROR_OUT_OF_MEMORY;
   }
 
+  memset(tb, 0, sizeof(struct ui_timeline_base));
   tb->alignment = UI_TIMELINE_ALIGN_ALTERNATE;
-  tb->nodes = NULL;
-  tb->node_count = 0;
-  tb->node_capacity = 0;
 
   *out_timeline = tb;
-
-cleanup:
-  return rc;
+  return UI_ERROR_NONE;
 }
 
 /**
@@ -81,6 +74,8 @@ ui_error_t ui_timeline_base_destroy(struct ui_timeline_base *timeline) {
   if (!timeline) {
     return UI_ERROR_NONE;
   }
+
+  timeline->data_signal = NULL;
 
   if (timeline->nodes) {
     for (i = 0; i < timeline->node_count; i++) {

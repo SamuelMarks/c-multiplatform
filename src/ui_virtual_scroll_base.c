@@ -11,7 +11,33 @@
 #include "ui_error.h"
 #include <stddef.h>
 #include <stdio.h>
+#include <string.h>
 /* clang-format on */
+
+#ifdef UI_TEST_MOCK_ALLOC
+/** @brief Fault-injection flag for ui_dom_node_append_child in render tests. */
+int g_vs_mock_append_fail = 0;
+
+/**
+ * @brief Mock wrapper around ui_dom_node_append_child supporting fault
+ * injection.
+ *
+ * @param parent Parent container DOM node.
+ * @param child Newly created item DOM node.
+ * @return UI_ERROR_UNKNOWN when fault-injected, else real status.
+ */
+static ui_error_t mock_vs_dom_node_append_child(struct ui_dom_node *parent,
+                                                struct ui_dom_node *child) {
+  if (g_vs_mock_append_fail != 0) {
+    return UI_ERROR_UNKNOWN;
+  }
+  return (ui_dom_node_append_child)(parent, child);
+}
+#undef ui_dom_node_append_child
+/** @cond */
+#define ui_dom_node_append_child mock_vs_dom_node_append_child
+/** @endcond */
+#endif
 
 /**
  * @struct ui_virtual_scroll_base
@@ -64,17 +90,8 @@ ui_error_t ui_virtual_scroll_base_create(
   if (!vs)
     return UI_ERROR_OUT_OF_MEMORY;
 
+  memset(vs, 0, sizeof(struct ui_virtual_scroll_base));
   vs->config = *config;
-  vs->item_count = 0;
-  vs->viewport_width = 0.0f;
-  vs->viewport_height = 0.0f;
-  vs->container = NULL;
-  vs->active_nodes = NULL;
-  vs->active_node_indices = NULL;
-  vs->num_active_nodes = 0;
-  vs->max_active_nodes = 0;
-  vs->cached_prefix_heights = NULL;
-  vs->cached_prefix_heights_count = 0;
 
   *out_virtual_scroll = vs;
   return UI_ERROR_NONE;
@@ -88,6 +105,9 @@ ui_error_t ui_virtual_scroll_base_create(
 ui_error_t ui_virtual_scroll_base_destroy(struct ui_virtual_scroll_base *vs) {
   if (!vs)
     return UI_ERROR_NONE;
+
+  vs->container = NULL;
+  vs->data_signal = NULL;
 
   if (vs->active_nodes)
     C_MULTIPLATFORM_FREE(vs->active_nodes);
@@ -294,12 +314,13 @@ ui_error_t ui_virtual_scroll_base_render(struct ui_virtual_scroll_base *vs,
                                          float scroll_y) {
   size_t start, end, visible_count, i;
   float offset_y;
-  ui_error_t rc;
   char style_buf[128];
   struct ui_dom_node **new_nodes = NULL;
   size_t *new_indices = NULL;
+  struct ui_dom_node *new_active_node = NULL;
   size_t item_index;
   struct ui_dom_node *node;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!vs || !vs->container)
     return UI_ERROR_INVALID_ARGUMENT;
@@ -333,19 +354,26 @@ ui_error_t ui_virtual_scroll_base_render(struct ui_virtual_scroll_base *vs,
     vs->active_node_indices = new_indices;
 
     for (i = vs->max_active_nodes; i < visible_count; i++) {
-      rc = vs->config.create_node(start + i, &vs->active_nodes[i],
+      vs->active_nodes[i] = NULL;
+      vs->active_node_indices[i] = (size_t)-1;
+    }
+
+    while (vs->max_active_nodes < visible_count) {
+      i = vs->max_active_nodes;
+      new_active_node = NULL;
+      rc = vs->config.create_node(start + i, &new_active_node,
                                   vs->config.user_data);
       if (rc != UI_ERROR_NONE) {
-        /* In a complete engine we'd handle cleanup better here, but UI_ERROR
-         * propagation is key */
-        return rc;
+        goto cleanup;
       }
-      rc = ui_dom_node_append_child(vs->container, vs->active_nodes[i]);
-      if (rc != UI_ERROR_NONE)
-        return rc;
-      vs->active_node_indices[i] = (size_t)-1; /* Invalid index */
+      rc = ui_dom_node_append_child(vs->container, new_active_node);
+      if (rc != UI_ERROR_NONE) {
+        goto cleanup;
+      }
+      vs->active_nodes[i] = new_active_node;
+      new_active_node = NULL;
+      vs->max_active_nodes++;
     }
-    vs->max_active_nodes = visible_count;
   }
 
   vs->num_active_nodes = visible_count;
@@ -405,6 +433,12 @@ ui_error_t ui_virtual_scroll_base_render(struct ui_virtual_scroll_base *vs,
   }
 
   return UI_ERROR_NONE;
+
+cleanup:
+  if (new_active_node && !new_active_node->parent) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(new_active_node));
+  }
+  return rc;
 }
 
 /**

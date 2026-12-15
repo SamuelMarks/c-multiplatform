@@ -148,6 +148,7 @@ TEST test_table_view_lifecycle_and_sections(void) {
     rc = cupertino_table_view_destroy(table);
     ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
     g_cupertino_table_view_mock_list_base_destroy_fail = 0;
+    table = NULL;
   }
 #endif
 
@@ -164,8 +165,10 @@ TEST test_table_view_lifecycle_and_sections(void) {
 
   rc = cupertino_table_view_destroy(NULL);
   ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+#ifndef UI_TEST_MOCK_ALLOC
   rc = cupertino_table_view_destroy(table);
   ASSERT_EQ(UI_ERROR_NONE, rc);
+#endif
 
   rc = cupertino_list_section_destroy(sec1);
   ASSERT_EQ(UI_ERROR_NONE, rc);

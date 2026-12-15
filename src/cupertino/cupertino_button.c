@@ -10,34 +10,54 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force button base set_text failure. */
 int g_cupertino_button_mock_set_text_fail = 0;
+/** @brief Mock flag to force button base set_disabled failure. */
 int g_cupertino_button_mock_set_disabled_fail = 0;
+/** @brief Mock flag to force button base destroy failure. */
 int g_cupertino_button_mock_destroy_fail = 0;
 
+/**
+ * @brief Mock wrapper for ui_button_base_set_text.
+ * @param b Button base pointer.
+ * @param t Label text.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_button_base_set_text(struct ui_button_base *b,
                                             const char *t) {
   if (g_cupertino_button_mock_set_text_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_button_base_set_text(b, t);
+  return (ui_button_base_set_text)(b, t);
 }
 #undef ui_button_base_set_text
 /** @cond */
 #define ui_button_base_set_text mock_button_base_set_text
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_button_base_set_disabled.
+ * @param b Button base pointer.
+ * @param d Disabled state flag.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_button_base_set_disabled(struct ui_button_base *b,
                                                 int d) {
   if (g_cupertino_button_mock_set_disabled_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_button_base_set_disabled(b, d);
+  return (ui_button_base_set_disabled)(b, d);
 }
 #undef ui_button_base_set_disabled
 /** @cond */
 #define ui_button_base_set_disabled mock_button_base_set_disabled
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_button_base_destroy.
+ * @param b Button base pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_button_base_destroy(struct ui_button_base *b) {
   if (g_cupertino_button_mock_destroy_fail) {
     (ui_button_base_destroy)(b);
@@ -58,8 +78,8 @@ ui_error_t
 cupertino_button_create(struct ui_engine *engine,
                         const struct cupertino_button_descriptor *desc,
                         struct cupertino_button **out_button) {
-  struct cupertino_button *btn;
-  ui_error_t rc;
+  struct cupertino_button *btn = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !desc || !out_button || (int)desc->style < 0 ||
       desc->style >= CUPERTINO_BUTTON_STYLE_COUNT) {
@@ -81,8 +101,7 @@ cupertino_button_create(struct ui_engine *engine,
 
   rc = ui_button_base_create(&btn->base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(btn);
-    return rc;
+    goto cleanup;
   }
 
   if (desc->text) {
@@ -95,31 +114,28 @@ cupertino_button_create(struct ui_engine *engine,
 #endif
     rc = ui_button_base_set_text(btn->base, desc->text);
     if (rc != UI_ERROR_NONE) {
-      ui_error_t destroy_rc;
-      destroy_rc = ui_button_base_destroy(btn->base);
-      C_MULTIPLATFORM_FREE(btn);
-      if (destroy_rc != UI_ERROR_NONE) {
-        return destroy_rc;
-      }
-      return rc;
+      goto cleanup;
     }
   }
 
   if (desc->is_disabled) {
     rc = ui_button_base_set_disabled(btn->base, 1);
     if (rc != UI_ERROR_NONE) {
-      ui_error_t destroy_rc;
-      destroy_rc = ui_button_base_destroy(btn->base);
-      C_MULTIPLATFORM_FREE(btn);
-      if (destroy_rc != UI_ERROR_NONE) {
-        return destroy_rc;
-      }
-      return rc;
+      goto cleanup;
     }
   }
 
   *out_button = btn;
-  return UI_ERROR_NONE;
+  btn = NULL;
+
+cleanup:
+  if (btn) {
+    if (btn->base) {
+      rc = ui_error_coalesce_destroy(rc, ui_button_base_destroy(btn->base));
+    }
+    C_MULTIPLATFORM_FREE(btn);
+  }
+  return rc;
 }
 
 /**
@@ -133,7 +149,7 @@ ui_error_t cupertino_button_destroy(struct cupertino_button *button) {
   }
 
   if (button->base) {
-    rc = ui_button_base_destroy(button->base);
+    rc = ui_error_coalesce_destroy(rc, ui_button_base_destroy(button->base));
     button->base = NULL;
   }
 
@@ -165,6 +181,13 @@ ui_error_t cupertino_button_set_text(struct cupertino_button *button,
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  if (button->base) {
+    rc = ui_button_base_set_text(button->base, text);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
+    }
+  }
+
 #if defined(_MSC_VER)
   strncpy_s(button->label, sizeof(button->label), text,
             sizeof(button->label) - 1);
@@ -172,13 +195,6 @@ ui_error_t cupertino_button_set_text(struct cupertino_button *button,
   strncpy(button->label, text, sizeof(button->label) - 1);
   button->label[sizeof(button->label) - 1] = '\0';
 #endif
-
-  if (button->base) {
-    rc = ui_button_base_set_text(button->base, text);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
-  }
 
   return UI_ERROR_NONE;
 }

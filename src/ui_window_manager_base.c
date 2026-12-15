@@ -8,6 +8,7 @@
 #include "ui_internal_mem.h"
 #include "ui_css_parser.h"
 #include <stddef.h>
+#include <string.h>
 /* clang-format on */
 
 /** @brief Default CSS stylesheet */
@@ -60,9 +61,10 @@ mock_wm_component_set_default_style(struct ui_component *comp,
  */
 static ui_error_t mock_wm_dom_node_destroy(struct ui_dom_node *node) {
   if (g_wm_mock_fail == 2) {
+    (ui_dom_node_destroy)(node);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_dom_node_destroy(node);
+  return (ui_dom_node_destroy)(node);
 }
 /** @cond */
 #define ui_dom_node_destroy mock_wm_dom_node_destroy
@@ -76,9 +78,10 @@ static ui_error_t mock_wm_dom_node_destroy(struct ui_dom_node *node) {
  */
 static ui_error_t mock_wm_component_destroy(struct ui_component *comp) {
   if (g_wm_mock_fail == 3) {
+    (ui_component_destroy)(comp);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_component_destroy(comp);
+  return (ui_component_destroy)(comp);
 }
 /** @cond */
 #define ui_component_destroy mock_wm_component_destroy
@@ -88,16 +91,14 @@ static ui_error_t mock_wm_component_destroy(struct ui_component *comp) {
 /** @brief ui_window_manager_base_create function. */
 ui_error_t ui_window_manager_base_create(
     struct ui_window_manager_base **out_window_manager) {
-  struct ui_window_manager_base *wm;
-  ui_error_t rc;
-  ui_error_t rc_cleanup;
+  struct ui_window_manager_base *wm = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
   struct ui_dom_node *root_node = NULL;
   struct ui_css_stylesheet *default_style = NULL;
 
   if (!out_window_manager) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  *out_window_manager = NULL;
 
   wm = (struct ui_window_manager_base *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_window_manager_base));
@@ -105,8 +106,7 @@ ui_error_t ui_window_manager_base_create(
     return UI_ERROR_OUT_OF_MEMORY;
   }
 
-  wm->component = NULL;
-  wm->data_signal = NULL;
+  memset(wm, 0, sizeof(struct ui_window_manager_base));
 
   rc = ui_component_create(&wm->component);
   if (rc != UI_ERROR_NONE) {
@@ -139,6 +139,7 @@ ui_error_t ui_window_manager_base_create(
   if (rc != UI_ERROR_NONE) {
     goto cleanup;
   }
+  default_style = NULL;
 
   wm->component->shadow_root = root_node;
   root_node = NULL;
@@ -147,17 +148,15 @@ ui_error_t ui_window_manager_base_create(
   return UI_ERROR_NONE;
 
 cleanup:
+  if (default_style) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_css_stylesheet_destroy(default_style));
+  }
   if (root_node) {
-    rc_cleanup = ui_dom_node_destroy(root_node);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
   }
   if (wm->component) {
-    rc_cleanup = ui_component_destroy(wm->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(wm->component));
   }
   C_MULTIPLATFORM_FREE(wm);
   return rc;
@@ -170,8 +169,10 @@ ui_window_manager_base_destroy(struct ui_window_manager_base *window_manager) {
   if (!window_manager) {
     return UI_ERROR_NONE;
   }
+  window_manager->data_signal = NULL;
   if (window_manager->component) {
-    rc = ui_component_destroy(window_manager->component);
+    rc = ui_error_coalesce_destroy(
+        rc, ui_component_destroy(window_manager->component));
   }
   C_MULTIPLATFORM_FREE(window_manager);
   return rc;

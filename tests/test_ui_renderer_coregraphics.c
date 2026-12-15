@@ -155,13 +155,15 @@ int main(void) {
 #ifdef UI_TEST_MOCK_ALLOC
     {
       int loop_i;
-      for (loop_i = 1; loop_i <= 8; loop_i++) {
+      for (loop_i = 1; loop_i <= 11; loop_i++) {
         g_mock_cg_fail = loop_i;
         renderer.vtable->draw_text(renderer.ctx, "test", font, &rect);
       }
       g_mock_cg_fail = 0;
       g_mock_cg_fail = 5;
       renderer.vtable->draw_path(renderer.ctx, &p, &col);
+      g_mock_cg_fail = 9;
+      renderer.vtable->set_shadow(renderer.ctx, &shadow);
       g_mock_cg_fail = 0;
 
       for (loop_i = 0; loop_i < 60; loop_i++) {

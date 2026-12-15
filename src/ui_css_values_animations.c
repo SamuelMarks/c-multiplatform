@@ -16,6 +16,7 @@ ui_error_t ui_css_parse_transition(const char *str,
                                    struct ui_css_transition **out_transitions) {
   struct ui_css_transition *head = NULL;
   struct ui_css_transition *tail = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!str || !out_transitions)
     return UI_ERROR_INVALID_ARGUMENT;
@@ -58,10 +59,8 @@ ui_error_t ui_css_parse_transition(const char *str,
     tr = (struct ui_css_transition *)C_MULTIPLATFORM_MALLOC(
         sizeof(struct ui_css_transition));
     if (!tr) {
-      {
-        ui_css_transition_destroy(head);
-      }
-      return UI_ERROR_OUT_OF_MEMORY;
+      rc = UI_ERROR_OUT_OF_MEMORY;
+      goto cleanup;
     }
 
     /* Defaults for unspecified components */
@@ -86,16 +85,17 @@ ui_error_t ui_css_parse_transition(const char *str,
         if (end) {
           char easing_str[64];
           size_t e_len = (size_t)(end - p) + 1;
-          ui_error_t rc;
+          ui_error_t ease_rc;
           if (e_len >= sizeof(easing_str)) {
             e_len = sizeof(easing_str) - 1;
           }
           memcpy(easing_str, p, e_len);
           easing_str[e_len] = '\0';
-          rc = ui_css_parse_easing_function(easing_str, &tr->timing_function);
-          if (rc != UI_ERROR_NONE) {
+          ease_rc =
+              ui_css_parse_easing_function(easing_str, &tr->timing_function);
+          if (ease_rc != UI_ERROR_NONE) {
             if (0)
-              return rc;
+              return ease_rc;
           } else {
             p = end + 1;
             continue;
@@ -109,7 +109,7 @@ ui_error_t ui_css_parse_transition(const char *str,
         char tmp_token[64];
         const char *space = p;
         size_t t_len;
-        ui_error_t rc;
+        ui_error_t tok_rc;
         while (*space && !isspace((unsigned char)*space))
           space++;
         t_len = (size_t)(space - p);
@@ -120,10 +120,10 @@ ui_error_t ui_css_parse_transition(const char *str,
         tmp_token[t_len] = '\0';
 
         /* Try matching easing function */
-        rc = ui_css_parse_easing_function(tmp_token, &ef);
-        if (rc != UI_ERROR_NONE) {
+        tok_rc = ui_css_parse_easing_function(tmp_token, &ef);
+        if (tok_rc != UI_ERROR_NONE) {
           if (0)
-            return rc;
+            return tok_rc;
         } else {
           tr->timing_function = ef;
           p = space;
@@ -133,10 +133,10 @@ ui_error_t ui_css_parse_transition(const char *str,
         /* Try parsing time (duration or delay) */
         {
           struct ui_css_value val;
-          rc = ui_css_parse_value(tmp_token, &val);
-          if (rc != UI_ERROR_NONE) {
+          tok_rc = ui_css_parse_value(tmp_token, &val);
+          if (tok_rc != UI_ERROR_NONE) {
             if (0)
-              return rc;
+              return tok_rc;
           } else if (val.unit == UI_CSS_UNIT_S || val.unit == UI_CSS_UNIT_MS) {
             if (time_count == 0) {
               tr->duration = val;
@@ -172,6 +172,12 @@ ui_error_t ui_css_parse_transition(const char *str,
 
   *out_transitions = head;
   return UI_ERROR_NONE;
+
+cleanup:
+  if (head) {
+    ui_css_transition_destroy(head);
+  }
+  return rc;
 }
 
 /**
@@ -198,6 +204,7 @@ ui_error_t ui_css_parse_animation(const char *str,
                                   struct ui_css_animation **out_animations) {
   struct ui_css_animation *head = NULL;
   struct ui_css_animation *tail = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!str || !out_animations)
     return UI_ERROR_INVALID_ARGUMENT;
@@ -240,10 +247,8 @@ ui_error_t ui_css_parse_animation(const char *str,
     anim = (struct ui_css_animation *)C_MULTIPLATFORM_MALLOC(
         sizeof(struct ui_css_animation));
     if (!anim) {
-      {
-        ui_css_animation_destroy(head);
-      }
-      return UI_ERROR_OUT_OF_MEMORY;
+      rc = UI_ERROR_OUT_OF_MEMORY;
+      goto cleanup;
     }
 
     /* Defaults */
@@ -271,16 +276,17 @@ ui_error_t ui_css_parse_animation(const char *str,
         if (end) {
           char easing_str[64];
           size_t e_len = (size_t)(end - p) + 1;
-          ui_error_t rc;
+          ui_error_t ease_rc;
           if (e_len >= sizeof(easing_str)) {
             e_len = sizeof(easing_str) - 1;
           }
           memcpy(easing_str, p, e_len);
           easing_str[e_len] = '\0';
-          rc = ui_css_parse_easing_function(easing_str, &anim->timing_function);
-          if (rc != UI_ERROR_NONE) {
+          ease_rc =
+              ui_css_parse_easing_function(easing_str, &anim->timing_function);
+          if (ease_rc != UI_ERROR_NONE) {
             if (0)
-              return rc;
+              return ease_rc;
           } else {
             p = end + 1;
             continue;
@@ -293,7 +299,7 @@ ui_error_t ui_css_parse_animation(const char *str,
         char tmp_token[64];
         const char *space = p;
         size_t t_len;
-        ui_error_t rc;
+        ui_error_t tok_rc;
         while (*space && !isspace((unsigned char)*space))
           space++;
         t_len = (size_t)(space - p);
@@ -303,10 +309,10 @@ ui_error_t ui_css_parse_animation(const char *str,
         memcpy(tmp_token, p, t_len);
         tmp_token[t_len] = '\0';
 
-        rc = ui_css_parse_easing_function(tmp_token, &ef);
-        if (rc != UI_ERROR_NONE) {
+        tok_rc = ui_css_parse_easing_function(tmp_token, &ef);
+        if (tok_rc != UI_ERROR_NONE) {
           if (0)
-            return rc;
+            return tok_rc;
         } else {
           anim->timing_function = ef;
           p = space;
@@ -403,4 +409,10 @@ ui_error_t ui_css_parse_animation(const char *str,
 
   *out_animations = head;
   return UI_ERROR_NONE;
+
+cleanup:
+  if (head) {
+    ui_css_animation_destroy(head);
+  }
+  return rc;
 }

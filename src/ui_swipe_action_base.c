@@ -5,6 +5,7 @@
 /* clang-format off */
 #include "ui_swipe_action_base.h"
 #include <math.h>
+#include <string.h>
 /* clang-format on */
 
 /**
@@ -19,6 +20,7 @@ ui_error_t ui_swipe_action_base_init(struct ui_swipe_action_base *swipe_action,
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  memset(swipe_action, 0, sizeof(*swipe_action));
   swipe_action->component = component;
   swipe_action->state = UI_SWIPE_ACTION_IDLE;
   swipe_action->offset_x = 0.0f;

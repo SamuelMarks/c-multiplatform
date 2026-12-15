@@ -11,20 +11,32 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force dialog base create failure. */
 int g_cupertino_biometrics_mock_dialog_create_fail = 0;
+/** @brief Mock flag to force dialog base destroy failure. */
 int g_cupertino_biometrics_mock_dialog_destroy_fail = 0;
 
+/**
+ * @brief Mock wrapper for ui_dialog_base_create.
+ * @param out_dialog Output dialog base pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_dialog_base_create(struct ui_dialog_base **out_dialog) {
   if (g_cupertino_biometrics_mock_dialog_create_fail) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
-  return ui_dialog_base_create(out_dialog);
+  return (ui_dialog_base_create)(out_dialog);
 }
 #undef ui_dialog_base_create
 /** @cond */
 #define ui_dialog_base_create mock_dialog_base_create
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_dialog_base_destroy.
+ * @param dialog Dialog base pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_dialog_base_destroy(struct ui_dialog_base *dialog) {
   if (g_cupertino_biometrics_mock_dialog_destroy_fail) {
     (ui_dialog_base_destroy)(dialog);
@@ -132,22 +144,19 @@ cupertino_biometrics_create(struct ui_engine *engine,
 /** @brief cupertino_biometrics_destroy function. */
 ui_error_t
 cupertino_biometrics_destroy(struct cupertino_biometrics_prompt *prompt) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!prompt) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (prompt->base) {
-    rc = ui_dialog_base_destroy(prompt->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_dialog_base_destroy(prompt->base));
     prompt->base = NULL;
   }
 
   C_MULTIPLATFORM_FREE(prompt);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief cupertino_biometrics_present function. */

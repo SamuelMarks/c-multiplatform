@@ -5,6 +5,7 @@
 /* clang-format off */
 #include "ui_search_bar_base.h"
 #include "ui_internal_mem.h"
+#include <string.h>
 /* clang-format on */
 
 /**
@@ -129,19 +130,11 @@ ui_error_t ui_search_bar_base_init(struct ui_search_bar_base *search_bar,
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  memset(search_bar, 0, sizeof(*search_bar));
   search_bar->component = component;
-  search_bar->query = NULL;
-  search_bar->leading_icon = NULL;
-  search_bar->trailing_icon = NULL;
-  search_bar->is_loading = 0;
-
-  search_bar->cva_on_change = NULL;
-  search_bar->cva_on_change_user_data = NULL;
-  search_bar->cva_on_touched = NULL;
-  search_bar->cva_on_touched_user_data = NULL;
-  search_bar->is_disabled = 0;
 
   if (out_cva) {
+    out_cva->component = search_bar;
     out_cva->write_value = search_bar_cva_write_value;
     out_cva->register_on_change = search_bar_cva_register_on_change;
     out_cva->register_on_touched = search_bar_cva_register_on_touched;
@@ -160,23 +153,24 @@ ui_error_t ui_search_bar_base_init(struct ui_search_bar_base *search_bar,
 ui_error_t ui_search_bar_base_set_query(struct ui_search_bar_base *search_bar,
                                         const char *query) {
   size_t len;
-  ui_error_t rc;
+  char *new_query = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!search_bar || !query) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (search_bar->query) {
-    C_MULTIPLATFORM_FREE(search_bar->query);
-    search_bar->query = NULL;
-  }
-
   len = strlen(query);
-  search_bar->query = (char *)C_MULTIPLATFORM_MALLOC(len + 1);
-  if (!search_bar->query) {
+  new_query = (char *)C_MULTIPLATFORM_MALLOC(len + 1);
+  if (!new_query) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
-  UI_STRCPY(search_bar->query, len + 1, query);
+  UI_STRCPY(new_query, len + 1, query);
+
+  if (search_bar->query) {
+    C_MULTIPLATFORM_FREE(search_bar->query);
+  }
+  search_bar->query = new_query;
 
   rc = trigger_cva_change(search_bar);
   if (rc != UI_ERROR_NONE) {
@@ -220,9 +214,15 @@ ui_error_t ui_search_bar_base_cleanup(struct ui_search_bar_base *search_bar) {
     search_bar->query = NULL;
   }
 
+  search_bar->component = NULL;
   search_bar->leading_icon = NULL;
   search_bar->trailing_icon = NULL;
   search_bar->is_loading = 0;
+  search_bar->cva_on_change = NULL;
+  search_bar->cva_on_change_user_data = NULL;
+  search_bar->cva_on_touched = NULL;
+  search_bar->cva_on_touched_user_data = NULL;
+  search_bar->is_disabled = 0;
   return UI_ERROR_NONE;
 }
 

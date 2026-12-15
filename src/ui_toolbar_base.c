@@ -31,29 +31,24 @@ struct ui_toolbar_base {
  * @return UI_ERROR_NONE on success, or an error code on failure.
  */
 ui_error_t ui_toolbar_base_create(struct ui_toolbar_base **out_toolbar) {
-  struct ui_toolbar_base *tb;
-  ui_error_t rc = UI_ERROR_NONE;
+  struct ui_toolbar_base *tb = NULL;
 
   if (!out_toolbar) {
-    rc = UI_ERROR_INVALID_ARGUMENT;
-    goto cleanup;
+    return UI_ERROR_INVALID_ARGUMENT;
   }
 
   tb = (struct ui_toolbar_base *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_toolbar_base));
   if (!tb) {
-    rc = UI_ERROR_OUT_OF_MEMORY;
-    goto cleanup;
+    return UI_ERROR_OUT_OF_MEMORY;
   }
 
-  tb->title = NULL;
+  memset(tb, 0, sizeof(struct ui_toolbar_base));
   tb->mode = UI_TOOLBAR_MODE_STATIC;
   tb->alignment = UI_TOOLBAR_ALIGN_ROW;
 
   *out_toolbar = tb;
-
-cleanup:
-  return rc;
+  return UI_ERROR_NONE;
 }
 
 /**
@@ -65,6 +60,7 @@ ui_error_t ui_toolbar_base_destroy(struct ui_toolbar_base *toolbar) {
   if (!toolbar) {
     return UI_ERROR_NONE;
   }
+  toolbar->data_signal = NULL;
   if (toolbar->title) {
     C_MULTIPLATFORM_FREE(toolbar->title);
   }
@@ -85,19 +81,16 @@ ui_error_t ui_toolbar_base_set_title(struct ui_toolbar_base *toolbar,
   char *new_title = NULL;
 
   if (!toolbar || !title) {
-    rc = UI_ERROR_INVALID_ARGUMENT;
-    goto cleanup;
+    return UI_ERROR_INVALID_ARGUMENT;
   }
 
   len = strlen(title);
   new_title = (char *)C_MULTIPLATFORM_MALLOC(len + 1);
   if (!new_title) {
-    rc = UI_ERROR_OUT_OF_MEMORY;
-    goto cleanup;
+    return UI_ERROR_OUT_OF_MEMORY;
   }
 
   if (UI_STRCPY(new_title, len + 1, title) != 0) {
-    C_MULTIPLATFORM_FREE(new_title);
     rc = UI_ERROR_INVALID_ARGUMENT;
     goto cleanup;
   }
@@ -106,8 +99,12 @@ ui_error_t ui_toolbar_base_set_title(struct ui_toolbar_base *toolbar,
     C_MULTIPLATFORM_FREE(toolbar->title);
   }
   toolbar->title = new_title;
+  new_title = NULL;
 
 cleanup:
+  if (new_title) {
+    C_MULTIPLATFORM_FREE(new_title);
+  }
   return rc;
 }
 
@@ -119,17 +116,12 @@ cleanup:
  */
 ui_error_t ui_toolbar_base_get_title(const struct ui_toolbar_base *toolbar,
                                      const char **out_title) {
-  ui_error_t rc = UI_ERROR_NONE;
-
   if (!toolbar || !out_title) {
-    rc = UI_ERROR_INVALID_ARGUMENT;
-    goto cleanup;
+    return UI_ERROR_INVALID_ARGUMENT;
   }
 
   *out_title = toolbar->title;
-
-cleanup:
-  return rc;
+  return UI_ERROR_NONE;
 }
 
 /**
@@ -140,17 +132,12 @@ cleanup:
  */
 ui_error_t ui_toolbar_base_set_mode(struct ui_toolbar_base *toolbar,
                                     enum ui_toolbar_mode mode) {
-  ui_error_t rc = UI_ERROR_NONE;
-
   if (!toolbar) {
-    rc = UI_ERROR_INVALID_ARGUMENT;
-    goto cleanup;
+    return UI_ERROR_INVALID_ARGUMENT;
   }
 
   toolbar->mode = mode;
-
-cleanup:
-  return rc;
+  return UI_ERROR_NONE;
 }
 
 /**
@@ -161,17 +148,12 @@ cleanup:
  */
 ui_error_t ui_toolbar_base_get_mode(const struct ui_toolbar_base *toolbar,
                                     enum ui_toolbar_mode *out_mode) {
-  ui_error_t rc = UI_ERROR_NONE;
-
   if (!toolbar || !out_mode) {
-    rc = UI_ERROR_INVALID_ARGUMENT;
-    goto cleanup;
+    return UI_ERROR_INVALID_ARGUMENT;
   }
 
   *out_mode = toolbar->mode;
-
-cleanup:
-  return rc;
+  return UI_ERROR_NONE;
 }
 
 /**
@@ -182,17 +164,12 @@ cleanup:
  */
 ui_error_t ui_toolbar_base_set_alignment(struct ui_toolbar_base *toolbar,
                                          enum ui_toolbar_alignment alignment) {
-  ui_error_t rc = UI_ERROR_NONE;
-
   if (!toolbar) {
-    rc = UI_ERROR_INVALID_ARGUMENT;
-    goto cleanup;
+    return UI_ERROR_INVALID_ARGUMENT;
   }
 
   toolbar->alignment = alignment;
-
-cleanup:
-  return rc;
+  return UI_ERROR_NONE;
 }
 
 /**
@@ -204,17 +181,12 @@ cleanup:
 ui_error_t
 ui_toolbar_base_get_alignment(const struct ui_toolbar_base *toolbar,
                               enum ui_toolbar_alignment *out_alignment) {
-  ui_error_t rc = UI_ERROR_NONE;
-
   if (!toolbar || !out_alignment) {
-    rc = UI_ERROR_INVALID_ARGUMENT;
-    goto cleanup;
+    return UI_ERROR_INVALID_ARGUMENT;
   }
 
   *out_alignment = toolbar->alignment;
-
-cleanup:
-  return rc;
+  return UI_ERROR_NONE;
 }
 
 /**

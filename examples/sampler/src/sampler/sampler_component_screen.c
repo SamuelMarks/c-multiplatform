@@ -15,12 +15,16 @@
 #include <string.h>
 /* clang-format on */
 
+/**
+ * @struct sampler_component_screen
+ * @brief Component details screen state and owned widgets.
+ */
 struct sampler_component_screen {
-  struct ui_dom_node *root_node;
-  struct ui_dom_node *top_bar_node;
-  struct ui_dom_node *content_node;
-  struct md3_card **example_cards;
-  size_t num_examples;
+  struct ui_dom_node *root_node;    /**< Root screen DOM node. */
+  struct ui_dom_node *top_bar_node; /**< Top app bar DOM node. */
+  struct ui_dom_node *content_node; /**< Main content container DOM node. */
+  struct md3_card **example_cards;  /**< Array of example M3 cards. */
+  size_t num_examples;              /**< Number of example cards. */
 };
 
 /**
@@ -32,6 +36,9 @@ struct sampler_component_screen {
  */
 static sampler_error_t sampler_from_ui_error(ui_error_t u_rc,
                                              sampler_error_t fallback) {
+  if (u_rc == UI_ERROR_NONE) {
+    return SAMPLER_SUCCESS;
+  }
   return (u_rc == UI_ERROR_OUT_OF_MEMORY) ? SAMPLER_ERROR_OUT_OF_MEMORY
                                           : fallback;
 }
@@ -48,49 +55,39 @@ static sampler_error_t
 sampler_create_element_with_class(const char *tag, const char *class_name,
                                   struct ui_dom_node **out_node) {
   struct ui_dom_node *node = NULL;
-  ui_error_t u_rc;
+  sampler_error_t rc = SAMPLER_SUCCESS;
 
-  u_rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &node);
-  if (u_rc != UI_ERROR_NONE) {
-    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_OUT_OF_MEMORY);
+  rc =
+      sampler_from_ui_error(ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &node),
+                            SAMPLER_ERROR_OUT_OF_MEMORY);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
   }
 
-  u_rc = ui_dom_node_set_tag_name(node, tag);
-  if (u_rc != UI_ERROR_NONE) {
-    ui_dom_node_destroy(node);
-    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  rc = sampler_from_ui_error(ui_dom_node_set_tag_name(node, tag),
+                             SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
   }
 
   if (class_name != NULL) {
-    u_rc = ui_dom_node_set_attribute(node, "class", class_name);
-    if (u_rc != UI_ERROR_NONE) {
-      ui_dom_node_destroy(node);
-      return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
+    rc = sampler_from_ui_error(
+        ui_dom_node_set_attribute(node, "class", class_name),
+        SAMPLER_ERROR_DOM_ATTACH_FAILED);
+    if (rc != SAMPLER_SUCCESS) {
+      goto cleanup;
     }
   }
 
   *out_node = node;
-  return SAMPLER_SUCCESS;
-}
+  node = NULL;
 
-/**
- * @brief Appends a child DOM node to a parent, destroying the child on failure.
- *
- * @param parent Parent DOM node.
- * @param child Child DOM node to append.
- * @return SAMPLER_SUCCESS on success, or an error code.
- */
-static sampler_error_t sampler_append_child_checked(struct ui_dom_node *parent,
-                                                    struct ui_dom_node *child) {
-  ui_error_t u_rc;
-
-  u_rc = ui_dom_node_append_child(parent, child);
-  if (u_rc != UI_ERROR_NONE) {
-    ui_dom_node_destroy(child);
-    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
+cleanup:
+  if (node != NULL) {
+    rc = sampler_error_coalesce_ui_destroy(rc, ui_dom_node_destroy(node),
+                                           SAMPLER_ERROR_DOM_ATTACH_FAILED);
   }
-
-  return SAMPLER_SUCCESS;
+  return rc;
 }
 
 /**
@@ -103,82 +100,101 @@ static sampler_error_t sampler_append_child_checked(struct ui_dom_node *parent,
 static sampler_error_t sampler_create_text_child(struct ui_dom_node *parent,
                                                  const char *text) {
   struct ui_dom_node *text_node = NULL;
-  ui_error_t u_rc;
-  sampler_error_t rc;
+  sampler_error_t rc = SAMPLER_SUCCESS;
 
-  u_rc = ui_dom_node_create(UI_DOM_NODE_TYPE_TEXT, &text_node);
-  if (u_rc != UI_ERROR_NONE) {
-    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_OUT_OF_MEMORY);
-  }
-
-  u_rc = ui_dom_node_set_text_content(text_node, text);
-  if (u_rc != UI_ERROR_NONE) {
-    ui_dom_node_destroy(text_node);
-    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
-  }
-
-  rc = sampler_append_child_checked(parent, text_node);
+  rc = sampler_from_ui_error(
+      ui_dom_node_create(UI_DOM_NODE_TYPE_TEXT, &text_node),
+      SAMPLER_ERROR_OUT_OF_MEMORY);
   if (rc != SAMPLER_SUCCESS) {
-    return rc;
+    goto cleanup;
   }
 
-  return SAMPLER_SUCCESS;
+  rc = sampler_from_ui_error(ui_dom_node_set_text_content(text_node, text),
+                             SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
+  }
+
+  rc = sampler_from_ui_error(ui_dom_node_append_child(parent, text_node),
+                             SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
+  }
+  text_node = NULL;
+
+cleanup:
+  if (text_node != NULL && text_node->parent == NULL) {
+    rc = sampler_error_coalesce_ui_destroy(rc, ui_dom_node_destroy(text_node),
+                                           SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  }
+  return rc;
 }
 
 /**
- * @brief Creates an M3 elevated card representing a component example.
+ * @brief Creates an M3 elevated card representing a component example and
+ * appends its DOM subtree to the parent content node.
  *
  * @param engine UI engine instance.
  * @param example_model Example metadata model.
- * @param out_card Pointer receiving the created M3 card.
- * @param out_node Pointer receiving the card root DOM node.
+ * @param parent_content Parent content DOM node.
+ * @param out_card Pointer receiving the created M3 card wrapper.
  * @return SAMPLER_SUCCESS on success, or an error code.
  */
-static sampler_error_t
-create_example_card(struct ui_engine *engine,
-                    const struct sampler_example *example_model,
-                    struct md3_card **out_card, struct ui_dom_node **out_node) {
+static sampler_error_t create_example_card(
+    struct ui_engine *engine, const struct sampler_example *example_model,
+    struct ui_dom_node *parent_content, struct md3_card **out_card) {
   struct md3_card *card = NULL;
   struct ui_card_base *card_base = NULL;
   struct ui_component *comp = NULL;
-  struct ui_dom_node *card_root = NULL;
-  ui_error_t u_rc;
+  sampler_error_t rc = SAMPLER_SUCCESS;
 
-  u_rc = md3_card_create(engine, MD3_CARD_ELEVATED, &card);
-  if (u_rc != UI_ERROR_NONE) {
-    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_OUT_OF_MEMORY);
+  rc = sampler_from_ui_error(md3_card_create(engine, MD3_CARD_ELEVATED, &card),
+                             SAMPLER_ERROR_OUT_OF_MEMORY);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
   }
 
-  u_rc = md3_card_set_title(card, example_model->name);
-  if (u_rc != UI_ERROR_NONE) {
-    md3_card_destroy(card);
-    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_STYLE_PROP_FAILED);
+  rc = sampler_from_ui_error(md3_card_set_title(card, example_model->name),
+                             SAMPLER_ERROR_STYLE_PROP_FAILED);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
   }
 
-  u_rc = md3_card_get_base(card, &card_base);
-  if (u_rc != UI_ERROR_NONE) {
-    md3_card_destroy(card);
-    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  rc = sampler_from_ui_error(md3_card_get_base(card, &card_base),
+                             SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
   }
   if (card_base != NULL) {
-    u_rc = ui_card_base_get_component(card_base, &comp);
-    if (u_rc != UI_ERROR_NONE) {
-      md3_card_destroy(card);
-      return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
-    }
-    if (comp != NULL) {
-      card_root = comp->shadow_root;
+    rc = sampler_from_ui_error(ui_card_base_get_component(card_base, &comp),
+                               SAMPLER_ERROR_DOM_ATTACH_FAILED);
+    if (rc != SAMPLER_SUCCESS) {
+      goto cleanup;
     }
   }
 
-  if (card_root == NULL) {
-    md3_card_destroy(card);
-    return SAMPLER_ERROR_DOM_ATTACH_FAILED;
+  if (comp == NULL || comp->shadow_root == NULL) {
+    rc = SAMPLER_ERROR_DOM_ATTACH_FAILED;
+    goto cleanup;
   }
+
+  rc = sampler_from_ui_error(
+      ui_dom_node_append_child(parent_content, comp->shadow_root),
+      SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
+  }
+  comp->shadow_root = NULL;
 
   *out_card = card;
-  *out_node = card_root;
-  return SAMPLER_SUCCESS;
+  card = NULL;
+
+cleanup:
+  if (card != NULL) {
+    rc = sampler_error_coalesce_ui_destroy(rc, md3_card_destroy(card),
+                                           SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  }
+  return rc;
 }
 
 /**
@@ -198,10 +214,11 @@ sampler_component_screen_create(struct ui_engine *engine,
   struct sampler_component_screen *screen = NULL;
   struct sampler_top_app_bar_config top_bar_config;
   struct ui_dom_node *hero_node = NULL;
+  struct ui_dom_node *icon_node = NULL;
   struct ui_dom_node *desc_node = NULL;
+  struct ui_dom_node *examples_header = NULL;
   size_t i;
-  sampler_error_t rc;
-  ui_error_t u_rc;
+  sampler_error_t rc = SAMPLER_SUCCESS;
 
   if (engine == NULL || nav == NULL || component == NULL ||
       out_screen == NULL) {
@@ -219,8 +236,7 @@ sampler_component_screen_create(struct ui_engine *engine,
   rc = sampler_create_element_with_class(
       "div", "m3-catalog-screen m3-component-screen", &screen->root_node);
   if (rc != SAMPLER_SUCCESS) {
-    C_MULTIPLATFORM_FREE(screen);
-    return rc;
+    goto cleanup;
   }
 
   /* 2. Instantiate Material 3 Top App Bar */
@@ -235,150 +251,151 @@ sampler_component_screen_create(struct ui_engine *engine,
   rc = sampler_top_app_bar_create(engine, &top_bar_config,
                                   &screen->top_bar_node);
   if (rc != SAMPLER_SUCCESS) {
-    sampler_component_screen_destroy(&screen);
-    return rc;
+    goto cleanup;
   }
 
-  u_rc = ui_dom_node_append_child(screen->root_node, screen->top_bar_node);
-  if (u_rc != UI_ERROR_NONE) {
-    ui_dom_node_destroy(screen->top_bar_node);
-    sampler_component_screen_destroy(&screen);
-    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  rc = sampler_from_ui_error(
+      ui_dom_node_append_child(screen->root_node, screen->top_bar_node),
+      SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
   }
 
   /* 3. Create content area */
   rc = sampler_create_element_with_class("main", "m3-component-content",
                                          &screen->content_node);
   if (rc != SAMPLER_SUCCESS) {
-    sampler_component_screen_destroy(&screen);
-    return rc;
+    goto cleanup;
   }
 
-  rc = sampler_append_child_checked(screen->root_node, screen->content_node);
+  rc = sampler_from_ui_error(
+      ui_dom_node_append_child(screen->root_node, screen->content_node),
+      SAMPLER_ERROR_DOM_ATTACH_FAILED);
   if (rc != SAMPLER_SUCCESS) {
-    sampler_component_screen_destroy(&screen);
-    return rc;
+    goto cleanup;
   }
 
   /* 4. Hero icon */
   rc =
       sampler_create_element_with_class("div", "m3-component-hero", &hero_node);
   if (rc != SAMPLER_SUCCESS) {
-    sampler_component_screen_destroy(&screen);
-    return rc;
+    goto cleanup;
   }
 
-  /* Assuming there is an img or icon here. */
-  {
-    struct ui_dom_node *icon_node = NULL;
-    rc = sampler_create_element_with_class(
-        "i", "material-symbols-outlined m3-hero-icon", &icon_node);
-    if (rc != SAMPLER_SUCCESS) {
-      ui_dom_node_destroy(hero_node);
-      sampler_component_screen_destroy(&screen);
-      return rc;
-    }
-    /* Dummy text for icon ID */
-    rc = sampler_create_text_child(icon_node, "widgets");
-    if (rc != SAMPLER_SUCCESS) {
-      ui_dom_node_destroy(icon_node);
-      ui_dom_node_destroy(hero_node);
-      sampler_component_screen_destroy(&screen);
-      return rc;
-    }
-    rc = sampler_append_child_checked(hero_node, icon_node);
-    if (rc != SAMPLER_SUCCESS) {
-      ui_dom_node_destroy(hero_node);
-      sampler_component_screen_destroy(&screen);
-      return rc;
-    }
-  }
-
-  rc = sampler_append_child_checked(screen->content_node, hero_node);
+  rc = sampler_from_ui_error(
+      ui_dom_node_append_child(screen->content_node, hero_node),
+      SAMPLER_ERROR_DOM_ATTACH_FAILED);
   if (rc != SAMPLER_SUCCESS) {
-    sampler_component_screen_destroy(&screen);
-    return rc;
+    goto cleanup;
+  }
+
+  rc = sampler_create_element_with_class(
+      "i", "material-symbols-outlined m3-hero-icon", &icon_node);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
+  }
+  rc = sampler_create_text_child(icon_node, "widgets");
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
+  }
+  rc = sampler_from_ui_error(ui_dom_node_append_child(hero_node, icon_node),
+                             SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
   }
 
   /* 5. Description */
   rc = sampler_create_element_with_class("p", "m3-component-description",
                                          &desc_node);
   if (rc != SAMPLER_SUCCESS) {
-    sampler_component_screen_destroy(&screen);
-    return rc;
+    goto cleanup;
   }
 
   rc = sampler_create_text_child(desc_node, component->description);
   if (rc != SAMPLER_SUCCESS) {
-    sampler_component_screen_destroy(&screen);
-    return rc;
+    goto cleanup;
   }
 
-  rc = sampler_append_child_checked(screen->content_node, desc_node);
+  rc = sampler_from_ui_error(
+      ui_dom_node_append_child(screen->content_node, desc_node),
+      SAMPLER_ERROR_DOM_ATTACH_FAILED);
   if (rc != SAMPLER_SUCCESS) {
-    sampler_component_screen_destroy(&screen);
-    return rc;
+    goto cleanup;
   }
 
   /* 6. Examples list */
   if (component->examples_count > 0) {
-    struct ui_dom_node *examples_header = NULL;
-
     rc = sampler_create_element_with_class("h2", "m3-examples-heading",
                                            &examples_header);
     if (rc != SAMPLER_SUCCESS) {
-      sampler_component_screen_destroy(&screen);
-      return rc;
+      goto cleanup;
     }
     rc = sampler_create_text_child(examples_header, "Examples");
     if (rc != SAMPLER_SUCCESS) {
-      ui_dom_node_destroy(examples_header);
-      sampler_component_screen_destroy(&screen);
-      return rc;
+      goto cleanup;
     }
-    rc = sampler_append_child_checked(screen->content_node, examples_header);
+    rc = sampler_from_ui_error(
+        ui_dom_node_append_child(screen->content_node, examples_header),
+        SAMPLER_ERROR_DOM_ATTACH_FAILED);
     if (rc != SAMPLER_SUCCESS) {
-      sampler_component_screen_destroy(&screen);
-      return rc;
+      goto cleanup;
     }
 
     screen->num_examples = component->examples_count;
     screen->example_cards = (struct md3_card **)C_MULTIPLATFORM_MALLOC(
         sizeof(struct md3_card *) * component->examples_count);
-
     if (screen->example_cards == NULL) {
-      sampler_component_screen_destroy(&screen);
-      return SAMPLER_ERROR_OUT_OF_MEMORY;
+      rc = SAMPLER_ERROR_OUT_OF_MEMORY;
+      goto cleanup;
     }
 
     memset(screen->example_cards, 0,
            sizeof(struct md3_card *) * component->examples_count);
 
     for (i = 0; i < component->examples_count; i++) {
-      struct md3_card *card = NULL;
-      struct ui_dom_node *card_node = NULL;
-
-      rc = create_example_card(engine, &component->examples[i], &card,
-                               &card_node);
+      rc = create_example_card(engine, &component->examples[i],
+                               screen->content_node, &screen->example_cards[i]);
       if (rc != SAMPLER_SUCCESS) {
-        sampler_component_screen_destroy(&screen);
-        return rc;
-      }
-
-      screen->example_cards[i] = card;
-
-      u_rc = ui_dom_node_append_child(screen->content_node, card_node);
-      if (u_rc != UI_ERROR_NONE) {
-        sampler_component_screen_destroy(&screen);
-        return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
+        goto cleanup;
       }
     }
   }
 
   *out_screen = screen;
-  return SAMPLER_SUCCESS;
+  screen = NULL;
+
+cleanup:
+  if (examples_header != NULL && examples_header->parent == NULL) {
+    rc = sampler_error_coalesce_ui_destroy(rc,
+                                           ui_dom_node_destroy(examples_header),
+                                           SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  }
+  if (desc_node != NULL && desc_node->parent == NULL) {
+    rc = sampler_error_coalesce_ui_destroy(rc, ui_dom_node_destroy(desc_node),
+                                           SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  }
+  if (icon_node != NULL && icon_node->parent == NULL) {
+    rc = sampler_error_coalesce_ui_destroy(rc, ui_dom_node_destroy(icon_node),
+                                           SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  }
+  if (hero_node != NULL && hero_node->parent == NULL) {
+    rc = sampler_error_coalesce_ui_destroy(rc, ui_dom_node_destroy(hero_node),
+                                           SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  }
+  if (screen != NULL) {
+    rc = sampler_error_coalesce_destroy(
+        rc, sampler_component_screen_destroy(&screen));
+  }
+  return rc;
 }
 
+/**
+ * @brief Retrieves the root DOM node of the component details screen.
+ *
+ * @param screen Component details screen instance.
+ * @param out_root Pointer receiving the root DOM node.
+ * @return SAMPLER_SUCCESS on success, or SAMPLER_ERROR_NULL_POINTER.
+ */
 sampler_error_t
 sampler_component_screen_get_root(const struct sampler_component_screen *screen,
                                   struct ui_dom_node **out_root) {
@@ -390,9 +407,18 @@ sampler_component_screen_get_root(const struct sampler_component_screen *screen,
   return SAMPLER_SUCCESS;
 }
 
+/**
+ * @brief Destroys the component details screen and all owned widgets and DOM
+ * nodes.
+ *
+ * @param screen Pointer to screen pointer (set to NULL on completion).
+ * @return SAMPLER_SUCCESS on success, or the first teardown error code.
+ */
 sampler_error_t
 sampler_component_screen_destroy(struct sampler_component_screen **screen) {
   size_t i;
+  sampler_error_t rc = SAMPLER_SUCCESS;
+
   if (screen == NULL || *screen == NULL) {
     return SAMPLER_ERROR_NULL_POINTER;
   }
@@ -400,15 +426,36 @@ sampler_component_screen_destroy(struct sampler_component_screen **screen) {
   if ((*screen)->example_cards != NULL) {
     for (i = 0; i < (*screen)->num_examples; i++) {
       if ((*screen)->example_cards[i] != NULL) {
-        md3_card_destroy((*screen)->example_cards[i]);
+        rc = sampler_error_coalesce_ui_destroy(
+            rc, md3_card_destroy((*screen)->example_cards[i]),
+            SAMPLER_ERROR_DOM_ATTACH_FAILED);
       }
     }
     C_MULTIPLATFORM_FREE((*screen)->example_cards);
   }
 
-  /* Nodes managed by widgets or parent destroy. */
+  if ((*screen)->content_node != NULL &&
+      (*screen)->content_node->parent == NULL) {
+    rc = sampler_error_coalesce_ui_destroy(
+        rc, ui_dom_node_destroy((*screen)->content_node),
+        SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  }
+
+  if ((*screen)->top_bar_node != NULL &&
+      (*screen)->top_bar_node->parent == NULL) {
+    rc = sampler_error_coalesce_ui_destroy(
+        rc, ui_dom_node_destroy((*screen)->top_bar_node),
+        SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  }
+
+  if ((*screen)->root_node != NULL && (*screen)->root_node->parent == NULL) {
+    rc = sampler_error_coalesce_ui_destroy(
+        rc, ui_dom_node_destroy((*screen)->root_node),
+        SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  }
+
   C_MULTIPLATFORM_FREE(*screen);
   *screen = NULL;
 
-  return SAMPLER_SUCCESS;
+  return rc;
 }

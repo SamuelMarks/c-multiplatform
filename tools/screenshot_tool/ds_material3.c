@@ -25,6 +25,7 @@ material3_render_all_driver(const struct design_system_options *opts) {
 
   m3_opts.output_dir = opts->output_dir;
   m3_opts.is_dark = opts->is_dark;
+  m3_opts.dpi_scale = 1.0f;
 
   rc = md3_color_scheme_create(seed, opts->is_dark, MD3_PALETTE_MODE_TONAL_SPOT,
                                &scheme);
@@ -72,6 +73,7 @@ material3_render_all_driver(const struct design_system_options *opts) {
   return render_catalog_overview(&scheme, &m3_opts);
 }
 
+/** @brief Built-in Material 3 screenshot driver descriptor. */
 const struct design_system_driver g_driver_material3 = {
     "material3", "Material 3 & Expressive",
     "Google Material 3 design system with dynamic tonal spot palettes and "

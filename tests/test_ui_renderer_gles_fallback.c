@@ -1,5 +1,6 @@
 /* clang-format off */
 #include "../include/ui_renderer.h"
+#include "../include/ui_renderer_gles2.h"
 #include "../include/ui_error.h"
 #include <stdio.h>
 /* clang-format on */
@@ -7,6 +8,13 @@
 extern int g_mock_gles2_destroy_fail;
 
 extern ui_error_t ui_renderer_gles_fallback_init(struct ui_renderer *renderer);
+
+/**
+ * @brief Saved real backend destroy pointer so mock_fail_destroy tears down
+ * inner resources before returning UI_ERROR_UNKNOWN.
+ */
+static ui_error_t (*g_saved_backend_destroy)(struct ui_renderer_backend *) =
+    NULL;
 
 struct gles_fallback_context {
   struct ui_renderer_backend *backend;
@@ -32,7 +40,11 @@ static ui_error_t mock_fail_flush(struct ui_renderer_backend *backend) {
   return UI_ERROR_UNKNOWN;
 }
 static ui_error_t mock_fail_destroy(struct ui_renderer_backend *backend) {
-  if (backend) {
+  if (g_saved_backend_destroy) {
+    ui_error_t real_rc = g_saved_backend_destroy(backend);
+    if (real_rc != UI_ERROR_NONE) {
+      return real_rc;
+    }
   }
   return UI_ERROR_UNKNOWN;
 }
@@ -122,8 +134,12 @@ int main(void) {
           real_backend->clear;
       ui_error_t (*real_flush)(struct ui_renderer_backend *) =
           real_backend->flush;
-      ui_error_t (*real_destroy)(struct ui_renderer_backend *) =
-          real_backend->destroy;
+      ui_error_t (*real_draw_rect)(struct ui_renderer_backend *, float, float,
+                                   float, float, struct ui_color) =
+          real_backend->draw_rect;
+      ui_error_t (*real_read_pixels)(struct ui_renderer_backend *, int, int,
+                                     unsigned char *) =
+          real_backend->read_pixels;
 
       real_backend->set_viewport = mock_fail_set_viewport;
       if (renderer.vtable->begin_frame(renderer.ctx, 800, 600) !=
@@ -142,11 +158,6 @@ int main(void) {
       }
       real_backend->flush = real_flush;
 
-      real_backend->destroy = mock_fail_destroy;
-      if (renderer.vtable->destroy(renderer.ctx) != UI_ERROR_UNKNOWN) {
-      }
-      real_backend->destroy = real_destroy;
-
       printf("BEFORE SET_VIEWPORT NULL\n");
 
       /* Null function pointers in backend */
@@ -164,14 +175,11 @@ int main(void) {
 
       real_backend->draw_rect = NULL;
       renderer.vtable->draw_rect(renderer.ctx, &rect, &color);
-      real_backend->draw_rect =
-          ((struct gles_fallback_context *)renderer.ctx)
-              ->backend->draw_rect; /* Wait, it was NULL. Better save it! */
+      real_backend->draw_rect = real_draw_rect;
 
       real_backend->read_pixels = NULL;
       renderer.vtable->read_pixels(renderer.ctx, buf);
-      real_backend->read_pixels =
-          ((struct gles_fallback_context *)renderer.ctx)->backend->read_pixels;
+      real_backend->read_pixels = real_read_pixels;
 
       /* Test backend == NULL */
       ((struct gles_fallback_context *)renderer.ctx)->backend = NULL;
@@ -181,35 +189,48 @@ int main(void) {
       renderer.vtable->end_frame(renderer.ctx);
       renderer.vtable->destroy(renderer.ctx); /* hits gctx->backend == NULL */
 
-      /* real_backend was leaked because gctx->backend was NULL. Let's free it
-       * manually. */
-      real_destroy(real_backend);
-
-      /* Also test backend->destroy == NULL during OOM */
-      /* To do this we have to let gles2_create succeed, but we need it to
-         return a backend with destroy=NULL. We can't easily do that. Wait, what
-         if we use the existing renderer.ctx and simulate the OOM flow? No,
-         that's inside init. Is there a mock we can use? The tests only have
-         mock_gles2_create_fail and g_malloc_fail_countdown. Actually, we can't
-         easily intercept the new backend's creation to set destroy=NULL before
-         the OOM. BUT wait! gles_fallback_init has another failure path: if
-         backend->init fails! If backend->init fails, it calls
-         ui_renderer_gles2_destroy(backend). But if gctx allocation fails, it
-         calls backend->destroy(backend). How to make backend->destroy == NULL?
-         We can't, because ui_renderer_gles2_create always populates it.
-         Wait, we CAN modify ui_renderer_gles_fallback_init to NOT check
-         backend->destroy, because it's guaranteed to be non-null if create
-         succeeds! Let's just remove `if (backend->destroy)` in
-         `src/ui_renderer_gles_fallback.c` line 222 because it's mathematically
-         guaranteed to be present from gles2_create!
-       */
+      /* Destroy detached real_backend completely */
+      ui_renderer_gles2_destroy(real_backend);
     }
 
-    /* Destroy the renderer, which will free gctx and the backend. Since
-     * backend->destroy is NULL, it will hit that branch. */
-    /* Actually we already destroyed it inside the block. Set it to NULL so we
-     * don't double-free. */
     renderer.ctx = NULL;
+
+    /* Test backend->destroy failure on a separate instance (Option A complete
+     * teardown frees gctx and backend while returning UI_ERROR_UNKNOWN) */
+    {
+      struct ui_renderer renderer_fail;
+      if (ui_renderer_gles_fallback_init(&renderer_fail) == UI_ERROR_NONE) {
+        struct ui_renderer_backend *fb_backend =
+            ((struct gles_fallback_context *)renderer_fail.ctx)->backend;
+        g_saved_backend_destroy = fb_backend->destroy;
+        fb_backend->destroy = mock_fail_destroy;
+        if (renderer_fail.vtable->destroy(renderer_fail.ctx) !=
+            UI_ERROR_UNKNOWN) {
+          return 1;
+        }
+        g_saved_backend_destroy = NULL;
+      }
+    }
+
+    /* Test backend->destroy == NULL in fallback_backend_inner_destroy */
+    {
+      struct ui_renderer renderer_null_dest;
+      if (ui_renderer_gles_fallback_init(&renderer_null_dest) ==
+          UI_ERROR_NONE) {
+        struct ui_renderer_backend *fb_backend =
+            ((struct gles_fallback_context *)renderer_null_dest.ctx)->backend;
+        ui_error_t (*real_dest)(struct ui_renderer_backend *) =
+            fb_backend->destroy;
+        if (real_dest) {
+          real_dest(fb_backend);
+        }
+        fb_backend->destroy = NULL;
+        if (renderer_null_dest.vtable->destroy(renderer_null_dest.ctx) !=
+            UI_ERROR_NONE) {
+          return 1;
+        }
+      }
+    }
   }
 
   if (renderer.ctx) {

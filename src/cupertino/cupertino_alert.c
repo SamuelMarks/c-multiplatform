@@ -11,21 +11,34 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force alert base create failure. */
 int g_cupertino_alert_mock_base_create_fail = 0;
+/** @brief Mock flag to force alert base set_role failure. */
 int g_cupertino_alert_mock_base_set_role_fail = 0;
+/** @brief Mock flag to force alert base set_dismissible failure. */
 int g_cupertino_alert_mock_base_set_dismissible_fail = 0;
+/** @brief Mock flag to force alert base set_open failure. */
 int g_cupertino_alert_mock_base_set_open_fail = 0;
+/** @brief Mock flag to force alert base destroy failure. */
 int g_cupertino_alert_mock_base_destroy_fail = 0;
+/** @brief Mock flag to force spring get_preset failure. */
 int g_cupertino_alert_mock_spring_get_preset_fail = 0;
+/** @brief Mock flag to force spring evaluate failure. */
 int g_cupertino_alert_mock_spring_evaluate_fail = 0;
+/** @brief Pointer tracking last created alert base in mock builds. */
 struct ui_alert_base *g_cupertino_alert_last_created_base = NULL;
 
+/**
+ * @brief Mock wrapper for ui_alert_base_create.
+ * @param out_alert Output alert base pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_alert_base_create(struct ui_alert_base **out_alert) {
   ui_error_t rc;
   if (g_cupertino_alert_mock_base_create_fail) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
-  rc = ui_alert_base_create(out_alert);
+  rc = (ui_alert_base_create)(out_alert);
   if (rc == UI_ERROR_NONE) {
     g_cupertino_alert_last_created_base = *out_alert;
   }
@@ -36,44 +49,71 @@ static ui_error_t mock_alert_base_create(struct ui_alert_base **out_alert) {
 #define ui_alert_base_create mock_alert_base_create
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_alert_base_set_role.
+ * @param alert Alert base pointer.
+ * @param role ARIA alert role.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_alert_base_set_role(struct ui_alert_base *alert,
                                            enum ui_alert_role role) {
   if (g_cupertino_alert_mock_base_set_role_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_alert_base_set_role(alert, role);
+  return (ui_alert_base_set_role)(alert, role);
 }
 #undef ui_alert_base_set_role
 /** @cond */
 #define ui_alert_base_set_role mock_alert_base_set_role
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_alert_base_set_dismissible.
+ * @param alert Alert base pointer.
+ * @param dismissible Dismissible flag.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_alert_base_set_dismissible(struct ui_alert_base *alert,
                                                   int dismissible) {
   if (g_cupertino_alert_mock_base_set_dismissible_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_alert_base_set_dismissible(alert, dismissible);
+  return (ui_alert_base_set_dismissible)(alert, dismissible);
 }
 #undef ui_alert_base_set_dismissible
 /** @cond */
 #define ui_alert_base_set_dismissible mock_alert_base_set_dismissible
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_alert_base_set_open.
+ * @param alert Alert base pointer.
+ * @param is_open Open state flag.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_alert_base_set_open(struct ui_alert_base *alert,
                                            int is_open) {
   if (g_cupertino_alert_mock_base_set_open_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_alert_base_set_open(alert, is_open);
+  return (ui_alert_base_set_open)(alert, is_open);
 }
 #undef ui_alert_base_set_open
 /** @cond */
 #define ui_alert_base_set_open mock_alert_base_set_open
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_alert_base_destroy.
+ * @param alert Alert base pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_alert_base_destroy(struct ui_alert_base *alert) {
+  if (alert == g_cupertino_alert_last_created_base) {
+    g_cupertino_alert_last_created_base = NULL;
+  }
   if (g_cupertino_alert_mock_base_destroy_fail) {
+    (ui_alert_base_destroy)(alert);
     return UI_ERROR_UNKNOWN;
   }
   return (ui_alert_base_destroy)(alert);
@@ -83,26 +123,40 @@ static ui_error_t mock_alert_base_destroy(struct ui_alert_base *alert) {
 #define ui_alert_base_destroy mock_alert_base_destroy
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for cupertino_spring_get_preset.
+ * @param preset Spring preset enum.
+ * @param out_config Output spring config pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_cupertino_spring_get_preset(enum cupertino_spring_preset preset,
                                  struct cupertino_spring_config *out_config) {
   if (g_cupertino_alert_mock_spring_get_preset_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return cupertino_spring_get_preset(preset, out_config);
+  return (cupertino_spring_get_preset)(preset, out_config);
 }
 #undef cupertino_spring_get_preset
 /** @cond */
 #define cupertino_spring_get_preset mock_cupertino_spring_get_preset
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for cupertino_spring_evaluate.
+ * @param config Spring config pointer.
+ * @param t Elapsed time.
+ * @param out_pos Output position pointer.
+ * @param out_vel Output velocity pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_cupertino_spring_evaluate(const struct cupertino_spring_config *config,
                                float t, float *out_pos, float *out_vel) {
   if (g_cupertino_alert_mock_spring_evaluate_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return cupertino_spring_evaluate(config, t, out_pos, out_vel);
+  return (cupertino_spring_evaluate)(config, t, out_pos, out_vel);
 }
 #undef cupertino_spring_evaluate
 /** @cond */
@@ -114,8 +168,8 @@ mock_cupertino_spring_evaluate(const struct cupertino_spring_config *config,
 ui_error_t cupertino_alert_create(struct ui_engine *engine,
                                   const struct cupertino_alert_descriptor *desc,
                                   struct cupertino_alert **out_alert) {
-  struct cupertino_alert *alert;
-  ui_error_t rc;
+  struct cupertino_alert *alert = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !desc || !out_alert) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -151,56 +205,49 @@ ui_error_t cupertino_alert_create(struct ui_engine *engine,
 
   rc = ui_alert_base_create(&alert->base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(alert);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_alert_base_set_role(alert->base, desc->is_status_role
                                                ? UI_ALERT_ROLE_STATUS
                                                : UI_ALERT_ROLE_ALERT);
   if (rc != UI_ERROR_NONE) {
-    ui_error_t destroy_rc;
-    destroy_rc = ui_alert_base_destroy(alert->base);
-    if (destroy_rc != UI_ERROR_NONE) {
-      /* Keep original error */
-    }
-    C_MULTIPLATFORM_FREE(alert);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_alert_base_set_dismissible(alert->base, 1);
   if (rc != UI_ERROR_NONE) {
-    ui_error_t destroy_rc;
-    destroy_rc = ui_alert_base_destroy(alert->base);
-    if (destroy_rc != UI_ERROR_NONE) {
-      /* Keep original error */
-    }
-    C_MULTIPLATFORM_FREE(alert);
-    return rc;
+    goto cleanup;
   }
 
   *out_alert = alert;
-  return UI_ERROR_NONE;
+  alert = NULL;
+
+cleanup:
+  if (alert) {
+    if (alert->base) {
+      rc = ui_error_coalesce_destroy(rc, ui_alert_base_destroy(alert->base));
+    }
+    C_MULTIPLATFORM_FREE(alert);
+  }
+  return rc;
 }
 
 /** @brief cupertino_alert_destroy function. */
 ui_error_t cupertino_alert_destroy(struct cupertino_alert *alert) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!alert) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (alert->base) {
-    rc = ui_alert_base_destroy(alert->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_alert_base_destroy(alert->base));
     alert->base = NULL;
   }
 
   C_MULTIPLATFORM_FREE(alert);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief cupertino_alert_set_title function. */
@@ -377,20 +424,21 @@ cupertino_alert_get_text_field_text(const struct cupertino_alert *alert,
 /** @brief cupertino_alert_set_open function. */
 ui_error_t cupertino_alert_set_open(struct cupertino_alert *alert,
                                     int is_open) {
+  int open_val;
   ui_error_t rc;
 
   if (!alert) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  alert->is_open = is_open ? 1 : 0;
-
+  open_val = is_open ? 1 : 0;
   if (alert->base) {
-    rc = ui_alert_base_set_open(alert->base, alert->is_open);
+    rc = ui_alert_base_set_open(alert->base, open_val);
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
   }
+  alert->is_open = open_val;
 
   return UI_ERROR_NONE;
 }

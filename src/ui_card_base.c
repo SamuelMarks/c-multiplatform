@@ -15,8 +15,15 @@
 #endif
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Countdown fault-injection selector for card unit tests. */
 int g_card_mock_fail = -1;
 
+/**
+ * @brief Mock wrapper for ui_dom_node_append_child.
+ * @param parent Parent DOM node.
+ * @param child Child DOM node.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t mock_dom_node_append_child(struct ui_dom_node *parent,
                                              struct ui_dom_node *child) {
   if (g_card_mock_fail == 0) {
@@ -32,6 +39,12 @@ static ui_error_t mock_dom_node_append_child(struct ui_dom_node *parent,
 #define ui_dom_node_append_child mock_dom_node_append_child
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_component_set_default_style.
+ * @param component Target component.
+ * @param stylesheet Default stylesheet.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t
 mock_component_set_default_style(struct ui_component *component,
                                  struct ui_css_stylesheet *stylesheet) {
@@ -106,7 +119,11 @@ struct ui_card_base {
   struct ui_signal *data_signal;        /**< data_signal */
 };
 
-/** @brief ui_card_base_create function. */
+/**
+ * @brief Creates a new card base component.
+ * @param out_card Output pointer receiving the created card.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 ui_error_t ui_card_base_create(struct ui_card_base **out_card) {
   struct ui_card_base *card;
   struct ui_css_stylesheet *default_style = NULL;
@@ -183,8 +200,10 @@ ui_error_t ui_card_base_create(struct ui_card_base **out_card) {
   }
 
   rc = ui_component_set_default_style(card->component, default_style);
-  if (rc != UI_ERROR_NONE)
+  if (rc != UI_ERROR_NONE) {
     goto cleanup;
+  }
+  default_style = NULL;
 
   card->component->shadow_root = card->root_node;
 
@@ -192,38 +211,52 @@ ui_error_t ui_card_base_create(struct ui_card_base **out_card) {
   return UI_ERROR_NONE;
 
 cleanup:
+  if (default_style) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_css_stylesheet_destroy(default_style));
+  }
   if (card->header_node && card->header_node->parent == NULL) {
-    ui_dom_node_destroy(card->header_node);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(card->header_node));
   }
   if (card->content_node && card->content_node->parent == NULL) {
-    ui_dom_node_destroy(card->content_node);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(card->content_node));
   }
   if (card->actions_node && card->actions_node->parent == NULL) {
-    ui_dom_node_destroy(card->actions_node);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(card->actions_node));
   }
   if (card->root_node) {
-    ui_dom_node_destroy(card->root_node);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(card->root_node));
   }
   if (card->component) {
-    ui_component_destroy(card->component);
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(card->component));
   }
   C_MULTIPLATFORM_FREE(card);
   return rc;
 }
 
-/** @brief ui_card_base_destroy function. */
+/**
+ * @brief Destroys a card base component.
+ * @param card Card instance to destroy.
+ * @return UI_ERROR_NONE on success, or first teardown error.
+ */
 ui_error_t ui_card_base_destroy(struct ui_card_base *card) {
+  ui_error_t rc = UI_ERROR_NONE;
   if (!card) {
     return UI_ERROR_NONE;
   }
   if (card->component) {
-    ui_component_destroy(card->component);
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(card->component));
   }
   C_MULTIPLATFORM_FREE(card);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
-/** @brief ui_card_base_set_header function. */
+/**
+ * @brief Mounts a header component into the card header slot.
+ * @param card Card instance.
+ * @param header_content Borrowed header component, or NULL.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 ui_error_t ui_card_base_set_header(struct ui_card_base *card,
                                    struct ui_component *header_content) {
   if (!card) {
@@ -236,7 +269,12 @@ ui_error_t ui_card_base_set_header(struct ui_card_base *card,
   return UI_ERROR_NONE;
 }
 
-/** @brief ui_card_base_set_content function. */
+/**
+ * @brief Mounts a content component into the card main content slot.
+ * @param card Card instance.
+ * @param content Borrowed content component, or NULL.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 ui_error_t ui_card_base_set_content(struct ui_card_base *card,
                                     struct ui_component *content) {
   if (!card) {
@@ -249,7 +287,12 @@ ui_error_t ui_card_base_set_content(struct ui_card_base *card,
   return UI_ERROR_NONE;
 }
 
-/** @brief ui_card_base_set_actions function. */
+/**
+ * @brief Mounts an actions component into the card actions slot.
+ * @param card Card instance.
+ * @param actions Borrowed actions component, or NULL.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 ui_error_t ui_card_base_set_actions(struct ui_card_base *card,
                                     struct ui_component *actions) {
   if (!card) {
@@ -304,7 +347,12 @@ ui_error_t ui_card_base_set_subtitle(struct ui_card_base *card,
   return UI_ERROR_NONE;
 }
 
-/** @brief ui_card_base_get_component function. */
+/**
+ * @brief Retrieves the underlying root component of the card.
+ * @param card Card instance.
+ * @param out_component Output pointer receiving the root component.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 ui_error_t ui_card_base_get_component(struct ui_card_base *card,
                                       struct ui_component **out_component) {
   if (!card || !out_component) {
@@ -314,7 +362,12 @@ ui_error_t ui_card_base_get_component(struct ui_card_base *card,
   return UI_ERROR_NONE;
 }
 
-/** @brief ui_card_base_bind_data function. */
+/**
+ * @brief Binds a reactive data signal to the card.
+ * @param widget Card instance.
+ * @param signal Bound signal, or NULL to clear.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 ui_error_t ui_card_base_bind_data(struct ui_card_base *widget,
                                   struct ui_signal *signal) {
   if (!widget) {

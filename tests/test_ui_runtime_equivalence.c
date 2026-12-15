@@ -27,6 +27,28 @@
 /* clang-format on */
 
 /**
+ * @brief Detaches a child DOM node during generated AoT error rollback.
+ * @param parent Parent DOM node.
+ * @param child Child DOM node to remove.
+ * @return UI_ERROR_NONE on success, or error code.
+ */
+static ui_error_t
+aot_compiled_form_detach_node_destroy(struct ui_dom_node *parent,
+                                      struct ui_dom_node *child) {
+  return ui_dom_node_remove_child(parent, child);
+}
+
+/**
+ * @brief Unbinds a form control CVA during generated AoT error rollback.
+ * @param ctrl Form control to unbind.
+ * @return UI_ERROR_NONE on success, or error code.
+ */
+static ui_error_t
+aot_compiled_form_unbind_cva_destroy(ui_form_control_t *ctrl) {
+  return ui_form_control_bind_cfc_cva(ctrl, NULL);
+}
+
+/**
  * @brief Native AoT mount function matching the exact C code output of
  * ui_runtime_eject for the test schema.
  */
@@ -164,6 +186,40 @@ static ui_error_t aot_compiled_form_create(
   *out_root = dom_1;
 
 cleanup:
+  if (rc != UI_ERROR_NONE) {
+    if (ctrl_3) {
+      rc = ui_error_coalesce_destroy(
+          rc, aot_compiled_form_unbind_cva_destroy(ctrl_3));
+    }
+    if (dom_3 && dom_3->parent) {
+      rc = ui_error_coalesce_destroy(
+          rc, aot_compiled_form_detach_node_destroy(dom_3->parent, dom_3));
+    }
+    if (input_3) {
+      rc = ui_error_coalesce_destroy(rc, ui_input_base_destroy(input_3));
+    }
+    if (dom_4 && dom_4->parent) {
+      rc = ui_error_coalesce_destroy(
+          rc, aot_compiled_form_detach_node_destroy(dom_4->parent, dom_4));
+    }
+    if (btn_4) {
+      rc = ui_error_coalesce_destroy(rc, ui_button_base_destroy(btn_4));
+    }
+    if (dom_2 && dom_2->parent) {
+      rc = ui_error_coalesce_destroy(
+          rc, aot_compiled_form_detach_node_destroy(dom_2->parent, dom_2));
+    }
+    if (dom_2) {
+      rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(dom_2));
+    }
+    if (dom_1 && dom_1->parent) {
+      rc = ui_error_coalesce_destroy(
+          rc, aot_compiled_form_detach_node_destroy(dom_1->parent, dom_1));
+    }
+    if (card_1) {
+      rc = ui_error_coalesce_destroy(rc, ui_card_base_destroy(card_1));
+    }
+  }
   return rc;
 }
 

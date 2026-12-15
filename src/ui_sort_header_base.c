@@ -5,6 +5,7 @@
 /* clang-format off */
 #include "ui_sort_header_base.h"
 #include "ui_internal_mem.h"
+#include <string.h>
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
@@ -44,7 +45,7 @@ struct ui_sort_header_base {
  */
 ui_error_t
 ui_sort_header_base_create(struct ui_sort_header_base **out_sort_header) {
-  struct ui_sort_header_base *manager;
+  struct ui_sort_header_base *manager = NULL;
 
   if (!out_sort_header) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -55,11 +56,7 @@ ui_sort_header_base_create(struct ui_sort_header_base **out_sort_header) {
   if (!manager) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
-
-  manager->is_multi = 0;
-  manager->states = NULL;
-  manager->capacity = 0;
-  manager->count = 0;
+  memset(manager, 0, sizeof(*manager));
 
   *out_sort_header = manager;
   return UI_ERROR_NONE;
@@ -76,8 +73,10 @@ ui_sort_header_base_destroy(struct ui_sort_header_base *sort_header) {
     return UI_ERROR_NONE;
   }
 
+  sort_header->direction_signal = NULL;
   if (sort_header->states) {
     C_MULTIPLATFORM_FREE(sort_header->states);
+    sort_header->states = NULL;
   }
   C_MULTIPLATFORM_FREE(sort_header);
   return UI_ERROR_NONE;

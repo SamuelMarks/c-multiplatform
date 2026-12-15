@@ -12,6 +12,7 @@
 #include "ui_internal_mem.h"
 #include "ui_css_parser.h"
 #include <stddef.h>
+#include <string.h>
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
@@ -46,10 +47,11 @@ static ui_error_t mock_scroll_set_style(struct ui_component *comp,
  */
 static ui_error_t
 mock_scroll_gesture_destroy(struct ui_gesture_recognizer *recognizer) {
+  ui_error_t rc = (ui_gesture_recognizer_destroy)(recognizer);
   if (g_scroll_mock_gesture_destroy_fail != 0) {
     return UI_ERROR_UNKNOWN;
   }
-  return (ui_gesture_recognizer_destroy)(recognizer);
+  return rc;
 }
 #undef ui_gesture_recognizer_destroy
 /** @cond */
@@ -62,10 +64,11 @@ mock_scroll_gesture_destroy(struct ui_gesture_recognizer *recognizer) {
  * @return Return value.
  */
 static ui_error_t mock_scroll_comp_destroy(struct ui_component *comp) {
+  ui_error_t rc = (ui_component_destroy)(comp);
   if (g_scroll_mock_comp_destroy_fail != 0) {
     return UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(comp);
+  return rc;
 }
 #undef ui_component_destroy
 /** @cond */
@@ -148,8 +151,8 @@ static ui_error_t update_dom_state(struct ui_scroll_base *scroll) {
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
 ui_error_t ui_scroll_base_create(struct ui_scroll_base **out_scroll) {
-  struct ui_scroll_base *scroll;
-  ui_error_t rc;
+  struct ui_scroll_base *scroll = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
   struct ui_dom_node *root_node = NULL;
   struct ui_css_stylesheet *default_style = NULL;
 
@@ -162,17 +165,7 @@ ui_error_t ui_scroll_base_create(struct ui_scroll_base **out_scroll) {
   if (!scroll) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
-
-  scroll->component = NULL;
-  scroll->gesture_recognizer = NULL;
-  scroll->scroll_x = 0.0f;
-  scroll->scroll_y = 0.0f;
-  scroll->content_width = 0.0f;
-  scroll->content_height = 0.0f;
-  scroll->viewport_width = 0.0f;
-  scroll->viewport_height = 0.0f;
-  scroll->on_change = NULL;
-  scroll->user_data = NULL;
+  memset(scroll, 0, sizeof(*scroll));
 
   rc = ui_component_create(&scroll->component);
   if (rc != UI_ERROR_NONE) {
@@ -212,9 +205,9 @@ ui_error_t ui_scroll_base_create(struct ui_scroll_base **out_scroll) {
 
   rc = ui_component_set_default_style(scroll->component, default_style);
   if (rc != UI_ERROR_NONE) {
-    ui_css_stylesheet_destroy(default_style);
     goto cleanup;
   }
+  default_style = NULL;
 
   scroll->component->shadow_root = root_node;
   root_node = NULL; /* Owned by component now */
@@ -223,14 +216,19 @@ ui_error_t ui_scroll_base_create(struct ui_scroll_base **out_scroll) {
   return UI_ERROR_NONE;
 
 cleanup:
+  if (default_style) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_css_stylesheet_destroy(default_style));
+  }
   if (root_node) {
-    ui_dom_node_destroy(root_node);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
   }
   if (scroll->gesture_recognizer) {
-    ui_gesture_recognizer_destroy(scroll->gesture_recognizer);
+    rc = ui_error_coalesce_destroy(
+        rc, ui_gesture_recognizer_destroy(scroll->gesture_recognizer));
   }
   if (scroll->component) {
-    ui_component_destroy(scroll->component);
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(scroll->component));
   }
   C_MULTIPLATFORM_FREE(scroll);
   return rc;
@@ -244,19 +242,23 @@ cleanup:
  */
 ui_error_t ui_scroll_base_destroy(struct ui_scroll_base *scroll) {
   ui_error_t rc = UI_ERROR_NONE;
-  ui_error_t rc_cleanup;
 
   if (!scroll)
     return UI_ERROR_NONE;
 
-  rc_cleanup = ui_gesture_recognizer_destroy(scroll->gesture_recognizer);
-  if (rc_cleanup != UI_ERROR_NONE) {
-    rc = rc_cleanup;
+  scroll->on_change = NULL;
+  scroll->user_data = NULL;
+  scroll->data_signal = NULL;
+
+  if (scroll->gesture_recognizer) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_gesture_recognizer_destroy(scroll->gesture_recognizer));
+    scroll->gesture_recognizer = NULL;
   }
 
-  rc_cleanup = ui_component_destroy(scroll->component);
-  if (rc_cleanup != UI_ERROR_NONE) {
-    rc = rc_cleanup;
+  if (scroll->component) {
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(scroll->component));
+    scroll->component = NULL;
   }
 
   C_MULTIPLATFORM_FREE(scroll);

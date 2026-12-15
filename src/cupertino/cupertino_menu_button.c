@@ -10,11 +10,21 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force cupertino_button_create failure. */
 int g_cupertino_menu_button_mock_button_create_fail = 0;
+/** @brief Mock flag to force cupertino_button_destroy failure. */
 int g_cupertino_menu_button_mock_button_destroy_fail = 0;
+/** @brief Mock flag to force ui_button_base_set_text failure. */
 int g_cupertino_menu_button_mock_set_text_fail = 0;
+/** @brief Mock flag to force cupertino_button_get_base failure. */
 int g_cupertino_menu_button_mock_get_base_fail = 0;
 
+/**
+ * @brief Mock wrapper for cupertino_button_get_base.
+ * @param btn Cupertino button pointer.
+ * @param out_base Output button base pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t mock_menu_button_get_base(struct cupertino_button *btn,
                                             struct ui_button_base **out_base) {
   if (g_cupertino_menu_button_mock_get_base_fail) {
@@ -27,6 +37,13 @@ static ui_error_t mock_menu_button_get_base(struct cupertino_button *btn,
 #define cupertino_button_get_base mock_menu_button_get_base
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for cupertino_button_create.
+ * @param engine UI engine pointer.
+ * @param desc Button descriptor.
+ * @param out_button Output button pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t
 mock_menu_button_create(struct ui_engine *engine,
                         const struct cupertino_button_descriptor *desc,
@@ -41,6 +58,11 @@ mock_menu_button_create(struct ui_engine *engine,
 #define cupertino_button_create mock_menu_button_create
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for cupertino_button_destroy.
+ * @param btn Cupertino button pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t mock_menu_button_destroy(struct cupertino_button *btn) {
   if (g_cupertino_menu_button_mock_button_destroy_fail) {
     (cupertino_button_destroy)(btn);
@@ -53,6 +75,12 @@ static ui_error_t mock_menu_button_destroy(struct cupertino_button *btn) {
 #define cupertino_button_destroy mock_menu_button_destroy
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_button_base_set_text.
+ * @param b Button base pointer.
+ * @param t Text string.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t mock_menu_button_base_set_text(struct ui_button_base *b,
                                                  const char *t) {
   if (g_cupertino_menu_button_mock_set_text_fail) {
@@ -123,21 +151,19 @@ ui_error_t cupertino_menu_button_create(
 
 /** @brief cupertino_menu_button_destroy function. */
 ui_error_t cupertino_menu_button_destroy(struct cupertino_menu_button *menu) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!menu) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (menu->button) {
-    rc = cupertino_button_destroy(menu->button);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, cupertino_button_destroy(menu->button));
+    menu->button = NULL;
   }
 
   C_MULTIPLATFORM_FREE(menu);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief cupertino_menu_button_add_item function. */
@@ -228,9 +254,19 @@ ui_error_t cupertino_menu_button_select_item(struct cupertino_menu_button *menu,
     return UI_ERROR_UNSUPPORTED;
   }
 
-  menu->selected_index = (int)index;
-
   if (menu->mode == CUPERTINO_MENU_BUTTON_POP_UP) {
+    if (menu->button) {
+      rc = cupertino_button_get_base(menu->button, &base);
+      if (rc != UI_ERROR_NONE) {
+        return rc;
+      }
+      if (base) {
+        rc = ui_button_base_set_text(base, item->title);
+        if (rc != UI_ERROR_NONE) {
+          return rc;
+        }
+      }
+    }
 #if defined(_MSC_VER)
     strncpy_s(menu->current_title, sizeof(menu->current_title), item->title,
               sizeof(menu->current_title) - 1);
@@ -238,26 +274,16 @@ ui_error_t cupertino_menu_button_select_item(struct cupertino_menu_button *menu,
     strncpy(menu->current_title, item->title, sizeof(menu->current_title) - 1);
     menu->current_title[sizeof(menu->current_title) - 1] = '\0';
 #endif
-    if (menu->button) {
-      rc = cupertino_button_get_base(menu->button, &base);
-      if (rc != UI_ERROR_NONE) {
-        return rc;
-      }
-      if (base) {
-        rc = ui_button_base_set_text(base, menu->current_title);
-        if (rc != UI_ERROR_NONE) {
-          return rc;
-        }
-      }
-    }
   }
 
+  menu->selected_index = (int)index;
   menu->is_open = 0;
 
   if (item->on_select) {
     rc = item->on_select(item->user_data);
-    if (rc != UI_ERROR_NONE)
+    if (rc != UI_ERROR_NONE) {
       return rc;
+    }
   }
 
   return UI_ERROR_NONE;

@@ -95,6 +95,18 @@ extern C_MULTIPLATFORM_EXPORT CFC_NO_DISCARD cfc_error_e
 ui_error_to_cfc(ui_error_t ui_err);
 
 /**
+ * @brief Coalesces a primary `ui_error_t` with a secondary `ui_error_t`
+ * cleanup/destructor status, preserving `primary_err` when non-zero and
+ * otherwise returning `cleanup_err`.
+ *
+ * @param primary_err Primary UI operation error status.
+ * @param cleanup_err Secondary UI cleanup or destructor error status.
+ * @return `primary_err` if non-`UI_ERROR_NONE`, else `cleanup_err`.
+ */
+extern C_MULTIPLATFORM_EXPORT ui_error_t
+ui_error_coalesce_destroy(ui_error_t primary_err, ui_error_t cleanup_err);
+
+/**
  * @brief Coalesces a primary `ui_error_t` with a `cfc_error_e` cleanup status,
  * preserving `primary_err` when non-zero and otherwise mapping `cleanup_err`.
  *
@@ -104,6 +116,18 @@ ui_error_to_cfc(ui_error_t ui_err);
  */
 extern C_MULTIPLATFORM_EXPORT ui_error_t
 ui_error_coalesce_cfc(ui_error_t primary_err, cfc_error_e cleanup_err);
+
+/**
+ * @brief Coalesces a primary `ui_error_t` with a `cfc_error_e` destructor or
+ * cleanup status, preserving `primary_err` when non-zero and otherwise mapping
+ * `cleanup_err`.
+ *
+ * @param primary_err Primary UI operation error status.
+ * @param cleanup_err Secondary c-frontend-core cleanup status.
+ * @return `primary_err` if non-`UI_ERROR_NONE`, else mapped `cleanup_err`.
+ */
+extern C_MULTIPLATFORM_EXPORT ui_error_t
+ui_error_coalesce_cfc_destroy(ui_error_t primary_err, cfc_error_e cleanup_err);
 
 /**
  * @brief Binds C_MULTIPLATFORM_MALLOC, C_MULTIPLATFORM_REALLOC, and

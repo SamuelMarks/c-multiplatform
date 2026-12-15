@@ -66,6 +66,23 @@ static void test_ptr_basic(void) {
   rc = ui_pull_to_refresh_base_set_spinner(ptr, spinner);
   assert(rc == UI_ERROR_NONE);
 
+  /* Replace attached spinner and re-attach to verify previous spinner detach */
+  {
+    struct ui_component *spinner2 = NULL;
+    rc = ui_component_create(&spinner2);
+    assert(rc == UI_ERROR_NONE);
+    rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &spinner2->shadow_root);
+    assert(rc == UI_ERROR_NONE);
+    rc = ui_pull_to_refresh_base_set_spinner(ptr, spinner2);
+    assert(rc == UI_ERROR_NONE);
+    assert(spinner->shadow_root->parent == NULL);
+    rc = ui_pull_to_refresh_base_set_spinner(ptr, spinner);
+    assert(rc == UI_ERROR_NONE);
+    assert(spinner2->shadow_root->parent == NULL);
+    rc = ui_component_destroy(spinner2);
+    assert(rc == UI_ERROR_NONE);
+  }
+
   rc = ui_pull_to_refresh_base_set_on_refresh(ptr, on_refresh, NULL);
   assert(rc == UI_ERROR_NONE);
 
@@ -171,7 +188,8 @@ static void test_ptr_basic(void) {
   rc = ui_pull_to_refresh_base_destroy(ptr);
   assert(rc == UI_ERROR_NONE);
 
-  spinner->shadow_root = NULL;
+  assert(spinner->shadow_root != NULL);
+  assert(spinner->shadow_root->parent == NULL);
   rc = ui_component_destroy(spinner);
   assert(rc == UI_ERROR_NONE);
 }

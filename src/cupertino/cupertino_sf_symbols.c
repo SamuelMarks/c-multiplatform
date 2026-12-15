@@ -11,8 +11,18 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/**
+ * @brief Evaluates SF Symbol layer strokes and colors.
+ * @param sym Symbol instance.
+ * @return UI_ERROR_NONE on success.
+ */
 static ui_error_t evaluate_symbol_layers(struct cupertino_symbol *sym);
+/**
+ * @brief Test hook exposing evaluate_symbol_layers.
+ * @param sym Symbol instance.
+ */
 void test_cupertino_symbol_evaluate_layers(struct cupertino_symbol *sym);
+/** @brief test_cupertino_symbol_evaluate_layers implementation. */
 void test_cupertino_symbol_evaluate_layers(struct cupertino_symbol *sym) {
   evaluate_symbol_layers(sym);
 }

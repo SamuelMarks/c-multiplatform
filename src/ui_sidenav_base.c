@@ -73,10 +73,11 @@ static ui_error_t mock_sidenav_set_style(struct ui_component *comp,
  * @return Return value.
  */
 static ui_error_t mock_sidenav_backdrop_destroy(struct ui_backdrop *backdrop) {
+  ui_error_t rc = (ui_backdrop_destroy)(backdrop);
   if (g_sidenav_mock_backdrop_destroy_fail != 0) {
     return UI_ERROR_UNKNOWN;
   }
-  return (ui_backdrop_destroy)(backdrop);
+  return rc;
 }
 #undef ui_backdrop_destroy
 /** @cond */
@@ -89,10 +90,11 @@ static ui_error_t mock_sidenav_backdrop_destroy(struct ui_backdrop *backdrop) {
  * @return Return value.
  */
 static ui_error_t mock_sidenav_comp_destroy(struct ui_component *comp) {
+  ui_error_t rc = (ui_component_destroy)(comp);
   if (g_sidenav_mock_comp_destroy_fail != 0) {
     return UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(comp);
+  return rc;
 }
 #undef ui_component_destroy
 /** @cond */
@@ -379,44 +381,64 @@ static ui_error_t update_dom_state(struct ui_sidenav_base *sidenav) {
  * @return Return value.
  */
 static ui_error_t mount_backdrop(struct ui_sidenav_base *sidenav) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
+  struct ui_component *b_comp = NULL;
+  struct ui_css_stylesheet *b_style = NULL;
+  struct ui_dom_node *b_root = NULL;
+
   if (!sidenav->director || sidenav->backdrop_overlay)
     return UI_ERROR_NONE;
 
   if (!sidenav->backdrop_component) {
-    struct ui_css_stylesheet *b_style = NULL;
-    struct ui_dom_node *b_root = NULL;
-
-    rc = ui_component_create(&sidenav->backdrop_component);
+    rc = ui_component_create(&b_comp);
     if (rc != UI_ERROR_NONE)
-      return rc;
+      goto cleanup;
 
     rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &b_root);
     if (rc != UI_ERROR_NONE)
-      return rc;
+      goto cleanup;
     rc = ui_dom_node_set_tag_name(b_root, "div");
     if (rc != UI_ERROR_NONE)
-      return rc;
+      goto cleanup;
 
     rc = ui_css_parse_stylesheet(ui_sidenav_backdrop_css, &b_style);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
 
-    rc = ui_component_set_default_style(sidenav->backdrop_component, b_style);
+    rc = ui_component_set_default_style(b_comp, b_style);
     if (rc != UI_ERROR_NONE) {
-      ui_css_stylesheet_destroy(b_style);
-      return rc;
+      goto cleanup;
     }
+    b_style = NULL;
 
-    sidenav->backdrop_component->shadow_root = b_root;
+    b_comp->shadow_root = b_root;
+    b_root = NULL;
+    sidenav->backdrop_component = b_comp;
+    b_comp = NULL;
   }
 
   /* Mount at z-index 5, which is below the drawer's z-index 10 but above main
    * content */
-  return ui_overlay_director_mount_component(sidenav->director,
-                                             sidenav->backdrop_component, 5,
-                                             &sidenav->backdrop_overlay);
+  rc = ui_overlay_director_mount_component(sidenav->director,
+                                           sidenav->backdrop_component, 5,
+                                           &sidenav->backdrop_overlay);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+  return UI_ERROR_NONE;
+
+cleanup:
+  if (b_style) {
+    rc = ui_error_coalesce_destroy(rc, ui_css_stylesheet_destroy(b_style));
+  }
+  if (b_root) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(b_root));
+  }
+  if (b_comp) {
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(b_comp));
+  }
+  return rc;
 }
 
 /**
@@ -441,13 +463,50 @@ static ui_error_t unmount_backdrop(struct ui_sidenav_base *sidenav) {
 }
 
 /**
+ * @brief Teardown wrapper to unmount sidenav backdrop.
+ * @param sidenav Sidenav instance.
+ * @return UI_ERROR_NONE on success, or error code on failure.
+ */
+static ui_error_t
+sidenav_unmount_backdrop_destroy(struct ui_sidenav_base *sidenav) {
+  return unmount_backdrop(sidenav);
+}
+
+/**
+ * @brief Teardown wrapper around ui_dom_node_remove_child.
+ * @param parent Parent DOM node.
+ * @param child Direct child DOM node.
+ * @return UI_ERROR_NONE on success, or error code on failure.
+ */
+static ui_error_t sidenav_remove_child_destroy(struct ui_dom_node *parent,
+                                               struct ui_dom_node *child) {
+  return (ui_dom_node_remove_child)(parent, child);
+}
+
+/**
+ * @brief Detaches all direct child DOM nodes from a sidenav slot without
+ * destroying caller-owned child shadow roots.
+ * @param slot Slot DOM node.
+ * @return First non-zero error encountered, or UI_ERROR_NONE.
+ */
+static ui_error_t
+sidenav_detach_slot_children_destroy(struct ui_dom_node *slot) {
+  ui_error_t rc = UI_ERROR_NONE;
+  while (slot && slot->first_child != NULL) {
+    rc = ui_error_coalesce_destroy(
+        rc, sidenav_remove_child_destroy(slot, slot->first_child));
+  }
+  return rc;
+}
+
+/**
  * \brief Creates a new sidenav base component.
  * \param out_sidenav Pointer to store the created component.
  * \return UI_ERROR_NONE on success.
  */
 ui_error_t ui_sidenav_base_create(struct ui_sidenav_base **out_sidenav) {
-  struct ui_sidenav_base *sidenav;
-  ui_error_t rc;
+  struct ui_sidenav_base *sidenav = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
   struct ui_css_stylesheet *default_style = NULL;
 
   if (!out_sidenav)
@@ -507,9 +566,9 @@ ui_error_t ui_sidenav_base_create(struct ui_sidenav_base **out_sidenav) {
 
   rc = ui_component_set_default_style(sidenav->component, default_style);
   if (rc != UI_ERROR_NONE) {
-    ui_css_stylesheet_destroy(default_style);
     goto cleanup;
   }
+  default_style = NULL;
 
   sidenav->component->shadow_root = sidenav->root_node;
   sidenav->mode = UI_SIDENAV_MODE_OVER;
@@ -523,17 +582,30 @@ ui_error_t ui_sidenav_base_create(struct ui_sidenav_base **out_sidenav) {
   return UI_ERROR_NONE;
 
 cleanup:
+  if (default_style) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_css_stylesheet_destroy(default_style));
+  }
+  if (sidenav->drawer_node && !sidenav->drawer_node->parent) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_dom_node_destroy(sidenav->drawer_node));
+  }
+  if (sidenav->main_node && !sidenav->main_node->parent) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(sidenav->main_node));
+  }
   if (sidenav->component) {
     sidenav->component->shadow_root = NULL;
   }
   if (sidenav->root_node) {
-    ui_dom_node_destroy(sidenav->root_node);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(sidenav->root_node));
   }
   if (sidenav->backdrop_logic) {
-    ui_backdrop_destroy(sidenav->backdrop_logic);
+    rc = ui_error_coalesce_destroy(
+        rc, ui_backdrop_destroy(sidenav->backdrop_logic));
   }
   if (sidenav->component) {
-    ui_component_destroy(sidenav->component);
+    rc =
+        ui_error_coalesce_destroy(rc, ui_component_destroy(sidenav->component));
   }
   C_MULTIPLATFORM_FREE(sidenav);
   return rc;
@@ -546,29 +618,45 @@ cleanup:
  */
 ui_error_t ui_sidenav_base_destroy(struct ui_sidenav_base *sidenav) {
   ui_error_t rc = UI_ERROR_NONE;
-  ui_error_t rc_cleanup;
   if (!sidenav)
     return UI_ERROR_NONE;
 
-  rc = unmount_backdrop(sidenav);
-  if (rc != UI_ERROR_NONE) {
-    goto cleanup;
+  sidenav->on_close = NULL;
+  sidenav->user_data = NULL;
+  sidenav->active_index_signal = NULL;
+
+  rc = ui_error_coalesce_destroy(rc, sidenav_unmount_backdrop_destroy(sidenav));
+  sidenav->backdrop_overlay = NULL;
+  sidenav->drawer_content = NULL;
+  sidenav->main_content = NULL;
+
+  rc = ui_error_coalesce_destroy(
+      rc, sidenav_detach_slot_children_destroy(sidenav->drawer_node));
+  rc = ui_error_coalesce_destroy(
+      rc, sidenav_detach_slot_children_destroy(sidenav->main_node));
+
+  if (sidenav->drawer_node && !sidenav->drawer_node->parent) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_dom_node_destroy(sidenav->drawer_node));
+  }
+  if (sidenav->main_node && !sidenav->main_node->parent) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(sidenav->main_node));
   }
 
-cleanup:
   if (sidenav->backdrop_component) {
-    rc_cleanup = ui_component_destroy(sidenav->backdrop_component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(
+        rc, ui_component_destroy(sidenav->backdrop_component));
+    sidenav->backdrop_component = NULL;
   }
-  rc_cleanup = ui_backdrop_destroy(sidenav->backdrop_logic);
-  if (rc_cleanup != UI_ERROR_NONE) {
-    rc = rc_cleanup;
+  if (sidenav->backdrop_logic) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_backdrop_destroy(sidenav->backdrop_logic));
+    sidenav->backdrop_logic = NULL;
   }
-  rc_cleanup = ui_component_destroy(sidenav->component);
-  if (rc_cleanup != UI_ERROR_NONE) {
-    rc = rc_cleanup;
+  if (sidenav->component) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_component_destroy(sidenav->component));
+    sidenav->component = NULL;
   }
   C_MULTIPLATFORM_FREE(sidenav);
   return rc;
@@ -623,13 +711,17 @@ ui_error_t ui_sidenav_base_set_position(struct ui_sidenav_base *sidenav,
  */
 ui_error_t ui_sidenav_base_set_drawer_content(struct ui_sidenav_base *sidenav,
                                               struct ui_component *content) {
+  ui_error_t rc = UI_ERROR_NONE;
   if (!sidenav)
     return UI_ERROR_INVALID_ARGUMENT;
+  rc = ui_error_coalesce_destroy(
+      rc, sidenav_detach_slot_children_destroy(sidenav->drawer_node));
   sidenav->drawer_content = content;
   if (content) {
-    return ui_component_mount(content, sidenav->drawer_node);
+    return ui_error_coalesce_destroy(
+        rc, ui_component_mount(content, sidenav->drawer_node));
   }
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**
@@ -640,13 +732,17 @@ ui_error_t ui_sidenav_base_set_drawer_content(struct ui_sidenav_base *sidenav,
  */
 ui_error_t ui_sidenav_base_set_main_content(struct ui_sidenav_base *sidenav,
                                             struct ui_component *content) {
+  ui_error_t rc = UI_ERROR_NONE;
   if (!sidenav)
     return UI_ERROR_INVALID_ARGUMENT;
+  rc = ui_error_coalesce_destroy(
+      rc, sidenav_detach_slot_children_destroy(sidenav->main_node));
   sidenav->main_content = content;
   if (content) {
-    return ui_component_mount(content, sidenav->main_node);
+    return ui_error_coalesce_destroy(
+        rc, ui_component_mount(content, sidenav->main_node));
   }
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**

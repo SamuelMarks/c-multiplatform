@@ -43,7 +43,8 @@ static ui_error_t mock_scroll_spy_signal_set(struct ui_signal *signal,
 static ui_error_t mock_scroll_spy_intersection_observer_destroy(
     struct ui_intersection_observer *obs) {
   if (g_scroll_spy_mock_fail == 2) {
-    return UI_ERROR_UNKNOWN;
+    return ui_error_coalesce_destroy(UI_ERROR_UNKNOWN,
+                                     (ui_intersection_observer_destroy)(obs));
   }
   return (ui_intersection_observer_destroy)(obs);
 }
@@ -157,23 +158,14 @@ static ui_error_t scroll_spy_ignore_effect_error(ui_error_t s_rc) {
 }
 
 /**
- * \brief Intersection observer callback to handle visibility changes.
- *
- * \param observer The intersection observer.
- * \param entries The changed entries.
- * \param entry_count Number of entries.
- * \param user_data Opaque pointer to the scroll spy instance.
- * \return UI_ERROR_NONE on success, or an appropriate error code.
+ * @brief Intersection observer callback to handle visibility changes.
+ * @param observer The intersection observer.
+ * @param entries The changed entries.
+ * @param entry_count Number of entries.
+ * @param user_data Opaque pointer to the scroll spy instance.
+ * @return UI_ERROR_NONE on success, or an appropriate error code.
  */
 static ui_error_t
-/**
- * @brief on_intersection.
- * @param observer Parameter observer.
- * @param entries Parameter entries.
- * @param entry_count Parameter entry_count.
- * @param user_data Parameter user_data.
- * @return Return value.
- */
 on_intersection(struct ui_intersection_observer *observer,
                 const struct ui_intersection_observer_entry *entries,
                 int entry_count, void *user_data) {
@@ -306,54 +298,62 @@ ui_error_t ui_scroll_spy_set_root(struct ui_scroll_spy *spy,
                                   struct ui_dom_node *root,
                                   int root_margin_px) {
   float thresholds[] = {0.0f, 0.25f, 0.5f, 0.75f, 1.0f};
-  ui_error_t rc;
+  struct ui_intersection_observer *new_obs = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
   int i;
 
   if (!spy) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  spy->root = root;
-  spy->root_margin_px = root_margin_px;
-
   if (spy->observer) {
-    rc = ui_intersection_observer_destroy(spy->observer);
+    struct ui_intersection_observer *old_obs = spy->observer;
+    spy->observer = NULL;
+    rc = ui_intersection_observer_destroy(old_obs);
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
-    spy->observer = NULL;
   }
 
   rc = ui_intersection_observer_create(root, root_margin_px, thresholds, 5,
-                                       &spy->observer);
+                                       &new_obs);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
 
-  /* subscribe only fails on NULL observer, which is guaranteed non-NULL here */
-  rc = ui_intersection_observer_subscribe(spy->observer, on_intersection, spy);
+  rc = ui_intersection_observer_subscribe(new_obs, on_intersection, spy);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
 
   /* Re-observe existing targets */
   for (i = 0; i < spy->target_count; i++) {
-    rc = ui_intersection_observer_observe(spy->observer, spy->targets[i].node);
+    rc = ui_intersection_observer_observe(new_obs, spy->targets[i].node);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
   }
 
-  return UI_ERROR_NONE;
+  spy->root = root;
+  spy->root_margin_px = root_margin_px;
+  spy->observer = new_obs;
+  new_obs = NULL;
+
+cleanup:
+  if (new_obs) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_intersection_observer_destroy(new_obs));
+  }
+  return rc;
 }
 
 /**
- * \brief Adds a target section to be tracked by the scroll spy.
+ * @brief Adds a target section to be tracked by the scroll spy.
  *
- * \param spy The scroll spy.
- * \param target The target DOM node representing the content section.
- * \param section_id The unique user-defined ID for this section.
- * \return UI_ERROR_NONE on success, or an appropriate error code.
+ * @param spy The scroll spy.
+ * @param target The target DOM node representing the content section.
+ * @param section_id The unique user-defined ID for this section.
+ * @return UI_ERROR_NONE on success, or an appropriate error code.
  */
 ui_error_t ui_scroll_spy_add_target(struct ui_scroll_spy *spy,
                                     struct ui_dom_node *target,
@@ -366,15 +366,18 @@ ui_error_t ui_scroll_spy_add_target(struct ui_scroll_spy *spy,
     return UI_ERROR_OUT_OF_BOUNDS;
   }
 
+  if (spy->observer) {
+    ui_error_t rc = ui_intersection_observer_observe(spy->observer, target);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
+    }
+  }
+
   spy->targets[spy->target_count].node = target;
   spy->targets[spy->target_count].section_id = section_id;
   spy->targets[spy->target_count].is_intersecting = 0;
   spy->targets[spy->target_count].intersection_ratio = 0.0f;
   spy->target_count++;
-
-  if (spy->observer) {
-    return ui_intersection_observer_observe(spy->observer, target);
-  }
 
   return UI_ERROR_NONE;
 }

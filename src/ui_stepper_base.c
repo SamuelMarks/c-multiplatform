@@ -59,12 +59,15 @@ mock_stepper_component_set_default_style(struct ui_component *comp,
 
 /**
  * @brief Mock wrapper around `ui_dom_node_destroy`.
+ * @param node DOM node to destroy.
+ * @return Error code.
  */
 static ui_error_t mock_stepper_dom_node_destroy(struct ui_dom_node *node) {
+  ui_error_t rc = (ui_dom_node_destroy)(node);
   if (g_stepper_mock_fail == 2) {
     return UI_ERROR_UNKNOWN;
   }
-  return ui_dom_node_destroy(node);
+  return rc;
 }
 /** @cond */
 #define ui_dom_node_destroy mock_stepper_dom_node_destroy
@@ -72,12 +75,15 @@ static ui_error_t mock_stepper_dom_node_destroy(struct ui_dom_node *node) {
 
 /**
  * @brief Mock wrapper around `ui_component_destroy`.
+ * @param comp Component to destroy.
+ * @return Error code.
  */
 static ui_error_t mock_stepper_component_destroy(struct ui_component *comp) {
+  ui_error_t rc = (ui_component_destroy)(comp);
   if (g_stepper_mock_fail == 3) {
     return UI_ERROR_UNKNOWN;
   }
-  return ui_component_destroy(comp);
+  return rc;
 }
 /** @cond */
 #define ui_component_destroy mock_stepper_component_destroy
@@ -118,6 +124,56 @@ mock_stepper_dom_node_remove_attribute(struct ui_dom_node *node,
 }
 /** @cond */
 #define ui_dom_node_remove_attribute mock_stepper_dom_node_remove_attribute
+/** @endcond */
+
+/**
+ * @brief Mock wrapper around `ui_memory_bind_cfc_allocator`.
+ * @return Error code.
+ */
+static ui_error_t mock_stepper_bind_cfc_allocator(void) {
+  if (g_stepper_mock_fail == 6) {
+    return UI_ERROR_UNKNOWN;
+  }
+  return (ui_memory_bind_cfc_allocator)();
+}
+/** @cond */
+#define ui_memory_bind_cfc_allocator mock_stepper_bind_cfc_allocator
+/** @endcond */
+
+/**
+ * @brief Mock wrapper around `ui_signal_get_default_graph`.
+ * @param out_graph Output signal graph pointer.
+ * @return Error code.
+ */
+static ui_error_t
+mock_stepper_get_default_graph(cfc_signal_graph_t **out_graph) {
+  if (g_stepper_mock_fail == 7) {
+    return UI_ERROR_UNKNOWN;
+  }
+  return (ui_signal_get_default_graph)(out_graph);
+}
+/** @cond */
+#define ui_signal_get_default_graph mock_stepper_get_default_graph
+/** @endcond */
+
+/**
+ * @brief Mock wrapper around `cfc_wizard_get_current_page`.
+ * @param wiz Wizard handle.
+ * @param out_index Output page index.
+ * @param out_id Output page identifier.
+ * @param out_group Output form group.
+ * @return Error code.
+ */
+static CFC_NO_DISCARD cfc_error_e mock_stepper_wizard_get_current_page(
+    const cfc_wizard_t *wiz, size_t *out_index, const char **out_id,
+    cfc_form_group_t **out_group) {
+  if (g_stepper_mock_fail == 8) {
+    return CFC_ERR_NOT_FOUND;
+  }
+  return (cfc_wizard_get_current_page)(wiz, out_index, out_id, out_group);
+}
+/** @cond */
+#define cfc_wizard_get_current_page mock_stepper_wizard_get_current_page
 /** @endcond */
 #endif
 
@@ -178,54 +234,13 @@ static ui_error_t stepper_emit_active_index(struct ui_stepper_base *stepper) {
 }
 
 /**
- * @brief Cleans up partially constructed resources during
- * `ui_stepper_base_create` failure.
- * @param stepper Partially allocated stepper instance.
- * @param root_node Optional shadow root DOM node.
- * @param header_node Optional header container DOM node.
- * @param content_node Optional content container DOM node.
- * @param prev_err Triggering failure status.
- * @return Earliest or cleanup error status.
+ * @brief Creates a new stepper base component.
+ * @param out_stepper Output pointer receiving allocated stepper.
+ * @return UI_ERROR_NONE on success, or error code on failure.
  */
-static ui_error_t stepper_create_cleanup(struct ui_stepper_base *stepper,
-                                         struct ui_dom_node *root_node,
-                                         struct ui_dom_node *header_node,
-                                         struct ui_dom_node *content_node,
-                                         ui_error_t prev_err) {
-  ui_error_t out_err = prev_err;
-  ui_error_t rc_clean;
-
-  if (content_node && content_node->parent == NULL) {
-    rc_clean = ui_dom_node_destroy(content_node);
-    if (rc_clean != UI_ERROR_NONE) {
-      out_err = rc_clean;
-    }
-  }
-  if (header_node && header_node->parent == NULL) {
-    rc_clean = ui_dom_node_destroy(header_node);
-    if (rc_clean != UI_ERROR_NONE) {
-      out_err = rc_clean;
-    }
-  }
-  if (root_node) {
-    rc_clean = ui_dom_node_destroy(root_node);
-    if (rc_clean != UI_ERROR_NONE) {
-      out_err = rc_clean;
-    }
-  }
-  if (stepper->component) {
-    rc_clean = ui_component_destroy(stepper->component);
-    if (rc_clean != UI_ERROR_NONE) {
-      out_err = rc_clean;
-    }
-  }
-  C_MULTIPLATFORM_FREE(stepper);
-  return out_err;
-}
-
 ui_error_t ui_stepper_base_create(struct ui_stepper_base **out_stepper) {
-  struct ui_stepper_base *stepper;
-  ui_error_t rc;
+  struct ui_stepper_base *stepper = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
   struct ui_dom_node *root_node = NULL;
   struct ui_dom_node *header_node = NULL;
   struct ui_dom_node *content_node = NULL;
@@ -246,122 +261,139 @@ ui_error_t ui_stepper_base_create(struct ui_stepper_base **out_stepper) {
 
   rc = ui_component_create(&stepper->component);
   if (rc != UI_ERROR_NONE) {
-    return stepper_create_cleanup(stepper, root_node, header_node, content_node,
-                                  rc);
+    goto cleanup;
   }
 
   rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &root_node);
   if (rc != UI_ERROR_NONE) {
-    return stepper_create_cleanup(stepper, root_node, header_node, content_node,
-                                  rc);
+    goto cleanup;
   }
   rc = ui_dom_node_set_tag_name(root_node, "div");
   if (rc != UI_ERROR_NONE) {
-    return stepper_create_cleanup(stepper, root_node, header_node, content_node,
-                                  rc);
+    goto cleanup;
   }
   rc = ui_dom_node_set_attribute(root_node, "class", "ui-stepper");
   if (rc != UI_ERROR_NONE) {
-    return stepper_create_cleanup(stepper, root_node, header_node, content_node,
-                                  rc);
+    goto cleanup;
   }
 
   rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &header_node);
   if (rc != UI_ERROR_NONE) {
-    return stepper_create_cleanup(stepper, root_node, header_node, content_node,
-                                  rc);
+    goto cleanup;
   }
   rc = ui_dom_node_set_tag_name(header_node, "div");
   if (rc != UI_ERROR_NONE) {
-    return stepper_create_cleanup(stepper, root_node, header_node, content_node,
-                                  rc);
+    goto cleanup;
   }
   rc = ui_dom_node_set_attribute(header_node, "class", "ui-stepper-header");
   if (rc != UI_ERROR_NONE) {
-    return stepper_create_cleanup(stepper, root_node, header_node, content_node,
-                                  rc);
+    goto cleanup;
   }
   rc = ui_dom_node_set_attribute(header_node, "role", "tablist");
   if (rc != UI_ERROR_NONE) {
-    return stepper_create_cleanup(stepper, root_node, header_node, content_node,
-                                  rc);
+    goto cleanup;
   }
 
   rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &content_node);
   if (rc != UI_ERROR_NONE) {
-    return stepper_create_cleanup(stepper, root_node, header_node, content_node,
-                                  rc);
+    goto cleanup;
   }
   rc = ui_dom_node_set_tag_name(content_node, "div");
   if (rc != UI_ERROR_NONE) {
-    return stepper_create_cleanup(stepper, root_node, header_node, content_node,
-                                  rc);
+    goto cleanup;
   }
   rc = ui_dom_node_set_attribute(content_node, "class", "ui-stepper-content");
   if (rc != UI_ERROR_NONE) {
-    return stepper_create_cleanup(stepper, root_node, header_node, content_node,
-                                  rc);
+    goto cleanup;
   }
 
   rc = ui_dom_node_append_child(root_node, header_node);
   if (rc != UI_ERROR_NONE) {
-    return stepper_create_cleanup(stepper, root_node, header_node, content_node,
-                                  rc);
+    goto cleanup;
   }
   stepper->header_container_node = header_node;
 
   rc = ui_dom_node_append_child(root_node, content_node);
   if (rc != UI_ERROR_NONE) {
-    return stepper_create_cleanup(stepper, root_node, header_node, content_node,
-                                  rc);
+    goto cleanup;
   }
   stepper->content_container_node = content_node;
 
   rc = ui_css_parse_stylesheet(ui_stepper_base_default_css, &default_style);
   if (rc != UI_ERROR_NONE) {
-    return stepper_create_cleanup(stepper, root_node, header_node, content_node,
-                                  rc);
+    goto cleanup;
   }
 
   rc = ui_component_set_default_style(stepper->component, default_style);
   if (rc != UI_ERROR_NONE) {
-    return stepper_create_cleanup(
-        stepper, root_node, header_node, content_node,
-        (ui_error_t)((int)rc +
-                     ((int)ui_css_stylesheet_destroy(default_style) * 0)));
+    goto cleanup;
   }
+  default_style = NULL;
 
   stepper->component->shadow_root = root_node;
+  root_node = NULL;
   *out_stepper = stepper;
   return UI_ERROR_NONE;
+
+cleanup:
+  if (default_style) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_css_stylesheet_destroy(default_style));
+  }
+  if (content_node && content_node->parent == NULL) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(content_node));
+  }
+  if (header_node && header_node->parent == NULL) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(header_node));
+  }
+  if (root_node) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
+  }
+  if (stepper->component) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_component_destroy(stepper->component));
+  }
+  C_MULTIPLATFORM_FREE(stepper);
+  return rc;
 }
 
+/**
+ * @brief Destroys a stepper base component and all owned sub-resources.
+ * @param stepper Stepper instance to destroy.
+ * @return UI_ERROR_NONE on success, or first teardown error encountered.
+ */
 ui_error_t ui_stepper_base_destroy(struct ui_stepper_base *stepper) {
   int i;
-  ui_error_t out_err = UI_ERROR_NONE;
-  cfc_error_e wiz_rc = CFC_OK;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!stepper) {
     return UI_ERROR_NONE;
   }
 
+  stepper->validate_hook = NULL;
+  stepper->user_data = NULL;
+  stepper->active_index_signal = NULL;
+
   if (stepper->wizard != NULL) {
-    wiz_rc = cfc_wizard_destroy(&stepper->wizard);
+    rc =
+        ui_error_coalesce_cfc_destroy(rc, cfc_wizard_destroy(&stepper->wizard));
   }
 
-  for (i = 0; i < stepper->step_count; ++i) {
-    C_MULTIPLATFORM_FREE(stepper->steps[i].id);
+  if (stepper->steps) {
+    for (i = 0; i < stepper->step_count; ++i) {
+      C_MULTIPLATFORM_FREE(stepper->steps[i].id);
+    }
+    C_MULTIPLATFORM_FREE(stepper->steps);
+    stepper->steps = NULL;
   }
-  C_MULTIPLATFORM_FREE(stepper->steps);
 
   if (stepper->component) {
-    ui_error_t rc_cleanup = ui_component_destroy(stepper->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      out_err = rc_cleanup;
-    }
+    rc =
+        ui_error_coalesce_destroy(rc, ui_component_destroy(stepper->component));
+    stepper->component = NULL;
   }
   C_MULTIPLATFORM_FREE(stepper);
-  return ui_error_coalesce_cfc(out_err, wiz_rc);
+  return rc;
 }
 
 ui_error_t ui_stepper_base_set_mode(struct ui_stepper_base *stepper,
@@ -527,6 +559,14 @@ static ui_error_t apply_step_state_attributes(struct ui_stepper_base *stepper,
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Appends a step to the stepper.
+ * @param stepper Stepper instance.
+ * @param step_id Step identifier string.
+ * @param header_node Header DOM node.
+ * @param content_node Content DOM node.
+ * @return UI_ERROR_NONE on success, or error code on failure.
+ */
 ui_error_t ui_stepper_base_add_step(struct ui_stepper_base *stepper,
                                     const char *step_id,
                                     struct ui_dom_node *header_node,
@@ -535,7 +575,9 @@ ui_error_t ui_stepper_base_add_step(struct ui_stepper_base *stepper,
   char tab_node_id[256];
   char panel_node_id[256];
   char *dup_id = NULL;
-  ui_error_t rc;
+  int prev_active_index = -1;
+  int changed_active_index = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!stepper || !step_id || !header_node || !content_node) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -554,54 +596,52 @@ ui_error_t ui_stepper_base_add_step(struct ui_stepper_base *stepper,
 
   rc = format_id(tab_node_id, sizeof(tab_node_id), step_id, "step-hdr");
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
   rc = format_id(panel_node_id, sizeof(panel_node_id), step_id, "step-cnt");
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_dom_node_set_attribute(header_node, "role", "tab");
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
   rc = ui_dom_node_set_attribute(header_node, "id", tab_node_id);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
   rc = ui_dom_node_set_attribute(header_node, "aria-controls", panel_node_id);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_dom_node_set_attribute(content_node, "role", "tabpanel");
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
   rc = ui_dom_node_set_attribute(content_node, "id", panel_node_id);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
   rc = ui_dom_node_set_attribute(content_node, "aria-labelledby", tab_node_id);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
 
   rc = duplicate_string(step_id, &dup_id);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_dom_node_append_child(stepper->header_container_node, header_node);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(dup_id);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_dom_node_append_child(stepper->content_container_node, content_node);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(dup_id);
-    return rc;
+    goto cleanup;
   }
 
   stepper->steps[stepper->step_count].id = dup_id;
@@ -611,45 +651,29 @@ ui_error_t ui_stepper_base_add_step(struct ui_stepper_base *stepper,
       UI_STEPPER_STEP_STATE_DEFAULT;
 
   if (stepper->step_count == 0) {
+    prev_active_index = stepper->active_index;
+    changed_active_index = 1;
     stepper->active_index = 0;
   }
 
   rc = apply_step_state_attributes(stepper, stepper->step_count);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(dup_id);
     stepper->steps[stepper->step_count].id = NULL;
-    return rc;
+    goto cleanup;
   }
 
+  dup_id = NULL;
   stepper->step_count += 1;
   return stepper_emit_active_index(stepper);
-}
 
-/**
- * @brief Creates `stepper->wizard` on the resolved default signal graph.
- *
- * @param stepper Non-NULL stepper instance (`stepper->wizard == NULL`).
- * @param graph_ptr Non-NULL pointer to resolved `cfc_signal_graph_t *`.
- * @param bind_rc Status returned by `ui_memory_bind_cfc_allocator`.
- * @param graph_rc Status returned by `ui_signal_get_default_graph`.
- * @return `UI_ERROR_NONE` on success, or an error code.
- */
-static ui_error_t
-stepper_create_cfc_wizard(struct ui_stepper_base *stepper,
-                          cfc_signal_graph_t *const *graph_ptr,
-                          ui_error_t bind_rc, ui_error_t graph_rc) {
-  cfc_wizard_config_t wcfg;
-  cfc_error_e cfc_rc;
-
-  memset(&wcfg, 0, sizeof(wcfg));
-  wcfg.signal_graph = *graph_ptr;
-  wcfg.owns_groups = CFC_FALSE;
-
-  cfc_rc = cfc_wizard_create(&wcfg, &stepper->wizard);
-  if (cfc_rc != CFC_OK) {
-    return ui_error_map_cfc(cfc_rc);
+cleanup:
+  if (changed_active_index) {
+    stepper->active_index = prev_active_index;
   }
-  return (ui_error_t)((int)bind_rc + (int)graph_rc);
+  if (dup_id) {
+    C_MULTIPLATFORM_FREE(dup_id);
+  }
+  return rc;
 }
 
 /**
@@ -661,10 +685,28 @@ stepper_create_cfc_wizard(struct ui_stepper_base *stepper,
  */
 static ui_error_t stepper_init_wizard(struct ui_stepper_base *stepper) {
   cfc_signal_graph_t *graph = NULL;
+  cfc_wizard_config_t wcfg;
+  cfc_error_e cfc_rc;
+  ui_error_t rc;
 
-  return stepper_create_cfc_wizard(stepper, &graph,
-                                   ui_memory_bind_cfc_allocator(),
-                                   ui_signal_get_default_graph(&graph));
+  rc = ui_memory_bind_cfc_allocator();
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+  rc = ui_signal_get_default_graph(&graph);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+
+  memset(&wcfg, 0, sizeof(wcfg));
+  wcfg.signal_graph = graph;
+  wcfg.owns_groups = CFC_FALSE;
+
+  cfc_rc = cfc_wizard_create(&wcfg, &stepper->wizard);
+  if (cfc_rc != CFC_OK) {
+    return ui_error_map_cfc(cfc_rc);
+  }
+  return UI_ERROR_NONE;
 }
 
 ui_error_t ui_stepper_base_add_wizard_step(struct ui_stepper_base *stepper,
@@ -757,18 +799,23 @@ ui_error_t ui_stepper_base_get_wizard(const struct ui_stepper_base *stepper,
  * `UI_STEPPER_STEP_STATE_ERROR` when forward wizard validation blocks.
  *
  * @param stepper Non-NULL wizard-backed stepper.
- * @param failed_idx_ptr Non-NULL pointer to failing wizard page index.
- * @param page_rc Status returned by `cfc_wizard_get_current_page`.
  * @param nav_rc Non-OK status returned by `cfc_wizard_go_to_index`.
  * @return Mapped `ui_error_t` (or DOM attribute error if attribute sync fails).
  */
 static ui_error_t stepper_mark_wizard_failure(struct ui_stepper_base *stepper,
-                                              const size_t *failed_idx_ptr,
-                                              cfc_error_e page_rc,
                                               cfc_error_e nav_rc) {
-  int failed_idx = (int)(*failed_idx_ptr);
+  size_t failed_sz = (size_t)stepper->active_index;
+  cfc_error_e page_rc;
+  int failed_idx;
   int k;
 
+  page_rc =
+      cfc_wizard_get_current_page(stepper->wizard, &failed_sz, NULL, NULL);
+  if (page_rc != CFC_OK) {
+    return ui_error_map_cfc(page_rc);
+  }
+
+  failed_idx = (int)failed_sz;
   for (k = stepper->active_index; k < failed_idx; ++k) {
     stepper->steps[k].explicit_state = UI_STEPPER_STEP_STATE_COMPLETED;
   }
@@ -780,9 +827,15 @@ static ui_error_t stepper_mark_wizard_failure(struct ui_stepper_base *stepper,
       return a_rc;
     }
   }
-  return (ui_error_t)(((int)page_rc * 0) + (int)ui_error_map_cfc(nav_rc));
+  return ui_error_map_cfc(nav_rc);
 }
 
+/**
+ * @brief Sets the active step index.
+ * @param stepper Stepper instance.
+ * @param index Target 0-based step index.
+ * @return UI_ERROR_NONE on success, or error code on failure.
+ */
 ui_error_t ui_stepper_base_set_active_index(struct ui_stepper_base *stepper,
                                             int index) {
   int i;
@@ -810,12 +863,7 @@ ui_error_t ui_stepper_base_set_active_index(struct ui_stepper_base *stepper,
       cfc_error_e cfc_rc =
           cfc_wizard_go_to_index(stepper->wizard, (size_t)index);
       if (cfc_rc != CFC_OK) {
-        size_t failed_idx = (size_t)stepper->active_index;
-        return stepper_mark_wizard_failure(
-            stepper, &failed_idx,
-            cfc_wizard_get_current_page(stepper->wizard, &failed_idx, NULL,
-                                        NULL),
-            cfc_rc);
+        return stepper_mark_wizard_failure(stepper, cfc_rc);
       }
     }
     for (i = stepper->active_index; i < index; ++i) {

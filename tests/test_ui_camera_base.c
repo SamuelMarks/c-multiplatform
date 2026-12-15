@@ -302,11 +302,12 @@ static void test_camera_coverage(void) {
     assert(rc_cleanup == UI_ERROR_UNKNOWN);
     g_camera_mock_fail = 0;
   }
-#endif
+#else
   {
     ui_error_t rc_cleanup = ui_camera_base_destroy(cam);
     assert(rc_cleanup == UI_ERROR_NONE);
   }
+#endif
 }
 int main(void) {
   test_camera_coverage();

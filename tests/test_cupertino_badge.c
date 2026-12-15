@@ -369,7 +369,7 @@ TEST test_badge_oom_mock(void) {
   /* Mock set_text failure + destroy failure in create */
   g_cupertino_badge_mock_destroy_fail = 1;
   rc = cupertino_badge_create(dummy_engine, &desc, &badge);
-  ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
   ASSERT_EQ(NULL, badge);
   g_cupertino_badge_mock_set_text_fail = 0;
   g_cupertino_badge_mock_destroy_fail = 0;
@@ -385,7 +385,7 @@ TEST test_badge_oom_mock(void) {
   /* Mock set_value failure + destroy failure in create */
   g_cupertino_badge_mock_destroy_fail = 1;
   rc = cupertino_badge_create(dummy_engine, &desc, &badge);
-  ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
   ASSERT_EQ(NULL, badge);
   g_cupertino_badge_mock_set_value_fail = 0;
   g_cupertino_badge_mock_destroy_fail = 0;
@@ -399,7 +399,7 @@ TEST test_badge_oom_mock(void) {
   /* Mock set_hidden failure + destroy failure in create */
   g_cupertino_badge_mock_destroy_fail = 1;
   rc = cupertino_badge_create(dummy_engine, &desc, &badge);
-  ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
   ASSERT_EQ(NULL, badge);
   g_cupertino_badge_mock_set_hidden_fail = 0;
   g_cupertino_badge_mock_destroy_fail = 0;

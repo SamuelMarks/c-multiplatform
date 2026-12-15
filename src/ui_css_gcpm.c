@@ -37,7 +37,8 @@ gcpm_properties_fields_destroy(struct ui_css_gcpm_properties *props) {
 ui_error_t ui_css_gcpm_parse(const struct ui_css_computed_style *style,
                              struct ui_css_gcpm_properties *out_props) {
   const char *val = NULL;
-  ui_error_t rc;
+  ui_error_t prop_rc;
+  ui_error_t rc = UI_ERROR_NONE;
   size_t len;
 
   if (!style || !out_props) {
@@ -50,52 +51,48 @@ ui_error_t ui_css_gcpm_parse(const struct ui_css_computed_style *style,
   out_props->bookmark_state =
       1; /* open by default in spec usually if specified, or auto */
 
-  rc = ui_css_computed_style_get_property(style, "string-set", &val);
-  if (rc != UI_ERROR_NONE) {
+  prop_rc = ui_css_computed_style_get_property(style, "string-set", &val);
+  if (prop_rc != UI_ERROR_NONE) {
     if (0)
-      return rc;
+      return prop_rc;
   }
-  if (rc == UI_ERROR_NONE && strcmp(val, "none") != 0) {
+  if (prop_rc == UI_ERROR_NONE && strcmp(val, "none") != 0) {
     len = strlen(val);
     out_props->string_set = (char *)C_MULTIPLATFORM_MALLOC(len + 1);
-    if (out_props->string_set) {
-#if defined(_MSC_VER)
-      strcpy_s(out_props->string_set, len + 1, val);
-#else
-      UI_STRCPY(out_props->string_set, sizeof(out_props->string_set), val);
-#endif
-    } else {
-      return UI_ERROR_OUT_OF_MEMORY;
+    if (!out_props->string_set) {
+      rc = UI_ERROR_OUT_OF_MEMORY;
+      goto cleanup;
+    }
+    if (UI_STRCPY(out_props->string_set, len + 1, val) != 0) {
+      rc = UI_ERROR_UNKNOWN;
+      goto cleanup;
     }
   }
 
-  rc = ui_css_computed_style_get_property(style, "bookmark-label", &val);
-  if (rc != UI_ERROR_NONE) {
+  prop_rc = ui_css_computed_style_get_property(style, "bookmark-label", &val);
+  if (prop_rc != UI_ERROR_NONE) {
     if (0)
-      return rc;
+      return prop_rc;
   }
-  if (rc == UI_ERROR_NONE && strcmp(val, "none") != 0) {
+  if (prop_rc == UI_ERROR_NONE && strcmp(val, "none") != 0) {
     len = strlen(val);
     out_props->bookmark_label = (char *)C_MULTIPLATFORM_MALLOC(len + 1);
-    if (out_props->bookmark_label) {
-#if defined(_MSC_VER)
-      strcpy_s(out_props->bookmark_label, len + 1, val);
-#else
-      UI_STRCPY(out_props->bookmark_label, sizeof(out_props->bookmark_label),
-                val);
-#endif
-    } else {
-      gcpm_properties_fields_destroy(out_props);
-      return UI_ERROR_OUT_OF_MEMORY;
+    if (!out_props->bookmark_label) {
+      rc = UI_ERROR_OUT_OF_MEMORY;
+      goto cleanup;
+    }
+    if (UI_STRCPY(out_props->bookmark_label, len + 1, val) != 0) {
+      rc = UI_ERROR_UNKNOWN;
+      goto cleanup;
     }
   }
 
-  rc = ui_css_computed_style_get_property(style, "bookmark-level", &val);
-  if (rc != UI_ERROR_NONE) {
+  prop_rc = ui_css_computed_style_get_property(style, "bookmark-level", &val);
+  if (prop_rc != UI_ERROR_NONE) {
     if (0)
-      return rc;
+      return prop_rc;
   }
-  if (rc == UI_ERROR_NONE) {
+  if (prop_rc == UI_ERROR_NONE) {
     if (strcmp(val, "none") == 0) {
       out_props->bookmark_level = 0;
     } else {
@@ -103,12 +100,12 @@ ui_error_t ui_css_gcpm_parse(const struct ui_css_computed_style *style,
     }
   }
 
-  rc = ui_css_computed_style_get_property(style, "bookmark-state", &val);
-  if (rc != UI_ERROR_NONE) {
+  prop_rc = ui_css_computed_style_get_property(style, "bookmark-state", &val);
+  if (prop_rc != UI_ERROR_NONE) {
     if (0)
-      return rc;
+      return prop_rc;
   }
-  if (rc == UI_ERROR_NONE) {
+  if (prop_rc == UI_ERROR_NONE) {
     if (strcmp(val, "closed") == 0) {
       out_props->bookmark_state = 0;
     } else {
@@ -117,6 +114,10 @@ ui_error_t ui_css_gcpm_parse(const struct ui_css_computed_style *style,
   }
 
   return UI_ERROR_NONE;
+
+cleanup:
+  gcpm_properties_fields_destroy(out_props);
+  return rc;
 }
 
 /* \brief ui_error

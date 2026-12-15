@@ -113,8 +113,16 @@ void test_ui_rte_coverage_errs(void) {
   struct ui_rich_text_editor_base *rte = NULL;
   int i;
   for (i = 0; i < 20; ++i) {
+    ui_error_t rc = UI_ERROR_NONE;
+    rte = NULL;
     g_malloc_fail_countdown = i;
-    ui_rich_text_editor_base_create(&rte, NULL);
+    rc = ui_rich_text_editor_base_create(&rte, NULL);
+    g_malloc_fail_countdown = -1;
+    if (rc == UI_ERROR_NONE && rte) {
+      ui_error_t rc_d = ui_rich_text_editor_base_destroy(rte);
+      assert(rc_d == UI_ERROR_NONE);
+      rte = NULL;
+    }
   }
   g_malloc_fail_countdown = -1;
 }
@@ -291,6 +299,10 @@ void test_ui_rte_coverage_errs5(void) {
     ui_rich_text_editor_base_create(&rte, &cva);
     if (rte) {
       ui_rich_text_editor_base_insert_text(rte, "foo");
+      {
+        ui_error_t rc_d = ui_rich_text_editor_base_destroy(rte);
+        assert(rc_d == UI_ERROR_NONE);
+      }
     }
   }
 }
@@ -370,8 +382,15 @@ void test_ui_rte_coverage_errs9(void) {
   struct ui_rich_text_editor_base *rte = NULL;
   int i;
   for (i = 20; i < 30; ++i) {
+    ui_error_t rc = UI_ERROR_NONE;
+    rte = NULL;
     g_malloc_fail_countdown = i;
-    ui_rich_text_editor_base_create(&rte, NULL);
+    rc = ui_rich_text_editor_base_create(&rte, NULL);
+    g_malloc_fail_countdown = -1;
+    if (rc == UI_ERROR_NONE && rte) {
+      ui_error_t rc_d = ui_rich_text_editor_base_destroy(rte);
+      assert(rc_d == UI_ERROR_NONE);
+    }
   }
   g_malloc_fail_countdown = -1;
 }
@@ -380,8 +399,15 @@ void test_ui_rte_coverage_errs10(void) {
   struct ui_rich_text_editor_base *rte = NULL;
   int i;
   for (i = 30; i < 40; ++i) {
+    ui_error_t rc = UI_ERROR_NONE;
+    rte = NULL;
     g_malloc_fail_countdown = i;
-    ui_rich_text_editor_base_create(&rte, NULL);
+    rc = ui_rich_text_editor_base_create(&rte, NULL);
+    g_malloc_fail_countdown = -1;
+    if (rc == UI_ERROR_NONE && rte) {
+      ui_error_t rc_d = ui_rich_text_editor_base_destroy(rte);
+      assert(rc_d == UI_ERROR_NONE);
+    }
   }
   g_malloc_fail_countdown = -1;
 }
@@ -389,8 +415,15 @@ void test_ui_rte_coverage_errs11(void) {
   struct ui_rich_text_editor_base *rte = NULL;
   int i;
   for (i = 40; i < 60; ++i) {
+    ui_error_t rc = UI_ERROR_NONE;
+    rte = NULL;
     g_malloc_fail_countdown = i;
-    ui_rich_text_editor_base_create(&rte, NULL);
+    rc = ui_rich_text_editor_base_create(&rte, NULL);
+    g_malloc_fail_countdown = -1;
+    if (rc == UI_ERROR_NONE && rte) {
+      ui_error_t rc_d = ui_rich_text_editor_base_destroy(rte);
+      assert(rc_d == UI_ERROR_NONE);
+    }
   }
   g_malloc_fail_countdown = -1;
 }
@@ -398,8 +431,15 @@ void test_ui_rte_coverage_errs12(void) {
   struct ui_rich_text_editor_base *rte = NULL;
   int i;
   for (i = 60; i < 200; ++i) {
+    ui_error_t rc = UI_ERROR_NONE;
+    rte = NULL;
     g_malloc_fail_countdown = i;
-    ui_rich_text_editor_base_create(&rte, NULL);
+    rc = ui_rich_text_editor_base_create(&rte, NULL);
+    g_malloc_fail_countdown = -1;
+    if (rc == UI_ERROR_NONE && rte) {
+      ui_error_t rc_d = ui_rich_text_editor_base_destroy(rte);
+      assert(rc_d == UI_ERROR_NONE);
+    }
   }
   g_malloc_fail_countdown = -1;
 }
@@ -407,8 +447,15 @@ void test_ui_rte_coverage_errs13(void) {
   struct ui_rich_text_editor_base *rte = NULL;
   int i;
   for (i = 200; i < 400; ++i) {
+    ui_error_t rc = UI_ERROR_NONE;
+    rte = NULL;
     g_malloc_fail_countdown = i;
-    ui_rich_text_editor_base_create(&rte, NULL);
+    rc = ui_rich_text_editor_base_create(&rte, NULL);
+    g_malloc_fail_countdown = -1;
+    if (rc == UI_ERROR_NONE && rte) {
+      ui_error_t rc_d = ui_rich_text_editor_base_destroy(rte);
+      assert(rc_d == UI_ERROR_NONE);
+    }
   }
   g_malloc_fail_countdown = -1;
 }
@@ -459,8 +506,15 @@ void test_ui_rte_extra(void) {
   {
     int i;
     for (i = 0; i < 10; ++i) {
+      ui_error_t rc = UI_ERROR_NONE;
+      rte = NULL;
       g_malloc_fail_countdown = i;
-      ui_rich_text_editor_base_create(&rte, NULL);
+      rc = ui_rich_text_editor_base_create(&rte, NULL);
+      g_malloc_fail_countdown = -1;
+      if (rc == UI_ERROR_NONE && rte) {
+        ui_error_t rc_d = ui_rich_text_editor_base_destroy(rte);
+        assert(rc_d == UI_ERROR_NONE);
+      }
     }
     g_malloc_fail_countdown = -1;
   }

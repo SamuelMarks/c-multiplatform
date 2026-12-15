@@ -221,10 +221,11 @@ static const struct wl_registry_listener registry_listener = {
 static ui_error_t linux_create_window(struct ui_window_backend *backend,
                                       const char *title, int width, int height,
                                       struct ui_window **out_window) {
-  struct ui_window *win_obj;
-  EGLint num_config;
+  struct ui_window *win_obj = NULL;
+  EGLint num_config = 0;
   EGLConfig egl_config;
-  EGLint egl_major, egl_minor;
+  EGLint egl_major = 0, egl_minor = 0;
+  ui_error_t rc = UI_ERROR_NONE;
   EGLint attribs[] = {EGL_SURFACE_TYPE,
                       EGL_WINDOW_BIT,
                       EGL_RED_SIZE,
@@ -250,33 +251,51 @@ static ui_error_t linux_create_window(struct ui_window_backend *backend,
   }
 
   memset(win_obj, 0, sizeof(struct ui_window));
+  win_obj->egl_display = EGL_NO_DISPLAY;
+  win_obj->egl_context = EGL_NO_CONTEXT;
+  win_obj->egl_surface = EGL_NO_SURFACE;
   win_obj->width = width;
   win_obj->height = height;
   win_obj->scale_factor = 1.0f;
 
   win_obj->display = wl_display_connect(NULL);
   if (!win_obj->display) {
-    C_MULTIPLATFORM_FREE(win_obj);
-    return UI_ERROR_UNKNOWN;
+    rc = UI_ERROR_UNKNOWN;
+    goto cleanup;
   }
 
   win_obj->registry = wl_display_get_registry(win_obj->display);
+  if (!win_obj->registry) {
+    rc = UI_ERROR_UNKNOWN;
+    goto cleanup;
+  }
   wl_registry_add_listener(win_obj->registry, &registry_listener, win_obj);
   wl_display_roundtrip(win_obj->display);
 
   if (!win_obj->compositor || !win_obj->xdg_wm_base) {
-    wl_display_disconnect(win_obj->display);
-    C_MULTIPLATFORM_FREE(win_obj);
-    return UI_ERROR_UNKNOWN;
+    rc = UI_ERROR_UNKNOWN;
+    goto cleanup;
   }
 
   win_obj->surface = wl_compositor_create_surface(win_obj->compositor);
+  if (!win_obj->surface) {
+    rc = UI_ERROR_UNKNOWN;
+    goto cleanup;
+  }
   win_obj->xdg_surface =
       xdg_wm_base_get_xdg_surface(win_obj->xdg_wm_base, win_obj->surface);
+  if (!win_obj->xdg_surface) {
+    rc = UI_ERROR_UNKNOWN;
+    goto cleanup;
+  }
   xdg_surface_add_listener(win_obj->xdg_surface, &xdg_surface_listener,
                            win_obj);
 
   win_obj->xdg_toplevel = xdg_surface_get_toplevel(win_obj->xdg_surface);
+  if (!win_obj->xdg_toplevel) {
+    rc = UI_ERROR_UNKNOWN;
+    goto cleanup;
+  }
   xdg_toplevel_add_listener(win_obj->xdg_toplevel, &xdg_toplevel_listener,
                             win_obj);
   xdg_toplevel_set_title(win_obj->xdg_toplevel, title);
@@ -285,13 +304,20 @@ static ui_error_t linux_create_window(struct ui_window_backend *backend,
   wl_display_roundtrip(win_obj->display);
 
   win_obj->egl_window = wl_egl_window_create(win_obj->surface, width, height);
+  if (!win_obj->egl_window) {
+    rc = UI_ERROR_UNKNOWN;
+    goto cleanup;
+  }
 
   win_obj->egl_display = eglGetDisplay((EGLNativeDisplayType)win_obj->display);
   if (win_obj->egl_display == EGL_NO_DISPLAY) {
+    rc = UI_ERROR_UNKNOWN;
     goto cleanup;
   }
 
   if (!eglInitialize(win_obj->egl_display, &egl_major, &egl_minor)) {
+    win_obj->egl_display = EGL_NO_DISPLAY;
+    rc = UI_ERROR_UNKNOWN;
     goto cleanup;
   }
 
@@ -300,12 +326,14 @@ static ui_error_t linux_create_window(struct ui_window_backend *backend,
   if (!eglChooseConfig(win_obj->egl_display, attribs, &egl_config, 1,
                        &num_config) ||
       num_config == 0) {
+    rc = UI_ERROR_UNKNOWN;
     goto cleanup;
   }
 
   win_obj->egl_context =
       eglCreateContext(win_obj->egl_display, egl_config, EGL_NO_CONTEXT, NULL);
   if (win_obj->egl_context == EGL_NO_CONTEXT) {
+    rc = UI_ERROR_UNKNOWN;
     goto cleanup;
   }
 
@@ -313,11 +341,13 @@ static ui_error_t linux_create_window(struct ui_window_backend *backend,
       eglCreateWindowSurface(win_obj->egl_display, egl_config,
                              (EGLNativeWindowType)win_obj->egl_window, NULL);
   if (win_obj->egl_surface == EGL_NO_SURFACE) {
+    rc = UI_ERROR_UNKNOWN;
     goto cleanup;
   }
 
   if (!eglMakeCurrent(win_obj->egl_display, win_obj->egl_surface,
                       win_obj->egl_surface, win_obj->egl_context)) {
+    rc = UI_ERROR_UNKNOWN;
     goto cleanup;
   }
 
@@ -325,24 +355,45 @@ static ui_error_t linux_create_window(struct ui_window_backend *backend,
   return UI_ERROR_NONE;
 
 cleanup:
-  if (win_obj->egl_display != EGL_NO_DISPLAY) {
-    eglTerminate(win_obj->egl_display);
+  if (win_obj) {
+    if (win_obj->display) {
+      if (win_obj->egl_display != EGL_NO_DISPLAY) {
+        eglMakeCurrent(win_obj->egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE,
+                       EGL_NO_CONTEXT);
+        if (win_obj->egl_surface != EGL_NO_SURFACE) {
+          eglDestroySurface(win_obj->egl_display, win_obj->egl_surface);
+        }
+        if (win_obj->egl_context != EGL_NO_CONTEXT) {
+          eglDestroyContext(win_obj->egl_display, win_obj->egl_context);
+        }
+        eglTerminate(win_obj->egl_display);
+      }
+      if (win_obj->egl_window) {
+        wl_egl_window_destroy(win_obj->egl_window);
+      }
+      if (win_obj->xdg_toplevel) {
+        xdg_toplevel_destroy(win_obj->xdg_toplevel);
+      }
+      if (win_obj->xdg_surface) {
+        xdg_surface_destroy(win_obj->xdg_surface);
+      }
+      if (win_obj->surface) {
+        wl_surface_destroy(win_obj->surface);
+      }
+      if (win_obj->xdg_wm_base) {
+        xdg_wm_base_destroy(win_obj->xdg_wm_base);
+      }
+      if (win_obj->compositor) {
+        wl_compositor_destroy(win_obj->compositor);
+      }
+      if (win_obj->registry) {
+        wl_registry_destroy(win_obj->registry);
+      }
+      wl_display_disconnect(win_obj->display);
+    }
+    C_MULTIPLATFORM_FREE(win_obj);
   }
-  if (win_obj->egl_window) {
-    wl_egl_window_destroy(win_obj->egl_window);
-  }
-  if (win_obj->xdg_toplevel) {
-    xdg_toplevel_destroy(win_obj->xdg_toplevel);
-  }
-  if (win_obj->xdg_surface) {
-    xdg_surface_destroy(win_obj->xdg_surface);
-  }
-  if (win_obj->surface) {
-    wl_surface_destroy(win_obj->surface);
-  }
-  wl_display_disconnect(win_obj->display);
-  C_MULTIPLATFORM_FREE(win_obj);
-  return UI_ERROR_UNKNOWN;
+  return rc;
 }
 
 /**

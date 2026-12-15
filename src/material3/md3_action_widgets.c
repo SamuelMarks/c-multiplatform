@@ -10,6 +10,31 @@
 #include <string.h>
 /* clang-format on */
 
+#ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock failure selector for md3_action_widgets tests. */
+int g_md3_action_widgets_mock_fail = 0;
+
+/**
+ * @brief Mock wrapper for ui_toggle_base_get_cva.
+ * @param toggle Toggle base instance.
+ * @param out_cva Output control value accessor pointer.
+ * @return UI_ERROR_UNKNOWN on injected failure, or ui_toggle_base_get_cva
+ * result.
+ */
+static ui_error_t
+mock_md3_toggle_base_get_cva(struct ui_toggle_base *toggle,
+                             struct ui_control_value_accessor *out_cva) {
+  if (g_md3_action_widgets_mock_fail == 1) {
+    return UI_ERROR_UNKNOWN;
+  }
+  return (ui_toggle_base_get_cva)(toggle, out_cva);
+}
+#undef ui_toggle_base_get_cva
+/** @cond */
+#define ui_toggle_base_get_cva mock_md3_toggle_base_get_cva
+/** @endcond */
+#endif
+
 /* ========================================================================= */
 /* Button Group Implementation                                               */
 /* ========================================================================= */
@@ -21,8 +46,8 @@ ui_error_t
 md3_button_group_create(struct ui_engine *engine,
                         enum md3_button_group_orientation orientation,
                         struct md3_button_group **out_group) {
-  struct md3_button_group *group;
-  ui_error_t rc;
+  struct md3_button_group *group = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_group ||
       (unsigned)orientation >= (unsigned)MD3_BUTTON_GROUP_ORIENTATION_COUNT) {
@@ -42,20 +67,30 @@ md3_button_group_create(struct ui_engine *engine,
 
   rc = ui_button_group_base_create(&group->base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(group);
-    return rc;
+    goto cleanup;
+  }
+
+  rc = ui_button_group_base_set_orientation(
+      group->base, (orientation == MD3_BUTTON_GROUP_VERTICAL) ? 1 : 0);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   *out_group = group;
-  return ui_button_group_base_set_orientation(
-      group->base, (orientation == MD3_BUTTON_GROUP_VERTICAL) ? 1 : 0);
+  group = NULL;
+
+cleanup:
+  if (group) {
+    md3_button_group_destroy(group);
+  }
+  return rc;
 }
 
 /**
  * @brief Destroys a Material 3 button group.
  */
 ui_error_t md3_button_group_destroy(struct md3_button_group *group) {
-  size_t i;
+  size_t i = 0;
   ui_error_t rc = UI_ERROR_NONE;
 
   if (!group) {
@@ -64,7 +99,10 @@ ui_error_t md3_button_group_destroy(struct md3_button_group *group) {
 
   if (group->buttons) {
     for (i = 0; i < group->button_count; i++) {
-      rc = md3_button_destroy(group->buttons[i]);
+      if (group->buttons[i]) {
+        rc = ui_error_coalesce_destroy(rc,
+                                       md3_button_destroy(group->buttons[i]));
+      }
     }
     C_MULTIPLATFORM_FREE(group->buttons);
   }
@@ -73,7 +111,10 @@ ui_error_t md3_button_group_destroy(struct md3_button_group *group) {
     C_MULTIPLATFORM_FREE(group->selected_states);
   }
 
-  C_MULTIPLATFORM_FREE(group->base);
+  if (group->base) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_button_group_base_destroy(group->base));
+  }
 
   C_MULTIPLATFORM_FREE(group);
   return rc;
@@ -206,8 +247,9 @@ ui_error_t
 md3_toggle_button_create(struct ui_engine *engine,
                          struct md3_toggle_button **out_toggle,
                          struct ui_control_value_accessor **out_cva) {
-  struct md3_toggle_button *toggle;
-  ui_error_t rc;
+  struct md3_toggle_button *toggle = NULL;
+  struct ui_control_value_accessor *cva = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_toggle) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -222,37 +264,50 @@ md3_toggle_button_create(struct ui_engine *engine,
   memset(toggle, 0, sizeof(struct md3_toggle_button));
   rc = ui_toggle_base_create(UI_TOGGLE_TYPE_CHECKBOX, &toggle->base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(toggle);
-    return rc;
+    goto cleanup;
   }
 
   if (out_cva) {
-    *out_cva = (struct ui_control_value_accessor *)C_MULTIPLATFORM_MALLOC(
+    cva = (struct ui_control_value_accessor *)C_MULTIPLATFORM_MALLOC(
         sizeof(struct ui_control_value_accessor));
-    if (!*out_cva) {
-      ui_toggle_base_destroy(toggle->base);
-      C_MULTIPLATFORM_FREE(toggle);
-      return UI_ERROR_OUT_OF_MEMORY;
+    if (!cva) {
+      rc = UI_ERROR_OUT_OF_MEMORY;
+      goto cleanup;
     }
-    *out_toggle = toggle;
-    return ui_toggle_base_get_cva(toggle->base, *out_cva);
+    rc = ui_toggle_base_get_cva(toggle->base, cva);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
+    *out_cva = cva;
+    cva = NULL;
   }
 
   *out_toggle = toggle;
-  return UI_ERROR_NONE;
+  toggle = NULL;
+
+cleanup:
+  if (cva) {
+    C_MULTIPLATFORM_FREE(cva);
+  }
+  if (toggle) {
+    md3_toggle_button_destroy(toggle);
+  }
+  return rc;
 }
 
 /**
  * @brief Destroys a Material 3 toggle button.
  */
 ui_error_t md3_toggle_button_destroy(struct md3_toggle_button *toggle) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!toggle) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_toggle_base_destroy(toggle->base);
+  if (toggle->base) {
+    rc = ui_error_coalesce_destroy(rc, ui_toggle_base_destroy(toggle->base));
+  }
 
   C_MULTIPLATFORM_FREE(toggle);
   return rc;
@@ -263,11 +318,20 @@ ui_error_t md3_toggle_button_destroy(struct md3_toggle_button *toggle) {
  */
 ui_error_t md3_toggle_button_set_selected(struct md3_toggle_button *toggle,
                                           int selected) {
+  int normalized = 0;
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!toggle) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  toggle->is_selected = selected ? 1 : 0;
-  return ui_toggle_base_set_checked(toggle->base, toggle->is_selected);
+
+  normalized = selected ? 1 : 0;
+  rc = ui_toggle_base_set_checked(toggle->base, normalized);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+  toggle->is_selected = normalized;
+  return UI_ERROR_NONE;
 }
 
 /**
@@ -363,9 +427,9 @@ ui_error_t md3_toolbar_create(struct ui_engine *engine,
  * @brief Destroys a Material 3 toolbar.
  */
 ui_error_t md3_toolbar_destroy(struct md3_toolbar *toolbar) {
-  struct md3_toolbar_item *curr;
-  struct md3_toolbar_item *next;
-  ui_error_t rc;
+  struct md3_toolbar_item *curr = NULL;
+  struct md3_toolbar_item *next = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!toolbar) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -378,7 +442,9 @@ ui_error_t md3_toolbar_destroy(struct md3_toolbar *toolbar) {
     curr = next;
   }
 
-  rc = ui_toolbar_base_destroy(toolbar->base);
+  if (toolbar->base) {
+    rc = ui_error_coalesce_destroy(rc, ui_toolbar_base_destroy(toolbar->base));
+  }
 
   C_MULTIPLATFORM_FREE(toolbar);
   return rc;

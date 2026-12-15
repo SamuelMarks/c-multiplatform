@@ -20,6 +20,9 @@
  */
 static sampler_error_t sampler_from_ui_error(ui_error_t u_rc,
                                              sampler_error_t fallback) {
+  if (u_rc == UI_ERROR_NONE) {
+    return SAMPLER_SUCCESS;
+  }
   return (u_rc == UI_ERROR_OUT_OF_MEMORY) ? SAMPLER_ERROR_OUT_OF_MEMORY
                                           : fallback;
 }
@@ -38,35 +41,37 @@ sampler_error_t sample_stub_create(struct ui_engine *engine,
   struct ui_card_base *base = NULL;
   struct ui_component *comp = NULL;
   struct ui_dom_node *root = NULL;
-  ui_error_t u_rc;
+  sampler_error_t rc = SAMPLER_SUCCESS;
 
-  u_rc = md3_card_create(engine, MD3_CARD_OUTLINED, &card);
-  if (u_rc != UI_ERROR_NONE) {
-    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_OUT_OF_MEMORY);
+  rc = sampler_from_ui_error(md3_card_create(engine, MD3_CARD_OUTLINED, &card),
+                             SAMPLER_ERROR_OUT_OF_MEMORY);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
   }
 
-  u_rc = md3_card_set_title(card, "Not Implemented");
-  if (u_rc != UI_ERROR_NONE) {
-    md3_card_destroy(card);
-    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_STYLE_PROP_FAILED);
+  rc = sampler_from_ui_error(md3_card_set_title(card, "Not Implemented"),
+                             SAMPLER_ERROR_STYLE_PROP_FAILED);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
   }
 
-  u_rc = md3_card_set_subtitle(card, "This sample is coming soon.");
-  if (u_rc != UI_ERROR_NONE) {
-    md3_card_destroy(card);
-    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_STYLE_PROP_FAILED);
+  rc = sampler_from_ui_error(
+      md3_card_set_subtitle(card, "This sample is coming soon."),
+      SAMPLER_ERROR_STYLE_PROP_FAILED);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
   }
 
-  u_rc = md3_card_get_base(card, &base);
-  if (u_rc != UI_ERROR_NONE) {
-    md3_card_destroy(card);
-    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  rc = sampler_from_ui_error(md3_card_get_base(card, &base),
+                             SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
   }
   if (base != NULL) {
-    u_rc = ui_card_base_get_component(base, &comp);
-    if (u_rc != UI_ERROR_NONE) {
-      md3_card_destroy(card);
-      return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
+    rc = sampler_from_ui_error(ui_card_base_get_component(base, &comp),
+                               SAMPLER_ERROR_DOM_ATTACH_FAILED);
+    if (rc != SAMPLER_SUCCESS) {
+      goto cleanup;
     }
     if (comp != NULL) {
       root = comp->shadow_root;
@@ -74,15 +79,21 @@ sampler_error_t sample_stub_create(struct ui_engine *engine,
   }
 
   if (root == NULL) {
-    md3_card_destroy(card);
-    return SAMPLER_ERROR_DOM_ATTACH_FAILED;
+    rc = SAMPLER_ERROR_DOM_ATTACH_FAILED;
+    goto cleanup;
   }
 
-  u_rc = ui_dom_node_append_child(container, root);
-  if (u_rc != UI_ERROR_NONE) {
-    md3_card_destroy(card);
-    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  rc = sampler_from_ui_error(ui_dom_node_append_child(container, root),
+                             SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
   }
+  comp->shadow_root = NULL;
 
-  return SAMPLER_SUCCESS;
+cleanup:
+  if (card != NULL) {
+    rc = sampler_error_coalesce_ui_destroy(rc, md3_card_destroy(card),
+                                           SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  }
+  return rc;
 }

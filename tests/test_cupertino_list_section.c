@@ -372,15 +372,12 @@ TEST test_list_section_mock_failures(void) {
     ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
     g_cupertino_list_section_mock_append_item_fail = 0;
 
-    /* Destroy fail */
+    /* Destroy fail (Complete Teardown still frees section) */
     g_cupertino_list_section_mock_base_destroy_fail = 1;
     rc = cupertino_list_section_destroy(section);
     ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
     g_cupertino_list_section_mock_base_destroy_fail = 0;
 
-    /* Normal destroy */
-    rc = cupertino_list_section_destroy(section);
-    ASSERT_EQ(UI_ERROR_NONE, rc);
     rc = cupertino_list_tile_destroy(tile);
     ASSERT_EQ(UI_ERROR_NONE, rc);
   }

@@ -17,10 +17,9 @@ extern "C" {
 #include "oauth2_client.h"
 /* clang-format on */
 
-/**
- * @brief Forward declarations for engine pointers.
- */
+/** @brief Forward declaration of UI arena allocator. */
 struct ui_arena;
+/** @brief Forward declaration of UI navigation router. */
 struct ui_router;
 
 /**
@@ -28,15 +27,15 @@ struct ui_router;
  * online client.
  */
 struct app_state {
-  enum oauth2_app_mode mode;
-  int is_authenticated;
-  struct oauth2_user current_user;
-  struct oauth2_session current_session;
-  struct oauth2_offline_store *offline_store;
-  struct oauth2_client *online_client;
-  char last_error[128];
-  struct ui_arena *arena;
-  struct ui_router *router;
+  enum oauth2_app_mode mode;                  /**< Current operating mode. */
+  int is_authenticated;                       /**< Non-zero if signed in. */
+  struct oauth2_user current_user;            /**< Active user profile. */
+  struct oauth2_session current_session;      /**< Active OAuth2 session. */
+  struct oauth2_offline_store *offline_store; /**< Local Room SQLite store. */
+  struct oauth2_client *online_client;        /**< Remote OAuth2 REST client. */
+  char last_error[128];                       /**< Last user-facing error. */
+  struct ui_arena *arena;                     /**< Optional UI arena handle. */
+  struct ui_router *router;                   /**< Optional UI router handle. */
 };
 
 /**

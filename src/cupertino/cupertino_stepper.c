@@ -11,16 +11,31 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force ui_spin_button_base_set_min failure. */
 int g_cupertino_stepper_mock_set_min_fail = 0;
+/** @brief Mock flag to force ui_spin_button_base_set_max failure. */
 int g_cupertino_stepper_mock_set_max_fail = 0;
+/** @brief Mock flag to force ui_spin_button_base_set_step failure. */
 int g_cupertino_stepper_mock_set_step_fail = 0;
+/** @brief Mock flag to force ui_spin_button_base_set_value failure. */
 int g_cupertino_stepper_mock_set_value_fail = 0;
+/** @brief Mock flag to force ui_spin_button_base_destroy failure. */
 int g_cupertino_stepper_mock_destroy_fail = 0;
+/** @brief Mock flag to force ui_spin_button_base_increment failure. */
 int g_cupertino_stepper_mock_increment_fail = 0;
+/** @brief Mock flag to force ui_spin_button_base_decrement failure. */
 int g_cupertino_stepper_mock_decrement_fail = 0;
+/** @brief Mock flag to force ui_spin_button_base_set_disabled failure. */
 int g_cupertino_stepper_mock_set_disabled_fail = 0;
+/** @brief Mock flag to force ui_spin_button_base_on_tick failure. */
 int g_cupertino_stepper_mock_on_tick_fail = 0;
 
+/**
+ * @brief Mock wrapper for ui_spin_button_base_set_min.
+ * @param sb Spin button base pointer.
+ * @param min Minimum value.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t mock_spin_button_base_set_min(struct ui_spin_button_base *sb,
                                                 double min) {
   if (g_cupertino_stepper_mock_set_min_fail) {
@@ -33,6 +48,12 @@ static ui_error_t mock_spin_button_base_set_min(struct ui_spin_button_base *sb,
 #define ui_spin_button_base_set_min mock_spin_button_base_set_min
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_spin_button_base_set_max.
+ * @param sb Spin button base pointer.
+ * @param max Maximum value.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t mock_spin_button_base_set_max(struct ui_spin_button_base *sb,
                                                 double max) {
   if (g_cupertino_stepper_mock_set_max_fail) {
@@ -45,6 +66,12 @@ static ui_error_t mock_spin_button_base_set_max(struct ui_spin_button_base *sb,
 #define ui_spin_button_base_set_max mock_spin_button_base_set_max
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_spin_button_base_set_step.
+ * @param sb Spin button base pointer.
+ * @param step Step increment.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t mock_spin_button_base_set_step(struct ui_spin_button_base *sb,
                                                  double step) {
   if (g_cupertino_stepper_mock_set_step_fail) {
@@ -57,6 +84,12 @@ static ui_error_t mock_spin_button_base_set_step(struct ui_spin_button_base *sb,
 #define ui_spin_button_base_set_step mock_spin_button_base_set_step
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_spin_button_base_set_value.
+ * @param sb Spin button base pointer.
+ * @param val Current value.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t
 mock_spin_button_base_set_value(struct ui_spin_button_base *sb, double val) {
   if (g_cupertino_stepper_mock_set_value_fail) {
@@ -69,19 +102,29 @@ mock_spin_button_base_set_value(struct ui_spin_button_base *sb, double val) {
 #define ui_spin_button_base_set_value mock_spin_button_base_set_value
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_spin_button_base_destroy.
+ * @param sb Spin button base pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t
 mock_spin_button_base_destroy(struct ui_spin_button_base *sb) {
   if (g_cupertino_stepper_mock_destroy_fail) {
-    ui_spin_button_base_destroy(sb);
+    (ui_spin_button_base_destroy)(sb);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_spin_button_base_destroy(sb);
+  return (ui_spin_button_base_destroy)(sb);
 }
 #undef ui_spin_button_base_destroy
 /** @cond */
 #define ui_spin_button_base_destroy mock_spin_button_base_destroy
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_spin_button_base_increment.
+ * @param sb Spin button base pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t
 mock_spin_button_base_increment(struct ui_spin_button_base *sb) {
   if (g_cupertino_stepper_mock_increment_fail) {
@@ -94,6 +137,11 @@ mock_spin_button_base_increment(struct ui_spin_button_base *sb) {
 #define ui_spin_button_base_increment mock_spin_button_base_increment
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_spin_button_base_decrement.
+ * @param sb Spin button base pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t
 mock_spin_button_base_decrement(struct ui_spin_button_base *sb) {
   if (g_cupertino_stepper_mock_decrement_fail) {
@@ -106,6 +154,12 @@ mock_spin_button_base_decrement(struct ui_spin_button_base *sb) {
 #define ui_spin_button_base_decrement mock_spin_button_base_decrement
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_spin_button_base_set_disabled.
+ * @param sb Spin button base pointer.
+ * @param disabled Disabled state flag.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t
 mock_spin_button_base_set_disabled(struct ui_spin_button_base *sb,
                                    int disabled) {
@@ -119,6 +173,12 @@ mock_spin_button_base_set_disabled(struct ui_spin_button_base *sb,
 #define ui_spin_button_base_set_disabled mock_spin_button_base_set_disabled
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_spin_button_base_on_tick.
+ * @param sb Spin button base pointer.
+ * @param delta_ms Elapsed milliseconds.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t mock_spin_button_base_on_tick(struct ui_spin_button_base *sb,
                                                 double delta_ms) {
   if (g_cupertino_stepper_mock_on_tick_fail) {
@@ -167,8 +227,8 @@ ui_error_t
 cupertino_stepper_create(struct ui_engine *engine, double min, double max,
                          double step, struct cupertino_stepper **out_stepper,
                          struct ui_control_value_accessor **out_cva) {
-  struct cupertino_stepper *stepper;
-  ui_error_t rc;
+  struct cupertino_stepper *stepper = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_stepper || min > max || step <= 0.0) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -195,36 +255,27 @@ cupertino_stepper_create(struct ui_engine *engine, double min, double max,
 
   rc = ui_spin_button_base_create(&stepper->base, NULL);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(stepper);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_spin_button_base_set_min(stepper->base, min);
   if (rc != UI_ERROR_NONE) {
-    ui_spin_button_base_destroy(stepper->base);
-    C_MULTIPLATFORM_FREE(stepper);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_spin_button_base_set_max(stepper->base, max);
   if (rc != UI_ERROR_NONE) {
-    ui_spin_button_base_destroy(stepper->base);
-    C_MULTIPLATFORM_FREE(stepper);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_spin_button_base_set_step(stepper->base, step);
   if (rc != UI_ERROR_NONE) {
-    ui_spin_button_base_destroy(stepper->base);
-    C_MULTIPLATFORM_FREE(stepper);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_spin_button_base_set_value(stepper->base, min);
   if (rc != UI_ERROR_NONE) {
-    ui_spin_button_base_destroy(stepper->base);
-    C_MULTIPLATFORM_FREE(stepper);
-    return rc;
+    goto cleanup;
   }
 
   stepper->cva.component = stepper;
@@ -237,30 +288,33 @@ cupertino_stepper_create(struct ui_engine *engine, double min, double max,
     *out_cva = &stepper->cva;
   }
   *out_stepper = stepper;
+  stepper = NULL;
 
-  return UI_ERROR_NONE;
+cleanup:
+  if (stepper) {
+    rc = ui_error_coalesce_destroy(rc, cupertino_stepper_destroy(stepper));
+  }
+  return rc;
 }
 
 /**
  * @brief Destroys a Cupertino stepper and releases all resources.
  */
 ui_error_t cupertino_stepper_destroy(struct cupertino_stepper *stepper) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!stepper) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (stepper->base) {
-    rc = ui_spin_button_base_destroy(stepper->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_spin_button_base_destroy(stepper->base));
     stepper->base = NULL;
   }
 
   C_MULTIPLATFORM_FREE(stepper);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**
@@ -366,25 +420,56 @@ ui_error_t cupertino_stepper_set_step(struct cupertino_stepper *stepper,
 }
 
 /**
+ * @brief Restores previous minimum value on spin button base during rollback.
+ * @param sb Spin button base pointer.
+ * @param min Previous minimum value.
+ * @return UI_ERROR_NONE on success or error code.
+ */
+static ui_error_t rollback_stepper_min_destroy(struct ui_spin_button_base *sb,
+                                               double min) {
+  return ui_spin_button_base_set_min(sb, min);
+}
+
+/**
+ * @brief Restores previous maximum value on spin button base during rollback.
+ * @param sb Spin button base pointer.
+ * @param max Previous maximum value.
+ * @return UI_ERROR_NONE on success or error code.
+ */
+static ui_error_t rollback_stepper_max_destroy(struct ui_spin_button_base *sb,
+                                               double max) {
+  return ui_spin_button_base_set_max(sb, max);
+}
+
+/**
  * @brief Sets minimum and maximum range bounds.
  */
 ui_error_t cupertino_stepper_set_range(struct cupertino_stepper *stepper,
                                        double min, double max) {
-  ui_error_t rc;
+  int need_rollback_min = 0;
+  int need_rollback_max = 0;
+  double prev_min;
+  double prev_max;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!stepper || min > max) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  prev_min = stepper->min;
+  prev_max = stepper->max;
+
   rc = ui_spin_button_base_set_min(stepper->base, min);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+  need_rollback_min = 1;
 
   rc = ui_spin_button_base_set_max(stepper->base, max);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
+  need_rollback_max = 1;
 
   stepper->min = min;
   stepper->max = max;
@@ -392,16 +477,30 @@ ui_error_t cupertino_stepper_set_range(struct cupertino_stepper *stepper,
   if (stepper->value < min) {
     rc = cupertino_stepper_set_value(stepper, min);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
   } else if (stepper->value > max) {
     rc = cupertino_stepper_set_value(stepper, max);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
   }
 
-  return UI_ERROR_NONE;
+  need_rollback_min = 0;
+  need_rollback_max = 0;
+
+cleanup:
+  if (need_rollback_max) {
+    stepper->min = prev_min;
+    stepper->max = prev_max;
+    rc = ui_error_coalesce_destroy(
+        rc, rollback_stepper_max_destroy(stepper->base, prev_max));
+  }
+  if (need_rollback_min) {
+    rc = ui_error_coalesce_destroy(
+        rc, rollback_stepper_min_destroy(stepper->base, prev_min));
+  }
+  return rc;
 }
 
 /**
@@ -422,18 +521,20 @@ ui_error_t cupertino_stepper_set_auto_repeat(struct cupertino_stepper *stepper,
  */
 ui_error_t cupertino_stepper_set_disabled(struct cupertino_stepper *stepper,
                                           int disabled) {
+  int new_disabled;
   ui_error_t rc;
 
   if (!stepper) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  stepper->is_disabled = disabled ? 1 : 0;
-  rc = ui_spin_button_base_set_disabled(stepper->base, stepper->is_disabled);
+  new_disabled = disabled ? 1 : 0;
+  rc = ui_spin_button_base_set_disabled(stepper->base, new_disabled);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
 
+  stepper->is_disabled = new_disabled;
   return UI_ERROR_NONE;
 }
 

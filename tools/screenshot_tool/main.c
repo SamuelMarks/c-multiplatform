@@ -12,12 +12,22 @@
 
 #if defined(_WIN32)
 #include <direct.h>
+/** @brief Platform directory creation helper macro. */
 #define MKDIR_CMD(p) _mkdir(p)
 #else
+/** @brief Platform directory creation helper macro. */
 #define MKDIR_CMD(p) mkdir(p, 0755)
 #endif
 /* clang-format on */
 
+/**
+ * @brief Recursively creates parent directories for the specified path if they
+ * do not already exist.
+ *
+ * @param path Directory path to create.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT if path is
+ * NULL.
+ */
 static ui_error_t ensure_dir_exists(const char *path) {
   char temp[512];
   char *p = NULL;
@@ -50,34 +60,47 @@ static ui_error_t ensure_dir_exists(const char *path) {
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief CLI entry point for multi-design-system screenshot generation.
+ *
+ * @param argc Argument count.
+ * @param argv Argument vector.
+ * @return 0 on success, or non-zero error code on failure.
+ */
 int main(int argc, char **argv) {
   const char *target_system = "all";
   const char *output_base = "../cc0-assets/c-multiplatform";
   const char *explicit_output_dir = NULL;
   int is_dark = 0;
-  const struct design_system_driver *const *drivers;
+  const struct design_system_driver *const *drivers = NULL;
   size_t driver_count = 0;
   size_t i;
   int processed = 0;
-  ui_error_t rc;
+  int exit_code = 0;
+  ui_error_t rc = UI_ERROR_NONE;
+  ui_error_t unload_rc = UI_ERROR_NONE;
 
   /* Register built-in design systems */
   rc = ds_registry_register(&g_driver_material3);
   if (rc != UI_ERROR_NONE) {
-    return (int)rc;
+    exit_code = (int)rc;
+    goto cleanup;
   }
   rc = ds_registry_register(&g_driver_cupertino);
   if (rc != UI_ERROR_NONE) {
-    return (int)rc;
+    exit_code = (int)rc;
+    goto cleanup;
   }
   rc = ds_registry_register(&g_driver_fluent2);
   if (rc != UI_ERROR_NONE) {
-    return (int)rc;
+    exit_code = (int)rc;
+    goto cleanup;
   }
 
   rc = ds_registry_get_all(&drivers, &driver_count);
   if (rc != UI_ERROR_NONE) {
-    return (int)rc;
+    exit_code = (int)rc;
+    goto cleanup;
   }
 
   for (i = 1; i < (size_t)argc; ++i) {
@@ -99,7 +122,7 @@ int main(int argc, char **argv) {
       for (i = 0; i < driver_count; ++i) {
         printf("  - %-12s : %s\n", drivers[i]->name, drivers[i]->title);
       }
-      return 0;
+      goto cleanup;
     } else if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
       printf("Usage: %s [OPTIONS]\n\n", argv[0]);
       printf("Options:\n");
@@ -114,7 +137,7 @@ int main(int argc, char **argv) {
           "  --light                   Render light mode variant (default)\n");
       printf("  --list                    List all available design systems\n");
       printf("  -h, --help                Show this help message\n");
-      return 0;
+      goto cleanup;
     }
   }
 
@@ -154,14 +177,16 @@ int main(int argc, char **argv) {
     if (rc != UI_ERROR_NONE) {
       fprintf(stderr, "Failed to create directory %s (rc=%d)\n",
               opts.output_dir, (int)rc);
-      return (int)rc;
+      exit_code = (int)rc;
+      goto cleanup;
     }
 
     rc = drivers[i]->render_all(&opts);
     if (rc != UI_ERROR_NONE) {
       fprintf(stderr, "Error rendering %s screenshots (rc=%d)\n",
               drivers[i]->name, (int)rc);
-      return (int)rc;
+      exit_code = (int)rc;
+      goto cleanup;
     }
     printf("    [PASS] %s complete.\n\n", drivers[i]->title);
     processed++;
@@ -171,9 +196,16 @@ int main(int argc, char **argv) {
     fprintf(stderr,
             "Unknown design system: %s. Use --list to see available systems.\n",
             target_system);
-    return 1;
+    exit_code = 1;
+    goto cleanup;
   }
 
   printf("[SUCCESS] All design system screenshots generated successfully!\n");
-  return 0;
+
+cleanup:
+  unload_rc = rasterizer_unload_font();
+  if (unload_rc != UI_ERROR_NONE && exit_code == 0) {
+    exit_code = (int)unload_rc;
+  }
+  return exit_code;
 }

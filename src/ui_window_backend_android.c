@@ -56,6 +56,20 @@ static ui_error_t android_destroy_window(struct ui_window_backend* backend, stru
     if (!backend || !window) {
         return UI_ERROR_INVALID_ARGUMENT;
     }
+    if (window->display != EGL_NO_DISPLAY) {
+        eglMakeCurrent(window->display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+        if (window->surface != EGL_NO_SURFACE) {
+            eglDestroySurface(window->display, window->surface);
+        }
+        if (window->context != EGL_NO_CONTEXT) {
+            eglDestroyContext(window->display, window->context);
+        }
+        eglTerminate(window->display);
+    }
+    if (window->native_window) {
+        ANativeWindow_release(window->native_window);
+    }
+    C_MULTIPLATFORM_FREE(window);
     return UI_ERROR_NONE;
 }
 

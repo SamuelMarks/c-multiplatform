@@ -47,7 +47,7 @@ ui_error_t md2_card_create(struct ui_engine *engine,
   struct md2_card *card = NULL;
   struct ui_component *comp = NULL;
   const char *cls = NULL;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (engine == NULL || out_card == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -63,40 +63,43 @@ ui_error_t md2_card_create(struct ui_engine *engine,
 
   rc = ui_card_base_create(&card->base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(card);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_card_base_get_component(card->base, &comp);
   if (rc != UI_ERROR_NONE) {
-    ui_card_base_destroy(card->base);
-    C_MULTIPLATFORM_FREE(card);
-    return rc;
+    goto cleanup;
   }
 
   cls = (variant == MD2_CARD_OUTLINED) ? "md2-card md2-card-outlined"
                                        : "md2-card md2-card-elevated";
   rc = ui_dom_node_set_attribute(comp->shadow_root, "class", cls);
   if (rc != UI_ERROR_NONE) {
-    ui_card_base_destroy(card->base);
-    C_MULTIPLATFORM_FREE(card);
-    return rc;
+    goto cleanup;
   }
 
   *out_card = card;
-  return UI_ERROR_NONE;
+  card = NULL;
+
+cleanup:
+  if (card != NULL) {
+    md2_card_destroy(card);
+  }
+  return rc;
 }
 
 /** @brief md2_card_destroy function. */
 ui_error_t md2_card_destroy(struct md2_card *card) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (card == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_card_base_destroy(card->base);
-  card->base = NULL;
+  if (card->base != NULL) {
+    rc = ui_error_coalesce_destroy(rc, ui_card_base_destroy(card->base));
+    card->base = NULL;
+  }
 
   C_MULTIPLATFORM_FREE(card);
   return rc;
@@ -115,8 +118,15 @@ ui_error_t md2_card_get_base(struct md2_card *card,
 
 /** @brief md2_card_set_title function. */
 ui_error_t md2_card_set_title(struct md2_card *card, const char *title) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (card == NULL || title == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
+  }
+
+  rc = ui_card_base_set_title(card->base, title);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
 
 #if defined(_MSC_VER)
@@ -126,13 +136,20 @@ ui_error_t md2_card_set_title(struct md2_card *card, const char *title) {
   card->title[sizeof(card->title) - 1] = '\0';
 #endif
 
-  return ui_card_base_set_title(card->base, title);
+  return UI_ERROR_NONE;
 }
 
 /** @brief md2_card_set_subtitle function. */
 ui_error_t md2_card_set_subtitle(struct md2_card *card, const char *subtitle) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (card == NULL || subtitle == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
+  }
+
+  rc = ui_card_base_set_subtitle(card->base, subtitle);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
 
 #if defined(_MSC_VER)
@@ -142,5 +159,5 @@ ui_error_t md2_card_set_subtitle(struct md2_card *card, const char *subtitle) {
   card->subtitle[sizeof(card->subtitle) - 1] = '\0';
 #endif
 
-  return ui_card_base_set_subtitle(card->base, subtitle);
+  return UI_ERROR_NONE;
 }

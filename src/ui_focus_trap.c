@@ -72,22 +72,31 @@ ui_error_t ui_focus_trap_create(struct ui_focus_trap **out_trap) {
 }
 
 /**
+ * @brief Deactivates an active focus trap during destruction.
+ * @param trap Focus trap to deactivate.
+ * @return UI_ERROR_NONE on success, or error code on failure.
+ */
+static ui_error_t focus_trap_deactivate_destroy(struct ui_focus_trap *trap) {
+  return ui_focus_trap_deactivate(trap, trap->manager);
+}
+
+/**
  * @brief Destroys a focus trap and deactivates it if active.
  * @param[in,out] trap The trap to destroy.
  * @return UI_ERROR_NONE on success, or an appropriate error code.
  */
 ui_error_t ui_focus_trap_destroy(struct ui_focus_trap *trap) {
   ui_error_t rc = UI_ERROR_NONE;
-  if (trap != NULL) {
-    if (trap->is_active) {
-      rc = ui_focus_trap_deactivate(trap, trap->manager);
-      if (rc != UI_ERROR_NONE) {
-        return rc;
-      }
-    }
-    C_MULTIPLATFORM_FREE(trap);
+
+  if (trap == NULL) {
+    return UI_ERROR_NONE;
   }
-  return UI_ERROR_NONE;
+
+  if (trap->is_active) {
+    rc = ui_error_coalesce_destroy(rc, focus_trap_deactivate_destroy(trap));
+  }
+  C_MULTIPLATFORM_FREE(trap);
+  return rc;
 }
 
 /**

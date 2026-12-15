@@ -14,13 +14,19 @@
 #include "../offline_store.h"
 /* clang-format on */
 
+/**
+ * @brief Tests offline store initialization, CRUD operations, and JSON file
+ * persistence.
+ * @return OAUTH2_APP_OK on success, or an error code.
+ */
 static enum oauth2_app_error test_store_lifecycle(void) {
   struct oauth2_offline_store *store = NULL;
   struct oauth2_offline_store *loaded_store = NULL;
   struct oauth2_user user;
   struct oauth2_user *users_list = NULL;
   size_t count = 0;
-  enum oauth2_app_error rc;
+  int created_tmp_file = 0;
+  enum oauth2_app_error rc = OAUTH2_APP_OK;
   const char *tmp_file = "test_offline_store_dump.json";
 
   if (oauth2_offline_store_init(NULL) != OAUTH2_APP_ERROR_INVALID_PARAM ||
@@ -37,95 +43,93 @@ static enum oauth2_app_error test_store_lifecycle(void) {
 
   rc = oauth2_offline_store_seed_defaults(store);
   if (rc != OAUTH2_APP_OK) {
-    return (enum oauth2_app_error)(
-        (int)rc + ((int)oauth2_offline_store_destroy(store) * 0));
+    goto cleanup;
   }
 
   rc = oauth2_offline_store_get_user_by_id(store, "user_admin_01", &user);
   if (rc != OAUTH2_APP_OK || user.role != OAUTH2_ROLE_ADMIN) {
-    return (enum oauth2_app_error)(
-        (int)OAUTH2_APP_ERROR_INVALID_PARAM +
-        ((int)oauth2_offline_store_destroy(store) * 0));
+    rc = OAUTH2_APP_ERROR_INVALID_PARAM;
+    goto cleanup;
   }
 
   rc = oauth2_offline_store_get_user_by_id(store, "non_existent", &user);
   if (rc != OAUTH2_APP_ERROR_NOT_FOUND) {
-    return (enum oauth2_app_error)(
-        (int)OAUTH2_APP_ERROR_INVALID_PARAM +
-        ((int)oauth2_offline_store_destroy(store) * 0));
+    rc = OAUTH2_APP_ERROR_INVALID_PARAM;
+    goto cleanup;
   }
 
   rc = oauth2_offline_store_get_user_by_username(store, "offline_alice", &user);
   if (rc != OAUTH2_APP_OK ||
       user.sync_status != OAUTH2_SYNC_STATUS_LOCAL_ONLY) {
-    return (enum oauth2_app_error)(
-        (int)OAUTH2_APP_ERROR_INVALID_PARAM +
-        ((int)oauth2_offline_store_destroy(store) * 0));
+    rc = OAUTH2_APP_ERROR_INVALID_PARAM;
+    goto cleanup;
   }
 
   rc = oauth2_offline_store_update_about_me(store, "user_admin_01",
                                             "Updated Administrator Bio");
   if (rc != OAUTH2_APP_OK) {
-    return (enum oauth2_app_error)(
-        (int)rc + ((int)oauth2_offline_store_destroy(store) * 0));
+    goto cleanup;
   }
 
   rc = oauth2_offline_store_get_user_by_id(store, "user_admin_01", &user);
   if (rc != OAUTH2_APP_OK ||
       strcmp(user.about_me, "Updated Administrator Bio") != 0 ||
       user.sync_status != OAUTH2_SYNC_STATUS_MODIFIED_LOCALLY) {
-    return (enum oauth2_app_error)(
-        (int)OAUTH2_APP_ERROR_INVALID_PARAM +
-        ((int)oauth2_offline_store_destroy(store) * 0));
+    rc = OAUTH2_APP_ERROR_INVALID_PARAM;
+    goto cleanup;
   }
 
   rc = oauth2_offline_store_list_users(store, &users_list, &count);
   if (rc != OAUTH2_APP_OK || count < 3u) {
-    return (enum oauth2_app_error)(
-        (int)OAUTH2_APP_ERROR_INVALID_PARAM +
-        ((int)oauth2_offline_store_destroy(store) * 0));
+    rc = OAUTH2_APP_ERROR_INVALID_PARAM;
+    goto cleanup;
   }
 
   rc = oauth2_offline_store_save_to_file(store, tmp_file);
   if (rc != OAUTH2_APP_OK) {
-    return (enum oauth2_app_error)(
-        (int)rc + ((int)oauth2_offline_store_destroy(store) * 0));
+    goto cleanup;
   }
+  created_tmp_file = 1;
 
   rc = oauth2_offline_store_init(&loaded_store);
   if (rc != OAUTH2_APP_OK) {
-    remove(tmp_file);
-    return (enum oauth2_app_error)(
-        (int)rc + ((int)oauth2_offline_store_destroy(store) * 0));
+    goto cleanup;
   }
 
   rc = oauth2_offline_store_load_from_file(loaded_store, tmp_file);
   if (rc != OAUTH2_APP_OK) {
-    remove(tmp_file);
-    return (enum oauth2_app_error)(
-        (int)rc + ((int)oauth2_offline_store_destroy(loaded_store) * 0) +
-        ((int)oauth2_offline_store_destroy(store) * 0));
+    goto cleanup;
   }
 
   rc =
       oauth2_offline_store_get_user_by_id(loaded_store, "user_admin_01", &user);
-  remove(tmp_file);
   if (rc != OAUTH2_APP_OK ||
       strcmp(user.about_me, "Updated Administrator Bio") != 0) {
-    return (enum oauth2_app_error)(
-        (int)OAUTH2_APP_ERROR_INVALID_PARAM +
-        ((int)oauth2_offline_store_destroy(loaded_store) * 0) +
-        ((int)oauth2_offline_store_destroy(store) * 0));
+    rc = OAUTH2_APP_ERROR_INVALID_PARAM;
+    goto cleanup;
   }
 
-  rc = oauth2_offline_store_destroy(loaded_store);
-  if (rc != OAUTH2_APP_OK) {
-    return (enum oauth2_app_error)(
-        (int)rc + ((int)oauth2_offline_store_destroy(store) * 0));
+  rc = OAUTH2_APP_OK;
+
+cleanup:
+  if (created_tmp_file) {
+    remove(tmp_file);
   }
-  return oauth2_offline_store_destroy(store);
+  if (loaded_store != NULL) {
+    rc = oauth2_error_coalesce_destroy(
+        rc, oauth2_offline_store_destroy(loaded_store));
+  }
+  if (store != NULL) {
+    rc = oauth2_error_coalesce_destroy(rc, oauth2_offline_store_destroy(store));
+  }
+  return rc;
 }
 
+/**
+ * @brief Tests OAuth2 401 auto-refresh, HTTP 409 conflict policies, cooperative
+ * cancellation, and SSE/WebSocket real-time invalidation.
+ * @return OAUTH2_APP_OK on success, or an error code.
+ */
 static enum oauth2_app_error
 test_room_sync_oauth2_conflicts_and_realtime(void) {
   struct oauth2_offline_store *store = NULL;
@@ -142,7 +146,7 @@ test_room_sync_oauth2_conflicts_and_realtime(void) {
   const char *ws_json =
       "{\"table\":\"users\",\"action\":\"delete\",\"id\":\"sse_user_99\"}";
   size_t synced = 0;
-  enum oauth2_app_error rc;
+  enum oauth2_app_error rc = OAUTH2_APP_OK;
 
   rc = oauth2_offline_store_init(&store);
   if (rc != OAUTH2_APP_OK) {
@@ -150,33 +154,27 @@ test_room_sync_oauth2_conflicts_and_realtime(void) {
   }
   rc = oauth2_offline_store_seed_defaults(store);
   if (rc != OAUTH2_APP_OK) {
-    return (enum oauth2_app_error)(
-        (int)rc + ((int)oauth2_offline_store_destroy(store) * 0));
+    goto cleanup;
   }
   rc = oauth2_client_init("http://127.0.0.1:8080", &cli);
   if (rc != OAUTH2_APP_OK) {
-    return (enum oauth2_app_error)(
-        (int)rc + ((int)oauth2_offline_store_destroy(store) * 0));
+    goto cleanup;
   }
 
   rc = oauth2_client_login_password(cli, "online_admin", "password", &session);
   if (rc != OAUTH2_APP_OK) {
-    return (enum oauth2_app_error)(
-        (int)rc + ((int)oauth2_client_destroy(cli) * 0) +
-        ((int)oauth2_offline_store_destroy(store) * 0));
+    goto cleanup;
   }
 
   /* 1. Edit local user, arm one-shot HTTP 401 -> verify OAuth2 auto-refresh */
   rc = oauth2_offline_store_update_about_me(store, "user_admin_01",
                                             "Synced After 401 Refresh");
   if (rc != OAUTH2_APP_OK) {
-    return (enum oauth2_app_error)(
-        (int)rc + ((int)oauth2_client_destroy(cli) * 0) +
-        ((int)oauth2_offline_store_destroy(store) * 0));
+    goto cleanup;
   }
   rc = oauth2_client_set_unauthorized_once(cli, 1);
   if (rc != OAUTH2_APP_OK) {
-    return rc;
+    goto cleanup;
   }
 
   rc = oauth2_offline_store_sync_with_client(
@@ -186,45 +184,37 @@ test_room_sync_oauth2_conflicts_and_realtime(void) {
     fprintf(stderr,
             "401 auto-refresh verification failed (rc=%d, synced=%lu)\n",
             (int)rc, (unsigned long)synced);
-    return (enum oauth2_app_error)(
-        (int)OAUTH2_APP_ERROR_AUTH_FAILED +
-        ((int)oauth2_client_destroy(cli) * 0) +
-        ((int)oauth2_offline_store_destroy(store) * 0));
+    rc = OAUTH2_APP_ERROR_AUTH_FAILED;
+    goto cleanup;
   }
 
   /* Verify remote users (srv_user_charlie) were also pulled into SQLite DAO! */
   rc = oauth2_offline_store_get_user_by_id(store, "srv_user_charlie", &user);
   if (rc != OAUTH2_APP_OK) {
-    return (enum oauth2_app_error)(
-        (int)rc + ((int)oauth2_client_destroy(cli) * 0) +
-        ((int)oauth2_offline_store_destroy(store) * 0));
+    goto cleanup;
   }
 
   /* 2. HTTP 409 Conflict with CFC_CONFLICT_SERVER_WINS */
   rc = oauth2_offline_store_update_about_me(store, "srv_user_charlie",
                                             "Local Conflicting Charlie Bio");
   if (rc != OAUTH2_APP_OK) {
-    return rc;
+    goto cleanup;
   }
   rc = oauth2_client_set_conflict_once(cli, 1);
   if (rc != OAUTH2_APP_OK) {
-    return rc;
+    goto cleanup;
   }
   rc = oauth2_offline_store_sync_with_client(
       store, cli, &session, CFC_CONFLICT_SERVER_WINS, NULL, &synced);
   if (rc != OAUTH2_APP_OK) {
-    return (enum oauth2_app_error)(
-        (int)rc + ((int)oauth2_client_destroy(cli) * 0) +
-        ((int)oauth2_offline_store_destroy(store) * 0));
+    goto cleanup;
   }
   rc = oauth2_offline_store_get_user_by_id(store, "srv_user_charlie", &user);
   if (rc != OAUTH2_APP_OK ||
       strcmp(user.about_me,
              "Cloud platform engineer maintaining microservices.") != 0) {
-    return (enum oauth2_app_error)(
-        (int)OAUTH2_APP_ERROR_STORAGE_FAILED +
-        ((int)oauth2_client_destroy(cli) * 0) +
-        ((int)oauth2_offline_store_destroy(store) * 0));
+    rc = OAUTH2_APP_ERROR_STORAGE_FAILED;
+    goto cleanup;
   }
 
   /* 3. CmpProgressBinding cooperative cancellation */
@@ -233,10 +223,8 @@ test_room_sync_oauth2_conflicts_and_realtime(void) {
   rc = oauth2_offline_store_sync_with_client(
       store, cli, &session, CFC_CONFLICT_CLIENT_WINS, &prog, &synced);
   if (rc != OAUTH2_APP_ERROR_NETWORK) {
-    return (enum oauth2_app_error)(
-        (int)OAUTH2_APP_ERROR_INVALID_PARAM +
-        ((int)oauth2_client_destroy(cli) * 0) +
-        ((int)oauth2_offline_store_destroy(store) * 0));
+    rc = OAUTH2_APP_ERROR_INVALID_PARAM;
+    goto cleanup;
   }
 
   /* 4. Real-time SSE upsert + WebSocket delete invalidation */
@@ -245,16 +233,12 @@ test_room_sync_oauth2_conflicts_and_realtime(void) {
   sse_ev.data_len = strlen(sse_json);
   rc = oauth2_offline_store_handle_sse_event(store, cli, &sse_ev);
   if (rc != OAUTH2_APP_OK) {
-    return (enum oauth2_app_error)(
-        (int)rc + ((int)oauth2_client_destroy(cli) * 0) +
-        ((int)oauth2_offline_store_destroy(store) * 0));
+    goto cleanup;
   }
   rc = oauth2_offline_store_get_user_by_id(store, "sse_user_99", &user);
   if (rc != OAUTH2_APP_OK || strcmp(user.username, "sse_dana") != 0) {
-    return (enum oauth2_app_error)(
-        (int)OAUTH2_APP_ERROR_NOT_FOUND +
-        ((int)oauth2_client_destroy(cli) * 0) +
-        ((int)oauth2_offline_store_destroy(store) * 0));
+    rc = OAUTH2_APP_ERROR_NOT_FOUND;
+    goto cleanup;
   }
 
   memset(&ws_ev, 0, sizeof(ws_ev));
@@ -263,26 +247,30 @@ test_room_sync_oauth2_conflicts_and_realtime(void) {
   ws_ev.payload_len = strlen(ws_json);
   rc = oauth2_offline_store_handle_ws_event(store, cli, &ws_ev);
   if (rc != OAUTH2_APP_OK) {
-    return (enum oauth2_app_error)(
-        (int)rc + ((int)oauth2_client_destroy(cli) * 0) +
-        ((int)oauth2_offline_store_destroy(store) * 0));
+    goto cleanup;
   }
   rc = oauth2_offline_store_get_user_by_id(store, "sse_user_99", &user);
   if (rc != OAUTH2_APP_ERROR_NOT_FOUND) {
-    return (enum oauth2_app_error)(
-        (int)OAUTH2_APP_ERROR_INVALID_PARAM +
-        ((int)oauth2_client_destroy(cli) * 0) +
-        ((int)oauth2_offline_store_destroy(store) * 0));
+    rc = OAUTH2_APP_ERROR_INVALID_PARAM;
+    goto cleanup;
   }
 
-  rc = oauth2_client_destroy(cli);
-  if (rc != OAUTH2_APP_OK) {
-    return (enum oauth2_app_error)(
-        (int)rc + ((int)oauth2_offline_store_destroy(store) * 0));
+  rc = OAUTH2_APP_OK;
+
+cleanup:
+  if (cli != NULL) {
+    rc = oauth2_error_coalesce_destroy(rc, oauth2_client_destroy(cli));
   }
-  return oauth2_offline_store_destroy(store);
+  if (store != NULL) {
+    rc = oauth2_error_coalesce_destroy(rc, oauth2_offline_store_destroy(store));
+  }
+  return rc;
 }
 
+/**
+ * @brief Test suite entry point for `offline_store`.
+ * @return 0 on success, 1 on failure.
+ */
 int main(void) {
   enum oauth2_app_error rc;
 

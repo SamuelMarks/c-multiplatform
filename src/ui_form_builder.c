@@ -30,11 +30,12 @@ struct ui_form_builder {
 
 ui_error_t ui_form_builder_create(struct ui_arena *arena,
                                   ui_form_builder_t **out_builder) {
-  ui_form_builder_t *builder;
+  ui_form_builder_t *builder = NULL;
 
   if (!arena || !out_builder) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
+  *out_builder = NULL;
 
   builder = (ui_form_builder_t *)C_MULTIPLATFORM_MALLOC(sizeof(*builder));
   if (!builder) {
@@ -50,7 +51,7 @@ ui_error_t ui_form_builder_create(struct ui_arena *arena,
 ui_error_t ui_form_builder_group_start(ui_form_builder_t *builder,
                                        const char *name) {
   ui_form_group_t *group = NULL;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!builder) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -65,7 +66,7 @@ ui_error_t ui_form_builder_group_start(ui_form_builder_t *builder,
   rc = ui_form_group_create(builder->arena, UI_SIGNAL_MODE_SINGLE_THREADED,
                             &group);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
 
   if (builder->depth == 0) {
@@ -79,13 +80,13 @@ ui_error_t ui_form_builder_group_start(ui_form_builder_t *builder,
       rc = ui_form_array_push(
           (ui_form_array_t *)builder->stack[builder->depth - 1], node);
       if (rc != UI_ERROR_NONE) {
-        return (ui_error_t)((int)rc + ((int)ui_form_group_destroy(group) * 0));
+        goto cleanup;
       }
     } else {
       rc = ui_form_group_add_node(
           (ui_form_group_t *)builder->stack[builder->depth - 1], name, node);
       if (rc != UI_ERROR_NONE) {
-        return (ui_error_t)((int)rc + ((int)ui_form_group_destroy(group) * 0));
+        goto cleanup;
       }
     }
   }
@@ -93,7 +94,13 @@ ui_error_t ui_form_builder_group_start(ui_form_builder_t *builder,
   builder->stack[builder->depth] = group;
   builder->is_array[builder->depth] = 0;
   builder->depth += 1;
-  return UI_ERROR_NONE;
+  group = NULL;
+
+cleanup:
+  if (group != NULL) {
+    rc = ui_error_coalesce_destroy(rc, ui_form_group_destroy(group));
+  }
+  return rc;
 }
 
 ui_error_t ui_form_builder_group_end(ui_form_builder_t *builder) {
@@ -109,7 +116,7 @@ ui_error_t ui_form_builder_array_start(ui_form_builder_t *builder,
                                        const char *name) {
   ui_form_array_t *arr = NULL;
   ui_form_node_t node;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!builder || builder->depth == 0) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -121,7 +128,7 @@ ui_error_t ui_form_builder_array_start(ui_form_builder_t *builder,
   rc = ui_form_array_create(builder->arena, UI_SIGNAL_MODE_SINGLE_THREADED,
                             &arr);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
 
   memset(&node, 0, sizeof(node));
@@ -131,20 +138,26 @@ ui_error_t ui_form_builder_array_start(ui_form_builder_t *builder,
     rc = ui_form_array_push(
         (ui_form_array_t *)builder->stack[builder->depth - 1], node);
     if (rc != UI_ERROR_NONE) {
-      return (ui_error_t)((int)rc + ((int)ui_form_array_destroy(arr) * 0));
+      goto cleanup;
     }
   } else {
     rc = ui_form_group_add_node(
         (ui_form_group_t *)builder->stack[builder->depth - 1], name, node);
     if (rc != UI_ERROR_NONE) {
-      return (ui_error_t)((int)rc + ((int)ui_form_array_destroy(arr) * 0));
+      goto cleanup;
     }
   }
 
   builder->stack[builder->depth] = arr;
   builder->is_array[builder->depth] = 1;
   builder->depth += 1;
-  return UI_ERROR_NONE;
+  arr = NULL;
+
+cleanup:
+  if (arr != NULL) {
+    rc = ui_error_coalesce_destroy(rc, ui_form_array_destroy(arr));
+  }
+  return rc;
 }
 
 ui_error_t ui_form_builder_array_end(ui_form_builder_t *builder) {
@@ -162,7 +175,7 @@ ui_error_t ui_form_builder_control(ui_form_builder_t *builder, const char *name,
                                    ui_validator_fn validator, void *user_data) {
   ui_form_control_t *ctrl = NULL;
   ui_form_node_t node;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!builder || builder->depth <= 0) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -171,13 +184,13 @@ ui_error_t ui_form_builder_control(ui_form_builder_t *builder, const char *name,
   rc = ui_form_control_create(builder->arena, initial_value, type, NULL, NULL,
                               UI_SIGNAL_MODE_SINGLE_THREADED, &ctrl);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
 
   if (validator) {
     rc = ui_form_control_add_validator(ctrl, validator, user_data);
     if (rc != UI_ERROR_NONE) {
-      return (ui_error_t)((int)rc + ((int)ui_form_control_destroy(ctrl) * 0));
+      goto cleanup;
     }
   }
 
@@ -188,16 +201,22 @@ ui_error_t ui_form_builder_control(ui_form_builder_t *builder, const char *name,
     rc = ui_form_array_push(
         (ui_form_array_t *)builder->stack[builder->depth - 1], node);
     if (rc != UI_ERROR_NONE) {
-      return (ui_error_t)((int)rc + ((int)ui_form_control_destroy(ctrl) * 0));
+      goto cleanup;
     }
   } else {
     rc = ui_form_group_add_node(
         (ui_form_group_t *)builder->stack[builder->depth - 1], name, node);
     if (rc != UI_ERROR_NONE) {
-      return (ui_error_t)((int)rc + ((int)ui_form_control_destroy(ctrl) * 0));
+      goto cleanup;
     }
   }
-  return UI_ERROR_NONE;
+  ctrl = NULL;
+
+cleanup:
+  if (ctrl != NULL) {
+    rc = ui_error_coalesce_destroy(rc, ui_form_control_destroy(ctrl));
+  }
+  return rc;
 }
 
 ui_error_t ui_form_builder_build(ui_form_builder_t *builder,

@@ -18,6 +18,7 @@
 /* clang-format on */
 #ifdef UI_TEST_MOCK_ALLOC
 
+/** @brief Fault-injection countdown for DOM node creation. */
 int g_ptr_mock_create_node_fail = 0;
 
 /**
@@ -39,13 +40,19 @@ static ui_error_t mock_ptr_dom_node_create(enum ui_dom_node_type type,
 #define ui_dom_node_create mock_ptr_dom_node_create
 /** @endcond */
 
+/** @brief Fault-injection countdown for set_attribute. */
 int g_ptr_mock_set_attr_fail = 0;
+/** @brief Fault-injection countdown for set_tag_name. */
 int g_ptr_mock_tag_fail = 0;
+/** @brief Fault-injection countdown for gesture recognizer creation. */
 int g_ptr_mock_create_gesture_fail = 0;
+/** @brief Fault-injection countdown for gesture recognizer destruction. */
 int g_ptr_mock_destroy_gesture_fail = 0;
+/** @brief Fault-injection countdown for DOM node destruction. */
 int g_ptr_mock_destroy_node_fail = 0;
+/** @brief Fault-injection countdown for component destruction. */
 int g_ptr_mock_destroy_comp_fail = 0;
-
+/** @brief Fault-injection countdown for gesture event processing. */
 int g_ptr_mock_gesture_process_fail = 0;
 
 /**
@@ -140,12 +147,12 @@ mock_ptr_gesture_recognizer_create(struct ui_gesture_recognizer **out_rec) {
  */
 static ui_error_t
 mock_ptr_gesture_recognizer_destroy(struct ui_gesture_recognizer *rec) {
+  ui_error_t rc = (ui_gesture_recognizer_destroy)(rec);
   if (g_ptr_mock_destroy_gesture_fail > 0) {
     g_ptr_mock_destroy_gesture_fail--;
-    (ui_gesture_recognizer_destroy)(rec);
     return UI_ERROR_UNKNOWN;
   }
-  return (ui_gesture_recognizer_destroy)(rec);
+  return rc;
 }
 #undef ui_gesture_recognizer_destroy
 /** @cond */
@@ -158,12 +165,12 @@ mock_ptr_gesture_recognizer_destroy(struct ui_gesture_recognizer *rec) {
  * @return Error code.
  */
 static ui_error_t mock_ptr_dom_node_destroy(struct ui_dom_node *node) {
+  ui_error_t rc = (ui_dom_node_destroy)(node);
   if (g_ptr_mock_destroy_node_fail > 0) {
     g_ptr_mock_destroy_node_fail--;
-    (ui_dom_node_destroy)(node);
     return UI_ERROR_UNKNOWN;
   }
-  return (ui_dom_node_destroy)(node);
+  return rc;
 }
 #undef ui_dom_node_destroy
 /** @cond */
@@ -176,12 +183,12 @@ static ui_error_t mock_ptr_dom_node_destroy(struct ui_dom_node *node) {
  * @return Error code.
  */
 static ui_error_t mock_ptr_component_destroy(struct ui_component *comp) {
+  ui_error_t rc = (ui_component_destroy)(comp);
   if (g_ptr_mock_destroy_comp_fail > 0) {
     g_ptr_mock_destroy_comp_fail--;
-    (ui_component_destroy)(comp);
     return UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(comp);
+  return rc;
 }
 #undef ui_component_destroy
 /** @cond */
@@ -219,7 +226,8 @@ struct ui_pull_to_refresh_base {
   void *on_refresh_user_data;                 /**< Callback user data */
   struct ui_signal *refreshing_signal;        /**< Signal bound for state */
   struct ui_computed
-      *computed_refreshing_signal; /**< Computed refreshing state */
+      *computed_refreshing_signal;  /**< Computed refreshing state */
+  struct ui_dom_node *spinner_node; /**< Attached spinner shadow root */
 };
 
 /**
@@ -266,16 +274,46 @@ static ui_error_t update_dom_state(struct ui_pull_to_refresh_base *ptr) {
 }
 
 /**
- * \brief Creates a pull-to-refresh base component.
+ * @brief Detaches a single child DOM node from its parent during teardown.
  *
- * \param out_ptr Pointer to receive the allocated component.
- * \return UI_ERROR_NONE on success, or an appropriate error code.
+ * @param parent Parent DOM node.
+ * @param child Child DOM node to remove.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t ptr_detach_child_node_destroy(struct ui_dom_node *parent,
+                                                struct ui_dom_node *child) {
+  return ui_dom_node_remove_child(parent, child);
+}
+
+/**
+ * @brief Detaches all caller-owned direct child DOM nodes (spinner and content
+ * shadow roots) from the pull-to-refresh container so destroying both container
+ * and child components never double-frees borrowed shadow roots.
+ *
+ * @param container Non-NULL container shadow root DOM node.
+ * @return First non-zero error encountered, or UI_ERROR_NONE.
+ */
+static ui_error_t ptr_detach_children_destroy(struct ui_dom_node *container) {
+  ui_error_t rc = UI_ERROR_NONE;
+
+  while (container->first_child) {
+    rc = ui_error_coalesce_destroy(
+        rc, ptr_detach_child_node_destroy(container, container->first_child));
+  }
+
+  return rc;
+}
+
+/**
+ * @brief Creates a pull-to-refresh base component.
+ *
+ * @param out_ptr Pointer to receive the allocated component.
+ * @return UI_ERROR_NONE on success, or an appropriate error code.
  */
 ui_error_t
 ui_pull_to_refresh_base_create(struct ui_pull_to_refresh_base **out_ptr) {
-  ui_error_t rc;
-  ui_error_t rc_cleanup;
-  struct ui_pull_to_refresh_base *ptr;
+  ui_error_t rc = UI_ERROR_NONE;
+  struct ui_pull_to_refresh_base *ptr = NULL;
   struct ui_dom_node *root_node = NULL;
 
   if (!out_ptr) {
@@ -288,126 +326,80 @@ ui_pull_to_refresh_base_create(struct ui_pull_to_refresh_base **out_ptr) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
 
-  memset(ptr, 0, sizeof(struct ui_pull_to_refresh_base));
+  memset(ptr, 0, sizeof(*ptr));
   ptr->state = UI_PULL_TO_REFRESH_RESTING;
 
   rc = ui_component_create(&ptr->component);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(ptr);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &root_node);
   if (rc != UI_ERROR_NONE) {
-    rc_cleanup = ui_component_destroy(ptr->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      C_MULTIPLATFORM_FREE(ptr);
-      return rc_cleanup;
-    }
-    C_MULTIPLATFORM_FREE(ptr);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_dom_node_set_tag_name(root_node, "div");
   if (rc != UI_ERROR_NONE) {
-    rc_cleanup = ui_dom_node_destroy(root_node);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      ui_component_destroy(ptr->component);
-      C_MULTIPLATFORM_FREE(ptr);
-      return rc_cleanup;
-    }
-    rc_cleanup = ui_component_destroy(ptr->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      C_MULTIPLATFORM_FREE(ptr);
-      return rc_cleanup;
-    }
-    C_MULTIPLATFORM_FREE(ptr);
-    return rc;
+    goto cleanup;
   }
   ptr->component->shadow_root = root_node;
+  root_node = NULL;
 
   rc = ui_gesture_recognizer_create(&ptr->gesture_recognizer);
   if (rc != UI_ERROR_NONE) {
-    rc_cleanup = ui_dom_node_destroy(root_node);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      ptr->component->shadow_root = NULL;
-      ui_component_destroy(ptr->component);
-      C_MULTIPLATFORM_FREE(ptr);
-      return rc_cleanup;
-    }
-    ptr->component->shadow_root = NULL;
-    rc_cleanup = ui_component_destroy(ptr->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      C_MULTIPLATFORM_FREE(ptr);
-      return rc_cleanup;
-    }
-    C_MULTIPLATFORM_FREE(ptr);
-    return rc;
+    goto cleanup;
   }
 
   rc = update_dom_state(ptr);
   if (rc != UI_ERROR_NONE) {
-    rc_cleanup = ui_gesture_recognizer_destroy(ptr->gesture_recognizer);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      ui_dom_node_destroy(root_node);
-      ptr->component->shadow_root = NULL;
-      ui_component_destroy(ptr->component);
-      C_MULTIPLATFORM_FREE(ptr);
-      return rc_cleanup;
-    }
-    rc_cleanup = ui_dom_node_destroy(root_node);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      ptr->component->shadow_root = NULL;
-      ui_component_destroy(ptr->component);
-      C_MULTIPLATFORM_FREE(ptr);
-      return rc_cleanup;
-    }
-    ptr->component->shadow_root = NULL;
-    rc_cleanup = ui_component_destroy(ptr->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      C_MULTIPLATFORM_FREE(ptr);
-      return rc_cleanup;
-    }
-    C_MULTIPLATFORM_FREE(ptr);
-    return rc;
+    goto cleanup;
   }
 
   *out_ptr = ptr;
-  return UI_ERROR_NONE;
+  ptr = NULL;
+
+cleanup:
+  if (root_node && !root_node->parent) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
+  }
+  if (ptr) {
+    rc = ui_error_coalesce_destroy(rc, ui_pull_to_refresh_base_destroy(ptr));
+  }
+  return rc;
 }
 
 /**
- * \brief Destroys a pull-to-refresh base component.
+ * @brief Destroys a pull-to-refresh base component after detaching caller-owned
+ * child shadow roots.
  *
- * \param ptr The component to destroy.
- * \return UI_ERROR_NONE on success, or an appropriate error code.
+ * @param ptr The component to destroy.
+ * @return UI_ERROR_NONE on success, or the first teardown error code.
  */
 ui_error_t
 ui_pull_to_refresh_base_destroy(struct ui_pull_to_refresh_base *ptr) {
   ui_error_t rc = UI_ERROR_NONE;
-  ui_error_t rc_cleanup;
 
   if (!ptr) {
     return UI_ERROR_NONE;
   }
 
-  rc_cleanup = ui_gesture_recognizer_destroy(ptr->gesture_recognizer);
-  if (rc_cleanup != UI_ERROR_NONE) {
-    rc = rc_cleanup;
+  if (ptr->gesture_recognizer) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_gesture_recognizer_destroy(ptr->gesture_recognizer));
+    ptr->gesture_recognizer = NULL;
   }
 
   if (ptr->component && ptr->component->shadow_root) {
-    rc_cleanup = ui_dom_node_destroy(ptr->component->shadow_root);
-    if (rc_cleanup != UI_ERROR_NONE && rc == UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(
+        rc, ptr_detach_children_destroy(ptr->component->shadow_root));
+    rc = ui_error_coalesce_destroy(
+        rc, ui_dom_node_destroy(ptr->component->shadow_root));
     ptr->component->shadow_root = NULL;
   }
   if (ptr->component) {
-    rc_cleanup = ui_component_destroy(ptr->component);
-    if (rc_cleanup != UI_ERROR_NONE && rc == UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(ptr->component));
+    ptr->component = NULL;
   }
 
   C_MULTIPLATFORM_FREE(ptr);
@@ -645,24 +637,38 @@ ui_pull_to_refresh_base_get_component(struct ui_pull_to_refresh_base *ptr,
 }
 
 /**
- * \brief Sets the spinner component that visually represents the progress.
+ * @brief Sets the spinner component that visually represents the progress,
+ * detaching any previously attached spinner shadow root first.
  *
- * \param ptr The component.
- * \param spinner_comp The spinner component to attach.
- * \return UI_ERROR_NONE on success, or an appropriate error code.
+ * @param ptr The component.
+ * @param spinner_comp The spinner component to attach, or NULL to detach.
+ * @return UI_ERROR_NONE on success, or an appropriate error code.
  */
 ui_error_t
 ui_pull_to_refresh_base_set_spinner(struct ui_pull_to_refresh_base *ptr,
                                     struct ui_component *spinner_comp) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!ptr) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  ptr->spinner_comp = spinner_comp;
-  if (spinner_comp) {
-    return ui_dom_node_append_child(ptr->component->shadow_root,
-                                    spinner_comp->shadow_root);
+
+  if (ptr->spinner_node && ptr->component && ptr->component->shadow_root &&
+      ptr->spinner_node->parent == ptr->component->shadow_root) {
+    rc = ui_error_coalesce_destroy(
+        rc, ptr_detach_child_node_destroy(ptr->component->shadow_root,
+                                          ptr->spinner_node));
   }
-  return UI_ERROR_NONE;
+  ptr->spinner_node = NULL;
+  ptr->spinner_comp = spinner_comp;
+  if (spinner_comp && spinner_comp->shadow_root && ptr->component &&
+      ptr->component->shadow_root) {
+    ptr->spinner_node = spinner_comp->shadow_root;
+    return ui_error_coalesce_destroy(
+        rc, ui_dom_node_append_child(ptr->component->shadow_root,
+                                     spinner_comp->shadow_root));
+  }
+  return rc;
 }
 
 /**

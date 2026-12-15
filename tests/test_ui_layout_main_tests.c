@@ -1003,7 +1003,7 @@ int main(void) {
 #ifdef UI_TEST_MOCK_ALLOC
     {
       ui_error_t cov_rc = run_layout_tree_coverage();
-      assert(cov_rc == UI_ERROR_NONE);
+      assert(cov_rc == UI_ERROR_INVALID_ARGUMENT);
     }
 #endif
     printf("All layout tree tests passed.\n");

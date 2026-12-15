@@ -12,24 +12,45 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force card base destroy failure. */
 int g_cupertino_form_mock_card_destroy_fail = 0;
+/** @brief Mock flag to force card base set_title failure. */
 int g_cupertino_form_mock_card_set_title_fail = 0;
+/** @brief Mock flag to force card base set_subtitle failure. */
 int g_cupertino_form_mock_card_set_subtitle_fail = 0;
+/** @brief Mock flag to force form field base destroy failure. */
 int g_cupertino_form_mock_field_destroy_fail = 0;
+/** @brief Mock flag to force form field base set_label failure. */
 int g_cupertino_form_mock_field_set_label_fail = 0;
+/** @brief Mock flag to force form field base set_hint failure. */
 int g_cupertino_form_mock_field_set_hint_fail = 0;
+/** @brief Mock flag to force form field base set_error failure. */
 int g_cupertino_form_mock_field_set_error_fail = 0;
+/** @brief Mock flag to force form field base bind_form_control failure. */
 int g_cupertino_form_mock_field_bind_control_fail = 0;
+/** @brief Mock flag to force form field base set_has_value failure. */
 int g_cupertino_form_mock_field_set_has_value_fail = 0;
+/** @brief Mock flag to force input base get_component failure. */
 int g_cupertino_form_mock_input_get_comp_fail = 0;
+/** @brief Mock flag to force form row set_child failure. */
 int g_cupertino_form_mock_row_set_child_fail = 0;
+/** @brief Mock flag to force input base set_text failure. */
 int g_cupertino_form_mock_input_set_text_fail = 0;
+/** @brief Mock flag to force input base set_placeholder failure. */
 int g_cupertino_form_mock_input_set_placeholder_fail = 0;
+/** @brief Mock flag to force input base destroy failure. */
 int g_cupertino_form_mock_input_destroy_fail = 0;
+/** @brief Mock flag to force form row destroy failure. */
 int g_cupertino_form_mock_row_destroy_fail = 0;
 
+/**
+ * @brief Mock wrapper for ui_card_base_destroy.
+ * @param card Card base pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_card_base_destroy(struct ui_card_base *card) {
   if (g_cupertino_form_mock_card_destroy_fail) {
+    (ui_card_base_destroy)(card);
     return UI_ERROR_UNKNOWN;
   }
   return (ui_card_base_destroy)(card);
@@ -39,32 +60,50 @@ static ui_error_t mock_card_base_destroy(struct ui_card_base *card) {
 #define ui_card_base_destroy mock_card_base_destroy
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_card_base_set_title.
+ * @param card Card base pointer.
+ * @param title Title text.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_card_base_set_title(struct ui_card_base *card,
                                            const char *title) {
   if (g_cupertino_form_mock_card_set_title_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_card_base_set_title(card, title);
+  return (ui_card_base_set_title)(card, title);
 }
 #undef ui_card_base_set_title
 /** @cond */
 #define ui_card_base_set_title mock_card_base_set_title
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_card_base_set_subtitle.
+ * @param card Card base pointer.
+ * @param subtitle Subtitle text.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_card_base_set_subtitle(struct ui_card_base *card,
                                               const char *subtitle) {
   if (g_cupertino_form_mock_card_set_subtitle_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_card_base_set_subtitle(card, subtitle);
+  return (ui_card_base_set_subtitle)(card, subtitle);
 }
 #undef ui_card_base_set_subtitle
 /** @cond */
 #define ui_card_base_set_subtitle mock_card_base_set_subtitle
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_form_field_base_destroy.
+ * @param f Form field base pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_form_field_base_destroy(struct ui_form_field_base *f) {
   if (g_cupertino_form_mock_field_destroy_fail) {
+    (ui_form_field_base_destroy)(f);
     return UI_ERROR_UNKNOWN;
   }
   return (ui_form_field_base_destroy)(f);
@@ -74,42 +113,67 @@ static ui_error_t mock_form_field_base_destroy(struct ui_form_field_base *f) {
 #define ui_form_field_base_destroy mock_form_field_base_destroy
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_form_field_base_set_label.
+ * @param f Form field base pointer.
+ * @param label Label text.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_form_field_base_set_label(struct ui_form_field_base *f,
                                                  const char *label) {
   if (g_cupertino_form_mock_field_set_label_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_form_field_base_set_label(f, label);
+  return (ui_form_field_base_set_label)(f, label);
 }
 #undef ui_form_field_base_set_label
 /** @cond */
 #define ui_form_field_base_set_label mock_form_field_base_set_label
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_form_field_base_set_hint.
+ * @param f Form field base pointer.
+ * @param hint Hint text.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_form_field_base_set_hint(struct ui_form_field_base *f,
                                                 const char *hint) {
   if (g_cupertino_form_mock_field_set_hint_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_form_field_base_set_hint(f, hint);
+  return (ui_form_field_base_set_hint)(f, hint);
 }
 #undef ui_form_field_base_set_hint
 /** @cond */
 #define ui_form_field_base_set_hint mock_form_field_base_set_hint
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_form_field_base_set_error.
+ * @param f Form field base pointer.
+ * @param error Error text.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_form_field_base_set_error(struct ui_form_field_base *f,
                                                  const char *error) {
   if (g_cupertino_form_mock_field_set_error_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_form_field_base_set_error(f, error);
+  return (ui_form_field_base_set_error)(f, error);
 }
 #undef ui_form_field_base_set_error
 /** @cond */
 #define ui_form_field_base_set_error mock_form_field_base_set_error
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_form_field_base_bind_form_control.
+ * @param f Form field base pointer.
+ * @param fc Form control pointer.
+ * @param r Reactor pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_form_field_base_bind_form_control(struct ui_form_field_base *f,
                                        struct ui_form_control *fc,
@@ -117,7 +181,7 @@ mock_form_field_base_bind_form_control(struct ui_form_field_base *f,
   if (g_cupertino_form_mock_field_bind_control_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_form_field_base_bind_form_control(f, fc, r);
+  return (ui_form_field_base_bind_form_control)(f, fc, r);
 }
 #undef ui_form_field_base_bind_form_control
 /** @cond */
@@ -125,58 +189,88 @@ mock_form_field_base_bind_form_control(struct ui_form_field_base *f,
   mock_form_field_base_bind_form_control
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_form_field_base_set_has_value.
+ * @param f Form field base pointer.
+ * @param has_value Boolean flag.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_form_field_base_set_has_value(struct ui_form_field_base *f,
                                    int has_value) {
   if (g_cupertino_form_mock_field_set_has_value_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_form_field_base_set_has_value(f, has_value);
+  return (ui_form_field_base_set_has_value)(f, has_value);
 }
 #undef ui_form_field_base_set_has_value
 /** @cond */
 #define ui_form_field_base_set_has_value mock_form_field_base_set_has_value
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_input_base_get_component.
+ * @param i Input base pointer.
+ * @param out_comp Output component pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_input_base_get_component(struct ui_input_base *i,
                               struct ui_component **out_comp) {
   if (g_cupertino_form_mock_input_get_comp_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_input_base_get_component(i, out_comp);
+  return (ui_input_base_get_component)(i, out_comp);
 }
 #undef ui_input_base_get_component
 /** @cond */
 #define ui_input_base_get_component mock_input_base_get_component
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_input_base_set_text.
+ * @param i Input base pointer.
+ * @param text Input text.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_input_base_set_text(struct ui_input_base *i,
                                            const char *text) {
   if (g_cupertino_form_mock_input_set_text_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_input_base_set_text(i, text);
+  return (ui_input_base_set_text)(i, text);
 }
 #undef ui_input_base_set_text
 /** @cond */
 #define ui_input_base_set_text mock_input_base_set_text
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_input_base_set_placeholder.
+ * @param i Input base pointer.
+ * @param placeholder Placeholder string.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_input_base_set_placeholder(struct ui_input_base *i,
                                                   const char *placeholder) {
   if (g_cupertino_form_mock_input_set_placeholder_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_input_base_set_placeholder(i, placeholder);
+  return (ui_input_base_set_placeholder)(i, placeholder);
 }
 #undef ui_input_base_set_placeholder
 /** @cond */
 #define ui_input_base_set_placeholder mock_input_base_set_placeholder
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_input_base_destroy.
+ * @param i Input base pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_input_base_destroy(struct ui_input_base *i) {
   if (g_cupertino_form_mock_input_destroy_fail) {
+    (ui_input_base_destroy)(i);
     return UI_ERROR_UNKNOWN;
   }
   return (ui_input_base_destroy)(i);
@@ -186,7 +280,13 @@ static ui_error_t mock_input_base_destroy(struct ui_input_base *i) {
 #define ui_input_base_destroy mock_input_base_destroy
 /** @endcond */
 
+/** @brief Mock flag to force input base create failure. */
 int g_cupertino_form_mock_input_create_fail = 0;
+/**
+ * @brief Mock wrapper for ui_input_base_create.
+ * @param out_input Output input base pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_input_base_create(struct ui_input_base **out_input) {
   if (g_cupertino_form_mock_input_create_fail) {
     return UI_ERROR_OUT_OF_MEMORY;
@@ -198,7 +298,14 @@ static ui_error_t mock_input_base_create(struct ui_input_base **out_input) {
 #define ui_input_base_create mock_input_base_create
 /** @endcond */
 
+/** @brief Mock flag to force form field base set_control failure. */
 int g_cupertino_form_mock_field_set_control_fail = 0;
+/**
+ * @brief Mock wrapper for ui_form_field_base_set_control.
+ * @param f Form field base pointer.
+ * @param control Child component.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_form_field_base_set_control(struct ui_form_field_base *f,
                                  struct ui_component *control) {
@@ -213,6 +320,17 @@ mock_form_field_base_set_control(struct ui_form_field_base *f,
 /** @endcond */
 
 #endif /* UI_TEST_MOCK_ALLOC */
+
+/**
+ * @brief Helper restoring previous input text on failure.
+ * @param input Input base pointer.
+ * @param text Previous text value.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t rollback_input_text_destroy(struct ui_input_base *input,
+                                              const char *text) {
+  return ui_input_base_set_text(input, text);
+}
 
 /** @brief write_copied_string function. */
 static void write_copied_string(char *dst, size_t sz, const char *src) {
@@ -307,28 +425,26 @@ cupertino_form_section_create(struct ui_engine *engine,
 /** @brief cupertino_form_section_destroy function. */
 ui_error_t
 cupertino_form_section_destroy(struct cupertino_form_section *section) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!section) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (section->base) {
-    rc = ui_card_base_destroy(section->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_card_base_destroy(section->base));
     section->base = NULL;
   }
 
   C_MULTIPLATFORM_FREE(section);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief cupertino_form_section_set_header function. */
 ui_error_t
 cupertino_form_section_set_header(struct cupertino_form_section *section,
                                   const char *header) {
+  char tmp_header[128];
   ui_error_t rc;
 
   if (!section) {
@@ -336,19 +452,19 @@ cupertino_form_section_set_header(struct cupertino_form_section *section,
   }
 
   if (header) {
-    write_copied_string(section->header_text, sizeof(section->header_text),
-                        header);
+    write_copied_string(tmp_header, sizeof(tmp_header), header);
   } else {
-    section->header_text[0] = '\0';
+    tmp_header[0] = '\0';
   }
 
   if (section->base) {
-    rc = ui_card_base_set_title(section->base, section->header_text);
+    rc = ui_card_base_set_title(section->base, tmp_header);
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
   }
 
+  memcpy(section->header_text, tmp_header, sizeof(section->header_text));
   return UI_ERROR_NONE;
 }
 
@@ -356,6 +472,7 @@ cupertino_form_section_set_header(struct cupertino_form_section *section,
 ui_error_t
 cupertino_form_section_set_footer(struct cupertino_form_section *section,
                                   const char *footer) {
+  char tmp_footer[256];
   ui_error_t rc;
 
   if (!section) {
@@ -363,19 +480,19 @@ cupertino_form_section_set_footer(struct cupertino_form_section *section,
   }
 
   if (footer) {
-    write_copied_string(section->footer_text, sizeof(section->footer_text),
-                        footer);
+    write_copied_string(tmp_footer, sizeof(tmp_footer), footer);
   } else {
-    section->footer_text[0] = '\0';
+    tmp_footer[0] = '\0';
   }
 
   if (section->base) {
-    rc = ui_card_base_set_subtitle(section->base, section->footer_text);
+    rc = ui_card_base_set_subtitle(section->base, tmp_footer);
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
   }
 
+  memcpy(section->footer_text, tmp_footer, sizeof(section->footer_text));
   return UI_ERROR_NONE;
 }
 
@@ -438,27 +555,25 @@ ui_error_t cupertino_form_row_create(struct ui_engine *engine,
 
 /** @brief cupertino_form_row_destroy function. */
 ui_error_t cupertino_form_row_destroy(struct cupertino_form_row *row) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!row) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (row->field) {
-    rc = ui_form_field_base_destroy(row->field);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_form_field_base_destroy(row->field));
     row->field = NULL;
   }
 
   C_MULTIPLATFORM_FREE(row);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief cupertino_form_row_set_prefix_label function. */
 ui_error_t cupertino_form_row_set_prefix_label(struct cupertino_form_row *row,
                                                const char *label) {
+  char tmp_label[128];
   ui_error_t rc;
 
   if (!row) {
@@ -466,24 +581,26 @@ ui_error_t cupertino_form_row_set_prefix_label(struct cupertino_form_row *row,
   }
 
   if (label) {
-    write_copied_string(row->prefix_label, sizeof(row->prefix_label), label);
+    write_copied_string(tmp_label, sizeof(tmp_label), label);
   } else {
-    row->prefix_label[0] = '\0';
+    tmp_label[0] = '\0';
   }
 
   if (row->field) {
-    rc = ui_form_field_base_set_label(row->field, row->prefix_label);
+    rc = ui_form_field_base_set_label(row->field, tmp_label);
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
   }
 
+  memcpy(row->prefix_label, tmp_label, sizeof(row->prefix_label));
   return UI_ERROR_NONE;
 }
 
 /** @brief cupertino_form_row_set_helper_text function. */
 ui_error_t cupertino_form_row_set_helper_text(struct cupertino_form_row *row,
                                               const char *helper) {
+  char tmp_helper[128];
   ui_error_t rc;
 
   if (!row) {
@@ -491,24 +608,26 @@ ui_error_t cupertino_form_row_set_helper_text(struct cupertino_form_row *row,
   }
 
   if (helper) {
-    write_copied_string(row->helper_text, sizeof(row->helper_text), helper);
+    write_copied_string(tmp_helper, sizeof(tmp_helper), helper);
   } else {
-    row->helper_text[0] = '\0';
+    tmp_helper[0] = '\0';
   }
 
   if (row->field) {
-    rc = ui_form_field_base_set_hint(row->field, row->helper_text);
+    rc = ui_form_field_base_set_hint(row->field, tmp_helper);
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
   }
 
+  memcpy(row->helper_text, tmp_helper, sizeof(row->helper_text));
   return UI_ERROR_NONE;
 }
 
 /** @brief cupertino_form_row_set_error_text function. */
 ui_error_t cupertino_form_row_set_error_text(struct cupertino_form_row *row,
                                              const char *error_text) {
+  char tmp_error[128];
   ui_error_t rc;
 
   if (!row) {
@@ -516,19 +635,20 @@ ui_error_t cupertino_form_row_set_error_text(struct cupertino_form_row *row,
   }
 
   if (error_text) {
-    write_copied_string(row->error_text, sizeof(row->error_text), error_text);
+    write_copied_string(tmp_error, sizeof(tmp_error), error_text);
   } else {
-    row->error_text[0] = '\0';
+    tmp_error[0] = '\0';
   }
 
   if (row->field) {
-    rc = ui_form_field_base_set_error(row->field,
-                                      error_text ? row->error_text : NULL);
+    rc =
+        ui_form_field_base_set_error(row->field, error_text ? tmp_error : NULL);
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
   }
 
+  memcpy(row->error_text, tmp_error, sizeof(row->error_text));
   return UI_ERROR_NONE;
 }
 
@@ -571,9 +691,9 @@ ui_error_t cupertino_text_form_field_row_create(
     struct ui_engine *engine,
     struct cupertino_text_form_field_row **out_field_row,
     struct ui_control_value_accessor **out_cva) {
-  struct cupertino_text_form_field_row *field_row;
+  struct cupertino_text_form_field_row *field_row = NULL;
   struct ui_component *input_comp = NULL;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_field_row) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -589,47 +709,25 @@ ui_error_t cupertino_text_form_field_row_create(
 
   rc = cupertino_form_row_create(engine, &field_row->row);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(field_row);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_input_base_create(&field_row->input);
   if (rc != UI_ERROR_NONE) {
-    cupertino_form_row_destroy(field_row->row);
-    C_MULTIPLATFORM_FREE(field_row);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_input_base_get_component(field_row->input, &input_comp);
   if (rc != UI_ERROR_NONE) {
-    ui_error_t destroy_rc;
-    destroy_rc = ui_input_base_destroy(field_row->input);
-    if (destroy_rc != UI_ERROR_NONE) {
-      /* Keep original error */
-    }
-    destroy_rc = cupertino_form_row_destroy(field_row->row);
-    if (destroy_rc != UI_ERROR_NONE) {
-      /* Keep original error */
-    }
-    C_MULTIPLATFORM_FREE(field_row);
-    return rc;
+    goto cleanup;
   }
 
   rc = cupertino_form_row_set_child(field_row->row, input_comp);
   if (rc != UI_ERROR_NONE) {
-    ui_error_t destroy_rc;
-    destroy_rc = ui_input_base_destroy(field_row->input);
-    if (destroy_rc != UI_ERROR_NONE) {
-      /* Keep original error */
-    }
-    destroy_rc = cupertino_form_row_destroy(field_row->row);
-    if (destroy_rc != UI_ERROR_NONE) {
-      /* Keep original error */
-    }
-    C_MULTIPLATFORM_FREE(field_row);
-    return rc;
+    goto cleanup;
   }
 
+  field_row->cva.component = field_row;
   field_row->cva.write_value = cupertino_text_form_field_cva_write_value;
   field_row->cva.set_disabled_state =
       cupertino_text_form_field_cva_set_disabled_state;
@@ -639,70 +737,90 @@ ui_error_t cupertino_text_form_field_row_create(
   }
 
   *out_field_row = field_row;
-  return UI_ERROR_NONE;
+  field_row = NULL;
+
+cleanup:
+  if (field_row) {
+    if (field_row->row) {
+      rc = ui_error_coalesce_destroy(
+          rc, cupertino_form_row_destroy(field_row->row));
+    }
+    if (field_row->input) {
+      rc = ui_error_coalesce_destroy(rc,
+                                     ui_input_base_destroy(field_row->input));
+    }
+    C_MULTIPLATFORM_FREE(field_row);
+  }
+  return rc;
 }
 
 /** @brief cupertino_text_form_field_row_destroy function. */
 ui_error_t cupertino_text_form_field_row_destroy(
     struct cupertino_text_form_field_row *field_row) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!field_row) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (field_row->input) {
-    rc = ui_input_base_destroy(field_row->input);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
-    field_row->input = NULL;
-  }
-
   if (field_row->row) {
-    rc = cupertino_form_row_destroy(field_row->row);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc,
+                                   cupertino_form_row_destroy(field_row->row));
     field_row->row = NULL;
   }
 
+  if (field_row->input) {
+    rc = ui_error_coalesce_destroy(rc, ui_input_base_destroy(field_row->input));
+    field_row->input = NULL;
+  }
+
   C_MULTIPLATFORM_FREE(field_row);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief cupertino_text_form_field_row_set_text function. */
 ui_error_t cupertino_text_form_field_row_set_text(
     struct cupertino_text_form_field_row *field_row, const char *text) {
-  ui_error_t rc;
+  char tmp_text[256];
+  int need_rollback_input = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!field_row) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (text) {
-    write_copied_string(field_row->text_value, sizeof(field_row->text_value),
-                        text);
+    write_copied_string(tmp_text, sizeof(tmp_text), text);
   } else {
-    field_row->text_value[0] = '\0';
+    tmp_text[0] = '\0';
   }
 
   if (field_row->input) {
-    rc = ui_input_base_set_text(field_row->input, field_row->text_value);
+    rc = ui_input_base_set_text(field_row->input, tmp_text);
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
+    need_rollback_input = 1;
   }
 
   if (field_row->row && field_row->row->field) {
-    rc = ui_form_field_base_set_has_value(
-        field_row->row->field, (field_row->text_value[0] != '\0') ? 1 : 0);
+    rc = ui_form_field_base_set_has_value(field_row->row->field,
+                                          (tmp_text[0] != '\0') ? 1 : 0);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
   }
 
-  return UI_ERROR_NONE;
+  need_rollback_input = 0;
+  memcpy(field_row->text_value, tmp_text, sizeof(field_row->text_value));
+
+cleanup:
+  if (need_rollback_input) {
+    rc = ui_error_coalesce_destroy(
+        rc,
+        rollback_input_text_destroy(field_row->input, field_row->text_value));
+  }
+  return rc;
 }
 
 /** @brief cupertino_text_form_field_row_get_text function. */
@@ -720,6 +838,7 @@ ui_error_t cupertino_text_form_field_row_get_text(
 /** @brief cupertino_text_form_field_row_set_placeholder function. */
 ui_error_t cupertino_text_form_field_row_set_placeholder(
     struct cupertino_text_form_field_row *field_row, const char *placeholder) {
+  char tmp_placeholder[128];
   ui_error_t rc;
 
   if (!field_row) {
@@ -727,20 +846,20 @@ ui_error_t cupertino_text_form_field_row_set_placeholder(
   }
 
   if (placeholder) {
-    write_copied_string(field_row->placeholder, sizeof(field_row->placeholder),
-                        placeholder);
+    write_copied_string(tmp_placeholder, sizeof(tmp_placeholder), placeholder);
   } else {
-    field_row->placeholder[0] = '\0';
+    tmp_placeholder[0] = '\0';
   }
 
   if (field_row->input) {
-    rc =
-        ui_input_base_set_placeholder(field_row->input, field_row->placeholder);
+    rc = ui_input_base_set_placeholder(field_row->input, tmp_placeholder);
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
   }
 
+  memcpy(field_row->placeholder, tmp_placeholder,
+         sizeof(field_row->placeholder));
   return UI_ERROR_NONE;
 }
 
@@ -754,9 +873,6 @@ ui_error_t cupertino_text_form_field_row_bind_form_control(
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  field_row->form_control = form_control;
-  field_row->reactor = reactor;
-
   if (field_row->row && field_row->row->field) {
     rc = ui_form_field_base_bind_form_control(field_row->row->field,
                                               form_control, reactor);
@@ -765,5 +881,7 @@ ui_error_t cupertino_text_form_field_row_bind_form_control(
     }
   }
 
+  field_row->form_control = form_control;
+  field_row->reactor = reactor;
   return UI_ERROR_NONE;
 }

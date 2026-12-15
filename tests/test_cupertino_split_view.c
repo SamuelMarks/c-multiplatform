@@ -457,6 +457,10 @@ TEST test_split_view_coverage_branches(void) {
   ASSERT_EQ(UI_ERROR_NONE, rc);
   ASSERT_EQ(0, view->is_collapsed);
 
+  rc = cupertino_split_view_destroy(view);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  view = NULL;
+
   rc = cupertino_split_view_create(dummy_engine, &desc, &view);
   ASSERT_EQ(UI_ERROR_NONE, rc);
 
@@ -531,7 +535,8 @@ TEST test_split_view_coverage_branches(void) {
   ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
 
   /* Operations when view->base is NULL */
-  ui_split_pane_base_destroy(view->base);
+  rc = ui_split_pane_base_destroy(view->base);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
   view->base = NULL;
 
   rc = cupertino_split_view_set_sidebar_width(view, 260.0f);
@@ -556,6 +561,10 @@ TEST test_split_view_coverage_branches(void) {
   rc = cupertino_split_view_destroy(view);
   ASSERT_NEQ(UI_ERROR_NONE, rc);
   g_cupertino_split_view_mock_base_destroy_fail = 0;
+  view = NULL;
+
+  rc = cupertino_split_view_create(dummy_engine, &desc, &view);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* set_sidebar_width base failure */
   g_cupertino_split_view_mock_base_set_pos_fail = 1;

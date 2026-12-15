@@ -93,13 +93,13 @@ ui_error_t md3_checkbox_create(struct ui_engine *engine,
  * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
  */
 ui_error_t md3_checkbox_destroy(struct md3_checkbox *checkbox) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!checkbox) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_checkbox_base_destroy(checkbox->base);
+  rc = ui_error_coalesce_destroy(rc, ui_checkbox_base_destroy(checkbox->base));
   C_MULTIPLATFORM_FREE(checkbox);
   return rc;
 }
@@ -151,14 +151,21 @@ ui_error_t md3_checkbox_get_checked(const struct md3_checkbox *checkbox,
  */
 ui_error_t md3_checkbox_set_indeterminate(struct md3_checkbox *checkbox,
                                           int is_indeterminate) {
+  int normalized = 0;
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!checkbox) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  checkbox->is_indeterminate = is_indeterminate ? 1 : 0;
-  if (checkbox->is_indeterminate) {
-    return ui_checkbox_base_set_state(checkbox->base,
-                                      UI_CHECKBOX_STATE_INDETERMINATE);
+  normalized = is_indeterminate ? 1 : 0;
+  if (normalized) {
+    rc = ui_checkbox_base_set_state(checkbox->base,
+                                    UI_CHECKBOX_STATE_INDETERMINATE);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
+    }
   }
+  checkbox->is_indeterminate = normalized;
   return UI_ERROR_NONE;
 }
 

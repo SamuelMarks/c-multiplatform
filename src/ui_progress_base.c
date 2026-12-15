@@ -11,9 +11,13 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Fault-injection selector for remove_attribute. */
 int g_progress_mock_remove_fail = 0;
+/** @brief Fault-injection selector for set_attribute. */
 int g_progress_mock_set_fail = 0;
+/** @brief Fault-injection countdown for DOM node destruction. */
 int g_progress_mock_destroy_node_fail = 0;
+/** @brief Fault-injection countdown for component destruction. */
 int g_progress_mock_destroy_comp_fail = 0;
 
 /**
@@ -106,12 +110,12 @@ static ui_error_t mock_progress_dom_node_set_attribute(struct ui_dom_node *node,
  * @return Error code.
  */
 static ui_error_t mock_progress_dom_node_destroy(struct ui_dom_node *node) {
+  ui_error_t rc = (ui_dom_node_destroy)(node);
   if (g_progress_mock_destroy_node_fail > 0) {
     g_progress_mock_destroy_node_fail--;
-    (ui_dom_node_destroy)(node);
     return UI_ERROR_UNKNOWN;
   }
-  return (ui_dom_node_destroy)(node);
+  return rc;
 }
 #undef ui_dom_node_destroy
 /** @cond */
@@ -124,12 +128,12 @@ static ui_error_t mock_progress_dom_node_destroy(struct ui_dom_node *node) {
  * @return Error code.
  */
 static ui_error_t mock_progress_component_destroy(struct ui_component *comp) {
+  ui_error_t rc = (ui_component_destroy)(comp);
   if (g_progress_mock_destroy_comp_fail > 0) {
     g_progress_mock_destroy_comp_fail--;
-    (ui_component_destroy)(comp);
     return UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(comp);
+  return rc;
 }
 #undef ui_component_destroy
 /** @cond */
@@ -229,9 +233,8 @@ static ui_error_t update_dom_state(struct ui_progress_base *progress) {
  * @return UI_ERROR_NONE on success, or an appropriate error code.
  */
 ui_error_t ui_progress_base_create(struct ui_progress_base **out_progress) {
-  struct ui_progress_base *progress;
-  ui_error_t rc;
-  ui_error_t rc_cleanup;
+  struct ui_progress_base *progress = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
   struct ui_dom_node *root_node = NULL;
 
   if (!out_progress) {
@@ -243,13 +246,9 @@ ui_error_t ui_progress_base_create(struct ui_progress_base **out_progress) {
   if (!progress) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
-
-  progress->component = NULL;
+  memset(progress, 0, sizeof(*progress));
   progress->is_indeterminate = 1;
-  progress->value = 0.0f;
-  progress->min_val = 0.0f;
   progress->max_val = 100.0f;
-  progress->value_signal = NULL;
 
   rc = ui_component_create(&progress->component);
   if (rc != UI_ERROR_NONE) {
@@ -280,36 +279,35 @@ ui_error_t ui_progress_base_create(struct ui_progress_base **out_progress) {
   }
 
   *out_progress = progress;
-  return UI_ERROR_NONE;
+  progress = NULL;
 
 cleanup:
   if (root_node) {
-    rc_cleanup = ui_dom_node_destroy(root_node);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      /* Preserve primary error */
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
   }
-  if (progress->component) {
-    rc_cleanup = ui_component_destroy(progress->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      /* Preserve primary error */
-    }
+  if (progress) {
+    rc = ui_error_coalesce_destroy(rc, ui_progress_base_destroy(progress));
   }
-  C_MULTIPLATFORM_FREE(progress);
   return rc;
 }
 
 /**
  * @brief Destroys a progress component.
  * @param progress The progress component to destroy.
- * @return UI_ERROR_NONE on success, or an appropriate error code.
+ * @return UI_ERROR_NONE on success, or the first teardown error code.
  */
 ui_error_t ui_progress_base_destroy(struct ui_progress_base *progress) {
   ui_error_t rc = UI_ERROR_NONE;
-  if (progress) {
-    rc = ui_component_destroy(progress->component);
-    C_MULTIPLATFORM_FREE(progress);
+  if (!progress) {
+    return UI_ERROR_NONE;
   }
+  progress->value_signal = NULL;
+  if (progress->component) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_component_destroy(progress->component));
+    progress->component = NULL;
+  }
+  C_MULTIPLATFORM_FREE(progress);
   return rc;
 }
 

@@ -285,6 +285,25 @@ TEST test_menu_bar_extra_edge_cases(void) {
   ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
   ASSERT_EQ(NULL, extra);
   g_cupertino_menu_bar_extra_mock_recompute_fail = 0;
+
+  desc.title = "InitTitle";
+  desc.icon_symbol = "init.icon";
+  rc = cupertino_menu_bar_extra_create(dummy_engine, &desc, &extra);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  ASSERT_NEQ(NULL, extra);
+
+  g_cupertino_menu_bar_extra_mock_recompute_fail = 1;
+  rc = cupertino_menu_bar_extra_set_title(extra, "FailTitle");
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+  ASSERT_STR_EQ("InitTitle", extra->title);
+
+  rc = cupertino_menu_bar_extra_set_icon(extra, "fail.icon");
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+  ASSERT_STR_EQ("init.icon", extra->icon_symbol);
+  g_cupertino_menu_bar_extra_mock_recompute_fail = 0;
+
+  rc = cupertino_menu_bar_extra_destroy(extra);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
 #endif
 
   PASS();

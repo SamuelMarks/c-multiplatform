@@ -193,7 +193,7 @@ ui_error_t ui_css_parse_clip_path(const char *str,
   if (out_clip_path->shape.type != UI_CSS_BASIC_SHAPE_NONE) {
     const char *paren_start = strchr(str, '(');
     const char *paren_end = strrchr(str, ')');
-    if (paren_end) {
+    if (paren_start && paren_end && paren_end > paren_start) {
       size_t len = (size_t)(paren_end - paren_start) - 1;
       if (len < sizeof(out_clip_path->shape.arguments)) {
         UI_STRNCPY(out_clip_path->shape.arguments, len + 1, paren_start + 1,

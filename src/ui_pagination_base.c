@@ -6,6 +6,7 @@
 /* clang-format off */
 #include "ui_pagination_base.h"
 #include "ui_internal_mem.h"
+#include <string.h>
 /* clang-format on */
 
 /**
@@ -39,10 +40,8 @@ ui_pagination_base_create(struct ui_pagination_base **out_pagination) {
   if (!p) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
-
-  p->total_items = 0;
+  memset(p, 0, sizeof(*p));
   p->page_size = 10; /* Default safe value */
-  p->current_page = 0;
 
   *out_pagination = p;
   return UI_ERROR_NONE;
@@ -57,6 +56,7 @@ ui_error_t ui_pagination_base_destroy(struct ui_pagination_base *pagination) {
   if (!pagination) {
     return UI_ERROR_NONE;
   }
+  pagination->current_page_signal = NULL;
   C_MULTIPLATFORM_FREE(pagination);
   return UI_ERROR_NONE;
 }

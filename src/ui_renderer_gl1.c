@@ -862,6 +862,7 @@ ui_error_t ui_renderer_gl1_create(struct ui_renderer_backend **out_backend) {
   if (!backend) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
+  memset(backend, 0, sizeof(struct ui_renderer_backend));
 
   backend->init = gl1_init;
   backend->destroy = gl1_destroy;

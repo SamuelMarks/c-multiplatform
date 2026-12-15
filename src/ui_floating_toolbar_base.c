@@ -68,9 +68,10 @@ static ui_error_t mock_floating_toolbar_mount(struct ui_component *comp,
  */
 static ui_error_t mock_floating_toolbar_dom_destroy(struct ui_dom_node *n) {
   if (g_floating_toolbar_destroy_mock_fail == 1) {
+    (ui_dom_node_destroy)(n);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_dom_node_destroy(n);
+  return (ui_dom_node_destroy)(n);
 }
 #undef ui_dom_node_destroy
 /** @cond */
@@ -85,9 +86,10 @@ static ui_error_t mock_floating_toolbar_dom_destroy(struct ui_dom_node *n) {
  */
 static ui_error_t mock_floating_toolbar_comp_destroy(struct ui_component *c) {
   if (g_floating_toolbar_destroy_mock_fail == 2) {
+    (ui_component_destroy)(c);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_component_destroy(c);
+  return (ui_component_destroy)(c);
 }
 #undef ui_component_destroy
 /** @cond */
@@ -119,12 +121,15 @@ struct ui_floating_toolbar_base {
   enum ui_floating_toolbar_state state; /**< Current expansion state. */
 };
 
-/** @brief ui_floating_toolbar_base_create function. */
+/**
+ * @brief Creates a new base floating toolbar component.
+ * @param out_toolbar Output pointer receiving the created toolbar.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 ui_error_t
 ui_floating_toolbar_base_create(struct ui_floating_toolbar_base **out_toolbar) {
   struct ui_floating_toolbar_base *tb = NULL;
-  ui_error_t rc;
-  ui_error_t rc_cleanup;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (out_toolbar == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -228,41 +233,38 @@ ui_floating_toolbar_base_create(struct ui_floating_toolbar_base **out_toolbar) {
   return UI_ERROR_NONE;
 
 cleanup:
-  if (tb->actions_container_node != NULL) {
-    rc_cleanup = ui_dom_node_destroy(tb->actions_container_node);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+  if (tb->actions_container_node != NULL &&
+      tb->actions_container_node->parent == NULL) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_dom_node_destroy(tb->actions_container_node));
   }
   if (tb->fab_slot_node != NULL && tb->fab_slot_node->parent == NULL) {
-    rc_cleanup = ui_dom_node_destroy(tb->fab_slot_node);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(tb->fab_slot_node));
   }
   if (tb->root_node != NULL) {
-    rc_cleanup = ui_dom_node_destroy(tb->root_node);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(tb->root_node));
   }
-  rc_cleanup = ui_component_destroy(tb->component);
-  if (rc_cleanup != UI_ERROR_NONE) {
-    rc = rc_cleanup;
+  if (tb->component != NULL) {
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(tb->component));
   }
   C_MULTIPLATFORM_FREE(tb);
   return rc;
 }
 
-/** @brief ui_floating_toolbar_base_destroy function. */
+/**
+ * @brief Destroys a base floating toolbar component.
+ * @param toolbar Toolbar instance to destroy.
+ * @return UI_ERROR_NONE on success, or first teardown error.
+ */
 ui_error_t
 ui_floating_toolbar_base_destroy(struct ui_floating_toolbar_base *toolbar) {
   ui_error_t rc = UI_ERROR_NONE;
-  ui_error_t rc_cleanup;
 
   if (toolbar == NULL) {
     return UI_ERROR_NONE;
   }
+
+  toolbar->fab_component = NULL;
 
   if (toolbar->action_components != NULL) {
     C_MULTIPLATFORM_FREE(toolbar->action_components);
@@ -270,10 +272,8 @@ ui_floating_toolbar_base_destroy(struct ui_floating_toolbar_base *toolbar) {
   }
 
   if (toolbar->component != NULL) {
-    rc_cleanup = ui_component_destroy(toolbar->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc =
+        ui_error_coalesce_destroy(rc, ui_component_destroy(toolbar->component));
     toolbar->component = NULL;
   }
 
@@ -360,7 +360,12 @@ ui_error_t ui_floating_toolbar_base_get_state(
   return UI_ERROR_NONE;
 }
 
-/** @brief ui_floating_toolbar_base_set_fab_slot function. */
+/**
+ * @brief Mounts or clears the primary FAB slot component.
+ * @param toolbar Toolbar instance.
+ * @param fab_component Primary FAB component or NULL to clear.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 ui_error_t
 ui_floating_toolbar_base_set_fab_slot(struct ui_floating_toolbar_base *toolbar,
                                       struct ui_component *fab_component) {
@@ -370,13 +375,19 @@ ui_floating_toolbar_base_set_fab_slot(struct ui_floating_toolbar_base *toolbar,
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  toolbar->fab_component = fab_component;
   if (fab_component != NULL) {
     rc = ui_component_mount(fab_component, toolbar->fab_slot_node);
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
   }
+
+  if (toolbar->fab_component != NULL &&
+      toolbar->fab_component != fab_component &&
+      toolbar->fab_component->host_node == toolbar->fab_slot_node) {
+    toolbar->fab_component->host_node = NULL;
+  }
+  toolbar->fab_component = fab_component;
 
   return UI_ERROR_NONE;
 }

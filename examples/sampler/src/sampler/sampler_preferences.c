@@ -12,20 +12,30 @@
 #include <string.h>
 /* clang-format on */
 
+/**
+ * @struct sampler_preferences
+ * @brief In-memory and optional file-backed user preferences store.
+ */
 struct sampler_preferences {
-  char *file_path;
-  char favorite_route[256];
-  int has_favorite_route;
-  struct sampler_theme theme;
-  int has_theme;
+  char *file_path;            /**< Optional backing file path, or NULL. */
+  char favorite_route[256];   /**< Pinned favorite route string. */
+  int has_favorite_route;     /**< Non-zero if favorite_route is set. */
+  struct sampler_theme theme; /**< Persisted runtime theme settings. */
+  int has_theme;              /**< Non-zero if custom theme is saved. */
 };
 
+/**
+ * @brief Persists user preferences to disk if file-backed.
+ *
+ * @param prefs Preferences structure to write.
+ * @return SAMPLER_SUCCESS on success, or an error code.
+ */
 static sampler_error_t sampler_preferences_write_file_internal(
     const struct sampler_preferences *prefs) {
-  FILE *fp;
+  FILE *fp = NULL;
   char theme_buf[256];
-  size_t written;
-  sampler_error_t rc;
+  size_t written = 0;
+  sampler_error_t rc = SAMPLER_SUCCESS;
 
   if (prefs == NULL || prefs->file_path == NULL) {
     return SAMPLER_SUCCESS;
@@ -50,14 +60,16 @@ static sampler_error_t sampler_preferences_write_file_internal(
     rc = sampler_theme_serialize(&prefs->theme, theme_buf, sizeof(theme_buf),
                                  &written);
     if (rc != SAMPLER_SUCCESS) {
-      fclose(fp);
-      return rc;
+      goto cleanup;
     }
     fprintf(fp, "theme=%s\x0a", theme_buf);
   }
 
-  fclose(fp);
-  return SAMPLER_SUCCESS;
+cleanup:
+  if (fp != NULL) {
+    fclose(fp);
+  }
+  return rc;
 }
 
 /**
@@ -68,8 +80,10 @@ static sampler_error_t sampler_preferences_write_file_internal(
  */
 static sampler_error_t
 sampler_preferences_read_file_internal(struct sampler_preferences *prefs) {
-  FILE *fp;
+  FILE *fp = NULL;
   char line[512];
+  size_t len = 0;
+  sampler_error_t rc = SAMPLER_SUCCESS;
 
   if (prefs == NULL || prefs->file_path == NULL) {
     return SAMPLER_SUCCESS;
@@ -87,7 +101,7 @@ sampler_preferences_read_file_internal(struct sampler_preferences *prefs) {
 #endif
 
   while (fgets(line, (int)sizeof(line), fp) != NULL) {
-    size_t len = strlen(line);
+    len = strlen(line);
     while (len > 0 && (line[len - 1] == '\x0d' || line[len - 1] == '\x0a')) {
       line[len - 1] = '\0';
       len--;
@@ -104,23 +118,31 @@ sampler_preferences_read_file_internal(struct sampler_preferences *prefs) {
 #endif
       prefs->has_favorite_route = 1;
     } else if (strncmp(line, "theme=", 6) == 0) {
-      sampler_error_t rc = sampler_theme_deserialize(line + 6, &prefs->theme);
+      rc = sampler_theme_deserialize(line + 6, &prefs->theme);
       if (rc != SAMPLER_SUCCESS) {
-        fclose(fp);
-        return rc;
+        goto cleanup;
       }
       prefs->has_theme = 1;
     }
   }
 
-  fclose(fp);
-  return SAMPLER_SUCCESS;
+cleanup:
+  if (fp != NULL) {
+    fclose(fp);
+  }
+  return rc;
 }
 
+/**
+ * @brief Creates an in-memory preferences store with default theme settings.
+ *
+ * @param out_prefs Pointer receiving the allocated preferences handle.
+ * @return SAMPLER_SUCCESS on success, or an error code.
+ */
 sampler_error_t
 sampler_preferences_create_in_memory(struct sampler_preferences **out_prefs) {
-  struct sampler_preferences *prefs;
-  sampler_error_t rc;
+  struct sampler_preferences *prefs = NULL;
+  sampler_error_t rc = SAMPLER_SUCCESS;
 
   if (out_prefs == NULL) {
     return SAMPLER_ERROR_NULL_POINTER;
@@ -135,20 +157,33 @@ sampler_preferences_create_in_memory(struct sampler_preferences **out_prefs) {
   memset(prefs, 0, sizeof(*prefs));
   rc = sampler_theme_init_default(&prefs->theme);
   if (rc != SAMPLER_SUCCESS) {
-    C_MULTIPLATFORM_FREE(prefs);
-    return rc;
+    goto cleanup;
   }
 
   *out_prefs = prefs;
-  return SAMPLER_SUCCESS;
+  prefs = NULL;
+
+cleanup:
+  if (prefs != NULL) {
+    C_MULTIPLATFORM_FREE(prefs);
+  }
+  return rc;
 }
 
+/**
+ * @brief Creates a file-backed preferences store, loading existing settings if
+ * present.
+ *
+ * @param file_path Path to the backing preferences file.
+ * @param out_prefs Pointer receiving the allocated preferences handle.
+ * @return SAMPLER_SUCCESS on success, or an error code.
+ */
 sampler_error_t
 sampler_preferences_create_file(const char *file_path,
                                 struct sampler_preferences **out_prefs) {
-  struct sampler_preferences *prefs;
-  sampler_error_t rc;
-  size_t path_len;
+  struct sampler_preferences *prefs = NULL;
+  sampler_error_t rc = SAMPLER_SUCCESS;
+  size_t path_len = 0;
 
   if (file_path == NULL || out_prefs == NULL) {
     return SAMPLER_ERROR_NULL_POINTER;
@@ -156,14 +191,14 @@ sampler_preferences_create_file(const char *file_path,
 
   rc = sampler_preferences_create_in_memory(&prefs);
   if (rc != SAMPLER_SUCCESS) {
-    return rc;
+    goto cleanup;
   }
 
   path_len = strlen(file_path);
   prefs->file_path = (char *)C_MULTIPLATFORM_MALLOC(path_len + 1);
   if (prefs->file_path == NULL) {
-    sampler_preferences_destroy(&prefs);
-    return SAMPLER_ERROR_OUT_OF_MEMORY;
+    rc = SAMPLER_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
 #if defined(_MSC_VER)
@@ -174,14 +209,26 @@ sampler_preferences_create_file(const char *file_path,
 
   rc = sampler_preferences_read_file_internal(prefs);
   if (rc != SAMPLER_SUCCESS) {
-    sampler_preferences_destroy(&prefs);
-    return rc;
+    goto cleanup;
   }
 
   *out_prefs = prefs;
-  return SAMPLER_SUCCESS;
+  prefs = NULL;
+
+cleanup:
+  if (prefs != NULL) {
+    rc =
+        sampler_error_coalesce_destroy(rc, sampler_preferences_destroy(&prefs));
+  }
+  return rc;
 }
 
+/**
+ * @brief Destroys a preferences store and frees all owned memory.
+ *
+ * @param prefs Pointer to preferences pointer (set to NULL on completion).
+ * @return SAMPLER_SUCCESS on success, or SAMPLER_ERROR_NULL_POINTER.
+ */
 sampler_error_t
 sampler_preferences_destroy(struct sampler_preferences **prefs) {
   if (prefs == NULL || *prefs == NULL) {
@@ -198,6 +245,13 @@ sampler_preferences_destroy(struct sampler_preferences **prefs) {
   return SAMPLER_SUCCESS;
 }
 
+/**
+ * @brief Saves a pinned favorite route to preferences.
+ *
+ * @param prefs Preferences store.
+ * @param route Route string to save.
+ * @return SAMPLER_SUCCESS on success, or an error code.
+ */
 sampler_error_t
 sampler_preferences_save_favorite_route(struct sampler_preferences *prefs,
                                         const char *route) {
@@ -224,6 +278,15 @@ sampler_preferences_save_favorite_route(struct sampler_preferences *prefs,
   return SAMPLER_SUCCESS;
 }
 
+/**
+ * @brief Retrieves the currently pinned favorite route if set.
+ *
+ * @param prefs Preferences store.
+ * @param out_route Output buffer receiving the route string.
+ * @param max_len Capacity of out_route in bytes.
+ * @param out_has_route Output flag set to 1 if a route is saved, else 0.
+ * @return SAMPLER_SUCCESS on success, or an error code.
+ */
 sampler_error_t
 sampler_preferences_get_favorite_route(const struct sampler_preferences *prefs,
                                        char *out_route, size_t max_len,
@@ -251,6 +314,12 @@ sampler_preferences_get_favorite_route(const struct sampler_preferences *prefs,
   return SAMPLER_SUCCESS;
 }
 
+/**
+ * @brief Clears any saved favorite route from preferences.
+ *
+ * @param prefs Preferences store.
+ * @return SAMPLER_SUCCESS on success, or an error code.
+ */
 sampler_error_t
 sampler_preferences_clear_favorite_route(struct sampler_preferences *prefs) {
   if (prefs == NULL) {
@@ -263,6 +332,13 @@ sampler_preferences_clear_favorite_route(struct sampler_preferences *prefs) {
   return sampler_preferences_write_file_internal(prefs);
 }
 
+/**
+ * @brief Saves theme settings to preferences.
+ *
+ * @param prefs Preferences store.
+ * @param theme Theme settings to persist.
+ * @return SAMPLER_SUCCESS on success, or an error code.
+ */
 sampler_error_t
 sampler_preferences_save_theme(struct sampler_preferences *prefs,
                                const struct sampler_theme *theme) {
@@ -286,6 +362,14 @@ sampler_preferences_save_theme(struct sampler_preferences *prefs,
   return SAMPLER_SUCCESS;
 }
 
+/**
+ * @brief Retrieves saved theme settings (or default theme if none saved).
+ *
+ * @param prefs Preferences store.
+ * @param out_theme Output theme structure.
+ * @param out_has_theme Output flag set to 1 if custom theme was saved, else 0.
+ * @return SAMPLER_SUCCESS on success, or an error code.
+ */
 sampler_error_t
 sampler_preferences_get_theme(const struct sampler_preferences *prefs,
                               struct sampler_theme *out_theme,

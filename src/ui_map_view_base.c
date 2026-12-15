@@ -102,34 +102,41 @@ ui_error_t ui_map_view_base_create(struct ui_map_view_base **out_map) {
   map->next_marker_id = 1;
 
   *out_map = map;
-  return UI_ERROR_NONE;
+  map = NULL;
 
 cleanup:
   if (root_node) {
-    ui_dom_node_destroy(root_node);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
   }
-  if (map->component) {
-    ui_component_destroy(map->component);
+  if (map) {
+    rc = ui_error_coalesce_destroy(rc, ui_map_view_base_destroy(map));
   }
-  C_MULTIPLATFORM_FREE(map);
   return rc;
 }
 
 /**
  * @brief Destroys a map view base widget.
  * @param[in,out] map The map view to destroy.
- * @return UI_ERROR_NONE on success.
+ * @return UI_ERROR_NONE on success, or the first teardown error code.
  */
 ui_error_t ui_map_view_base_destroy(struct ui_map_view_base *map) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!map) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  ui_component_destroy(map->component);
+  map->tile_cb = NULL;
+  map->tile_user_data = NULL;
+  if (map->component) {
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(map->component));
+    map->component = NULL;
+  }
   if (map->markers) {
     C_MULTIPLATFORM_FREE(map->markers);
+    map->markers = NULL;
   }
   C_MULTIPLATFORM_FREE(map);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**

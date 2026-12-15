@@ -41,13 +41,18 @@ ui_error_t md2_checkbox_create(struct md2_checkbox **out_checkbox) {
 
 /** @brief md2_checkbox_destroy function. */
 ui_error_t md2_checkbox_destroy(struct md2_checkbox *checkbox) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (checkbox == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  ui_checkbox_base_destroy(checkbox->base);
+  if (checkbox->base != NULL) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_checkbox_base_destroy(checkbox->base));
+  }
   C_MULTIPLATFORM_FREE(checkbox);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md2_checkbox_get_component function. */
@@ -92,13 +97,18 @@ ui_error_t md2_radio_button_create(struct md2_radio_button **out_radio) {
 
 /** @brief md2_radio_button_destroy function. */
 ui_error_t md2_radio_button_destroy(struct md2_radio_button *radio) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (radio == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  ui_radio_group_base_destroy(radio->base);
+  if (radio->base != NULL) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_radio_group_base_destroy(radio->base));
+  }
   C_MULTIPLATFORM_FREE(radio);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md2_radio_button_get_base function. */
@@ -143,13 +153,17 @@ ui_error_t md2_switch_create(struct md2_switch **out_switch) {
 
 /** @brief md2_switch_destroy function. */
 ui_error_t md2_switch_destroy(struct md2_switch *sw) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (sw == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  ui_slide_toggle_base_destroy(sw->base);
+  if (sw->base != NULL) {
+    rc = ui_error_coalesce_destroy(rc, ui_slide_toggle_base_destroy(sw->base));
+  }
   C_MULTIPLATFORM_FREE(sw);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md2_switch_get_base function. */
@@ -195,13 +209,17 @@ ui_error_t md2_slider_create(struct md2_slider **out_slider) {
 
 /** @brief md2_slider_destroy function. */
 ui_error_t md2_slider_destroy(struct md2_slider *slider) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (slider == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  ui_slider_base_destroy(slider->base);
+  if (slider->base != NULL) {
+    rc = ui_error_coalesce_destroy(rc, ui_slider_base_destroy(slider->base));
+  }
   C_MULTIPLATFORM_FREE(slider);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md2_slider_get_base function. */

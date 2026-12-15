@@ -40,7 +40,7 @@ struct ui_arena {
  * @param arena Non-NULL arena handle.
  * @return UI_ERROR_NONE on success, or the first cleanup error encountered.
  */
-static ui_error_t ui_arena_run_cleanups(struct ui_arena *arena) {
+static ui_error_t ui_arena_run_cleanups_destroy(struct ui_arena *arena) {
   struct ui_arena_cleanup_node *curr = arena->cleanups;
   ui_error_t first_err = UI_ERROR_NONE;
 
@@ -71,27 +71,35 @@ static ui_error_t ui_arena_run_cleanups(struct ui_arena *arena) {
  */
 ui_error_t ui_arena_create(size_t block_size, struct ui_arena **out_arena) {
   struct ui_arena *arena = NULL;
-  cfc_error_e cfc_rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_arena || block_size == 0) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
+  *out_arena = NULL;
 
   arena = (struct ui_arena *)C_MULTIPLATFORM_MALLOC(sizeof(struct ui_arena));
   if (!arena) {
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
   arena->cfc_arena = NULL;
   arena->cleanups = NULL;
-  cfc_rc = cfc_arena_create(&g_ui_cfc_allocator, block_size, &arena->cfc_arena);
-  if (cfc_rc != CFC_OK) {
-    C_MULTIPLATFORM_FREE(arena);
-    return ui_error_map_cfc(cfc_rc);
+  rc = ui_error_map_cfc(
+      cfc_arena_create(&g_ui_cfc_allocator, block_size, &arena->cfc_arena));
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   *out_arena = arena;
-  return UI_ERROR_NONE;
+  arena = NULL;
+
+cleanup:
+  if (arena != NULL) {
+    C_MULTIPLATFORM_FREE(arena);
+  }
+  return rc;
 }
 
 /**
@@ -102,22 +110,16 @@ ui_error_t ui_arena_create(size_t block_size, struct ui_arena **out_arena) {
  */
 ui_error_t ui_arena_destroy(struct ui_arena *arena) {
   cfc_arena_t *cfc_arena = NULL;
-  ui_error_t clean_rc;
+  ui_error_t clean_rc = UI_ERROR_NONE;
 
   if (!arena) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  clean_rc = ui_arena_run_cleanups(arena);
-  if (clean_rc != UI_ERROR_NONE) {
-    cfc_arena = arena->cfc_arena;
-    C_MULTIPLATFORM_FREE(arena);
-    return ui_error_coalesce_cfc(clean_rc, cfc_arena_destroy(&cfc_arena));
-  }
-
+  clean_rc = ui_arena_run_cleanups_destroy(arena);
   cfc_arena = arena->cfc_arena;
   C_MULTIPLATFORM_FREE(arena);
-  return ui_error_map_cfc(cfc_arena_destroy(&cfc_arena));
+  return ui_error_coalesce_cfc_destroy(clean_rc, cfc_arena_destroy(&cfc_arena));
 }
 
 /**
@@ -175,16 +177,14 @@ ui_error_t ui_arena_calloc(struct ui_arena *arena, size_t count, size_t size,
  * @return UI_ERROR_NONE on success.
  */
 ui_error_t ui_arena_reset(struct ui_arena *arena) {
-  ui_error_t clean_rc;
+  ui_error_t clean_rc = UI_ERROR_NONE;
 
   if (!arena) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  clean_rc = ui_arena_run_cleanups(arena);
-  if (clean_rc != UI_ERROR_NONE) {
-    return clean_rc;
-  }
-  return ui_error_map_cfc(cfc_arena_reset(arena->cfc_arena));
+  clean_rc = ui_arena_run_cleanups_destroy(arena);
+  return ui_error_coalesce_cfc_destroy(clean_rc,
+                                       cfc_arena_reset(arena->cfc_arena));
 }
 
 /**
@@ -263,6 +263,15 @@ ui_error_t ui_arena_get_cfc(struct ui_arena *arena,
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Registers a LIFO cleanup callback executed when the arena is reset or
+ * destroyed.
+ *
+ * @param arena Non-NULL arena handle.
+ * @param cleanup_fn Non-NULL cleanup callback.
+ * @param user_data Opaque pointer passed to `cleanup_fn`.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 ui_error_t ui_arena_register_cleanup(struct ui_arena *arena,
                                      ui_arena_cleanup_fn cleanup_fn,
                                      void *user_data) {

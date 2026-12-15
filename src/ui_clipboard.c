@@ -111,7 +111,11 @@ ui_error_t ui_clipboard_set_text(const char *text) {
     }
 
     EmptyClipboard();
-    SetClipboardData(UI_CF_TEXT, hMem);
+    if (!SetClipboardData(UI_CF_TEXT, hMem)) {
+      CloseClipboard();
+      GlobalFree(hMem);
+      return UI_ERROR_UNKNOWN;
+    }
     CloseClipboard();
     return UI_ERROR_NONE;
   }
@@ -148,14 +152,17 @@ fallback:
 #endif
 
   /* Fallback in-memory clipboard */
-  if (s_fallback_clipboard) {
-    C_MULTIPLATFORM_FREE(s_fallback_clipboard);
+  {
+    char *new_buf = (char *)C_MULTIPLATFORM_MALLOC(len);
+    if (!new_buf) {
+      return UI_ERROR_OUT_OF_MEMORY;
+    }
+    memcpy(new_buf, text, len);
+    if (s_fallback_clipboard) {
+      C_MULTIPLATFORM_FREE(s_fallback_clipboard);
+    }
+    s_fallback_clipboard = new_buf;
   }
-  s_fallback_clipboard = (char *)C_MULTIPLATFORM_MALLOC(len);
-  if (!s_fallback_clipboard) {
-    return UI_ERROR_OUT_OF_MEMORY;
-  }
-  memcpy(s_fallback_clipboard, text, len);
 
   return UI_ERROR_NONE;
 }
@@ -182,6 +189,7 @@ ui_error_t ui_clipboard_get_text(char **out_text) {
   if (IsClipboardFormatAvailable(UI_CF_TEXT)) {
     if (OpenClipboard(NULL)) {
       void *hMem = GetClipboardData(UI_CF_TEXT);
+      int oom = 0;
       if (hMem) {
         const char *locked = (const char *)GlobalLock(hMem);
         if (locked) {
@@ -190,11 +198,16 @@ ui_error_t ui_clipboard_get_text(char **out_text) {
           if (copy) {
             memcpy(copy, locked, len);
             *out_text = copy;
+          } else {
+            oom = 1;
           }
           GlobalUnlock(hMem);
         }
       }
       CloseClipboard();
+      if (oom) {
+        return UI_ERROR_OUT_OF_MEMORY;
+      }
       if (*out_text) {
         return UI_ERROR_NONE;
       }

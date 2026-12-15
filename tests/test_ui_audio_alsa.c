@@ -34,7 +34,7 @@ struct ui_alsa_api {
   const char *(*snd_strerror)(int errnum);
 };
 
-extern void ui_audio_alsa_set_mock_api(const struct ui_alsa_api *mock);
+extern ui_error_t ui_audio_alsa_set_mock_api(const struct ui_alsa_api *mock);
 
 static int mock_pcm_open_ret = 0;
 static int mock_hw_params_malloc_ret = 0;
@@ -194,7 +194,7 @@ static struct ui_alsa_api mock_api = {my_snd_pcm_open,
                                       my_snd_pcm_close,
                                       my_snd_strerror};
 
-static void reset_mocks(void) {
+static ui_error_t reset_mocks(void) {
   mock_pcm_open_ret = 0;
   mock_hw_params_malloc_ret = 0;
   mock_hw_params_any_ret = 0;
@@ -209,7 +209,7 @@ static void reset_mocks(void) {
   mock_pcm_delay_ret = 0;
   mock_pcm_drop_ret = 0;
   mock_pcm_close_ret = 0;
-  ui_audio_alsa_set_mock_api(&mock_api);
+  return ui_audio_alsa_set_mock_api(&mock_api);
 }
 
 TEST test_alsa_get_backend_null(void) {

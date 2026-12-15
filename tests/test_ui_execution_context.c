@@ -184,11 +184,14 @@ TEST test_execution_context_cfc_dispatcher_and_dirty_hook(void) {
   rc = ui_execution_context_tick(ctx);
   ASSERT_EQ(UI_ERROR_CYCLE, rc);
 
-  /* Dirty callback error percolation */
+  /* Dirty callback error percolation & slot rollback */
   rc = ui_execution_context_set_dirty_callback(ctx, dirty_fail_cb, NULL);
   ASSERT_EQ(UI_ERROR_NONE, rc);
   cfc_rc = cfc_ui_dispatch(&disp, cfc_task_ok_cb, &counter);
   ASSERT_EQ(CFC_ERR_SYNC, cfc_rc);
+  rc = ui_execution_context_tick(ctx);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  ASSERT_EQ(7, counter);
 
   rc = ui_execution_context_destroy(ctx);
   ASSERT_EQ(UI_ERROR_NONE, rc);

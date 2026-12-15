@@ -413,6 +413,11 @@ TEST test_page_control_coverage_branches(void) {
   rc = cupertino_page_control_destroy(ctrl);
   ASSERT_NEQ(UI_ERROR_NONE, rc);
   g_cupertino_page_control_mock_base_destroy_fail = 0;
+  ctrl = NULL;
+
+  /* Recreate ctrl for setter mock failure checks */
+  rc = cupertino_page_control_create(dummy_engine, &desc, &ctrl);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* set_number_of_pages failure on base */
   g_cupertino_page_control_mock_base_set_pages_fail = 1;

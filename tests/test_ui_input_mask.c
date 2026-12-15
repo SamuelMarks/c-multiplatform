@@ -225,10 +225,38 @@ static int test_mask_mock_failures(void) {
     return 1;
   g_input_mask_mock_fail = 0;
 
-  /* Bind properly */
+  /* 2b. ui_input_mask_process_text fails during bind */
+  rc = ui_input_mask_set_pattern(mask, "999");
+  if (rc != UI_ERROR_NONE)
+    return 1;
+  rc = ui_input_base_set_text(input, "abc");
+  if (rc != UI_ERROR_NONE)
+    return 1;
+  g_input_mask_mock_fail = 4;
+  rc = ui_input_mask_bind(mask, input);
+  if (rc != UI_ERROR_UNKNOWN)
+    return 1;
+  g_input_mask_mock_fail = 0;
+
+  /* Bind properly, then re-bind to a second distinct input */
   rc = ui_input_mask_bind(mask, input);
   if (rc != UI_ERROR_NONE)
     return 1;
+  {
+    struct ui_input_base *input2 = NULL;
+    rc = ui_input_base_create(&input2);
+    if (rc != UI_ERROR_NONE)
+      return 1;
+    rc = ui_input_mask_bind(mask, input2);
+    if (rc != UI_ERROR_NONE)
+      return 1;
+    rc = ui_input_mask_bind(mask, input);
+    if (rc != UI_ERROR_NONE)
+      return 1;
+    rc = ui_input_base_destroy(input2);
+    if (rc != UI_ERROR_NONE)
+      return 1;
+  }
 
   /* 3. ui_input_base_set_text fails in process_text */
   g_input_mask_mock_fail = 4;

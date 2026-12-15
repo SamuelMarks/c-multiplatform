@@ -37,9 +37,10 @@ static ui_error_t mock_icon_base_create(struct ui_icon_base **out) {
  */
 static ui_error_t mock_icon_base_destroy(struct ui_icon_base *b) {
   if (g_md3_media_workspace_mock_fail == 2) {
+    (ui_icon_base_destroy)(b);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_icon_base_destroy(b);
+  return (ui_icon_base_destroy)(b);
 }
 
 /**
@@ -95,9 +96,10 @@ mock_chat_bubble_base_create(struct ui_arena *a,
  */
 static ui_error_t mock_chat_bubble_base_destroy(struct ui_chat_bubble_base *b) {
   if (g_md3_media_workspace_mock_fail == 6) {
+    (ui_chat_bubble_base_destroy)(b);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_chat_bubble_base_destroy(b);
+  return (ui_chat_bubble_base_destroy)(b);
 }
 
 /**
@@ -107,9 +109,10 @@ static ui_error_t mock_chat_bubble_base_destroy(struct ui_chat_bubble_base *b) {
  */
 static ui_error_t mock_arena_destroy(struct ui_arena *a) {
   if (g_md3_media_workspace_mock_fail == 7) {
+    (ui_arena_destroy)(a);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_arena_destroy(a);
+  return (ui_arena_destroy)(a);
 }
 
 /**
@@ -131,9 +134,10 @@ static ui_error_t mock_timeline_base_create(struct ui_timeline_base **out) {
  */
 static ui_error_t mock_timeline_base_destroy(struct ui_timeline_base *b) {
   if (g_md3_media_workspace_mock_fail == 9) {
+    (ui_timeline_base_destroy)(b);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_timeline_base_destroy(b);
+  return (ui_timeline_base_destroy)(b);
 }
 
 /**
@@ -178,9 +182,10 @@ static ui_error_t mock_file_uploader_init(struct ui_file_uploader_base *b,
  */
 static ui_error_t mock_file_uploader_destroy(struct ui_file_uploader_base *b) {
   if (g_md3_media_workspace_mock_fail == 12) {
+    (ui_file_uploader_destroy)(b);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_file_uploader_destroy(b);
+  return (ui_file_uploader_destroy)(b);
 }
 
 /**
@@ -222,9 +227,10 @@ mock_rich_text_editor_base_create(struct ui_rich_text_editor_base **out,
 static ui_error_t
 mock_rich_text_editor_base_destroy(struct ui_rich_text_editor_base *b) {
   if (g_md3_media_workspace_mock_fail == 15) {
+    (ui_rich_text_editor_base_destroy)(b);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_rich_text_editor_base_destroy(b);
+  return (ui_rich_text_editor_base_destroy)(b);
 }
 
 /**
@@ -248,9 +254,10 @@ mock_section_index_base_create(struct ui_section_index_base **out) {
 static ui_error_t
 mock_section_index_base_destroy(struct ui_section_index_base *b) {
   if (g_md3_media_workspace_mock_fail == 17) {
+    (ui_section_index_base_destroy)(b);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_section_index_base_destroy(b);
+  return (ui_section_index_base_destroy)(b);
 }
 
 /**
@@ -305,11 +312,13 @@ mock_dockable_layout_base_create(struct ui_dockable_layout_base **out) {
 static ui_error_t
 mock_dockable_layout_base_destroy(struct ui_dockable_layout_base *b) {
   if (g_md3_media_workspace_mock_fail == 21) {
+    (ui_dockable_layout_base_destroy)(b);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_dockable_layout_base_destroy(b);
+  return (ui_dockable_layout_base_destroy)(b);
 }
 
+/** @cond */
 #undef ui_icon_base_create
 #define ui_icon_base_create mock_icon_base_create
 #undef ui_icon_base_destroy
@@ -353,6 +362,7 @@ mock_dockable_layout_base_destroy(struct ui_dockable_layout_base *b) {
 #define ui_dockable_layout_base_create mock_dockable_layout_base_create
 #undef ui_dockable_layout_base_destroy
 #define ui_dockable_layout_base_destroy mock_dockable_layout_base_destroy
+/** @endcond */
 #endif
 
 /* ========================================================================= */
@@ -401,22 +411,19 @@ ui_error_t md3_icon_create(struct ui_engine *engine,
 
 /** @brief md3_icon_destroy function. */
 ui_error_t md3_icon_destroy(struct md3_icon *icon) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (icon == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (icon->base != NULL) {
-    rc = ui_icon_base_destroy(icon->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_icon_base_destroy(icon->base));
     icon->base = NULL;
   }
 
   C_MULTIPLATFORM_FREE(icon);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md3_icon_set_style function. */
@@ -554,9 +561,9 @@ ui_error_t md3_icon_morph_to(struct md3_icon *icon, const char *target_svg_path,
 ui_error_t md3_chat_bubble_create(struct ui_engine *engine,
                                   enum md3_chat_bubble_direction direction,
                                   struct md3_chat_bubble **out_bubble) {
-  struct md3_chat_bubble *b;
+  struct md3_chat_bubble *b = NULL;
   struct ui_chat_bubble_config cfg;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (engine == NULL || out_bubble == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -576,15 +583,12 @@ ui_error_t md3_chat_bubble_create(struct ui_engine *engine,
 
   rc = ui_arena_create(4096, &b->arena);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(b);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_chat_bubble_base_create(b->arena, &cfg, &b->base);
   if (rc != UI_ERROR_NONE) {
-    ui_arena_destroy(b->arena);
-    C_MULTIPLATFORM_FREE(b);
-    return rc;
+    goto cleanup;
   }
 
   b->direction = direction;
@@ -595,35 +599,36 @@ ui_error_t md3_chat_bubble_create(struct ui_engine *engine,
   b->is_expressive = 0;
 
   *out_bubble = b;
-  return UI_ERROR_NONE;
+  b = NULL;
+
+cleanup:
+  if (b != NULL) {
+    md3_chat_bubble_destroy(b);
+  }
+  return rc;
 }
 
 /** @brief md3_chat_bubble_destroy function. */
 ui_error_t md3_chat_bubble_destroy(struct md3_chat_bubble *bubble) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (bubble == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (bubble->base != NULL) {
-    rc = ui_chat_bubble_base_destroy(bubble->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_chat_bubble_base_destroy(bubble->base));
     bubble->base = NULL;
   }
 
   if (bubble->arena != NULL) {
-    rc = ui_arena_destroy(bubble->arena);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_arena_destroy(bubble->arena));
     bubble->arena = NULL;
   }
 
   C_MULTIPLATFORM_FREE(bubble);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md3_chat_bubble_set_message function. */
@@ -724,22 +729,20 @@ ui_error_t md3_timeline_create(struct ui_engine *engine,
 
 /** @brief md3_timeline_destroy function. */
 ui_error_t md3_timeline_destroy(struct md3_timeline *timeline) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (timeline == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (timeline->base != NULL) {
-    rc = ui_timeline_base_destroy(timeline->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc =
+        ui_error_coalesce_destroy(rc, ui_timeline_base_destroy(timeline->base));
     timeline->base = NULL;
   }
 
   C_MULTIPLATFORM_FREE(timeline);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md3_timeline_add_node function. */
@@ -845,19 +848,16 @@ ui_error_t md3_file_uploader_create(struct ui_engine *engine,
 
 /** @brief md3_file_uploader_destroy function. */
 ui_error_t md3_file_uploader_destroy(struct md3_file_uploader *uploader) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (uploader == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_file_uploader_destroy(&uploader->base);
-  if (rc != UI_ERROR_NONE) {
-    return rc;
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_file_uploader_destroy(&uploader->base));
 
   C_MULTIPLATFORM_FREE(uploader);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md3_file_uploader_set_max_files function. */
@@ -1114,22 +1114,20 @@ md3_rich_text_editor_create(struct ui_engine *engine,
 
 /** @brief md3_rich_text_editor_destroy function. */
 ui_error_t md3_rich_text_editor_destroy(struct md3_rich_text_editor *editor) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (editor == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (editor->base != NULL) {
-    rc = ui_rich_text_editor_base_destroy(editor->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(
+        rc, ui_rich_text_editor_base_destroy(editor->base));
     editor->base = NULL;
   }
 
   C_MULTIPLATFORM_FREE(editor);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md3_rich_text_editor_set_text function. */
@@ -1261,22 +1259,20 @@ ui_error_t md3_section_index_create(struct ui_engine *engine,
 
 /** @brief md3_section_index_destroy function. */
 ui_error_t md3_section_index_destroy(struct md3_section_index *index) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (index == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (index->base != NULL) {
-    rc = ui_section_index_base_destroy(index->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_section_index_base_destroy(index->base));
     index->base = NULL;
   }
 
   C_MULTIPLATFORM_FREE(index);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md3_section_index_set_sections function. */
@@ -1391,22 +1387,20 @@ ui_error_t md3_dockable_layout_create(struct ui_engine *engine,
 
 /** @brief md3_dockable_layout_destroy function. */
 ui_error_t md3_dockable_layout_destroy(struct md3_dockable_layout *layout) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (layout == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (layout->base != NULL) {
-    rc = ui_dockable_layout_base_destroy(layout->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(
+        rc, ui_dockable_layout_base_destroy(layout->base));
     layout->base = NULL;
   }
 
   C_MULTIPLATFORM_FREE(layout);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md3_dockable_layout_dock_panel function. */

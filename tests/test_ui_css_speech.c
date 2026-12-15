@@ -363,6 +363,11 @@ int main(void) {
           TEST_ASSERT(rc_cleanup == UI_ERROR_NONE);
         }
         {
+          ui_error_t rc_cleanup = ui_css_rule_append_declaration(
+              rule, "cue-after", "url('after.wav')", 0);
+          TEST_ASSERT(rc_cleanup == UI_ERROR_NONE);
+        }
+        {
           ui_error_t rc_cleanup =
               ui_css_rule_append_declaration(rule, "voice-family", "male", 0);
           TEST_ASSERT(rc_cleanup == UI_ERROR_NONE);

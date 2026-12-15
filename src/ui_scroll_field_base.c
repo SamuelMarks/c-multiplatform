@@ -48,10 +48,11 @@ static ui_error_t mock_scroll_field_append_child(struct ui_dom_node *parent,
  * ui_dom_node_destroy.
  */
 static ui_error_t mock_scroll_field_dom_destroy(struct ui_dom_node *n) {
+  ui_error_t rc = (ui_dom_node_destroy)(n);
   if (g_scroll_field_destroy_mock_fail == 1) {
     return UI_ERROR_UNKNOWN;
   }
-  return ui_dom_node_destroy(n);
+  return rc;
 }
 #undef ui_dom_node_destroy
 /** @cond */
@@ -65,10 +66,11 @@ static ui_error_t mock_scroll_field_dom_destroy(struct ui_dom_node *n) {
  * ui_component_destroy.
  */
 static ui_error_t mock_scroll_field_comp_destroy(struct ui_component *c) {
+  ui_error_t rc = (ui_component_destroy)(c);
   if (g_scroll_field_destroy_mock_fail == 2) {
     return UI_ERROR_UNKNOWN;
   }
-  return ui_component_destroy(c);
+  return rc;
 }
 #undef ui_component_destroy
 /** @cond */
@@ -150,8 +152,7 @@ sampler_update_spinbutton_attributes(struct ui_scroll_field_base *field) {
 ui_error_t
 ui_scroll_field_base_create(struct ui_scroll_field_base **out_field) {
   struct ui_scroll_field_base *field = NULL;
-  ui_error_t rc;
-  ui_error_t rc_cleanup;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (out_field == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -172,8 +173,7 @@ ui_scroll_field_base_create(struct ui_scroll_field_base **out_field) {
 
   rc = ui_component_create(&field->component);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(field);
-    return rc;
+    goto cleanup;
   }
 
   /* Root container */
@@ -245,26 +245,16 @@ ui_scroll_field_base_create(struct ui_scroll_field_base **out_field) {
 
 cleanup:
   if (field->text_node != NULL && field->text_node->parent == NULL) {
-    rc_cleanup = ui_dom_node_destroy(field->text_node);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(field->text_node));
   }
   if (field->value_node != NULL && field->value_node->parent == NULL) {
-    rc_cleanup = ui_dom_node_destroy(field->value_node);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(field->value_node));
   }
   if (field->root_node != NULL) {
-    rc_cleanup = ui_dom_node_destroy(field->root_node);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(field->root_node));
   }
-  rc_cleanup = ui_component_destroy(field->component);
-  if (rc_cleanup != UI_ERROR_NONE) {
-    rc = rc_cleanup;
+  if (field->component != NULL) {
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(field->component));
   }
   C_MULTIPLATFORM_FREE(field);
   return rc;
@@ -273,17 +263,13 @@ cleanup:
 /** @brief ui_scroll_field_base_destroy function. */
 ui_error_t ui_scroll_field_base_destroy(struct ui_scroll_field_base *field) {
   ui_error_t rc = UI_ERROR_NONE;
-  ui_error_t rc_cleanup;
 
   if (field == NULL) {
     return UI_ERROR_NONE;
   }
 
   if (field->component != NULL) {
-    rc_cleanup = ui_component_destroy(field->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(field->component));
     field->component = NULL;
   }
 

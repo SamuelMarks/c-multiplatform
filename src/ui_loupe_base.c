@@ -15,6 +15,7 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock failure selector for loupe tests. */
 int g_loupe_mock_fail = 0;
 
 /**
@@ -90,46 +91,48 @@ static ui_error_t point_equality(union ui_signal_payload a,
 ui_error_t ui_loupe_base_create(struct ui_arena *arena,
                                 const struct ui_loupe_config *config,
                                 struct ui_loupe_base **out_loupe) {
-  ui_error_t err;
-  void *ptr;
+  ui_error_t rc = UI_ERROR_NONE;
+  void *ptr = NULL;
+  struct ui_loupe_base *loupe = NULL;
   union ui_signal_payload initial_payload;
 
   if (!arena || !config || !out_loupe) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  err = ui_arena_alloc(arena, sizeof(struct ui_loupe_base), 8, &ptr);
-  if (err != UI_ERROR_NONE) {
-    return err;
+  rc = ui_arena_alloc(arena, sizeof(struct ui_loupe_base), 8, &ptr);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
   memset(ptr, 0, sizeof(struct ui_loupe_base));
 
-  *out_loupe = (struct ui_loupe_base *)ptr;
-  (*out_loupe)->arena = arena;
-  (*out_loupe)->magnification_level = config->magnification_level;
-  (*out_loupe)->loupe_width = config->loupe_width;
-  (*out_loupe)->loupe_height = config->loupe_height;
-  (*out_loupe)->y_offset = config->y_offset;
-  (*out_loupe)->is_visible = UI_FALSE;
+  loupe = (struct ui_loupe_base *)ptr;
+  loupe->arena = arena;
+  loupe->magnification_level = config->magnification_level;
+  loupe->loupe_width = config->loupe_width;
+  loupe->loupe_height = config->loupe_height;
+  loupe->y_offset = config->y_offset;
+  loupe->is_visible = UI_FALSE;
 
-  (*out_loupe)->focal_point.x = 0.0;
-  (*out_loupe)->focal_point.y = 0.0;
-  (*out_loupe)->focal_point.z = 0.0;
-  (*out_loupe)->focal_point.w = 1.0;
+  loupe->focal_point.x = 0.0;
+  loupe->focal_point.y = 0.0;
+  loupe->focal_point.z = 0.0;
+  loupe->focal_point.w = 1.0;
 
-  (*out_loupe)->overlay_origin.x = 0.0;
-  (*out_loupe)->overlay_origin.y = -config->y_offset;
-  (*out_loupe)->overlay_origin.z = 0.0;
-  (*out_loupe)->overlay_origin.w = 1.0;
+  loupe->overlay_origin.x = 0.0;
+  loupe->overlay_origin.y = -config->y_offset;
+  loupe->overlay_origin.z = 0.0;
+  loupe->overlay_origin.w = 1.0;
 
-  initial_payload.ptr_val = &(*out_loupe)->overlay_origin;
-  err = ui_signal_create(arena, initial_payload, UI_SIGNAL_TYPE_POINTER,
-                         point_equality, NULL, UI_SIGNAL_MODE_SINGLE_THREADED,
-                         &(*out_loupe)->overlay_origin_signal);
-  if (err != UI_ERROR_NONE) {
-    return err;
+  initial_payload.ptr_val = &loupe->overlay_origin;
+  rc = ui_signal_create(arena, initial_payload, UI_SIGNAL_TYPE_POINTER,
+                        point_equality, NULL, UI_SIGNAL_MODE_SINGLE_THREADED,
+                        &loupe->overlay_origin_signal);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
 
+  *out_loupe = loupe;
   return UI_ERROR_NONE;
 }
 
@@ -145,12 +148,9 @@ ui_error_t ui_loupe_base_destroy(struct ui_loupe_base *loupe) {
   }
 
   if (loupe->overlay_origin_signal) {
-    {
-      ui_error_t rc_cleanup = ui_signal_destroy(loupe->overlay_origin_signal);
-      if (rc_cleanup != UI_ERROR_NONE) {
-        rc = rc_cleanup;
-      }
-    }
+    rc = ui_error_coalesce_destroy(
+        rc, ui_signal_destroy(loupe->overlay_origin_signal));
+    loupe->overlay_origin_signal = NULL;
   }
 
   return rc;

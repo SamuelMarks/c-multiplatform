@@ -48,6 +48,13 @@ int g_spin_button_mock_stop_cont_fail = 0;
 int g_spin_button_set_attr_counter = 0;
 int g_spin_button_remove_attr_counter = 0;
 
+/**
+ * @brief Mock ui_dom_node_set_attribute for failure testing.
+ * @param node DOM node.
+ * @param key Attribute key.
+ * @param val Attribute value.
+ * @return Error code.
+ */
 static ui_error_t mock_sb_set_attribute(struct ui_dom_node *node,
                                         const char *key, const char *val) {
   if (g_spin_button_mock_set_attr_fail_target > 0) {
@@ -64,6 +71,12 @@ static ui_error_t mock_sb_set_attribute(struct ui_dom_node *node,
 #define ui_dom_node_set_attribute mock_sb_set_attribute
 /** @endcond */
 
+/**
+ * @brief Mock ui_dom_node_remove_attribute for failure testing.
+ * @param node DOM node.
+ * @param key Attribute key.
+ * @return Error code.
+ */
 static ui_error_t mock_sb_remove_attribute(struct ui_dom_node *node,
                                            const char *key) {
   if (g_spin_button_mock_remove_attr_fail_target > 0) {
@@ -80,6 +93,11 @@ static ui_error_t mock_sb_remove_attribute(struct ui_dom_node *node,
 #define ui_dom_node_remove_attribute mock_sb_remove_attribute
 /** @endcond */
 
+/**
+ * @brief Mock ui_component_create for failure testing.
+ * @param out_comp Output component pointer.
+ * @return Error code.
+ */
 static ui_error_t mock_sb_component_create(struct ui_component **out_comp) {
   if (g_spin_button_mock_create_comp_fail) {
     return UI_ERROR_UNKNOWN;
@@ -91,6 +109,12 @@ static ui_error_t mock_sb_component_create(struct ui_component **out_comp) {
 #define ui_component_create mock_sb_component_create
 /** @endcond */
 
+/**
+ * @brief Mock ui_dom_node_create for failure testing.
+ * @param type Node type.
+ * @param out_node Output node pointer.
+ * @return Error code.
+ */
 static ui_error_t mock_sb_node_create(enum ui_dom_node_type type,
                                       struct ui_dom_node **out_node) {
   if (g_spin_button_mock_create_node_fail) {
@@ -103,6 +127,12 @@ static ui_error_t mock_sb_node_create(enum ui_dom_node_type type,
 #define ui_dom_node_create mock_sb_node_create
 /** @endcond */
 
+/**
+ * @brief Mock ui_dom_node_set_tag_name for failure testing.
+ * @param node DOM node.
+ * @param name Tag name.
+ * @return Error code.
+ */
 static ui_error_t mock_sb_set_tag_name(struct ui_dom_node *node,
                                        const char *name) {
   if (g_spin_button_mock_set_tag_fail) {
@@ -351,6 +381,16 @@ static ui_error_t spin_button_cva_set_disabled_state(void *component,
 }
 
 /**
+ * @brief Teardown wrapper around ui_spin_button_base_stop_continuous.
+ * @param spin_button Spin button instance.
+ * @return UI_ERROR_NONE on success, or error code on failure.
+ */
+static ui_error_t
+spin_button_stop_continuous_destroy(struct ui_spin_button_base *spin_button) {
+  return ui_spin_button_base_stop_continuous(spin_button);
+}
+
+/**
  * \brief Creates a new spin button base component.
  * \param out_spin_button Pointer to store the component.
  * \param out_cva Optional pointer to store the CVA.
@@ -372,67 +412,51 @@ ui_spin_button_base_create(struct ui_spin_button_base **out_spin_button,
   if (!spin_button) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
-  spin_button->component = NULL;
+  memset(spin_button, 0, sizeof(*spin_button));
 
-  rc = ui_component_create(&spin_button->component);
-  if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(spin_button);
-    return rc;
-  }
-
-  rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &root_node);
-  if (rc != UI_ERROR_NONE) {
-    ui_component_destroy(spin_button->component);
-    C_MULTIPLATFORM_FREE(spin_button);
-    return rc;
-  }
-
-  rc = ui_dom_node_set_tag_name(root_node, "div");
-  if (rc != UI_ERROR_NONE) {
-    ui_dom_node_destroy(root_node);
-    ui_component_destroy(spin_button->component);
-    C_MULTIPLATFORM_FREE(spin_button);
-    return rc;
-  }
-
-  spin_button->component->shadow_root = root_node;
   spin_button->value = 0.0;
   spin_button->min_val = 0.0;
   spin_button->max_val = 100.0;
   spin_button->step = 1.0;
-  spin_button->disabled = 0;
   spin_button->continuous_dir = UI_SPIN_BUTTON_DIR_NONE;
-  spin_button->continuous_timer_ms = 0.0;
-  spin_button->is_repeating = 0;
-  spin_button->on_change = NULL;
-  spin_button->on_change_user_data = NULL;
-  spin_button->cva_on_change = NULL;
-  spin_button->cva_on_change_user_data = NULL;
-  spin_button->cva_on_touched = NULL;
-  spin_button->cva_on_touched_user_data = NULL;
 
-  rc = ui_dom_node_set_attribute(root_node, "role", "spinbutton");
+  rc = ui_component_create(&spin_button->component);
   if (rc != UI_ERROR_NONE) {
-    ui_component_destroy(spin_button->component);
-    C_MULTIPLATFORM_FREE(spin_button);
-    return rc;
+    goto cleanup;
   }
 
-  rc = ui_dom_node_set_attribute(root_node, "tabindex", "0");
+  rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &root_node);
   if (rc != UI_ERROR_NONE) {
-    ui_component_destroy(spin_button->component);
-    C_MULTIPLATFORM_FREE(spin_button);
-    return rc;
+    goto cleanup;
+  }
+
+  rc = ui_dom_node_set_tag_name(root_node, "div");
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
+  spin_button->component->shadow_root = root_node;
+  root_node = NULL;
+
+  rc = ui_dom_node_set_attribute(spin_button->component->shadow_root, "role",
+                                 "spinbutton");
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
+  rc = ui_dom_node_set_attribute(spin_button->component->shadow_root,
+                                 "tabindex", "0");
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   rc = ui_spin_button_base_update_aria(spin_button);
   if (rc != UI_ERROR_NONE) {
-    ui_component_destroy(spin_button->component);
-    C_MULTIPLATFORM_FREE(spin_button);
-    return rc;
+    goto cleanup;
   }
 
   if (out_cva) {
+    out_cva->component = spin_button;
     out_cva->write_value = spin_button_cva_write_value;
     out_cva->register_on_change = spin_button_cva_register_on_change;
     out_cva->register_on_touched = spin_button_cva_register_on_touched;
@@ -441,6 +465,17 @@ ui_spin_button_base_create(struct ui_spin_button_base **out_spin_button,
 
   *out_spin_button = spin_button;
   return UI_ERROR_NONE;
+
+cleanup:
+  if (root_node) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
+  }
+  if (spin_button->component) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_component_destroy(spin_button->component));
+  }
+  C_MULTIPLATFORM_FREE(spin_button);
+  return rc;
 }
 
 /**
@@ -454,14 +489,22 @@ ui_spin_button_base_destroy(struct ui_spin_button_base *spin_button) {
   if (!spin_button) {
     return UI_ERROR_NONE;
   }
+  spin_button->on_change = NULL;
+  spin_button->on_change_user_data = NULL;
+  spin_button->cva_on_change = NULL;
+  spin_button->cva_on_change_user_data = NULL;
+  spin_button->cva_on_touched = NULL;
+  spin_button->cva_on_touched_user_data = NULL;
+
   if (spin_button->continuous_dir != UI_SPIN_BUTTON_DIR_NONE) {
-    rc = ui_spin_button_base_stop_continuous(spin_button);
-    if (rc != UI_ERROR_NONE) {
-      goto cleanup;
-    }
+    rc = ui_error_coalesce_destroy(
+        rc, spin_button_stop_continuous_destroy(spin_button));
   }
-cleanup:
-  ui_component_destroy(spin_button->component);
+  if (spin_button->component) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_component_destroy(spin_button->component));
+    spin_button->component = NULL;
+  }
   C_MULTIPLATFORM_FREE(spin_button);
   return rc;
 }
@@ -825,6 +868,11 @@ ui_spin_button_base_get_component(struct ui_spin_button_base *spin_button,
 }
 
 #ifdef UI_TEST_MOCK_ALLOC
+/**
+ * @brief Test helper exposing ui_spin_button_base_update_aria.
+ * @param sb Spin button instance.
+ * @return Error code.
+ */
 ui_error_t ui_test_sb_update_aria(struct ui_spin_button_base *sb);
 ui_error_t ui_test_sb_update_aria(struct ui_spin_button_base *sb) {
   return ui_spin_button_base_update_aria(sb);

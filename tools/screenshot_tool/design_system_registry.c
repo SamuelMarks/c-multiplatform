@@ -9,9 +9,12 @@
 #include <string.h>
 /* clang-format on */
 
+/** @brief Maximum number of design system drivers supported by the registry. */
 #define MAX_DRIVERS 16
 
+/** @brief Static array of registered design system drivers. */
 static const struct design_system_driver *g_drivers[MAX_DRIVERS];
+/** @brief Number of currently registered design system drivers. */
 static size_t g_driver_count = 0;
 
 ui_error_t ds_registry_register(const struct design_system_driver *driver) {

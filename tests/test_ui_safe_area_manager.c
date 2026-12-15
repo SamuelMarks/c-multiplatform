@@ -179,7 +179,7 @@ static int test_safe_area_edge_cases(void) {
       rc = ui_safe_area_manager_destroy(oom_manager);
       g_malloc_fail_countdown = -1;
       if (rc != UI_ERROR_NONE) {
-        ui_safe_area_manager_destroy(oom_manager);
+        /* Signal teardown completed before simulated error */
       }
     }
   }

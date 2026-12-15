@@ -243,16 +243,21 @@ TEST test_content_unavailable_defaults(void) {
   ASSERT_STR_EQ("No Results for ''", title);
 
   /* Detach base to test view->base == NULL branches */
-  view->base = NULL;
-  rc = cupertino_content_unavailable_set_title(view, "Detached Title");
-  ASSERT_EQ(UI_ERROR_NONE, rc);
-  rc = cupertino_content_unavailable_set_description(view, "Detached Desc");
-  ASSERT_EQ(UI_ERROR_NONE, rc);
-  rc = cupertino_content_unavailable_set_search_query(view, "Detached Query");
-  ASSERT_EQ(UI_ERROR_NONE, rc);
+  {
+    struct ui_empty_state_base *saved_base = view->base;
+    view->base = NULL;
+    rc = cupertino_content_unavailable_set_title(view, "Detached Title");
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+    rc = cupertino_content_unavailable_set_description(view, "Detached Desc");
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+    rc = cupertino_content_unavailable_set_search_query(view, "Detached Query");
+    ASSERT_EQ(UI_ERROR_NONE, rc);
 
-  rc = cupertino_content_unavailable_destroy(view);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
+    rc = cupertino_content_unavailable_destroy(view);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+    rc = ui_empty_state_base_destroy(saved_base);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+  }
 
   PASS();
 }
@@ -327,14 +332,19 @@ TEST test_content_unavailable_oom_mock(void) {
   ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
   g_content_unavailable_mock_set_desc_fail = 0;
 
+  /* Test set_search_query failure when style is SEARCH */
+  view->style = CUPERTINO_CONTENT_UNAVAILABLE_SEARCH;
+  g_content_unavailable_mock_set_title_fail = 1;
+  rc = cupertino_content_unavailable_set_search_query(view, "FailQuery");
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+  ASSERT_STR_EQ("", view->search_query);
+  g_content_unavailable_mock_set_title_fail = 0;
+
   /* Test destroy failure */
   g_content_unavailable_mock_destroy_fail = 1;
   rc = cupertino_content_unavailable_destroy(view);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_content_unavailable_mock_destroy_fail = 0;
-
-  rc = cupertino_content_unavailable_destroy(view);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
 #else
   rc = cupertino_content_unavailable_create(dummy_engine, NULL, &view);
   ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);

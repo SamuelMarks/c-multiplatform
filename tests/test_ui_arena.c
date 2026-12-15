@@ -60,13 +60,20 @@ TEST test_arena_cleanup_hooks(void) {
   ASSERT_EQ(UI_ERROR_NONE, rc);
   ASSERT_EQ(21, order_log);
 
-  /* Failing cleanup on reset percolates first error */
+  /* Failing cleanup on reset still resets underlying cfc_arena and percolates
+   * first error */
   rc = ui_arena_register_cleanup(arena, arena_cleanup_fail2, NULL);
   ASSERT_EQ(UI_ERROR_NONE, rc);
   rc = ui_arena_register_cleanup(arena, arena_cleanup_fail, NULL);
   ASSERT_EQ(UI_ERROR_NONE, rc);
   rc = ui_arena_reset(arena);
   ASSERT_EQ(UI_ERROR_SYNC_FAILED, rc);
+  {
+    struct ui_arena_savepoint post_reset_sp;
+    ASSERT_EQ(UI_ERROR_NONE, ui_arena_save(arena, &post_reset_sp));
+    ASSERT_EQ(0u, post_reset_sp.used);
+    ASSERT_EQ(NULL, post_reset_sp.block);
+  }
 
   /* OOM when registering cleanup on full block */
   rc = ui_arena_alloc(arena, 64, 8, &fill);

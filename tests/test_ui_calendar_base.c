@@ -224,6 +224,9 @@ static int test_calendar_coverage(void) {
   struct ui_control_value_accessor cva;
   struct ui_date date = {2024, 1, 15};
   int year, month;
+  int changes = 0;
+  int touches = 0;
+  int selects = 0;
 
   /* Null pointer checks */
   if (ui_calendar_base_create(NULL, NULL) != UI_ERROR_INVALID_ARGUMENT) {
@@ -383,9 +386,6 @@ static int test_calendar_coverage(void) {
 
   /* CVA normal usage */
   {
-    int changes = 0;
-    int touches = 0;
-    int selects = 0;
     union ui_signal_payload any_val;
     struct ui_date test_date = {2024, 5, 10};
     assert(cva.register_on_change(cal, mock_cva_on_change, &changes) ==

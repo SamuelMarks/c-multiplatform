@@ -10,15 +10,11 @@
 #include <string.h>
 /* clang-format on */
 
-/**
- * @brief Normalizes an angle in degrees to the [0, 360) range.
- *
- * @param deg Input degrees.
- * @return Normalized angle in [0, 360).
- */
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock failure selector for md3_color tests. */
 int g_md3_color_mock_fail = 0;
 
+/** @brief Mock wrapper for ui_color_argb_to_hct. */
 static ui_error_t mock_color_argb_to_hct(ui_color_t argb,
                                          struct ui_color_hct *out_hct) {
   if (g_md3_color_mock_fail == 1) {
@@ -26,18 +22,19 @@ static ui_error_t mock_color_argb_to_hct(ui_color_t argb,
   }
   if (g_md3_color_mock_fail == 2) {
     g_md3_color_mock_fail = 1;
-    return ui_color_argb_to_hct(argb, out_hct);
+    return (ui_color_argb_to_hct)(argb, out_hct);
   }
-  return ui_color_argb_to_hct(argb, out_hct);
+  return (ui_color_argb_to_hct)(argb, out_hct);
 }
 
+/** @brief Mock wrapper for ui_tonal_palette_get_tone. */
 static ui_error_t
 mock_tonal_palette_get_tone(const struct ui_tonal_palette *palette, float tone,
                             ui_color_t *out_color) {
   if (g_md3_color_mock_fail == 3) {
     return UI_ERROR_UNKNOWN;
   }
-  return ui_tonal_palette_get_tone(palette, tone, out_color);
+  return (ui_tonal_palette_get_tone)(palette, tone, out_color);
 }
 
 #undef ui_color_argb_to_hct

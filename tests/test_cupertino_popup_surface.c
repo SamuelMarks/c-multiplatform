@@ -345,8 +345,9 @@ TEST test_popup_surface_presets_and_properties(void) {
   desc.preset = CUPERTINO_POPUP_SURFACE_PRESET_ALERT;
   rc = cupertino_popup_surface_create(dummy_engine, &desc, &surface);
   ASSERT_EQ(UI_ERROR_NONE, rc);
-  /* Free base component directly so surface->base can be set to NULL */
-  ui_component_destroy(&surface->base->base);
+  /* Free base directly so surface->base can be set to NULL */
+  rc = ui_surface_base_destroy(surface->base);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
   surface->base = NULL;
   /* Now set elevation with NULL base to test branch */
   rc = cupertino_popup_surface_set_elevation(surface, UI_ELEVATION_LEVEL_2);
@@ -386,7 +387,7 @@ TEST test_popup_surface_mock_failures(void) {
   g_cupertino_popup_surface_mock_set_elevation_fail = 1;
   g_cupertino_popup_surface_mock_destroy_fail = 1;
   rc = cupertino_popup_surface_create(dummy_engine, &desc, &surface);
-  ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
   ASSERT_EQ(NULL, surface);
   g_cupertino_popup_surface_mock_set_elevation_fail = 0;
   g_cupertino_popup_surface_mock_destroy_fail = 0;
@@ -406,9 +407,6 @@ TEST test_popup_surface_mock_failures(void) {
   rc = cupertino_popup_surface_destroy(surface);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_cupertino_popup_surface_mock_destroy_fail = 0;
-
-  rc = cupertino_popup_surface_destroy(surface);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
 #endif
 
   PASS();

@@ -62,6 +62,25 @@ TEST test_cfc_to_ui_error_mappings(void) {
             ui_error_coalesce_cfc(UI_ERROR_NONE, CFC_ERR_NOMEM));
   ASSERT_EQ(UI_ERROR_NONE, ui_error_coalesce_cfc(UI_ERROR_NONE, CFC_OK));
 
+  ASSERT_EQ(UI_ERROR_SYNC_FAILED,
+            ui_error_coalesce_destroy(UI_ERROR_SYNC_FAILED, UI_ERROR_NONE));
+  ASSERT_EQ(
+      UI_ERROR_SYNC_FAILED,
+      ui_error_coalesce_destroy(UI_ERROR_SYNC_FAILED, UI_ERROR_IO_FAILED));
+  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY,
+            ui_error_coalesce_destroy(UI_ERROR_NONE, UI_ERROR_OUT_OF_MEMORY));
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_error_coalesce_destroy(UI_ERROR_NONE, UI_ERROR_NONE));
+
+  ASSERT_EQ(UI_ERROR_SYNC_FAILED,
+            ui_error_coalesce_cfc_destroy(UI_ERROR_SYNC_FAILED, CFC_OK));
+  ASSERT_EQ(UI_ERROR_SYNC_FAILED,
+            ui_error_coalesce_cfc_destroy(UI_ERROR_SYNC_FAILED, CFC_ERR_IO));
+  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY,
+            ui_error_coalesce_cfc_destroy(UI_ERROR_NONE, CFC_ERR_NOMEM));
+  ASSERT_EQ(UI_ERROR_NONE,
+            ui_error_coalesce_cfc_destroy(UI_ERROR_NONE, CFC_OK));
+
   PASS();
 }
 

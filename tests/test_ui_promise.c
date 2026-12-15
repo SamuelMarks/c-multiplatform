@@ -628,7 +628,7 @@ static int test_more_bubbling_and_mock(void) {
   g_promise_mock_destroy_fail = 1;
   rc = ui_promise_then(p1, test_resolve_cb, NULL, NULL, &p2);
   g_malloc_fail_countdown = -1;
-  if (rc != UI_ERROR_UNKNOWN)
+  if (rc != UI_ERROR_OUT_OF_MEMORY)
     return 1;
   ui_promise_destroy(p1);
 

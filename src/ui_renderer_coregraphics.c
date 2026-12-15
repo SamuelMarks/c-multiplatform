@@ -35,6 +35,61 @@ extern int g_mock_cg_fail;
 /** @cond */
 #define ui_font_get_data(f, d, s) (g_mock_cg_fail == 8 ? (*(d) = (const unsigned char*)1, *(s) = 0, UI_ERROR_NONE) : ui_font_get_data(f, d, s))
 /** @endcond */
+
+/**
+ * @brief Mock wrapper for CGColorSpaceCreateDeviceRGB.
+ * @return Device RGB color space or NULL on injected failure.
+ */
+static CGColorSpaceRef mock_CGColorSpaceCreateDeviceRGB(void) {
+  if (g_mock_cg_fail == 9) {
+    return NULL;
+  }
+  return (CGColorSpaceCreateDeviceRGB)();
+}
+/** @cond */
+#define CGColorSpaceCreateDeviceRGB mock_CGColorSpaceCreateDeviceRGB
+/** @endcond */
+
+/**
+ * @brief Mock wrapper for CGColorCreate.
+ * @param space Color space.
+ * @param components Color components.
+ * @return CGColorRef or NULL on injected failure.
+ */
+static CGColorRef mock_CGColorCreate(CGColorSpaceRef space,
+                                     const CGFloat components[]) {
+  if (g_mock_cg_fail == 10) {
+    return NULL;
+  }
+  return (CGColorCreate)(space, components);
+}
+/** @cond */
+#define CGColorCreate mock_CGColorCreate
+/** @endcond */
+
+/**
+ * @brief Mock wrapper for CFDictionaryCreate.
+ * @param allocator CF allocator.
+ * @param keys Dictionary keys.
+ * @param values Dictionary values.
+ * @param numValues Entry count.
+ * @param keyCallBacks Key callbacks.
+ * @param valueCallBacks Value callbacks.
+ * @return CFDictionaryRef or NULL on injected failure.
+ */
+static CFDictionaryRef mock_CFDictionaryCreate(
+    CFAllocatorRef allocator, const void **keys, const void **values,
+    CFIndex numValues, const CFDictionaryKeyCallBacks *keyCallBacks,
+    const CFDictionaryValueCallBacks *valueCallBacks) {
+  if (g_mock_cg_fail == 11) {
+    return NULL;
+  }
+  return (CFDictionaryCreate)(allocator, keys, values, numValues, keyCallBacks,
+                              valueCallBacks);
+}
+/** @cond */
+#define CFDictionaryCreate mock_CFDictionaryCreate
+/** @endcond */
 #endif
 /* clang-format on */
 
@@ -60,13 +115,10 @@ struct cg_context {
  */
 static ui_error_t cg_begin_frame(void *ctx, int width, int height) {
   struct cg_context *cgc = (struct cg_context *)ctx;
-  CGColorSpaceRef colorSpace;
+  CGColorSpaceRef colorSpace = NULL;
 
   if (!cgc)
     return UI_ERROR_INVALID_ARGUMENT;
-
-  printf("begin_frame: cw=%d w=%d ch=%d h=%d ctx=%p\n", cgc->current_width,
-         width, cgc->current_height, height, (void *)cgc->context);
 
   /* Recreate offscreen context if dimensions change */
   if (cgc->current_width != width || cgc->current_height != height ||
@@ -78,10 +130,12 @@ static ui_error_t cg_begin_frame(void *ctx, int width, int height) {
 
     if (width > 0 && height > 0) {
       colorSpace = CGColorSpaceCreateDeviceRGB();
-      cgc->context = CGBitmapContextCreate(NULL, (size_t)width, (size_t)height,
-                                           8, (size_t)width * 4, colorSpace,
-                                           kCGImageAlphaPremultipliedLast);
-      CGColorSpaceRelease(colorSpace);
+      if (colorSpace) {
+        cgc->context = CGBitmapContextCreate(
+            NULL, (size_t)width, (size_t)height, 8, (size_t)width * 4,
+            colorSpace, kCGImageAlphaPremultipliedLast);
+        CGColorSpaceRelease(colorSpace);
+      }
     }
 
     cgc->current_width = width;
@@ -156,7 +210,7 @@ static ui_error_t cg_draw_text(void *ctx, const char *text,
   CGFloat components[4];
   CGColorRef cgColor = NULL;
   float scale_factor;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!cgc || !cgc->context || !text || !r)
     return UI_ERROR_INVALID_ARGUMENT;
@@ -166,40 +220,53 @@ static ui_error_t cg_draw_text(void *ctx, const char *text,
 
   rc = ui_font_get_data((struct ui_font *)f, &font_data, &font_size_bytes);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
-  if (!font_data || font_size_bytes == 0)
-    return UI_ERROR_INVALID_ARGUMENT;
+  if (!font_data || font_size_bytes == 0) {
+    rc = UI_ERROR_INVALID_ARGUMENT;
+    goto cleanup;
+  }
 
   dataProvider =
       CGDataProviderCreateWithData(NULL, font_data, font_size_bytes, NULL);
-  if (!dataProvider)
-    return UI_ERROR_INVALID_ARGUMENT;
+  if (!dataProvider) {
+    rc = UI_ERROR_INVALID_ARGUMENT;
+    goto cleanup;
+  }
 
   cgFont = CGFontCreateWithDataProvider(dataProvider);
-  CGDataProviderRelease(dataProvider);
-  if (!cgFont)
-    return UI_ERROR_INVALID_ARGUMENT;
+  if (!cgFont) {
+    rc = UI_ERROR_INVALID_ARGUMENT;
+    goto cleanup;
+  }
 
   ctFont = CTFontCreateWithGraphicsFont(cgFont, r->height * scale_factor, NULL,
                                         NULL);
-  CGFontRelease(cgFont);
-  if (!ctFont)
-    return UI_ERROR_INVALID_ARGUMENT;
+  if (!ctFont) {
+    rc = UI_ERROR_INVALID_ARGUMENT;
+    goto cleanup;
+  }
 
   stringRef = CFStringCreateWithCString(NULL, text, kCFStringEncodingUTF8);
   if (!stringRef) {
-    CFRelease(ctFont);
-    return UI_ERROR_INVALID_ARGUMENT;
+    rc = UI_ERROR_INVALID_ARGUMENT;
+    goto cleanup;
   }
 
   colorSpace = CGColorSpaceCreateDeviceRGB();
+  if (!colorSpace) {
+    rc = UI_ERROR_INVALID_ARGUMENT;
+    goto cleanup;
+  }
   components[0] = text_color.r;
   components[1] = text_color.g;
   components[2] = text_color.b;
   components[3] = text_color.a;
   cgColor = CGColorCreate(colorSpace, components);
-  CGColorSpaceRelease(colorSpace);
+  if (!cgColor) {
+    rc = UI_ERROR_INVALID_ARGUMENT;
+    goto cleanup;
+  }
 
   keys[0] = kCTFontAttributeName;
   keys[1] = kCTForegroundColorAttributeName;
@@ -209,21 +276,22 @@ static ui_error_t cg_draw_text(void *ctx, const char *text,
   attributes = CFDictionaryCreate(
       NULL, (const void **)keys, (const void **)values, 2,
       &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+  if (!attributes) {
+    rc = UI_ERROR_INVALID_ARGUMENT;
+    goto cleanup;
+  }
 
   attrString = CFAttributedStringCreate(NULL, stringRef, attributes);
-  CFRelease(stringRef);
-  CFRelease(attributes);
-  CFRelease(ctFont);
-  CGColorRelease(cgColor);
-
-  if (!attrString)
-    return UI_ERROR_INVALID_ARGUMENT;
+  if (!attrString) {
+    rc = UI_ERROR_INVALID_ARGUMENT;
+    goto cleanup;
+  }
 
   line = CTLineCreateWithAttributedString(attrString);
-  CFRelease(attrString);
-
-  if (!line)
-    return UI_ERROR_INVALID_ARGUMENT;
+  if (!line) {
+    rc = UI_ERROR_INVALID_ARGUMENT;
+    goto cleanup;
+  }
 
   CGContextSaveGState(cgc->context);
   CGContextSetShouldAntialias(cgc->context, true);
@@ -242,9 +310,35 @@ static ui_error_t cg_draw_text(void *ctx, const char *text,
 
   CGContextRestoreGState(cgc->context);
 
-  CFRelease(line);
-
-  return UI_ERROR_NONE;
+cleanup:
+  if (line) {
+    CFRelease(line);
+  }
+  if (attrString) {
+    CFRelease(attrString);
+  }
+  if (attributes) {
+    CFRelease(attributes);
+  }
+  if (cgColor) {
+    CGColorRelease(cgColor);
+  }
+  if (colorSpace) {
+    CGColorSpaceRelease(colorSpace);
+  }
+  if (stringRef) {
+    CFRelease(stringRef);
+  }
+  if (ctFont) {
+    CFRelease(ctFont);
+  }
+  if (cgFont) {
+    CGFontRelease(cgFont);
+  }
+  if (dataProvider) {
+    CGDataProviderRelease(dataProvider);
+  }
+  return rc;
 }
 
 /**
@@ -300,6 +394,9 @@ static ui_error_t cg_draw_path(void *ctx, const struct ui_path *p,
     return UI_ERROR_INVALID_ARGUMENT;
 
   path = CGPathCreateMutable();
+  if (!path) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
 
   for (i = 0; i < p->cmd_count; ++i) {
     struct ui_path_cmd *cmd = &p->cmds[i];
@@ -449,16 +546,16 @@ static ui_error_t cg_set_shadow(void *ctx, const struct ui_css_shadow *shadow) {
 
   if (!shadow) {
     /* Clear shadow by setting a clear color or 0 offset/blur */
-
     CGContextSetShadowWithColor(cgc->context, CGSizeMake(0, 0), 0, NULL);
-
-    return UI_ERROR_NONE;
     return UI_ERROR_NONE;
   }
 
   offset = CGSizeMake(shadow->offset_x.value, shadow->offset_y.value);
 
   colorSpace = CGColorSpaceCreateDeviceRGB();
+  if (!colorSpace) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
   /* Convert sRGB 0-1 values from ui_css_color to CG components */
   components[0] = shadow->color.components[0];
   components[1] = shadow->color.components[1];
@@ -466,11 +563,11 @@ static ui_error_t cg_set_shadow(void *ctx, const struct ui_css_shadow *shadow) {
   components[3] = shadow->color.components[3];
 
   cgColor = CGColorCreate(colorSpace, components);
-
-  CGContextSetShadowWithColor(cgc->context, offset, shadow->blur_radius.value,
-                              cgColor);
-
-  CGColorRelease(cgColor);
+  if (cgColor) {
+    CGContextSetShadowWithColor(cgc->context, offset, shadow->blur_radius.value,
+                                cgColor);
+    CGColorRelease(cgColor);
+  }
   CGColorSpaceRelease(colorSpace);
   return UI_ERROR_NONE;
 }
@@ -519,7 +616,6 @@ static ui_error_t cg_read_pixels(void *ctx, unsigned char *out_rgba_buffer) {
 static ui_error_t cg_destroy(void *ctx) {
   struct cg_context *cgc = (struct cg_context *)ctx;
   if (cgc) {
-    printf("cg_destroy: cgc->context = %p\n", (void *)cgc->context);
     if (cgc->context) {
       CGContextRelease(cgc->context);
     }

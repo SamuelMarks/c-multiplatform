@@ -14,8 +14,16 @@
 #endif
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock failure selector for divider tests. */
 int g_divider_mock_fail = 0;
 
+/**
+ * @brief Mock wrapper for ui_dom_node_set_attribute.
+ * @param node Target DOM node.
+ * @param k Attribute key.
+ * @param v Attribute value.
+ * @return UI_ERROR_NONE or simulated failure.
+ */
 static ui_error_t mock_divider_dom_node_set_attribute(struct ui_dom_node *node,
                                                       const char *k,
                                                       const char *v) {
@@ -39,6 +47,12 @@ static ui_error_t mock_divider_dom_node_set_attribute(struct ui_dom_node *node,
 #define ui_dom_node_set_attribute mock_divider_dom_node_set_attribute
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_component_set_default_style.
+ * @param comp Target component.
+ * @param style Default stylesheet.
+ * @return UI_ERROR_NONE or simulated failure.
+ */
 static ui_error_t
 mock_divider_component_set_default_style(struct ui_component *comp,
                                          struct ui_css_stylesheet *style) {
@@ -121,9 +135,9 @@ static ui_error_t update_dom_state(struct ui_divider_base *divider) {
  * @return Return value.
  */
 ui_error_t ui_divider_base_create(struct ui_divider_base **out_divider) {
-  struct ui_divider_base *divider;
+  struct ui_divider_base *divider = NULL;
   struct ui_css_stylesheet *default_style = NULL;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_divider) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -162,6 +176,7 @@ ui_error_t ui_divider_base_create(struct ui_divider_base **out_divider) {
   if (rc != UI_ERROR_NONE) {
     goto cleanup;
   }
+  default_style = NULL;
 
   divider->orientation = UI_DIVIDER_ORIENTATION_HORIZONTAL;
   divider->inset = 0;
@@ -177,11 +192,16 @@ ui_error_t ui_divider_base_create(struct ui_divider_base **out_divider) {
   return UI_ERROR_NONE;
 
 cleanup:
+  if (default_style) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_css_stylesheet_destroy(default_style));
+  }
   if (divider->root_node) {
-    ui_dom_node_destroy(divider->root_node);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(divider->root_node));
   }
   if (divider->component) {
-    ui_component_destroy(divider->component);
+    rc =
+        ui_error_coalesce_destroy(rc, ui_component_destroy(divider->component));
   }
   C_MULTIPLATFORM_FREE(divider);
   return rc;
@@ -193,14 +213,17 @@ cleanup:
  * @return Return value.
  */
 ui_error_t ui_divider_base_destroy(struct ui_divider_base *divider) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!divider) {
     return UI_ERROR_NONE;
   }
   if (divider->component) {
-    ui_component_destroy(divider->component);
+    rc =
+        ui_error_coalesce_destroy(rc, ui_component_destroy(divider->component));
   }
   C_MULTIPLATFORM_FREE(divider);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**

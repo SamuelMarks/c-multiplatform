@@ -8,8 +8,16 @@
 #include <string.h>
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock failure selector for date range picker tests. */
 int g_date_range_picker_mock_fail = 0;
 
+/**
+ * @brief Mock wrapper for ui_calendar_days_in_month.
+ * @param year Year value.
+ * @param month Month value.
+ * @param out_days Output days pointer.
+ * @return UI_ERROR_NONE or simulated failure.
+ */
 static ui_error_t mock_drp_calendar_days_in_month(int year, int month,
                                                   int *out_days) {
   if (g_date_range_picker_mock_fail == 1) {
@@ -30,6 +38,11 @@ static ui_error_t mock_drp_calendar_days_in_month(int year, int month,
 #define ui_calendar_days_in_month mock_drp_calendar_days_in_month
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_component_destroy.
+ * @param comp Component to destroy.
+ * @return UI_ERROR_NONE or simulated failure.
+ */
 static ui_error_t mock_drp_component_destroy(struct ui_component *comp) {
   if (g_date_range_picker_mock_fail == 3) {
     (ui_component_destroy)(comp);
@@ -157,8 +170,8 @@ ui_error_t ui_date_is_valid(const struct ui_date *date,
  */
 ui_error_t ui_date_range_picker_base_create(
     struct ui_date_range_picker_base **out_picker) {
-  struct ui_date_range_picker_base *picker;
-  ui_error_t rc;
+  struct ui_date_range_picker_base *picker = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_picker) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -173,14 +186,17 @@ ui_error_t ui_date_range_picker_base_create(
 
   rc = ui_component_create(&picker->component);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(picker);
-    return rc;
+    goto cleanup;
   }
 
   picker->state = UI_DATE_RANGE_PICKER_STATE_IDLE;
 
   *out_picker = picker;
   return UI_ERROR_NONE;
+
+cleanup:
+  C_MULTIPLATFORM_FREE(picker);
+  return rc;
 }
 
 /**
@@ -196,10 +212,7 @@ ui_date_range_picker_base_destroy(struct ui_date_range_picker_base *picker) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
   if (picker->component) {
-    ui_error_t rc_cleanup = ui_component_destroy(picker->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(picker->component));
   }
   C_MULTIPLATFORM_FREE(picker);
   return rc;

@@ -514,13 +514,15 @@ TEST test_nav_bar_coverage_branches(void) {
   ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* Handle scroll when bar->base is NULL */
-  ui_top_app_bar_base_destroy(bar->base);
+  rc = ui_top_app_bar_base_destroy(bar->base);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
   bar->base = NULL;
   rc = cupertino_nav_bar_handle_scroll(bar, 10.0f, 5.0f);
   ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* Destroy when bar->arena is NULL */
-  ui_arena_destroy(bar->arena);
+  rc = ui_arena_destroy(bar->arena);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
   bar->arena = NULL;
   rc = cupertino_nav_bar_destroy(bar);
   ASSERT_EQ(UI_ERROR_NONE, rc);
@@ -542,16 +544,15 @@ TEST test_nav_bar_coverage_branches(void) {
   rc = cupertino_nav_bar_destroy(bar);
   ASSERT_NEQ(UI_ERROR_NONE, rc);
   g_cupertino_nav_bar_mock_base_destroy_fail = 0;
+  bar = NULL;
 
   /* arena destroy failure in nav_bar_destroy */
+  rc = cupertino_nav_bar_create(dummy_engine, &desc, &bar);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
   g_cupertino_nav_bar_mock_arena_destroy_fail = 1;
   rc = cupertino_nav_bar_destroy(bar);
   ASSERT_NEQ(UI_ERROR_NONE, rc);
   g_cupertino_nav_bar_mock_arena_destroy_fail = 0;
-
-  /* clean up bar */
-  rc = cupertino_nav_bar_destroy(bar);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
   bar = NULL;
 
   /* top_app_bar_base_create failure during create */

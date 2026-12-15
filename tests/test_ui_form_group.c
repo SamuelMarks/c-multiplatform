@@ -353,10 +353,12 @@ TEST test_form_group_null_and_oom(void) {
     ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
   }
 
-  /* OOM inside _ui_form_group_set_parent */
+  /* OOM inside _ui_form_group_set_parent preserves existing parent_key */
   ASSERT_EQ(UI_ERROR_NONE, ui_arena_create(1024, &arena));
   ASSERT_EQ(UI_ERROR_NONE, ui_form_group_create(
                                arena, UI_SIGNAL_MODE_SINGLE_THREADED, &group));
+  ASSERT_EQ(UI_ERROR_NONE,
+            _ui_form_group_set_parent(group, NULL, "orig_k", NULL));
   g_malloc_fail_countdown = 0;
   ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY,
             _ui_form_group_set_parent(group, NULL, "parent_k", NULL));

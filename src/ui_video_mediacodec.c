@@ -6,6 +6,7 @@
 /* clang-format off */
 #include "ui_video_decoder.h"
 #include "ui_error.h"
+#include "ui_internal_mem.h"
 #include "ui_types.h"
 
 #if defined(__ANDROID__)
@@ -19,25 +20,35 @@
 
 #if defined(__ANDROID__)
 
+/** @brief Android NDK MediaCodec hardware video decoder state. */
 struct ui_video_decoder {
-  AMediaCodec *codec;
-  AMediaFormat *format;
-  int width;
-  int height;
+  AMediaCodec *codec;   /**< NDK AMediaCodec decoder handle. */
+  AMediaFormat *format; /**< Configured AMediaFormat descriptor. */
+  int width;            /**< Configured frame width in pixels. */
+  int height;           /**< Configured frame height in pixels. */
 };
 
+/**
+ * @brief Creates, configures, and starts an NDK MediaCodec video decoder.
+ * @param backend Video decoder backend instance.
+ * @param config Desired decoder configuration.
+ * @param out_decoder Output pointer receiving the created decoder.
+ * @return UI_ERROR_NONE on success, or an error code on failure.
+ */
 static ui_error_t
 mc_create_decoder(struct ui_video_decoder_backend *backend,
                   const struct ui_video_decoder_config *config,
                   struct ui_video_decoder **out_decoder) {
   struct ui_video_decoder *dec = NULL;
   media_status_t status;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!backend || !config || !out_decoder) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  dec = (struct ui_video_decoder *)malloc(sizeof(struct ui_video_decoder));
+  dec = (struct ui_video_decoder *)C_MULTIPLATFORM_MALLOC(
+      sizeof(struct ui_video_decoder));
   if (!dec) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
@@ -48,15 +59,14 @@ mc_create_decoder(struct ui_video_decoder_backend *backend,
 
   dec->codec = AMediaCodec_createDecoderByType("video/avc"); /* simplified */
   if (!dec->codec) {
-    free(dec);
-    return UI_ERROR_UNSUPPORTED;
+    rc = UI_ERROR_UNSUPPORTED;
+    goto cleanup;
   }
 
   dec->format = AMediaFormat_new();
   if (!dec->format) {
-    AMediaCodec_delete(dec->codec);
-    free(dec);
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
   AMediaFormat_setString(dec->format, AMEDIAFORMAT_KEY_MIME, "video/avc");
@@ -65,24 +75,38 @@ mc_create_decoder(struct ui_video_decoder_backend *backend,
 
   status = AMediaCodec_configure(dec->codec, dec->format, NULL, NULL, 0);
   if (status != AMEDIA_OK) {
-    AMediaFormat_delete(dec->format);
-    AMediaCodec_delete(dec->codec);
-    free(dec);
-    return UI_ERROR_IO_FAILED;
+    rc = UI_ERROR_IO_FAILED;
+    goto cleanup;
   }
 
   status = AMediaCodec_start(dec->codec);
   if (status != AMEDIA_OK) {
-    AMediaFormat_delete(dec->format);
-    AMediaCodec_delete(dec->codec);
-    free(dec);
-    return UI_ERROR_IO_FAILED;
+    rc = UI_ERROR_IO_FAILED;
+    goto cleanup;
   }
 
   *out_decoder = dec;
-  return UI_ERROR_NONE;
+  dec = NULL;
+
+cleanup:
+  if (dec) {
+    if (dec->format) {
+      AMediaFormat_delete(dec->format);
+    }
+    if (dec->codec) {
+      AMediaCodec_delete(dec->codec);
+    }
+    C_MULTIPLATFORM_FREE(dec);
+  }
+  return rc;
 }
 
+/**
+ * @brief Stops and deletes an NDK MediaCodec video decoder.
+ * @param backend Video decoder backend instance.
+ * @param decoder Decoder instance to destroy.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 static ui_error_t mc_destroy_decoder(struct ui_video_decoder_backend *backend,
                                      struct ui_video_decoder *decoder) {
   if (!backend || !decoder) {
@@ -95,17 +119,28 @@ static ui_error_t mc_destroy_decoder(struct ui_video_decoder_backend *backend,
   if (decoder->format) {
     AMediaFormat_delete(decoder->format);
   }
-  free(decoder);
+  C_MULTIPLATFORM_FREE(decoder);
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Dequeues an input buffer, copies compressed data, and queues it.
+ * @param backend Video decoder backend instance.
+ * @param decoder Decoder instance.
+ * @param packet_data Compressed packet buffer.
+ * @param packet_size Compressed packet byte length.
+ * @param pts Presentation timestamp in microseconds.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 static ui_error_t mc_decode_packet(struct ui_video_decoder_backend *backend,
                                    struct ui_video_decoder *decoder,
                                    const void *packet_data, size_t packet_size,
                                    ui_int64 pts) {
-  ssize_t buf_idx;
-  size_t buf_size;
-  uint8_t *buf;
+  ssize_t buf_idx = -1;
+  size_t buf_size = 0;
+  uint8_t *buf = NULL;
+  int has_dequeued_buf = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!backend || !decoder || !packet_data) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -115,26 +150,43 @@ static ui_error_t mc_decode_packet(struct ui_video_decoder_backend *backend,
   if (buf_idx < 0) {
     return UI_ERROR_QUEUE_FULL;
   }
+  has_dequeued_buf = 1;
 
-  buf = AMediaCodec_getInputBuffer(decoder->codec, buf_idx, &buf_size);
+  buf = AMediaCodec_getInputBuffer(decoder->codec, (size_t)buf_idx, &buf_size);
   if (!buf) {
-    return UI_ERROR_IO_FAILED;
+    rc = UI_ERROR_IO_FAILED;
+    goto cleanup;
   }
 
   if (packet_size > buf_size) {
-    return UI_ERROR_OUT_OF_BOUNDS;
+    rc = UI_ERROR_OUT_OF_BOUNDS;
+    goto cleanup;
   }
 
   memcpy(buf, packet_data, packet_size);
 
-  if (AMediaCodec_queueInputBuffer(decoder->codec, buf_idx, 0, packet_size, pts,
+  has_dequeued_buf = 0;
+  if (AMediaCodec_queueInputBuffer(decoder->codec, (size_t)buf_idx, 0,
+                                   packet_size, (uint64_t)pts,
                                    0) != AMEDIA_OK) {
-    return UI_ERROR_IO_FAILED;
+    rc = UI_ERROR_IO_FAILED;
+    goto cleanup;
   }
 
-  return UI_ERROR_NONE;
+cleanup:
+  if (has_dequeued_buf && buf_idx >= 0) {
+    AMediaCodec_queueInputBuffer(decoder->codec, (size_t)buf_idx, 0, 0, 0, 0);
+  }
+  return rc;
 }
 
+/**
+ * @brief Dequeues the next decoded frame from MediaCodec if available.
+ * @param backend Video decoder backend instance.
+ * @param decoder Decoder instance.
+ * @param out_frame Output frame descriptor.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_QUEUE_EMPTY.
+ */
 static ui_error_t mc_get_frame(struct ui_video_decoder_backend *backend,
                                struct ui_video_decoder *decoder,
                                struct ui_video_frame *out_frame) {
@@ -158,6 +210,13 @@ static ui_error_t mc_get_frame(struct ui_video_decoder_backend *backend,
   return UI_ERROR_QUEUE_EMPTY;
 }
 
+/**
+ * @brief Releases a MediaCodec output buffer previously dequeued via get_frame.
+ * @param backend Video decoder backend instance.
+ * @param decoder Decoder instance.
+ * @param frame Decoded frame to release.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 static ui_error_t mc_release_frame(struct ui_video_decoder_backend *backend,
                                    struct ui_video_decoder *decoder,
                                    struct ui_video_frame *frame) {
@@ -166,10 +225,17 @@ static ui_error_t mc_release_frame(struct ui_video_decoder_backend *backend,
     return UI_ERROR_INVALID_ARGUMENT;
   }
   buf_idx = (ssize_t)(intptr_t)frame->data[0];
-  AMediaCodec_releaseOutputBuffer(decoder->codec, buf_idx, false);
+  if (buf_idx >= 0) {
+    AMediaCodec_releaseOutputBuffer(decoder->codec, (size_t)buf_idx, false);
+  }
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Populates the Android MediaCodec video decoder backend vtable.
+ * @param out_backend Output pointer receiving the backend vtable.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 ui_error_t ui_video_decoder_mediacodec_get_backend(
     struct ui_video_decoder_backend *out_backend) {
   if (!out_backend) {
@@ -186,6 +252,11 @@ ui_error_t ui_video_decoder_mediacodec_get_backend(
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Populates the default Android video decoder backend vtable.
+ * @param out_backend Output pointer receiving the backend vtable.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 ui_error_t ui_video_decoder_get_default_backend(
     struct ui_video_decoder_backend *out_backend) {
   return ui_video_decoder_mediacodec_get_backend(out_backend);

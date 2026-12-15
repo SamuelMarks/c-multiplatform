@@ -10,9 +10,18 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock failure flag for ui_sidenav_base_set_on_close. */
 extern int g_md2_nav_mock_set_on_close_fail;
+/** @brief Mock failure flag definition for ui_sidenav_base_set_on_close. */
 int g_md2_nav_mock_set_on_close_fail = 0;
 
+/**
+ * @brief Mock wrapper for ui_sidenav_base_set_on_close.
+ * @param sidenav Sidenav base pointer.
+ * @param on_close Close callback.
+ * @param user_data User context pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t
 mock_sidenav_base_set_on_close(struct ui_sidenav_base *sidenav,
                                ui_sidenav_on_close_t on_close,
@@ -55,8 +64,8 @@ static ui_error_t on_base_close(struct ui_sidenav_base *sidenav,
 ui_error_t
 md2_navigation_drawer_create(enum md2_navigation_drawer_type type,
                              struct md2_navigation_drawer **out_drawer) {
-  struct md2_navigation_drawer *drawer;
-  ui_error_t rc;
+  struct md2_navigation_drawer *drawer = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (out_drawer == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -68,14 +77,14 @@ md2_navigation_drawer_create(enum md2_navigation_drawer_type type,
     return UI_ERROR_OUT_OF_MEMORY;
   }
 
+  drawer->base = NULL;
   drawer->type = type;
   drawer->on_close = NULL;
   drawer->user_data = NULL;
 
   rc = ui_sidenav_base_create(&drawer->base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(drawer);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_sidenav_base_set_mode(drawer->base,
@@ -83,31 +92,37 @@ md2_navigation_drawer_create(enum md2_navigation_drawer_type type,
                                     ? UI_SIDENAV_MODE_SIDE
                                     : UI_SIDENAV_MODE_OVER);
   if (rc != UI_ERROR_NONE) {
-    ui_sidenav_base_destroy(drawer->base);
-    C_MULTIPLATFORM_FREE(drawer);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_sidenav_base_set_on_close(drawer->base, on_base_close, drawer);
   if (rc != UI_ERROR_NONE) {
-    ui_sidenav_base_destroy(drawer->base);
-    C_MULTIPLATFORM_FREE(drawer);
-    return rc;
+    goto cleanup;
   }
 
   *out_drawer = drawer;
-  return UI_ERROR_NONE;
+  drawer = NULL;
+
+cleanup:
+  if (drawer != NULL) {
+    md2_navigation_drawer_destroy(drawer);
+  }
+  return rc;
 }
 
 /** @brief md2_navigation_drawer_destroy function. */
 ui_error_t md2_navigation_drawer_destroy(struct md2_navigation_drawer *drawer) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (drawer == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  ui_sidenav_base_destroy(drawer->base);
+  if (drawer->base != NULL) {
+    rc = ui_error_coalesce_destroy(rc, ui_sidenav_base_destroy(drawer->base));
+  }
   C_MULTIPLATFORM_FREE(drawer);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md2_navigation_drawer_set_drawer_content function. */

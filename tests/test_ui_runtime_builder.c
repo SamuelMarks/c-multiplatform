@@ -101,6 +101,28 @@ static ui_error_t mock_factory_null_dom(void **out_instance,
   return UI_ERROR_NONE;
 }
 
+static ui_error_t mock_null_dom_destroy(void *instance) {
+  free(instance);
+  return UI_ERROR_NONE;
+}
+
+static ui_error_t mock_dom_only_factory(void **out_instance,
+                                        struct ui_dom_node **out_dom) {
+  struct ui_dom_node *dom = NULL;
+  ui_error_t rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &dom);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+  *out_instance = dom;
+  *out_dom = dom;
+  return UI_ERROR_NONE;
+}
+
+static ui_error_t mock_dom_only_fail_destroy(void *instance) {
+  ui_dom_node_destroy((struct ui_dom_node *)instance);
+  return UI_ERROR_UNKNOWN;
+}
+
 static ui_error_t mock_factory(void **out_instance,
                                struct ui_dom_node **out_dom) {
   struct mock_comp_instance *inst;
@@ -1241,6 +1263,102 @@ int main(void) {
   }
 
   run_builder_edge_and_mock_tests();
+
+  /* Deep/wide > 128-node rollback record expansion + OOM + mid-tree rollback +
+   * headless child teardown failure */
+  {
+    struct ui_runtime_node root_row;
+    struct ui_runtime_node child_rows[135];
+    struct ui_dom_node *built = NULL;
+    int idx;
+    int oom_i;
+
+    memset(&root_row, 0, sizeof(root_row));
+    root_row.type = (char *)"row";
+    memset(child_rows, 0, sizeof(child_rows));
+    for (idx = 0; idx < 135; idx++) {
+      child_rows[idx].type = (char *)"row";
+      if (idx + 1 < 135) {
+        child_rows[idx].next_sibling = &child_rows[idx + 1];
+      }
+    }
+    root_row.first_child = &child_rows[0];
+
+    for (oom_i = 0; oom_i < 1200; oom_i++) {
+      ui_error_t b_rc;
+      built = NULL;
+      g_malloc_fail_countdown = oom_i;
+      b_rc = ui_runtime_build_tree(&root_row, NULL, NULL, NULL, NULL, NULL,
+                                   &built);
+      g_malloc_fail_countdown = -1;
+      if (b_rc == UI_ERROR_NONE) {
+        assert(built != NULL);
+        assert(ui_dom_node_destroy(built) == UI_ERROR_NONE);
+        break;
+      }
+    }
+
+    /* Mid-tree rollback with attached button + workflow bridge */
+    {
+      struct ui_runtime_node mid_root;
+      struct ui_runtime_node mid_btn;
+      struct ui_runtime_node mid_bad;
+      struct ui_runtime_workflow mid_wf;
+
+      memset(&mid_root, 0, sizeof(mid_root));
+      memset(&mid_btn, 0, sizeof(mid_btn));
+      memset(&mid_bad, 0, sizeof(mid_bad));
+      memset(&mid_wf, 0, sizeof(mid_wf));
+
+      mid_wf.event_name = (char *)"on_click";
+      mid_btn.type = (char *)"ui_button_base";
+      mid_btn.workflows = &mid_wf;
+      mid_btn.next_sibling = &mid_bad;
+      mid_bad.type = (char *)"nonexistent_bad_widget";
+      mid_root.type = (char *)"row";
+      mid_root.first_child = &mid_btn;
+
+      built = NULL;
+      assert(ui_runtime_build_tree(&mid_root, NULL, NULL, NULL, NULL, NULL,
+                                   &built) == UI_ERROR_NOT_FOUND);
+      assert(built == NULL);
+    }
+
+    /* Headless parent whose orphaned child fails teardown */
+    {
+      struct ui_component_registry *hl_reg = NULL;
+      struct ui_component_vtable vt_hl;
+      struct ui_component_vtable vt_ch;
+      struct ui_runtime_node hl_parent;
+      struct ui_runtime_node hl_child;
+
+      assert(ui_component_registry_create(&hl_reg) == UI_ERROR_NONE);
+      memset(&vt_hl, 0, sizeof(vt_hl));
+      vt_hl.factory = mock_factory_null_dom;
+      vt_hl.destroy = mock_null_dom_destroy;
+      assert(ui_component_registry_register(hl_reg, "hl-parent", &vt_hl) ==
+             UI_ERROR_NONE);
+
+      memset(&vt_ch, 0, sizeof(vt_ch));
+      vt_ch.factory = mock_dom_only_factory;
+      vt_ch.destroy = mock_dom_only_fail_destroy;
+      assert(ui_component_registry_register(hl_reg, "hl-fail-child", &vt_ch) ==
+             UI_ERROR_NONE);
+
+      memset(&hl_parent, 0, sizeof(hl_parent));
+      memset(&hl_child, 0, sizeof(hl_child));
+      hl_parent.type = (char *)"hl-parent";
+      hl_child.type = (char *)"hl-fail-child";
+      hl_parent.first_child = &hl_child;
+
+      built = NULL;
+      assert(ui_runtime_build_tree(&hl_parent, hl_reg, NULL, NULL, NULL, NULL,
+                                   &built) == UI_ERROR_UNKNOWN);
+      assert(ui_component_registry_destroy(hl_reg) == UI_ERROR_NONE);
+    }
+
+    assert(ui_component_registry_shutdown_default() == UI_ERROR_NONE);
+  }
 
   printf("test_ui_runtime_builder passed\n");
   return 0;

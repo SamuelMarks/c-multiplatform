@@ -70,9 +70,10 @@ mock_tabs_component_set_default_style(struct ui_component *comp,
  */
 static ui_error_t mock_tabs_dom_node_destroy(struct ui_dom_node *node) {
   if (g_tabs_mock_fail == 2) {
+    (ui_dom_node_destroy)(node);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_dom_node_destroy(node);
+  return (ui_dom_node_destroy)(node);
 }
 /** @cond */
 #define ui_dom_node_destroy mock_tabs_dom_node_destroy
@@ -85,9 +86,10 @@ static ui_error_t mock_tabs_dom_node_destroy(struct ui_dom_node *node) {
  */
 static ui_error_t mock_tabs_component_destroy(struct ui_component *comp) {
   if (g_tabs_mock_fail == 3) {
+    (ui_component_destroy)(comp);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_component_destroy(comp);
+  return (ui_component_destroy)(comp);
 }
 /** @cond */
 #define ui_component_destroy mock_tabs_component_destroy
@@ -188,8 +190,8 @@ struct ui_tabs_base {
 
 /** @brief ui_tabs_base_create function. */
 ui_error_t ui_tabs_base_create(struct ui_tabs_base **out_tabs) {
-  struct ui_tabs_base *tabs;
-  ui_error_t rc;
+  struct ui_tabs_base *tabs = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
   struct ui_dom_node *root_node = NULL;
   struct ui_dom_node *tablist_node = NULL;
   struct ui_dom_node *panels_node = NULL;
@@ -205,15 +207,8 @@ ui_error_t ui_tabs_base_create(struct ui_tabs_base **out_tabs) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
 
-  tabs->component = NULL;
-  tabs->tablist_node = NULL;
-  tabs->panels_node = NULL;
-  tabs->tabs = NULL;
-  tabs->tab_count = 0;
-  tabs->tab_capacity = 0;
+  memset(tabs, 0, sizeof(struct ui_tabs_base));
   tabs->active_index = -1;
-  tabs->on_change = NULL;
-  tabs->user_data = NULL;
 
   rc = ui_component_create(&tabs->component);
   if (rc != UI_ERROR_NONE) {
@@ -224,54 +219,43 @@ ui_error_t ui_tabs_base_create(struct ui_tabs_base **out_tabs) {
   if (rc != UI_ERROR_NONE) {
     goto cleanup;
   }
-  {
-    ui_error_t dom_rc = ui_dom_node_set_tag_name(root_node, "div");
-    if (dom_rc != UI_ERROR_NONE)
-      return dom_rc;
+  rc = ui_dom_node_set_tag_name(root_node, "div");
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
-  {
-    ui_error_t dom_rc =
-        ui_dom_node_set_attribute(root_node, "class", "ui-tabs");
-    if (dom_rc != UI_ERROR_NONE)
-      return dom_rc;
+  rc = ui_dom_node_set_attribute(root_node, "class", "ui-tabs");
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &tablist_node);
   if (rc != UI_ERROR_NONE) {
     goto cleanup;
   }
-  {
-    ui_error_t dom_rc = ui_dom_node_set_tag_name(tablist_node, "div");
-    if (dom_rc != UI_ERROR_NONE)
-      return dom_rc;
+  rc = ui_dom_node_set_tag_name(tablist_node, "div");
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
-  {
-    ui_error_t dom_rc =
-        ui_dom_node_set_attribute(tablist_node, "role", "tablist");
-    if (dom_rc != UI_ERROR_NONE)
-      return dom_rc;
+  rc = ui_dom_node_set_attribute(tablist_node, "role", "tablist");
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
-  {
-    ui_error_t dom_rc =
-        ui_dom_node_set_attribute(tablist_node, "class", "ui-tablist");
-    if (dom_rc != UI_ERROR_NONE)
-      return dom_rc;
+  rc = ui_dom_node_set_attribute(tablist_node, "class", "ui-tablist");
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &panels_node);
   if (rc != UI_ERROR_NONE) {
     goto cleanup;
   }
-  {
-    ui_error_t dom_rc = ui_dom_node_set_tag_name(panels_node, "div");
-    if (dom_rc != UI_ERROR_NONE)
-      return dom_rc;
+  rc = ui_dom_node_set_tag_name(panels_node, "div");
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
-  {
-    ui_error_t dom_rc =
-        ui_dom_node_set_attribute(panels_node, "class", "ui-tabpanels");
-    if (dom_rc != UI_ERROR_NONE)
-      return dom_rc;
+  rc = ui_dom_node_set_attribute(panels_node, "class", "ui-tabpanels");
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   rc = ui_dom_node_append_child(root_node, tablist_node);
@@ -291,9 +275,9 @@ ui_error_t ui_tabs_base_create(struct ui_tabs_base **out_tabs) {
 
   rc = ui_component_set_default_style(tabs->component, default_style);
   if (rc != UI_ERROR_NONE) {
-    ui_css_stylesheet_destroy(default_style);
     goto cleanup;
   }
+  default_style = NULL;
 
   tabs->component->shadow_root = root_node;
   root_node = NULL; /* Owned by component */
@@ -302,17 +286,21 @@ ui_error_t ui_tabs_base_create(struct ui_tabs_base **out_tabs) {
   return UI_ERROR_NONE;
 
 cleanup:
+  if (default_style) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_css_stylesheet_destroy(default_style));
+  }
+  if (panels_node && !panels_node->parent) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(panels_node));
+  }
+  if (tablist_node && !tablist_node->parent) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(tablist_node));
+  }
   if (root_node) {
-    ui_error_t rc_cleanup = ui_dom_node_destroy(root_node);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
   }
   if (tabs->component) {
-    ui_error_t rc_cleanup = ui_component_destroy(tabs->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(tabs->component));
   }
   C_MULTIPLATFORM_FREE(tabs);
   return rc;
@@ -326,16 +314,21 @@ ui_error_t ui_tabs_base_destroy(struct ui_tabs_base *tabs) {
     return UI_ERROR_NONE;
   }
 
-  for (i = 0; i < tabs->tab_count; i++) {
-    C_MULTIPLATFORM_FREE(tabs->tabs[i].id);
+  tabs->on_change = NULL;
+  tabs->user_data = NULL;
+  tabs->active_index_signal = NULL;
+
+  if (tabs->tabs) {
+    for (i = 0; i < tabs->tab_count; i++) {
+      if (tabs->tabs[i].id) {
+        C_MULTIPLATFORM_FREE(tabs->tabs[i].id);
+      }
+    }
+    C_MULTIPLATFORM_FREE(tabs->tabs);
   }
-  C_MULTIPLATFORM_FREE(tabs->tabs);
 
   if (tabs->component) {
-    ui_error_t rc_cleanup = ui_component_destroy(tabs->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(tabs->component));
   }
   C_MULTIPLATFORM_FREE(tabs);
   return rc;
@@ -403,10 +396,11 @@ static ui_error_t format_id(char *buf, size_t buf_size, const char *prefix,
 ui_error_t ui_tabs_base_add_tab(struct ui_tabs_base *tabs, const char *tab_id,
                                 struct ui_dom_node *title_node,
                                 struct ui_dom_node *panel_node) {
-  struct ui_tab_entry *new_tabs;
+  struct ui_tab_entry *new_tabs = NULL;
+  char *dup_id = NULL;
   char tab_node_id[256];
   char panel_node_id[256];
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!tabs || !tab_id || !title_node || !panel_node) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -430,67 +424,62 @@ ui_error_t ui_tabs_base_add_tab(struct ui_tabs_base *tabs, const char *tab_id,
   if (rc != UI_ERROR_NONE)
     return rc;
 
-  {
-    char *tmp = NULL;
-    ui_error_t err = duplicate_string(tab_id, &tmp);
-    if (err != UI_ERROR_NONE)
-      return err;
-    tabs->tabs[tabs->tab_count].id = tmp;
-  }
-
-  /** @cond */
-  /** @endcond */
+  rc = duplicate_string(tab_id, &dup_id);
+  if (rc != UI_ERROR_NONE)
+    return rc;
 
   /* Setup title_node ARIA/role attributes */
   rc = ui_dom_node_set_attribute(title_node, "role", "tab");
   if (rc != UI_ERROR_NONE)
-    return rc;
+    goto cleanup;
   rc = ui_dom_node_set_attribute(title_node, "id", tab_node_id);
   if (rc != UI_ERROR_NONE)
-    return rc;
+    goto cleanup;
   rc = ui_dom_node_set_attribute(title_node, "aria-controls", panel_node_id);
   if (rc != UI_ERROR_NONE)
-    return rc;
+    goto cleanup;
 
   /* Setup panel_node ARIA/role attributes */
   rc = ui_dom_node_set_attribute(panel_node, "role", "tabpanel");
   if (rc != UI_ERROR_NONE)
-    return rc;
+    goto cleanup;
   rc = ui_dom_node_set_attribute(panel_node, "id", panel_node_id);
   if (rc != UI_ERROR_NONE)
-    return rc;
+    goto cleanup;
   rc = ui_dom_node_set_attribute(panel_node, "aria-labelledby", tab_node_id);
   if (rc != UI_ERROR_NONE)
-    return rc;
+    goto cleanup;
 
   /* Default state: hidden/inactive if not the first tab */
   if (tabs->tab_count == 0) {
     rc = ui_dom_node_set_attribute(title_node, "aria-selected", "true");
     if (rc != UI_ERROR_NONE)
-      return rc;
+      goto cleanup;
     rc = ui_dom_node_set_attribute(title_node, "tabindex", "0");
     if (rc != UI_ERROR_NONE)
-      return rc;
+      goto cleanup;
   } else {
     rc = ui_dom_node_set_attribute(title_node, "aria-selected", "false");
     if (rc != UI_ERROR_NONE)
-      return rc;
+      goto cleanup;
     rc = ui_dom_node_set_attribute(title_node, "tabindex", "-1");
     if (rc != UI_ERROR_NONE)
-      return rc;
+      goto cleanup;
     rc = ui_dom_node_set_attribute(panel_node, "hidden", "true");
     if (rc != UI_ERROR_NONE)
-      return rc;
+      goto cleanup;
   }
 
   rc = ui_dom_node_append_child(tabs->tablist_node, title_node);
   if (rc != UI_ERROR_NONE)
-    return rc;
+    goto cleanup;
 
   rc = ui_dom_node_append_child(tabs->panels_node, panel_node);
   if (rc != UI_ERROR_NONE)
-    return rc;
+    goto cleanup;
 
+  tabs->tabs[tabs->tab_count].id = dup_id;
+  dup_id = NULL;
   tabs->tabs[tabs->tab_count].header_node = title_node;
   tabs->tabs[tabs->tab_count].panel_node = panel_node;
 
@@ -501,6 +490,12 @@ ui_error_t ui_tabs_base_add_tab(struct ui_tabs_base *tabs, const char *tab_id,
   tabs->tab_count++;
 
   return UI_ERROR_NONE;
+
+cleanup:
+  if (dup_id) {
+    C_MULTIPLATFORM_FREE(dup_id);
+  }
+  return rc;
 }
 
 /** @brief ui_tabs_base_set_active_index function. */

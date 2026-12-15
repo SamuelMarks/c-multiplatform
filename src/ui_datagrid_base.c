@@ -7,10 +7,19 @@
 #include "ui_internal_mem.h"
 #include "ui_css_parser.h"
 #include <stddef.h>
+#include <string.h>
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock failure selector for datagrid tests. */
 int g_datagrid_mock_fail = 0;
+
+/**
+ * @brief Mock wrapper for ui_component_set_default_style.
+ * @param component Target component.
+ * @param style Default stylesheet.
+ * @return UI_ERROR_NONE or simulated failure.
+ */
 static ui_error_t
 mock_datagrid_component_set_default_style(struct ui_component *component,
                                           struct ui_css_stylesheet *style) {
@@ -24,6 +33,11 @@ mock_datagrid_component_set_default_style(struct ui_component *component,
 #define ui_component_set_default_style mock_datagrid_component_set_default_style
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_component_destroy.
+ * @param comp Component to destroy.
+ * @return UI_ERROR_NONE or simulated failure.
+ */
 static ui_error_t mock_datagrid_component_destroy(struct ui_component *comp) {
   if (g_datagrid_mock_fail == 2) {
     (ui_component_destroy)(comp);
@@ -46,7 +60,6 @@ static const char *ui_datagrid_base_default_css = ".datagrid-container { "
 
 /**
  * @struct ui_datagrid_base
- * @struct ui_datagrid_base
  * @brief Internal representation of a datagrid component.
  */
 struct ui_datagrid_base {
@@ -62,8 +75,8 @@ struct ui_datagrid_base {
  * @return Return value.
  */
 ui_error_t ui_datagrid_base_create(struct ui_datagrid_base **out_datagrid) {
-  struct ui_datagrid_base *datagrid;
-  ui_error_t rc;
+  struct ui_datagrid_base *datagrid = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
   struct ui_dom_node *root_node = NULL;
   struct ui_css_stylesheet *default_style = NULL;
 
@@ -77,7 +90,7 @@ ui_error_t ui_datagrid_base_create(struct ui_datagrid_base **out_datagrid) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
 
-  datagrid->component = NULL;
+  memset(datagrid, 0, sizeof(*datagrid));
 
   rc = ui_component_create(&datagrid->component);
   if (rc != UI_ERROR_NONE) {
@@ -113,6 +126,7 @@ ui_error_t ui_datagrid_base_create(struct ui_datagrid_base **out_datagrid) {
   if (rc != UI_ERROR_NONE) {
     goto cleanup;
   }
+  default_style = NULL;
 
   datagrid->component->shadow_root = root_node;
   root_node = NULL;
@@ -121,11 +135,16 @@ ui_error_t ui_datagrid_base_create(struct ui_datagrid_base **out_datagrid) {
   return UI_ERROR_NONE;
 
 cleanup:
+  if (default_style) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_css_stylesheet_destroy(default_style));
+  }
   if (root_node) {
-    ui_dom_node_destroy(root_node);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
   }
   if (datagrid->component) {
-    ui_component_destroy(datagrid->component);
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_component_destroy(datagrid->component));
   }
   C_MULTIPLATFORM_FREE(datagrid);
   return rc;
@@ -143,10 +162,8 @@ ui_error_t ui_datagrid_base_destroy(struct ui_datagrid_base *datagrid) {
     return UI_ERROR_NONE;
   }
   if (datagrid->component) {
-    ui_error_t rc_cleanup = ui_component_destroy(datagrid->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_component_destroy(datagrid->component));
   }
   C_MULTIPLATFORM_FREE(datagrid);
   return rc;

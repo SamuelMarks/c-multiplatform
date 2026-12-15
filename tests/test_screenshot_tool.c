@@ -208,7 +208,11 @@ TEST test_text_and_icons(void) {
     ASSERT_EQ(UI_ERROR_NONE, rc);
     rc = draw_text(c, 10.0f, 10.0f, "Hi", 1.0f, col);
     ASSERT_EQ(UI_ERROR_NONE, rc);
+    rc = rasterizer_unload_font();
+    ASSERT_EQ(UI_ERROR_NONE, rc);
   }
+  rc = rasterizer_unload_font();
+  ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* Icons: loop all types */
   for (icon_i = 0; icon_i < (int)ICON_TYPE_COUNT; ++icon_i) {

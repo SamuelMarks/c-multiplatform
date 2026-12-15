@@ -116,6 +116,19 @@ struct oauth2_session {
 };
 
 /**
+ * @brief Coalesces a primary `enum oauth2_app_error` with a secondary cleanup
+ * or destructor status, preserving `primary_err` when non-zero and otherwise
+ * returning `cleanup_err`.
+ *
+ * @param primary_err Primary application error status.
+ * @param cleanup_err Secondary cleanup or destructor error status.
+ * @return `primary_err` if non-`OAUTH2_APP_OK`, else `cleanup_err`.
+ */
+enum oauth2_app_error
+oauth2_error_coalesce_destroy(enum oauth2_app_error primary_err,
+                              enum oauth2_app_error cleanup_err);
+
+/**
  * @brief Safely copies a null-terminated string into a destination buffer.
  *
  * @param dest Destination buffer.

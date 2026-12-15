@@ -10,6 +10,7 @@
 #include "ui_error.h"
 #include <stddef.h>
 #include <math.h>
+#include <string.h>
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
@@ -76,69 +77,82 @@ static ui_error_t void_equality(union ui_signal_payload a,
 ui_error_t ui_chart_base_create(struct ui_arena *arena,
                                 enum ui_chart_coordinate_system coord_system,
                                 struct ui_chart_base **out_chart) {
-  ui_error_t err;
-  void *ptr;
+  ui_error_t rc = UI_ERROR_NONE;
+  void *ptr = NULL;
+  struct ui_chart_base *chart = NULL;
   union ui_signal_payload initial_payload;
 
   if (!arena || !out_chart) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  err = ui_arena_alloc(arena, sizeof(struct ui_chart_base), 8, &ptr);
+  rc = ui_arena_alloc(arena, sizeof(struct ui_chart_base), 8, &ptr);
 #ifdef UI_TEST_MOCK_ALLOC
-  {
+  if (rc == UI_ERROR_NONE) {
     void *dummy = C_MULTIPLATFORM_MALLOC(1);
     if (!dummy) {
-      err = UI_ERROR_OUT_OF_MEMORY;
+      rc = UI_ERROR_OUT_OF_MEMORY;
     } else {
       C_MULTIPLATFORM_FREE(dummy);
     }
   }
 #endif
-  if (err != UI_ERROR_NONE)
-    return err;
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
 
-  *out_chart = (struct ui_chart_base *)ptr;
-  (*out_chart)->arena = arena;
-  (*out_chart)->coord_system = coord_system;
+  chart = (struct ui_chart_base *)ptr;
+  memset(chart, 0, sizeof(*chart));
+  chart->arena = arena;
+  chart->coord_system = coord_system;
 
   /* Default bounds and scales */
-  (*out_chart)->draw_bounds.x = 0;
-  (*out_chart)->draw_bounds.y = 0;
-  (*out_chart)->draw_bounds.width = 100;
-  (*out_chart)->draw_bounds.height = 100;
+  chart->draw_bounds.x = 0;
+  chart->draw_bounds.y = 0;
+  chart->draw_bounds.width = 100;
+  chart->draw_bounds.height = 100;
 
-  (*out_chart)->x_scale.type = UI_CHART_SCALE_LINEAR;
-  (*out_chart)->x_scale.domain_min = 0.0;
-  (*out_chart)->x_scale.domain_max = 1.0;
-  (*out_chart)->x_scale.range_min = 0.0;
-  (*out_chart)->x_scale.range_max = 100.0;
+  chart->x_scale.type = UI_CHART_SCALE_LINEAR;
+  chart->x_scale.domain_min = 0.0;
+  chart->x_scale.domain_max = 1.0;
+  chart->x_scale.range_min = 0.0;
+  chart->x_scale.range_max = 100.0;
 
-  (*out_chart)->y_scale.type = UI_CHART_SCALE_LINEAR;
-  (*out_chart)->y_scale.domain_min = 0.0;
-  (*out_chart)->y_scale.domain_max = 1.0;
-  (*out_chart)->y_scale.range_min =
-      100.0; /* Inverted for Y-down coords usually */
-  (*out_chart)->y_scale.range_max = 0.0;
+  chart->y_scale.type = UI_CHART_SCALE_LINEAR;
+  chart->y_scale.domain_min = 0.0;
+  chart->y_scale.domain_max = 1.0;
+  chart->y_scale.range_min = 100.0; /* Inverted for Y-down coords usually */
+  chart->y_scale.range_max = 0.0;
 
+  memset(&initial_payload, 0, sizeof(initial_payload));
   initial_payload.ptr_val = NULL;
-  err = ui_signal_create(arena, initial_payload, UI_SIGNAL_TYPE_POINTER,
-                         void_equality, NULL, UI_SIGNAL_MODE_SINGLE_THREADED,
-                         &(*out_chart)->topology_signal);
+  rc = ui_signal_create(arena, initial_payload, UI_SIGNAL_TYPE_POINTER,
+                        void_equality, NULL, UI_SIGNAL_MODE_SINGLE_THREADED,
+                        &chart->topology_signal);
 #ifdef UI_TEST_MOCK_ALLOC
-  {
+  if (rc == UI_ERROR_NONE) {
     void *dummy = C_MULTIPLATFORM_MALLOC(1);
     if (!dummy) {
-      err = UI_ERROR_OUT_OF_MEMORY;
+      rc = UI_ERROR_OUT_OF_MEMORY;
     } else {
       C_MULTIPLATFORM_FREE(dummy);
     }
   }
 #endif
-  if (err != UI_ERROR_NONE)
-    return err;
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
 
+  *out_chart = chart;
   return UI_ERROR_NONE;
+
+cleanup:
+  if (chart && chart->topology_signal) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_signal_destroy(chart->topology_signal));
+    chart->topology_signal = NULL;
+  }
+  return rc;
 }
 
 /**
@@ -150,11 +164,10 @@ ui_error_t ui_chart_base_destroy(struct ui_chart_base *chart) {
   ui_error_t rc = UI_ERROR_NONE;
   if (!chart)
     return UI_ERROR_INVALID_ARGUMENT;
-  {
-    ui_error_t rc_cleanup = ui_signal_destroy(chart->topology_signal);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+  if (chart->topology_signal) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_signal_destroy(chart->topology_signal));
+    chart->topology_signal = NULL;
   }
   return rc;
 }

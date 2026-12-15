@@ -2,6 +2,7 @@
 #include "../include/ui_rich_text_base.h"
 #include "../include/ui_error.h"
 #include "../include/ui_component.h"
+#include "../src/ui_internal_mem.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -59,7 +60,7 @@ static int test_rich_text(void) {
   EXPECT(ui_rich_text_base_get_text(editor, &text) == UI_ERROR_NONE);
   EXPECT(text != NULL);
   if (text) {
-    free(text);
+    C_MULTIPLATFORM_FREE(text);
     text = NULL;
   }
 
@@ -67,7 +68,7 @@ static int test_rich_text(void) {
   EXPECT(ui_rich_text_base_set_text(editor, "Hello World!") == UI_ERROR_NONE);
   EXPECT(ui_rich_text_base_get_text(editor, &text) == UI_ERROR_NONE);
   if (text) {
-    free(text);
+    C_MULTIPLATFORM_FREE(text);
     text = NULL;
   }
 
@@ -86,15 +87,16 @@ static int test_rich_text(void) {
   EXPECT(ui_rich_text_base_process_event(editor, &ev) ==
          UI_ERROR_NONE); /* Add a second one so prev/next exist */
   EXPECT(ui_rich_text_base_undo(editor) == UI_ERROR_NONE);
+  /* Append a new undo entry after undo to verify redo tail truncation */
+  EXPECT(ui_rich_text_base_process_event(editor, &ev) == UI_ERROR_NONE);
+  EXPECT(ui_rich_text_base_undo(editor) == UI_ERROR_NONE);
   EXPECT(ui_rich_text_base_redo(editor) == UI_ERROR_NONE);
 
   /* Trigger OOM on snapshot allocation in process_event */
   g_malloc_fail_countdown = 1;
   {
     ui_error_t rc_event = ui_rich_text_base_process_event(editor, &ev);
-    if (rc_event != UI_ERROR_NONE && rc_event != UI_ERROR_OUT_OF_MEMORY) {
-      failed = 1;
-    }
+    EXPECT(rc_event == UI_ERROR_OUT_OF_MEMORY);
   }
   g_malloc_fail_countdown = -1;
 
@@ -129,15 +131,17 @@ static int test_rich_text(void) {
     struct ui_rich_text_base_mock *meditor =
         (struct ui_rich_text_base_mock *)editor;
     struct ui_rich_text_run_mock *new_run =
-        malloc(sizeof(struct ui_rich_text_run_mock));
+        (struct ui_rich_text_run_mock *)C_MULTIPLATFORM_MALLOC(
+            sizeof(struct ui_rich_text_run_mock));
     new_run->text = NULL;
     new_run->format_flags = 0;
     new_run->next = meditor->document_head;
     meditor->document_head = new_run;
 
     EXPECT(ui_rich_text_base_get_text(editor, &txt) == UI_ERROR_NONE);
-    if (txt)
-      free(txt);
+    if (txt) {
+      C_MULTIPLATFORM_FREE(txt);
+    }
   }
 
   /* Test set_text with NULL text (line 179) */
@@ -177,25 +181,23 @@ static int test_rich_text(void) {
     {
       struct ui_rich_text_base_mock *meditor =
           (struct ui_rich_text_base_mock *)editor;
-      struct ui_rich_text_history_entry_mock *saved_hist =
-          meditor->history_current;
 
       meditor->history_current = NULL;
       EXPECT(ui_rich_text_base_undo(editor) == UI_ERROR_NONE);
       EXPECT(ui_rich_text_base_redo(editor) == UI_ERROR_NONE);
-
-      meditor->history_current = saved_hist;
+      ev.type = UI_EVENT_KEY_DOWN;
+      ev.event_data.keyboard.key_code = 'H';
+      EXPECT(ui_rich_text_base_process_event(editor, &ev) == UI_ERROR_NONE);
     }
   }
 
-  /* Test OOM on history entry creation (line 294) */
+  /* Test OOM on history entry creation */
   g_malloc_fail_countdown = 0;
   ev.type = UI_EVENT_KEY_DOWN;
+  ev.event_data.keyboard.key_code = 'H';
   {
     ui_error_t rc_event = ui_rich_text_base_process_event(editor, &ev);
-    if (rc_event != UI_ERROR_NONE && rc_event != UI_ERROR_OUT_OF_MEMORY) {
-      failed = 1;
-    }
+    EXPECT(rc_event == UI_ERROR_OUT_OF_MEMORY);
   }
   g_malloc_fail_countdown = -1;
 
@@ -245,33 +247,50 @@ static int test_rich_text(void) {
 
   /* alloc failures */
   for (i = 0; i < 20; ++i) {
+    ui_error_t rc_create = UI_ERROR_NONE;
+    editor = NULL;
     g_malloc_fail_countdown = i;
-    ui_rich_text_base_create(&editor);
+    rc_create = ui_rich_text_base_create(&editor);
+    g_malloc_fail_countdown = -1;
+    if (rc_create == UI_ERROR_NONE && editor) {
+      EXPECT(ui_rich_text_base_destroy(editor) == UI_ERROR_NONE);
+      editor = NULL;
+    }
   }
   g_malloc_fail_countdown = -1;
 
   EXPECT(ui_rich_text_base_create(&editor) == UI_ERROR_NONE);
 
   for (i = 0; i < 15; ++i) {
+    ui_error_t rc_set = UI_ERROR_NONE;
     g_malloc_fail_countdown = i;
-    ui_rich_text_base_set_text(editor, "Test");
+    rc_set = ui_rich_text_base_set_text(editor, "Test");
+    if (rc_set != UI_ERROR_NONE && rc_set != UI_ERROR_OUT_OF_MEMORY) {
+      failed = 1;
+    }
   }
   g_malloc_fail_countdown = -1;
-  ui_rich_text_base_set_text(editor, "Test");
+  EXPECT(ui_rich_text_base_set_text(editor, "Test") == UI_ERROR_NONE);
 
   for (i = 0; i < 5; ++i) {
+    ui_error_t rc_get = UI_ERROR_NONE;
     g_malloc_fail_countdown = i;
-    ui_rich_text_base_get_text(editor, &text);
-    if (text) {
-      free(text);
+    rc_get = ui_rich_text_base_get_text(editor, &text);
+    g_malloc_fail_countdown = -1;
+    if (rc_get == UI_ERROR_NONE && text) {
+      C_MULTIPLATFORM_FREE(text);
       text = NULL;
     }
   }
   g_malloc_fail_countdown = -1;
 
   for (i = 0; i < 5; ++i) {
+    ui_error_t rc_ime = UI_ERROR_NONE;
     g_malloc_fail_countdown = i;
-    ui_rich_text_base_set_ime_composition(editor, "test");
+    rc_ime = ui_rich_text_base_set_ime_composition(editor, "test");
+    if (rc_ime != UI_ERROR_NONE && rc_ime != UI_ERROR_OUT_OF_MEMORY) {
+      failed = 1;
+    }
   }
   g_malloc_fail_countdown = -1;
 
@@ -290,11 +309,15 @@ static int test_rich_text(void) {
     EXPECT(ui_rich_text_base_destroy(ed) == UI_ERROR_UNKNOWN);
     g_rtb_mock_destroy_fail = 0;
 
-    /* Test append_child failure in set_text */
+    /* Test append_child failure and child destroy failure in set_text */
     EXPECT(ui_rich_text_base_create(&ed) == UI_ERROR_NONE);
     g_rtb_mock_append_fail = 1;
     EXPECT(ui_rich_text_base_set_text(ed, "Hello") == UI_ERROR_UNKNOWN);
     g_rtb_mock_append_fail = 0;
+    EXPECT(ui_rich_text_base_set_text(ed, "First") == UI_ERROR_NONE);
+    g_rtb_mock_node_destroy_fail = 1;
+    EXPECT(ui_rich_text_base_set_text(ed, "Second") == UI_ERROR_UNKNOWN);
+    g_rtb_mock_node_destroy_fail = 0;
     EXPECT(ui_rich_text_base_destroy(ed) == UI_ERROR_NONE);
   }
 

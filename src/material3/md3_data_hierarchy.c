@@ -37,9 +37,10 @@ static ui_error_t mock_table_base_create(struct ui_table_base **out,
  */
 static ui_error_t mock_table_base_destroy(struct ui_table_base *b) {
   if (g_md3_data_hierarchy_mock_fail == 2) {
+    (ui_table_base_destroy)(b);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_table_base_destroy(b);
+  return (ui_table_base_destroy)(b);
 }
 
 /**
@@ -61,9 +62,10 @@ static ui_error_t mock_datagrid_base_create(struct ui_datagrid_base **out) {
  */
 static ui_error_t mock_datagrid_base_destroy(struct ui_datagrid_base *b) {
   if (g_md3_data_hierarchy_mock_fail == 4) {
+    (ui_datagrid_base_destroy)(b);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_datagrid_base_destroy(b);
+  return (ui_datagrid_base_destroy)(b);
 }
 
 /**
@@ -100,9 +102,10 @@ static ui_error_t mock_pagination_base_create(struct ui_pagination_base **out) {
  */
 static ui_error_t mock_pagination_base_destroy(struct ui_pagination_base *b) {
   if (g_md3_data_hierarchy_mock_fail == 7) {
+    (ui_pagination_base_destroy)(b);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_pagination_base_destroy(b);
+  return (ui_pagination_base_destroy)(b);
 }
 
 /**
@@ -232,9 +235,10 @@ mock_sort_header_base_create(struct ui_sort_header_base **out) {
  */
 static ui_error_t mock_sort_header_base_destroy(struct ui_sort_header_base *b) {
   if (g_md3_data_hierarchy_mock_fail == 17) {
+    (ui_sort_header_base_destroy)(b);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_sort_header_base_destroy(b);
+  return (ui_sort_header_base_destroy)(b);
 }
 
 /**
@@ -272,9 +276,10 @@ static ui_error_t mock_tree_base_create(struct ui_tree_base **out,
  */
 static ui_error_t mock_tree_base_destroy(struct ui_tree_base *b) {
   if (g_md3_data_hierarchy_mock_fail == 20) {
+    (ui_tree_base_destroy)(b);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_tree_base_destroy(b);
+  return (ui_tree_base_destroy)(b);
 }
 
 /**
@@ -294,6 +299,7 @@ mock_transfer_list_base_init(struct ui_transfer_list_base *b,
   return ui_transfer_list_base_init(b, c, a);
 }
 
+/** @cond */
 #undef ui_table_base_create
 #define ui_table_base_create mock_table_base_create
 #undef ui_table_base_destroy
@@ -338,6 +344,7 @@ mock_transfer_list_base_init(struct ui_transfer_list_base *b,
 #define ui_tree_base_destroy mock_tree_base_destroy
 #undef ui_transfer_list_base_init
 #define ui_transfer_list_base_init mock_transfer_list_base_init
+/** @endcond */
 #endif
 
 #ifdef UI_TEST_MOCK_ALLOC
@@ -345,8 +352,10 @@ mock_transfer_list_base_init(struct ui_transfer_list_base *b,
 struct ui_table_model g_default_table_model;
 /** @brief Global default tree model instance for mock tests. */
 struct ui_tree_model g_default_tree_model;
+/** @cond */
 #define s_default_table_model g_default_table_model
 #define s_default_tree_model g_default_tree_model
+/** @endcond */
 #else
 /** @brief s_default_table_model variable. */
 static struct ui_table_model s_default_table_model;
@@ -397,8 +406,8 @@ static ui_error_t md3_default_render_header(size_t col,
 /** @brief md3_table_create function. */
 ui_error_t md3_table_create(struct ui_engine *engine,
                             struct md3_table **out_table) {
-  struct md3_table *tbl;
-  ui_error_t rc;
+  struct md3_table *tbl = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (engine == NULL || out_table == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -418,15 +427,12 @@ ui_error_t md3_table_create(struct ui_engine *engine,
 
   rc = ui_table_base_create(&tbl->table_base, &s_default_table_model);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(tbl);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_datagrid_base_create(&tbl->datagrid_base);
   if (rc != UI_ERROR_NONE) {
-    ui_table_base_destroy(tbl->table_base);
-    C_MULTIPLATFORM_FREE(tbl);
-    return rc;
+    goto cleanup;
   }
 
   tbl->density = MD3_TABLE_DENSITY_NORMAL;
@@ -445,35 +451,37 @@ ui_error_t md3_table_create(struct ui_engine *engine,
   tbl->total_rows = 0;
 
   *out_table = tbl;
-  return UI_ERROR_NONE;
+  tbl = NULL;
+
+cleanup:
+  if (tbl != NULL) {
+    md3_table_destroy(tbl);
+  }
+  return rc;
 }
 
 /** @brief md3_table_destroy function. */
 ui_error_t md3_table_destroy(struct md3_table *table) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (table == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (table->table_base != NULL) {
-    rc = ui_table_base_destroy(table->table_base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc =
+        ui_error_coalesce_destroy(rc, ui_table_base_destroy(table->table_base));
     table->table_base = NULL;
   }
 
   if (table->datagrid_base != NULL) {
-    rc = ui_datagrid_base_destroy(table->datagrid_base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(
+        rc, ui_datagrid_base_destroy(table->datagrid_base));
     table->datagrid_base = NULL;
   }
 
   C_MULTIPLATFORM_FREE(table);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md3_table_set_density function. */
@@ -796,28 +804,27 @@ ui_error_t md3_paginator_create(struct ui_engine *engine,
 
 /** @brief md3_paginator_destroy function. */
 ui_error_t md3_paginator_destroy(struct md3_paginator *paginator) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (paginator == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (paginator->base != NULL) {
-    rc = ui_pagination_base_destroy(paginator->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_pagination_base_destroy(paginator->base));
     paginator->base = NULL;
   }
 
   C_MULTIPLATFORM_FREE(paginator);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md3_paginator_set_config function. */
 ui_error_t md3_paginator_set_config(struct md3_paginator *paginator,
                                     size_t total_items, size_t page_size) {
-  ui_error_t rc;
+  size_t cur_page = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (paginator == NULL || paginator->base == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -828,10 +835,15 @@ ui_error_t md3_paginator_set_config(struct md3_paginator *paginator,
     return rc;
   }
 
+  rc = ui_pagination_base_get_current_page(paginator->base, &cur_page);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+
   paginator->total_items = total_items;
   paginator->page_size = page_size;
-  return ui_pagination_base_get_current_page(paginator->base,
-                                             &paginator->current_page);
+  paginator->current_page = cur_page;
+  return UI_ERROR_NONE;
 }
 
 /** @brief md3_paginator_set_current_page function. */
@@ -1080,44 +1092,44 @@ ui_error_t md3_sort_header_create(struct ui_engine *engine,
 
 /** @brief md3_sort_header_destroy function. */
 ui_error_t md3_sort_header_destroy(struct md3_sort_header *header) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (header == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (header->base != NULL) {
-    rc = ui_sort_header_base_destroy(header->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_sort_header_base_destroy(header->base));
     header->base = NULL;
   }
 
   C_MULTIPLATFORM_FREE(header);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md3_sort_header_cycle function. */
 ui_error_t md3_sort_header_cycle(struct md3_sort_header *header) {
-  ui_error_t rc;
+  enum ui_sort_direction next_dir = UI_SORT_NONE;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (header == NULL || header->base == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (header->direction == UI_SORT_NONE) {
-    header->direction = UI_SORT_ASCENDING;
+    next_dir = UI_SORT_ASCENDING;
   } else if (header->direction == UI_SORT_ASCENDING) {
-    header->direction = UI_SORT_DESCENDING;
+    next_dir = UI_SORT_DESCENDING;
   } else {
-    header->direction = header->allow_none ? UI_SORT_NONE : UI_SORT_ASCENDING;
+    next_dir = header->allow_none ? UI_SORT_NONE : UI_SORT_ASCENDING;
   }
 
   rc = ui_sort_header_base_toggle(header->base, (void *)header->column_id);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+  header->direction = next_dir;
   return UI_ERROR_NONE;
 }
 
@@ -1320,22 +1332,19 @@ ui_error_t md3_tree_create(struct ui_engine *engine,
 
 /** @brief md3_tree_destroy function. */
 ui_error_t md3_tree_destroy(struct md3_tree *tree) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (tree == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (tree->base != NULL) {
-    rc = ui_tree_base_destroy(tree->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_tree_base_destroy(tree->base));
     tree->base = NULL;
   }
 
   C_MULTIPLATFORM_FREE(tree);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md3_tree_set_node_expanded function. */
@@ -1597,22 +1606,19 @@ ui_error_t md3_tree_grid_create(struct ui_engine *engine,
 
 /** @brief md3_tree_grid_destroy function. */
 ui_error_t md3_tree_grid_destroy(struct md3_tree_grid *tg) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (tg == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (tg->datagrid != NULL) {
-    rc = ui_datagrid_base_destroy(tg->datagrid);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_datagrid_base_destroy(tg->datagrid));
     tg->datagrid = NULL;
   }
 
   C_MULTIPLATFORM_FREE(tg);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md3_tree_grid_set_column_count function. */
@@ -1803,14 +1809,28 @@ md3_transfer_list_create(struct ui_engine *engine,
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Helper wrapper to clean up transfer list base for destroy coalescing.
+ * @param base Transfer list base pointer.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t
+transfer_list_base_cleanup_destroy(struct ui_transfer_list_base *base) {
+  return ui_transfer_list_base_cleanup(base);
+}
+
 /** @brief md3_transfer_list_destroy function. */
 ui_error_t md3_transfer_list_destroy(struct md3_transfer_list *tl) {
-  struct md3_transfer_item *curr;
-  struct md3_transfer_item *next;
+  struct md3_transfer_item *curr = NULL;
+  struct md3_transfer_item *next = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (tl == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
+
+  rc = ui_error_coalesce_destroy(rc,
+                                 transfer_list_base_cleanup_destroy(&tl->base));
 
   curr = tl->left_head;
   while (curr != NULL) {
@@ -1827,7 +1847,7 @@ ui_error_t md3_transfer_list_destroy(struct md3_transfer_list *tl) {
   }
 
   C_MULTIPLATFORM_FREE(tl);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md3_transfer_list_add_item function. */

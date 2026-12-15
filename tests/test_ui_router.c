@@ -498,7 +498,6 @@ TEST test_router_oom(void) {
     g_component_mock_fail = 20;
     ASSERT_EQ(UI_ERROR_UNKNOWN, ui_router_pop(router));
     g_component_mock_fail = 0;
-    ASSERT_EQ(UI_ERROR_NONE, ui_component_destroy(s1));
 
     s1 = NULL;
     n1 = NULL;
@@ -515,8 +514,6 @@ TEST test_router_oom(void) {
     g_component_mock_fail = 20;
     ASSERT_EQ(UI_ERROR_UNKNOWN, ui_router_destroy(router));
     g_component_mock_fail = 0;
-    ASSERT_EQ(UI_ERROR_NONE, ui_component_destroy(s2));
-    ASSERT_EQ(UI_ERROR_NONE, ui_component_destroy(s1));
   }
 
   ASSERT_EQ(UI_ERROR_NONE, ui_signal_shutdown_default_graph());

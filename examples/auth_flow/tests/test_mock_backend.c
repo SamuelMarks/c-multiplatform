@@ -5,31 +5,16 @@
 
 /* clang-format off */
 #include "../mock_backend.h"
+#include "../auth_app_state.h"
 #include "../../../src/ui_internal_mem.h"
 #include <stdio.h>
 #include <string.h>
 /* clang-format on */
 
-/* We need to define a dummy app_state to test the backend */
-struct app_state {
-  void *arena;
-  void *theme_manager;
-  void *i18n;
-  void *router;
-  void *root;
-  void *toolbar;
-  void *toolbar_title;
-  void *router_outlet;
-  void *btn_theme;
-  void *btn_lang;
-  void *host_theme;
-  void *host_lang;
-  int current_lang_idx;
-  int is_authenticated;
-  char current_user[64];
-  char auth_error_message[128];
-};
-
+/**
+ * @brief Tests mock_login behavior with valid and invalid credentials.
+ * @return Number of failed assertions.
+ */
 static int test_mock_login(void) {
   struct app_state state;
   ui_error_t err;
@@ -53,6 +38,10 @@ static int test_mock_login(void) {
   return fails;
 }
 
+/**
+ * @brief Tests mock_signup behavior with duplicate, short, and valid inputs.
+ * @return Number of failed assertions.
+ */
 static int test_mock_signup(void) {
   struct app_state state;
   ui_error_t err;
@@ -77,6 +66,10 @@ static int test_mock_signup(void) {
   return fails;
 }
 
+/**
+ * @brief Tests mock_logout state reset behavior.
+ * @return Number of failed assertions.
+ */
 static int test_mock_logout(void) {
   struct app_state state;
   ui_error_t err;
@@ -96,6 +89,10 @@ static int test_mock_logout(void) {
   return fails;
 }
 
+/**
+ * @brief Unit test runner entry point for auth_flow mock backend.
+ * @return 0 on success, non-zero on failure.
+ */
 int main(void) {
   int total_fails = 0;
 

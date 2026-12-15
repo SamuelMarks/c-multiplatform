@@ -54,6 +54,9 @@ static void test_menu_missing_coverage(void) {
 #endif
             g_malloc_fail_countdown = -1;
             ui_menu_base_add_item(menu, NULL, node, NULL); /* item_id = NULL */
+            if (node && !node->parent) {
+              ui_dom_node_destroy(node);
+            }
 
             /* Bind active index valid */
             {
@@ -684,9 +687,15 @@ static void test_menu_errors(void) {
       {
         int i;
         for (i = 0; i < 5; i++) {
+          ui_error_t rc_m = UI_ERROR_NONE;
+          menu = NULL;
           g_malloc_fail_countdown = i;
-          ui_menu_base_create(&menu);
+          rc_m = ui_menu_base_create(&menu);
           g_malloc_fail_countdown = -1;
+          if (rc_m == UI_ERROR_NONE && menu) {
+            ui_menu_base_destroy(menu);
+            menu = NULL;
+          }
         }
 #endif
       }
@@ -769,6 +778,9 @@ static void test_menu_mock_coverage(void) {
         /* Expected failure */
       }
       g_menu_mock_attr_countdown = -1;
+      if (tmp_node && !tmp_node->parent) {
+        ui_dom_node_destroy(tmp_node);
+      }
       ui_menu_base_destroy(empty_m);
     }
   }
@@ -786,6 +798,9 @@ static void test_menu_mock_coverage(void) {
       g_malloc_fail_countdown = cd;
       rc = ui_menu_base_add_item(m_cap, "target_oom", t2, NULL);
       g_malloc_fail_countdown = -1;
+      if (t2 && !t2->parent) {
+        ui_dom_node_destroy(t2);
+      }
       ui_menu_base_destroy(m_cap);
     }
   }

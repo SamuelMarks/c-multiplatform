@@ -8,6 +8,7 @@
 #include "ui_arena.h"
 #include "ui_signal.h"
 #include <stddef.h>
+#include <string.h>
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
@@ -15,6 +16,17 @@ int g_top_app_bar_mock_fail = 0;
 static int g_bar_get_counter = 0;
 static int g_bar_set_counter = 0;
 
+/**
+ * @brief Mock ui_signal_create for unit tests.
+ * @param arena Arena allocator.
+ * @param initial_payload Initial signal value.
+ * @param type Signal value type.
+ * @param equality Equality function.
+ * @param cleanup Destructor callback.
+ * @param mode Signal threading mode.
+ * @param out_signal Output signal pointer.
+ * @return Mocked error code.
+ */
 static ui_error_t mock_bar_signal_create(
     struct ui_arena *arena, union ui_signal_payload initial_payload,
     enum ui_signal_type type, ui_equality_fn equality, ui_destructor_fn cleanup,
@@ -33,6 +45,12 @@ static ui_error_t mock_bar_signal_create(
 #define ui_signal_create mock_bar_signal_create
 /** @endcond */
 
+/**
+ * @brief Mock ui_signal_get for unit tests.
+ * @param signal Signal handle.
+ * @param out_payload Output payload pointer.
+ * @return Mocked error code.
+ */
 static ui_error_t mock_bar_signal_get(ui_signal_t *signal,
                                       union ui_signal_payload *out_payload) {
   if (g_top_app_bar_mock_fail == 3) {
@@ -51,6 +69,12 @@ static ui_error_t mock_bar_signal_get(ui_signal_t *signal,
 #define ui_signal_get mock_bar_signal_get
 /** @endcond */
 
+/**
+ * @brief Mock ui_signal_set for unit tests.
+ * @param signal Signal handle.
+ * @param payload New payload value.
+ * @return Mocked error code.
+ */
 static ui_error_t mock_bar_signal_set(ui_signal_t *signal,
                                       union ui_signal_payload payload) {
   if (g_top_app_bar_mock_fail == 5) {
@@ -121,8 +145,9 @@ ui_error_t
 ui_top_app_bar_base_create(struct ui_arena *arena,
                            const struct ui_top_app_bar_config *config,
                            struct ui_top_app_bar_base **out_bar) {
-  ui_error_t err;
-  void *ptr;
+  ui_error_t rc = UI_ERROR_NONE;
+  void *ptr = NULL;
+  struct ui_top_app_bar_base *bar = NULL;
   union ui_signal_payload initial_state;
   union ui_signal_payload initial_height;
   struct ui_dom_node *root_node = NULL;
@@ -131,74 +156,91 @@ ui_top_app_bar_base_create(struct ui_arena *arena,
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  err = ui_arena_alloc(arena, sizeof(struct ui_top_app_bar_base), 8, &ptr);
-  if (err != UI_ERROR_NONE)
-    return err;
+  rc = ui_arena_alloc(arena, sizeof(struct ui_top_app_bar_base), 8, &ptr);
+  if (rc != UI_ERROR_NONE)
+    return rc;
 
-  *out_bar = (struct ui_top_app_bar_base *)ptr;
-  (*out_bar)->arena = arena;
-  (*out_bar)->config = *config;
-  (*out_bar)->component = NULL;
-  (*out_bar)->state_signal = NULL;
-  (*out_bar)->height_signal = NULL;
+  bar = (struct ui_top_app_bar_base *)ptr;
+  memset(bar, 0, sizeof(struct ui_top_app_bar_base));
+  bar->arena = arena;
+  bar->config = *config;
 
-  err = ui_component_create(&(*out_bar)->component);
-  if (err != UI_ERROR_NONE) {
-    return err;
+  rc = ui_component_create(&bar->component);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
-  err = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &root_node);
-  if (err != UI_ERROR_NONE) {
-    return err;
+  rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &root_node);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
-  err = ui_dom_node_set_tag_name(root_node, "header");
-  if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(root_node);
-    return err;
+  rc = ui_dom_node_set_tag_name(root_node, "header");
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
-  (*out_bar)->component->shadow_root = root_node;
+  bar->component->shadow_root = root_node;
+  root_node = NULL;
 
   initial_state.int_val = (ui_int32)config->initial_state;
-  err = ui_signal_create(arena, initial_state, UI_SIGNAL_TYPE_INT32,
-                         state_equality, NULL, UI_SIGNAL_MODE_SINGLE_THREADED,
-                         &(*out_bar)->state_signal);
-  if (err != UI_ERROR_NONE)
-    return err;
+  rc = ui_signal_create(arena, initial_state, UI_SIGNAL_TYPE_INT32,
+                        state_equality, NULL, UI_SIGNAL_MODE_SINGLE_THREADED,
+                        &bar->state_signal);
+  if (rc != UI_ERROR_NONE)
+    goto cleanup;
 
   initial_height.float_val =
       (config->initial_state == UI_TOP_APP_BAR_STATE_EXPANDED)
           ? config->expanded_height
           : config->collapsed_height;
-  err = ui_signal_create(arena, initial_height, UI_SIGNAL_TYPE_FLOAT32,
-                         height_equality, NULL, UI_SIGNAL_MODE_SINGLE_THREADED,
-                         &(*out_bar)->height_signal);
-  if (err != UI_ERROR_NONE) {
-    ui_signal_destroy((*out_bar)->state_signal);
-    return err;
+  rc = ui_signal_create(arena, initial_height, UI_SIGNAL_TYPE_FLOAT32,
+                        height_equality, NULL, UI_SIGNAL_MODE_SINGLE_THREADED,
+                        &bar->height_signal);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
+  *out_bar = bar;
   return UI_ERROR_NONE;
+
+cleanup:
+  if (root_node) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
+  }
+  if (bar->state_signal) {
+    rc = ui_error_coalesce_destroy(rc, ui_signal_destroy(bar->state_signal));
+    bar->state_signal = NULL;
+  }
+  if (bar->component) {
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(bar->component));
+    bar->component = NULL;
+  }
+  return rc;
 }
 
 /** @brief ui_top_app_bar_base_destroy function. */
 ui_error_t ui_top_app_bar_base_destroy(struct ui_top_app_bar_base *bar) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!bar)
     return UI_ERROR_INVALID_ARGUMENT;
 
   if (bar->component) {
-    ui_component_destroy(bar->component);
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(bar->component));
+    bar->component = NULL;
   }
 
   if (bar->state_signal) {
-    ui_signal_destroy(bar->state_signal);
+    rc = ui_error_coalesce_destroy(rc, ui_signal_destroy(bar->state_signal));
+    bar->state_signal = NULL;
   }
   if (bar->height_signal) {
-    ui_signal_destroy(bar->height_signal);
+    rc = ui_error_coalesce_destroy(rc, ui_signal_destroy(bar->height_signal));
+    bar->height_signal = NULL;
   }
 
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief ui_top_app_bar_base_handle_scroll function. */

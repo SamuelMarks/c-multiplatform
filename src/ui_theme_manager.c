@@ -40,8 +40,9 @@ static ui_error_t theme_mode_equality(union ui_signal_payload a,
 /** @brief ui_theme_manager_create function. */
 ui_error_t ui_theme_manager_create(struct ui_arena *arena,
                                    struct ui_theme_manager **out_manager) {
-  ui_error_t err;
-  void *ptr;
+  ui_error_t err = UI_ERROR_NONE;
+  void *ptr = NULL;
+  struct ui_theme_manager *mgr = NULL;
   union ui_signal_payload initial_payload;
 
   if (!arena || !out_manager) {
@@ -53,54 +54,56 @@ ui_error_t ui_theme_manager_create(struct ui_arena *arena,
     return err;
   }
 
-  *out_manager = (struct ui_theme_manager *)ptr;
-  (*out_manager)->arena = arena;
-  (*out_manager)->current_mode = UI_THEME_MODE_SYSTEM;
+  mgr = (struct ui_theme_manager *)ptr;
+  mgr->arena = arena;
+  mgr->current_mode = UI_THEME_MODE_SYSTEM;
+  mgr->change_signal = NULL;
 
   initial_payload.int_val = (ui_int32)UI_THEME_MODE_SYSTEM;
-  err = ui_signal_create(
-      arena, initial_payload, UI_SIGNAL_TYPE_INT32, theme_mode_equality, NULL,
-      UI_SIGNAL_MODE_SINGLE_THREADED, &(*out_manager)->change_signal);
+  err = ui_signal_create(arena, initial_payload, UI_SIGNAL_TYPE_INT32,
+                         theme_mode_equality, NULL,
+                         UI_SIGNAL_MODE_SINGLE_THREADED, &mgr->change_signal);
   if (err != UI_ERROR_NONE) {
     return err;
   }
 
+  *out_manager = mgr;
   return UI_ERROR_NONE;
 }
 
 /** @brief ui_theme_manager_destroy function. */
 ui_error_t ui_theme_manager_destroy(struct ui_theme_manager *manager) {
-  ui_error_t err;
+  ui_error_t err = UI_ERROR_NONE;
 
   if (!manager) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   err = ui_signal_destroy(manager->change_signal);
-  if (err != UI_ERROR_NONE) {
-    return err;
-  }
+  manager->change_signal = NULL;
 
   /* Note: The manager memory itself is managed by the arena. */
-
-  return UI_ERROR_NONE;
+  return err;
 }
 
 /** @brief ui_theme_manager_set_mode function. */
 ui_error_t ui_theme_manager_set_mode(struct ui_theme_manager *manager,
                                      enum ui_theme_mode mode) {
-  ui_error_t err;
+  ui_error_t err = UI_ERROR_NONE;
+  enum ui_theme_mode prev_mode;
   union ui_signal_payload new_payload;
 
   if (!manager) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  prev_mode = manager->current_mode;
   manager->current_mode = mode;
 
   new_payload.int_val = (ui_int32)mode;
   err = ui_signal_set(manager->change_signal, new_payload);
   if (err != UI_ERROR_NONE) {
+    manager->current_mode = prev_mode;
     return err;
   }
 

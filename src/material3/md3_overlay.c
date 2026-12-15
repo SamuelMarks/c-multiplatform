@@ -47,13 +47,15 @@ ui_error_t md3_dialog_create(struct ui_engine *engine,
 
 /** @brief md3_dialog_destroy function. */
 ui_error_t md3_dialog_destroy(struct md3_dialog *dialog) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!dialog) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_dialog_base_destroy(dialog->base);
+  if (dialog->base) {
+    rc = ui_error_coalesce_destroy(rc, ui_dialog_base_destroy(dialog->base));
+  }
   C_MULTIPLATFORM_FREE(dialog);
   return rc;
 }
@@ -104,12 +106,20 @@ ui_error_t md3_dialog_set_supporting_text(struct md3_dialog *dialog,
 
 /** @brief md3_dialog_set_open function. */
 ui_error_t md3_dialog_set_open(struct md3_dialog *dialog, int is_open) {
+  int normalized = 0;
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!dialog) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  dialog->is_open = is_open ? 1 : 0;
-  return ui_dialog_base_set_open(dialog->base, dialog->is_open);
+  normalized = is_open ? 1 : 0;
+  rc = ui_dialog_base_set_open(dialog->base, normalized);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+  dialog->is_open = normalized;
+  return UI_ERROR_NONE;
 }
 
 /* =========================================================================
@@ -149,13 +159,16 @@ ui_error_t md3_bottom_sheet_create(struct ui_engine *engine,
 
 /** @brief md3_bottom_sheet_destroy function. */
 ui_error_t md3_bottom_sheet_destroy(struct md3_bottom_sheet *sheet) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!sheet) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_bottom_sheet_base_destroy(sheet->base);
+  if (sheet->base) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_bottom_sheet_base_destroy(sheet->base));
+  }
   C_MULTIPLATFORM_FREE(sheet);
   return rc;
 }
@@ -163,12 +176,20 @@ ui_error_t md3_bottom_sheet_destroy(struct md3_bottom_sheet *sheet) {
 /** @brief md3_bottom_sheet_set_open function. */
 ui_error_t md3_bottom_sheet_set_open(struct md3_bottom_sheet *sheet,
                                      int is_open) {
+  int normalized = 0;
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!sheet) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  sheet->is_open = is_open ? 1 : 0;
-  return ui_bottom_sheet_base_set_open(sheet->base, sheet->is_open);
+  normalized = is_open ? 1 : 0;
+  rc = ui_bottom_sheet_base_set_open(sheet->base, normalized);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+  sheet->is_open = normalized;
+  return UI_ERROR_NONE;
 }
 
 /* =========================================================================
@@ -206,25 +227,35 @@ ui_error_t md3_side_sheet_create(struct ui_engine *engine, int is_modal,
 
 /** @brief md3_side_sheet_destroy function. */
 ui_error_t md3_side_sheet_destroy(struct md3_side_sheet *sheet) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!sheet) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_side_sheet_base_destroy(sheet->base);
+  if (sheet->base) {
+    rc = ui_error_coalesce_destroy(rc, ui_side_sheet_base_destroy(sheet->base));
+  }
   C_MULTIPLATFORM_FREE(sheet);
   return rc;
 }
 
 /** @brief md3_side_sheet_set_open function. */
 ui_error_t md3_side_sheet_set_open(struct md3_side_sheet *sheet, int is_open) {
+  int normalized = 0;
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!sheet) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  sheet->is_open = is_open ? 1 : 0;
-  return ui_side_sheet_base_set_open(sheet->base, sheet->is_open);
+  normalized = is_open ? 1 : 0;
+  rc = ui_side_sheet_base_set_open(sheet->base, normalized);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+  sheet->is_open = normalized;
+  return UI_ERROR_NONE;
 }
 
 /* =========================================================================
@@ -260,13 +291,15 @@ ui_error_t md3_menu_create(struct ui_engine *engine,
 
 /** @brief md3_menu_destroy function. */
 ui_error_t md3_menu_destroy(struct md3_menu *menu) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!menu) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_menu_base_destroy(menu->base);
+  if (menu->base) {
+    rc = ui_error_coalesce_destroy(rc, ui_menu_base_destroy(menu->base));
+  }
   C_MULTIPLATFORM_FREE(menu);
   return rc;
 }
@@ -326,13 +359,15 @@ ui_error_t md3_tooltip_create(struct ui_engine *engine,
 
 /** @brief md3_tooltip_destroy function. */
 ui_error_t md3_tooltip_destroy(struct md3_tooltip *tooltip) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!tooltip) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_tooltip_base_destroy(tooltip->base);
+  if (tooltip->base) {
+    rc = ui_error_coalesce_destroy(rc, ui_tooltip_base_destroy(tooltip->base));
+  }
   C_MULTIPLATFORM_FREE(tooltip);
   return rc;
 }
@@ -346,9 +381,8 @@ ui_error_t md3_snackbar_create(struct ui_engine *engine,
                                enum md3_snackbar_variant variant,
                                const char *message,
                                struct md3_snackbar **out_snackbar) {
-  struct md3_snackbar *snackbar;
-  struct ui_dom_node *root_node = NULL;
-  ui_error_t rc;
+  struct md3_snackbar *snackbar = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_snackbar ||
       (unsigned)variant > (unsigned)MD3_SNACKBAR_FLOATING_PILL) {
@@ -376,49 +410,58 @@ ui_error_t md3_snackbar_create(struct ui_engine *engine,
 
   rc = ui_timer_create_monotonic(&snackbar->timer);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(snackbar);
-    return rc;
+    goto cleanup;
   }
 
-  rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &root_node);
+  rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &snackbar->root_node);
   if (rc != UI_ERROR_NONE) {
-    ui_timer_destroy(snackbar->timer);
-    C_MULTIPLATFORM_FREE(snackbar);
-    return rc;
+    goto cleanup;
   }
 
-  rc = ui_overlay_director_create(root_node, &snackbar->director);
+  rc = ui_overlay_director_create(snackbar->root_node, &snackbar->director);
   if (rc != UI_ERROR_NONE) {
-    ui_dom_node_destroy(root_node);
-    ui_timer_destroy(snackbar->timer);
-    C_MULTIPLATFORM_FREE(snackbar);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_snackbar_base_create(snackbar->timer, snackbar->director,
                                &snackbar->base);
   if (rc != UI_ERROR_NONE) {
-    ui_overlay_director_destroy(snackbar->director);
-    ui_timer_destroy(snackbar->timer);
-    C_MULTIPLATFORM_FREE(snackbar);
-    return rc;
+    goto cleanup;
   }
 
   *out_snackbar = snackbar;
-  return UI_ERROR_NONE;
+  snackbar = NULL;
+
+cleanup:
+  if (snackbar) {
+    md3_snackbar_destroy(snackbar);
+  }
+  return rc;
 }
 
 /** @brief md3_snackbar_destroy function. */
 ui_error_t md3_snackbar_destroy(struct md3_snackbar *snackbar) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!snackbar) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_snackbar_base_destroy(snackbar->base);
-  ui_overlay_director_destroy(snackbar->director);
-  ui_timer_destroy(snackbar->timer);
+  if (snackbar->base) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_snackbar_base_destroy(snackbar->base));
+  }
+  if (snackbar->director) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_overlay_director_destroy(snackbar->director));
+  }
+  if (snackbar->root_node) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_dom_node_destroy(snackbar->root_node));
+  }
+  if (snackbar->timer) {
+    rc = ui_error_coalesce_destroy(rc, ui_timer_destroy(snackbar->timer));
+  }
 
   C_MULTIPLATFORM_FREE(snackbar);
   return rc;
@@ -461,13 +504,15 @@ ui_error_t md3_badge_create(struct ui_engine *engine, int count,
 
 /** @brief md3_badge_destroy function. */
 ui_error_t md3_badge_destroy(struct md3_badge *badge) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!badge) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_badge_base_destroy(badge->base);
+  if (badge->base) {
+    rc = ui_error_coalesce_destroy(rc, ui_badge_base_destroy(badge->base));
+  }
   C_MULTIPLATFORM_FREE(badge);
   return rc;
 }
@@ -496,8 +541,8 @@ ui_error_t md3_badge_set_count(struct md3_badge *badge, int count) {
 /** @brief md3_datepicker_create function. */
 ui_error_t md3_datepicker_create(struct ui_engine *engine,
                                  struct md3_datepicker **out_picker) {
-  struct md3_datepicker *picker;
-  ui_error_t rc;
+  struct md3_datepicker *picker = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_picker) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -516,51 +561,58 @@ ui_error_t md3_datepicker_create(struct ui_engine *engine,
 
   rc = ui_input_base_create(&picker->input);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(picker);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_popover_base_create(&picker->popover);
   if (rc != UI_ERROR_NONE) {
-    ui_input_base_destroy(picker->input);
-    C_MULTIPLATFORM_FREE(picker);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_calendar_base_create(&picker->calendar, NULL);
   if (rc != UI_ERROR_NONE) {
-    ui_popover_base_destroy(picker->popover);
-    ui_input_base_destroy(picker->input);
-    C_MULTIPLATFORM_FREE(picker);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_datepicker_base_create(&picker->base, picker->input, picker->popover,
                                  picker->calendar, &picker->cva);
   if (rc != UI_ERROR_NONE) {
-    ui_calendar_base_destroy(picker->calendar);
-    ui_popover_base_destroy(picker->popover);
-    ui_input_base_destroy(picker->input);
-    C_MULTIPLATFORM_FREE(picker);
-    return rc;
+    goto cleanup;
   }
 
   *out_picker = picker;
-  return UI_ERROR_NONE;
+  picker = NULL;
+
+cleanup:
+  if (picker) {
+    md3_datepicker_destroy(picker);
+  }
+  return rc;
 }
 
 /** @brief md3_datepicker_destroy function. */
 ui_error_t md3_datepicker_destroy(struct md3_datepicker *picker) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!picker) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_datepicker_base_destroy(picker->base);
-  ui_calendar_base_destroy(picker->calendar);
-  ui_popover_base_destroy(picker->popover);
-  ui_input_base_destroy(picker->input);
+  if (picker->base) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_datepicker_base_destroy(picker->base));
+  }
+  if (picker->calendar) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_calendar_base_destroy(picker->calendar));
+  }
+  if (picker->popover) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_popover_base_destroy(picker->popover));
+  }
+  if (picker->input) {
+    rc = ui_error_coalesce_destroy(rc, ui_input_base_destroy(picker->input));
+  }
 
   C_MULTIPLATFORM_FREE(picker);
   return rc;
@@ -597,13 +649,16 @@ ui_error_t md3_timepicker_create(struct ui_engine *engine, int is_24h,
 
 /** @brief md3_timepicker_destroy function. */
 ui_error_t md3_timepicker_destroy(struct md3_timepicker *picker) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!picker) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_timepicker_base_destroy(picker->base);
+  if (picker->base) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_timepicker_base_destroy(picker->base));
+  }
   C_MULTIPLATFORM_FREE(picker);
   return rc;
 }
@@ -643,13 +698,16 @@ ui_error_t md3_pull_to_refresh_create(struct ui_engine *engine,
 
 /** @brief md3_pull_to_refresh_destroy function. */
 ui_error_t md3_pull_to_refresh_destroy(struct md3_pull_to_refresh *ptr) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!ptr) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_pull_to_refresh_base_destroy(ptr->base);
+  if (ptr->base) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_pull_to_refresh_base_destroy(ptr->base));
+  }
   C_MULTIPLATFORM_FREE(ptr);
   return rc;
 }

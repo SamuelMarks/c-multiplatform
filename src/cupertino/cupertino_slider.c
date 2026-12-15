@@ -10,10 +10,19 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force ui_slider_base_set_min failure. */
 int g_cupertino_slider_mock_set_min_fail = 0;
+/** @brief Mock flag to force ui_slider_base_set_max failure. */
 int g_cupertino_slider_mock_set_max_fail = 0;
+/** @brief Mock flag to force ui_slider_base_destroy failure. */
 int g_cupertino_slider_mock_destroy_fail = 0;
 
+/**
+ * @brief Mock wrapper for ui_slider_base_set_min.
+ * @param s Slider base pointer.
+ * @param m Minimum value.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t mock_slider_base_set_min(struct ui_slider_base *s, float m) {
   if (g_cupertino_slider_mock_set_min_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -25,6 +34,12 @@ static ui_error_t mock_slider_base_set_min(struct ui_slider_base *s, float m) {
 #define ui_slider_base_set_min mock_slider_base_set_min
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_slider_base_set_max.
+ * @param s Slider base pointer.
+ * @param m Maximum value.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t mock_slider_base_set_max(struct ui_slider_base *s, float m) {
   if (g_cupertino_slider_mock_set_max_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -36,6 +51,11 @@ static ui_error_t mock_slider_base_set_max(struct ui_slider_base *s, float m) {
 #define ui_slider_base_set_max mock_slider_base_set_max
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_slider_base_destroy.
+ * @param s Slider base pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t mock_slider_base_destroy(struct ui_slider_base *s) {
   if (g_cupertino_slider_mock_destroy_fail) {
     (ui_slider_base_destroy)(s);
@@ -84,8 +104,8 @@ ui_error_t cupertino_slider_create(struct ui_engine *engine, float min,
                                    float max,
                                    struct cupertino_slider **out_slider,
                                    struct ui_control_value_accessor **out_cva) {
-  struct cupertino_slider *slider;
-  ui_error_t rc;
+  struct cupertino_slider *slider = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_slider || min >= max) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -107,30 +127,17 @@ ui_error_t cupertino_slider_create(struct ui_engine *engine, float min,
 
   rc = ui_slider_base_create(&slider->base, NULL);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(slider);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_slider_base_set_min(slider->base, min);
   if (rc != UI_ERROR_NONE) {
-    ui_error_t destroy_rc;
-    destroy_rc = ui_slider_base_destroy(slider->base);
-    C_MULTIPLATFORM_FREE(slider);
-    if (destroy_rc != UI_ERROR_NONE) {
-      return destroy_rc;
-    }
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_slider_base_set_max(slider->base, max);
   if (rc != UI_ERROR_NONE) {
-    ui_error_t destroy_rc;
-    destroy_rc = ui_slider_base_destroy(slider->base);
-    C_MULTIPLATFORM_FREE(slider);
-    if (destroy_rc != UI_ERROR_NONE) {
-      return destroy_rc;
-    }
-    return rc;
+    goto cleanup;
   }
 
   slider->cva.component = slider;
@@ -143,8 +150,13 @@ ui_error_t cupertino_slider_create(struct ui_engine *engine, float min,
     *out_cva = &slider->cva;
   }
   *out_slider = slider;
+  slider = NULL;
 
-  return UI_ERROR_NONE;
+cleanup:
+  if (slider) {
+    rc = ui_error_coalesce_destroy(rc, cupertino_slider_destroy(slider));
+  }
+  return rc;
 }
 
 /**
@@ -158,7 +170,7 @@ ui_error_t cupertino_slider_destroy(struct cupertino_slider *slider) {
   }
 
   if (slider->base) {
-    rc = ui_slider_base_destroy(slider->base);
+    rc = ui_error_coalesce_destroy(rc, ui_slider_base_destroy(slider->base));
     slider->base = NULL;
   }
 
@@ -200,11 +212,17 @@ ui_error_t cupertino_slider_get_value(const struct cupertino_slider *slider,
  */
 ui_error_t cupertino_slider_set_step(struct cupertino_slider *slider,
                                      float step) {
+  ui_error_t rc;
+
   if (!slider || step < 0.0f) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
+  rc = ui_slider_base_set_step(slider->base, step);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
   slider->step = step;
-  return ui_slider_base_set_step(slider->base, step);
+  return UI_ERROR_NONE;
 }
 
 /**

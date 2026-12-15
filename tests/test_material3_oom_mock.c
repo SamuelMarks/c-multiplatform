@@ -77,6 +77,24 @@ static const unsigned char tests_tiny_ttf[] = {
 extern int g_malloc_fail_countdown;
 extern int g_malloc_called;
 extern int g_md3_spin_mock_set_step_fail;
+extern int g_md3_action_widgets_mock_fail;
+extern int g_md3_fab_mock_fail;
+extern int g_md3_segmented_button_mock_fail;
+extern int g_md3_selection_controls_mock_fail;
+
+/**
+ * @brief Dummy click callback used for FAB speed dial mock failure testing.
+ * @param btn Button base instance.
+ * @param user_data User data pointer.
+ * @return UI_ERROR_NONE.
+ */
+static ui_error_t dummy_oom_fab_click(struct ui_button_base *btn,
+                                      void *user_data) {
+  if (!btn && !user_data) {
+    return UI_ERROR_NONE;
+  }
+  return UI_ERROR_NONE;
+}
 #endif
 
 TEST test_md3_oom_button(void) {
@@ -229,6 +247,26 @@ TEST test_md3_oom_fab(void) {
     rc = md3_fab_destroy(test_fab);
     ASSERT_EQ(UI_ERROR_NONE, rc);
   }
+
+  /* Mock failures in md3_fab_create and md3_fab_add_speed_dial_action */
+  g_malloc_fail_countdown = -1;
+  g_md3_fab_mock_fail = 1;
+  fab = NULL;
+  rc = md3_fab_create(dummy_engine, MD3_FAB_SIZE_REGULAR, MD3_FAB_PRIMARY,
+                      "add", "Add", &fab);
+  ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+  g_md3_fab_mock_fail = 0;
+
+  rc = md3_fab_create(dummy_engine, MD3_FAB_SIZE_REGULAR, MD3_FAB_PRIMARY,
+                      "add", "Add", &fab);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  g_md3_fab_mock_fail = 2;
+  rc = md3_fab_add_speed_dial_action(fab, "icon", "Action", dummy_oom_fab_click,
+                                     NULL);
+  ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+  g_md3_fab_mock_fail = 0;
+  rc = md3_fab_destroy(fab);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
 #else
   rc = md3_fab_create(NULL, MD3_FAB_SIZE_REGULAR, MD3_FAB_PRIMARY, "add", "Add",
                       &fab);
@@ -344,6 +382,31 @@ TEST test_md3_oom_slider(void) {
     ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
   }
 
+  /* Discrete slider OOM with snapping triggered inside set_step */
+  g_malloc_fail_countdown = -1;
+  g_malloc_called = 0;
+  s = NULL;
+  rc = md3_slider_create(dummy_engine, MD3_SLIDER_DISCRETE, -0.5f, 10.0f, &s,
+                         NULL);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  total_allocs = g_malloc_called;
+  rc = md3_slider_destroy(s);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+
+  for (c = 0; c < total_allocs; c++) {
+    s = NULL;
+    g_malloc_fail_countdown = c;
+    rc = md3_slider_create(dummy_engine, MD3_SLIDER_DISCRETE, -0.5f, 10.0f, &s,
+                           NULL);
+    g_malloc_fail_countdown = -1;
+    if (s) {
+      rc = md3_slider_destroy(s);
+      ASSERT_EQ(UI_ERROR_NONE, rc);
+    } else {
+      ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
+    }
+  }
+
   /* Range slider OOM */
   g_malloc_fail_countdown = -1;
   g_malloc_called = 0;
@@ -425,6 +488,12 @@ TEST test_md3_oom_segmented_button(void) {
   }
 
   g_malloc_fail_countdown = -1;
+  g_md3_segmented_button_mock_fail = 1;
+  btn = NULL;
+  rc = md3_segmented_button_create(
+      dummy_engine, UI_SEGMENTED_CONTROL_MODE_SINGLE, &btn, NULL);
+  ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+  g_md3_segmented_button_mock_fail = 0;
 #else
   rc = md3_segmented_button_create(NULL, UI_SEGMENTED_CONTROL_MODE_SINGLE, &btn,
                                    NULL);
@@ -527,15 +596,23 @@ TEST test_md3_oom_action_widgets(void) {
   ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* Button group creation OOM */
-  g_malloc_fail_countdown = 0;
-  rc = md3_button_group_create(dummy_engine, MD3_BUTTON_GROUP_HORIZONTAL,
-                               &group);
-  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
-  g_malloc_fail_countdown = 1;
-  rc = md3_button_group_create(dummy_engine, MD3_BUTTON_GROUP_HORIZONTAL,
-                               &group);
-  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
-  g_malloc_fail_countdown = -1;
+  {
+    int cd;
+    for (cd = 0; cd < 25; cd++) {
+      group = NULL;
+      g_malloc_fail_countdown = cd;
+      rc = md3_button_group_create(dummy_engine, MD3_BUTTON_GROUP_HORIZONTAL,
+                                   &group);
+      g_malloc_fail_countdown = -1;
+      if (rc == UI_ERROR_NONE) {
+        rc = md3_button_group_destroy(group);
+        ASSERT_EQ(UI_ERROR_NONE, rc);
+        group = NULL;
+        break;
+      }
+      ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
+    }
+  }
 
   /* Button group add button OOM */
   rc = md3_button_group_create(dummy_engine, MD3_BUTTON_GROUP_HORIZONTAL,
@@ -574,6 +651,15 @@ TEST test_md3_oom_action_widgets(void) {
       ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
     }
   }
+
+  g_md3_action_widgets_mock_fail = 1;
+  toggle = NULL;
+  cva = NULL;
+  rc = md3_toggle_button_create(dummy_engine, &toggle, &cva);
+  ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+  ASSERT(toggle == NULL);
+  ASSERT(cva == NULL);
+  g_md3_action_widgets_mock_fail = 0;
 
   /* Toolbar creation OOM */
   g_malloc_fail_countdown = 0;
@@ -642,6 +728,9 @@ TEST test_md3_oom_a11y(void) {
     ASSERT_EQ(UI_ERROR_NONE, rc);
 
     g_malloc_fail_countdown = 0;
+    rc = md3_a11y_trap_focus(&trap, mgr, root);
+    ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
+    g_malloc_fail_countdown = 1;
     rc = md3_a11y_trap_focus(&trap, mgr, root);
     ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
     g_malloc_fail_countdown = -1;
@@ -741,6 +830,39 @@ TEST test_md3_oom_selection_controls(void) {
   rc = md3_spin_button_create(dummy_engine, 0.0, 100.0, 1.0, &spin, NULL);
   ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
   g_md3_spin_mock_set_step_fail = 0;
+
+  {
+    struct ui_control_value_accessor sel_cva;
+    memset(&sel_cva, 0, sizeof(sel_cva));
+
+    g_md3_selection_controls_mock_fail = 1;
+    sel = NULL;
+    rc = md3_select_create(dummy_engine, MD3_TEXT_FIELD_FILLED, &sel, &sel_cva);
+    ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+    g_md3_selection_controls_mock_fail = 0;
+
+    rc = md3_select_create(dummy_engine, MD3_TEXT_FIELD_FILLED, &sel, NULL);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+    g_md3_selection_controls_mock_fail = 2;
+    rc = md3_select_add_option(sel, "Opt", "opt");
+    ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+    g_md3_selection_controls_mock_fail = 0;
+    rc = md3_select_destroy(sel);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+    sel = NULL;
+
+    g_md3_selection_controls_mock_fail = 3;
+    rating = NULL;
+    rc = md3_rating_create(dummy_engine, 5, &rating, NULL);
+    ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+    g_md3_selection_controls_mock_fail = 0;
+
+    g_md3_selection_controls_mock_fail = 4;
+    spin = NULL;
+    rc = md3_spin_button_create(dummy_engine, 0.0, 100.0, 1.0, &spin, NULL);
+    ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+    g_md3_selection_controls_mock_fail = 0;
+  }
 #else
   rc = md3_autocomplete_create(NULL, MD3_TEXT_FIELD_OUTLINED, &ac, NULL);
   ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);

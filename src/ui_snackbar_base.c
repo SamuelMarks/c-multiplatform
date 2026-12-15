@@ -93,10 +93,11 @@ mock_snackbar_component_set_default_style(struct ui_component *comp,
  * @return Return value.
  */
 static ui_error_t mock_snackbar_dom_node_destroy(struct ui_dom_node *node) {
+  ui_error_t rc = (ui_dom_node_destroy)(node);
   if (g_snackbar_mock_fail == 2) {
     return UI_ERROR_UNKNOWN;
   }
-  return ui_dom_node_destroy(node);
+  return rc;
 }
 /** @cond */
 #define ui_dom_node_destroy mock_snackbar_dom_node_destroy
@@ -108,10 +109,11 @@ static ui_error_t mock_snackbar_dom_node_destroy(struct ui_dom_node *node) {
  * @return Return value.
  */
 static ui_error_t mock_snackbar_component_destroy(struct ui_component *comp) {
+  ui_error_t rc = (ui_component_destroy)(comp);
   if (g_snackbar_mock_fail == 3) {
     return UI_ERROR_UNKNOWN;
   }
-  return ui_component_destroy(comp);
+  return rc;
 }
 /** @cond */
 #define ui_component_destroy mock_snackbar_component_destroy
@@ -123,10 +125,11 @@ static ui_error_t mock_snackbar_component_destroy(struct ui_component *comp) {
  * @return Return value.
  */
 static ui_error_t mock_snackbar_ring_buffer_destroy(struct ui_ring_buffer *rb) {
+  ui_error_t rc = (ui_ring_buffer_destroy)(rb);
   if (g_snackbar_mock_fail == 4) {
     return UI_ERROR_UNKNOWN;
   }
-  return ui_ring_buffer_destroy(rb);
+  return rc;
 }
 /** @cond */
 #define ui_ring_buffer_destroy mock_snackbar_ring_buffer_destroy
@@ -414,9 +417,9 @@ ui_error_t ui_snackbar_base_create(struct ui_timer *timer,
 
   rc = ui_component_set_default_style(sb->component, default_style);
   if (rc != UI_ERROR_NONE) {
-    ui_css_stylesheet_destroy(default_style);
     goto cleanup;
   }
+  default_style = NULL;
 
   sb->component->shadow_root = sb->root_node;
 
@@ -424,23 +427,35 @@ ui_error_t ui_snackbar_base_create(struct ui_timer *timer,
   return UI_ERROR_NONE;
 
 cleanup:
+  if (default_style) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_css_stylesheet_destroy(default_style));
+  }
+  if (sb->action_text_node && !sb->action_text_node->parent) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_dom_node_destroy(sb->action_text_node));
+  }
+  if (sb->action_node && !sb->action_node->parent) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(sb->action_node));
+  }
+  if (sb->message_text_node && !sb->message_text_node->parent) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_dom_node_destroy(sb->message_text_node));
+  }
+  if (sb->message_node && !sb->message_node->parent) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(sb->message_node));
+  }
+  if (sb->wrapper_node && !sb->wrapper_node->parent) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(sb->wrapper_node));
+  }
   if (sb->root_node) {
-    ui_error_t rc_cleanup = ui_dom_node_destroy(sb->root_node);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(sb->root_node));
   }
   if (sb->component) {
-    ui_error_t rc_cleanup = ui_component_destroy(sb->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(sb->component));
   }
   if (sb->queue) {
-    ui_error_t rc_cleanup = ui_ring_buffer_destroy(sb->queue);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_ring_buffer_destroy(sb->queue));
   }
   C_MULTIPLATFORM_FREE(sb);
   return rc;
@@ -479,21 +494,32 @@ static ui_error_t snackbar_ignore_empty_pop(ui_error_t pop_rc) {
 }
 
 /**
+ * @brief Teardown wrapper around ui_overlay_director_unmount.
+ * @param director Overlay director.
+ * @param handle Overlay handle.
+ * @return UI_ERROR_NONE on success, or error code on failure.
+ */
+static ui_error_t
+snackbar_unmount_overlay_destroy(struct ui_overlay_director *director,
+                                 struct ui_overlay *handle) {
+  return ui_overlay_director_unmount(director, handle);
+}
+
+/**
  * \brief Destroys a snackbar base component.
  * \param snackbar The component to destroy.
  * \return UI_ERROR_NONE on success.
  */
 ui_error_t ui_snackbar_base_destroy(struct ui_snackbar_base *snackbar) {
   ui_error_t rc = UI_ERROR_NONE;
-  ui_error_t rc_cleanup;
   if (!snackbar)
     return UI_ERROR_NONE;
 
   if (snackbar->overlay_handle) {
-    ui_error_t unmount_rc = ui_overlay_director_unmount(
-        snackbar->director, snackbar->overlay_handle);
-    if (unmount_rc != UI_ERROR_NONE)
-      return unmount_rc;
+    rc = ui_error_coalesce_destroy(
+        rc, snackbar_unmount_overlay_destroy(snackbar->director,
+                                             snackbar->overlay_handle));
+    snackbar->overlay_handle = NULL;
   }
 
   if (snackbar->is_active) {
@@ -501,22 +527,22 @@ ui_error_t ui_snackbar_base_destroy(struct ui_snackbar_base *snackbar) {
       C_MULTIPLATFORM_FREE(snackbar->current.message);
     if (snackbar->current.action_label)
       C_MULTIPLATFORM_FREE(snackbar->current.action_label);
+    memset(&snackbar->current, 0, sizeof(struct internal_snackbar));
+    snackbar->is_active = 0;
   }
-
-  snackbar_queue_items_free(snackbar->queue);
 
   if (snackbar->queue) {
-    rc_cleanup = ui_ring_buffer_destroy(snackbar->queue);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    snackbar_queue_items_free(snackbar->queue);
+    rc = ui_error_coalesce_destroy(rc, ui_ring_buffer_destroy(snackbar->queue));
+    snackbar->queue = NULL;
   }
   if (snackbar->component) {
-    rc_cleanup = ui_component_destroy(snackbar->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_component_destroy(snackbar->component));
+    snackbar->component = NULL;
   }
+  snackbar->open_signal = NULL;
+  snackbar->animating_signal = NULL;
   C_MULTIPLATFORM_FREE(snackbar);
   return rc;
 }
@@ -530,7 +556,7 @@ ui_error_t ui_snackbar_base_destroy(struct ui_snackbar_base *snackbar) {
 ui_error_t ui_snackbar_base_enqueue(struct ui_snackbar_base *snackbar,
                                     const struct ui_snackbar_config *config) {
   struct internal_snackbar item;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!snackbar)
     return UI_ERROR_INVALID_ARGUMENT;
@@ -542,14 +568,16 @@ ui_error_t ui_snackbar_base_enqueue(struct ui_snackbar_base *snackbar,
   memset(&item, 0, sizeof(struct internal_snackbar));
 
   SAFE_STRDUP(item.message, config->message);
-  if (!item.message)
-    return UI_ERROR_OUT_OF_MEMORY;
+  if (!item.message) {
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
+  }
 
   if (config->action_label) {
     SAFE_STRDUP(item.action_label, config->action_label);
     if (!item.action_label) {
-      C_MULTIPLATFORM_FREE(item.message);
-      return UI_ERROR_OUT_OF_MEMORY;
+      rc = UI_ERROR_OUT_OF_MEMORY;
+      goto cleanup;
     }
   }
 
@@ -559,13 +587,19 @@ ui_error_t ui_snackbar_base_enqueue(struct ui_snackbar_base *snackbar,
 
   rc = ui_ring_buffer_push(snackbar->queue, &item);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(item.message);
-    if (item.action_label)
-      C_MULTIPLATFORM_FREE(item.action_label);
-    return rc;
+    goto cleanup;
   }
 
   return UI_ERROR_NONE;
+
+cleanup:
+  if (item.action_label) {
+    C_MULTIPLATFORM_FREE(item.action_label);
+  }
+  if (item.message) {
+    C_MULTIPLATFORM_FREE(item.message);
+  }
+  return rc;
 }
 
 /**

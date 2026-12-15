@@ -45,7 +45,8 @@ static ui_error_t dummy_on_change(union ui_signal_payload value,
   if (user_data)
     *(int *)user_data = 1;
   if (is_multi_select_cva && value.ptr_val) {
-    C_MULTIPLATFORM_FREE(value.ptr_val);
+    /* Transient payload buffer is owned and freed by listbox_trigger_cva_change
+     */
   }
   return UI_ERROR_NONE;
 }
@@ -58,6 +59,19 @@ static ui_error_t dummy_on_touched(void *user_data) {
 
 static ui_error_t dummy_on_touched_err(void *user_data) {
   if (user_data) {
+  }
+  return UI_ERROR_INVALID_ARGUMENT;
+}
+
+/**
+ * @brief Simulated failing CVA on-change callback for error propagation tests.
+ * @param value Signal payload value.
+ * @param user_data Optional callback user data.
+ * @return Always UI_ERROR_INVALID_ARGUMENT.
+ */
+static ui_error_t dummy_on_change_err(union ui_signal_payload value,
+                                      void *user_data) {
+  if (value.ptr_val || user_data) {
   }
   return UI_ERROR_INVALID_ARGUMENT;
 }
@@ -467,6 +481,16 @@ static int run_normal_tests(void) {
     ui_listbox_base_set_multi_select(listbox, 0);
     ev.event_data.keyboard.key_code = UI_KEY_ENTER;
     ui_listbox_base_process_event(listbox, &ev, 5800.0);
+
+    /* Test cva_on_change returning an error in both single and multi select */
+    cva.register_on_change(listbox, dummy_on_change_err, NULL);
+    assert(ui_selection_model_select(model, (void *)(size_t)2) ==
+           UI_ERROR_INVALID_ARGUMENT);
+    ui_listbox_base_set_multi_select(listbox, 1);
+    assert(ui_selection_model_select(model, (void *)(size_t)3) ==
+           UI_ERROR_INVALID_ARGUMENT);
+    ui_listbox_base_set_multi_select(listbox, 0);
+    cva.register_on_change(listbox, dummy_on_change, &on_change_called);
   }
 
   if (cva.register_on_touched) {

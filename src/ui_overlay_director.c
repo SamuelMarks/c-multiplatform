@@ -24,8 +24,8 @@ int g_overlay_remove_child_mock_fail = 0;
 static ui_error_t mock_overlay_dom_node_destroy(struct ui_dom_node *node) {
   if (g_overlay_destroy_mock_fail > 0) {
     g_overlay_destroy_mock_fail--;
-    (ui_dom_node_destroy)(node);
-    return UI_ERROR_UNKNOWN;
+    return ui_error_coalesce_destroy(UI_ERROR_UNKNOWN,
+                                     (ui_dom_node_destroy)(node));
   }
   return (ui_dom_node_destroy)(node);
 }
@@ -130,8 +130,8 @@ mock_overlay_dom_node_remove_child(struct ui_dom_node *parent,
                                    struct ui_dom_node *child) {
   if (g_overlay_remove_child_mock_fail > 0) {
     g_overlay_remove_child_mock_fail--;
-    (ui_dom_node_remove_child)(parent, child);
-    return UI_ERROR_UNKNOWN;
+    return ui_error_coalesce_destroy(UI_ERROR_UNKNOWN,
+                                     (ui_dom_node_remove_child)(parent, child));
   }
   return (ui_dom_node_remove_child)(parent, child);
 }
@@ -190,6 +190,28 @@ ui_overlay_director_create(struct ui_dom_node *root_node,
 }
 
 /**
+ * @brief Detaches an overlay wrapper node from its parent during teardown.
+ * @param parent Parent DOM node.
+ * @param child Overlay wrapper node to detach.
+ * @return UI_ERROR_NONE on success, or error code on failure.
+ */
+static ui_error_t overlay_detach_node_destroy(struct ui_dom_node *parent,
+                                              struct ui_dom_node *child) {
+  return ui_dom_node_remove_child(parent, child);
+}
+
+/**
+ * @brief Unmounts a single active overlay during director destruction.
+ * @param director Overlay director being destroyed.
+ * @param overlay Overlay entry to unmount.
+ * @return UI_ERROR_NONE on success, or error code on failure.
+ */
+static ui_error_t overlay_unmount_destroy(struct ui_overlay_director *director,
+                                          struct ui_overlay *overlay) {
+  return ui_overlay_director_unmount(director, overlay);
+}
+
+/**
  * @brief Destroys an overlay director and unmounts all active overlays.
  * @param[in,out] director The director to destroy.
  * @return UI_ERROR_NONE on success.
@@ -197,8 +219,7 @@ ui_overlay_director_create(struct ui_dom_node *root_node,
 ui_error_t ui_overlay_director_destroy(struct ui_overlay_director *director) {
   struct ui_overlay *current;
   struct ui_overlay *next;
-  ui_error_t first_rc = UI_ERROR_NONE;
-  ui_error_t unmount_rc = UI_ERROR_NONE;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!director) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -207,17 +228,13 @@ ui_error_t ui_overlay_director_destroy(struct ui_overlay_director *director) {
   current = director->first_overlay;
   while (current) {
     next = current->next;
-    unmount_rc = ui_overlay_director_unmount(director, current);
-    if (unmount_rc != UI_ERROR_NONE && first_rc == UI_ERROR_NONE) {
-      first_rc = unmount_rc;
-      goto next_overlay;
-    }
-  next_overlay:
+    rc = ui_error_coalesce_destroy(rc,
+                                   overlay_unmount_destroy(director, current));
     current = next;
   }
 
   C_MULTIPLATFORM_FREE(director);
-  return (first_rc != UI_ERROR_NONE) ? first_rc : unmount_rc;
+  return rc;
 }
 
 /**
@@ -234,8 +251,8 @@ ui_overlay_director_mount_component(struct ui_overlay_director *director,
                                     struct ui_overlay **out_overlay) {
   struct ui_overlay *overlay = NULL;
   struct ui_dom_node *wrapper = NULL;
-  ui_error_t err;
-  ui_error_t rc_cleanup;
+  int attached = 0;
+  ui_error_t err = UI_ERROR_NONE;
   char style_buf[128];
 
   if (!director || !component || !out_overlay) {
@@ -250,19 +267,12 @@ ui_overlay_director_mount_component(struct ui_overlay_director *director,
 
   err = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &wrapper);
   if (err != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(overlay);
-    return err;
+    goto cleanup;
   }
 
   err = ui_dom_node_set_tag_name(wrapper, "div");
   if (err != UI_ERROR_NONE) {
-    rc_cleanup = ui_dom_node_destroy(wrapper);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      C_MULTIPLATFORM_FREE(overlay);
-      return rc_cleanup;
-    }
-    C_MULTIPLATFORM_FREE(overlay);
-    return err;
+    goto cleanup;
   }
 
 #if defined(_MSC_VER)
@@ -274,53 +284,24 @@ ui_overlay_director_mount_component(struct ui_overlay_director *director,
 
   err = ui_dom_node_set_attribute(wrapper, "style", style_buf);
   if (err != UI_ERROR_NONE) {
-    rc_cleanup = ui_dom_node_destroy(wrapper);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      C_MULTIPLATFORM_FREE(overlay);
-      return rc_cleanup;
-    }
-    C_MULTIPLATFORM_FREE(overlay);
-    return err;
+    goto cleanup;
   }
 
   /* Set data-overlay attribute for debugging/identification */
   err = ui_dom_node_set_attribute(wrapper, "data-overlay", "true");
   if (err != UI_ERROR_NONE) {
-    rc_cleanup = ui_dom_node_destroy(wrapper);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      C_MULTIPLATFORM_FREE(overlay);
-      return rc_cleanup;
-    }
-    C_MULTIPLATFORM_FREE(overlay);
-    return err;
+    goto cleanup;
   }
 
   err = ui_dom_node_append_child(director->root_node, wrapper);
   if (err != UI_ERROR_NONE) {
-    rc_cleanup = ui_dom_node_destroy(wrapper);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      C_MULTIPLATFORM_FREE(overlay);
-      return rc_cleanup;
-    }
-    C_MULTIPLATFORM_FREE(overlay);
-    return err;
+    goto cleanup;
   }
+  attached = 1;
 
   err = ui_component_mount(component, wrapper);
   if (err != UI_ERROR_NONE) {
-    rc_cleanup = ui_dom_node_remove_child(director->root_node, wrapper);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      ui_dom_node_destroy(wrapper);
-      C_MULTIPLATFORM_FREE(overlay);
-      return rc_cleanup;
-    }
-    rc_cleanup = ui_dom_node_destroy(wrapper);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      C_MULTIPLATFORM_FREE(overlay);
-      return rc_cleanup;
-    }
-    C_MULTIPLATFORM_FREE(overlay);
-    return err;
+    goto cleanup;
   }
 
   overlay->component = component;
@@ -330,7 +311,22 @@ ui_overlay_director_mount_component(struct ui_overlay_director *director,
   director->first_overlay = overlay;
 
   *out_overlay = overlay;
-  return UI_ERROR_NONE;
+  overlay = NULL;
+  wrapper = NULL;
+  attached = 0;
+
+cleanup:
+  if (attached && wrapper) {
+    err = ui_error_coalesce_destroy(
+        err, overlay_detach_node_destroy(director->root_node, wrapper));
+  }
+  if (wrapper) {
+    err = ui_error_coalesce_destroy(err, ui_dom_node_destroy(wrapper));
+  }
+  if (overlay) {
+    C_MULTIPLATFORM_FREE(overlay);
+  }
+  return err;
 }
 
 /**
@@ -344,8 +340,8 @@ ui_error_t ui_overlay_director_unmount(struct ui_overlay_director *director,
                                        struct ui_overlay *overlay) {
   struct ui_overlay *current;
   struct ui_overlay *prev = NULL;
-  struct ui_dom_node *p;
-  ui_error_t rc_cleanup;
+  struct ui_dom_node *p = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!director || !overlay) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -371,19 +367,12 @@ ui_error_t ui_overlay_director_unmount(struct ui_overlay_director *director,
 
   p = overlay->wrapper_node->parent;
   if (p) {
-    rc_cleanup = ui_dom_node_remove_child(p, overlay->wrapper_node);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      C_MULTIPLATFORM_FREE(overlay);
-      return rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(
+        rc, overlay_detach_node_destroy(p, overlay->wrapper_node));
   }
 
-  rc_cleanup = ui_dom_node_destroy(overlay->wrapper_node);
-  if (rc_cleanup != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(overlay);
-    return rc_cleanup;
-  }
-
+  rc =
+      ui_error_coalesce_destroy(rc, ui_dom_node_destroy(overlay->wrapper_node));
   C_MULTIPLATFORM_FREE(overlay);
-  return UI_ERROR_NONE;
+  return rc;
 }

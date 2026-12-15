@@ -148,6 +148,7 @@ TEST test_search_bar_lifecycle_and_features(void) {
   rc = cupertino_search_bar_get_cva(bar, &cva);
   ASSERT_EQ(UI_ERROR_NONE, rc);
   ASSERT(cva != NULL);
+  ASSERT_EQ(bar, cva->component);
 
   /* Initial query is empty */
   rc = cupertino_search_bar_get_query(bar, &str);
@@ -354,9 +355,6 @@ TEST test_search_bar_oom_mock(void) {
   rc = cupertino_search_bar_destroy(bar);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_cupertino_search_bar_mock_cleanup_fail = 0;
-
-  rc = cupertino_search_bar_destroy(bar);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
 #else
   rc = cupertino_search_bar_create(dummy_engine, NULL, &bar);
   ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);

@@ -20,6 +20,10 @@ extern "C" {
 
 /**
  * @brief Callback signature invoked when a <dl> row is clicked or activated.
+ *
+ * @param user_id Identifier of the activated user row.
+ * @param user_data Opaque caller context pointer.
+ * @return UI_ERROR_NONE on success, or an error code.
  */
 typedef ui_error_t (*ui_dl_list_click_fn)(const char *user_id, void *user_data);
 
@@ -27,16 +31,16 @@ typedef ui_error_t (*ui_dl_list_click_fn)(const char *user_id, void *user_data);
  * @brief Single item in the description list.
  */
 struct ui_dl_item {
-  char user_id[64];
-  char username[64];
-  char about_me[512];
-  enum oauth2_user_role role;
-  enum oauth2_sync_status sync_status;
-  ui_dl_list_click_fn on_click;
-  void *user_data;
-  struct ui_dom_node *row_node;
-  struct ui_dom_node *dt_node;
-  struct ui_dom_node *dd_node;
+  char user_id[64];                    /**< Unique user identifier. */
+  char username[64];                   /**< Display username. */
+  char about_me[512];                  /**< Profile bio text. */
+  enum oauth2_user_role role;          /**< Assigned security role. */
+  enum oauth2_sync_status sync_status; /**< Offline synchronization status. */
+  ui_dl_list_click_fn on_click;        /**< Row activation callback. */
+  void *user_data;                     /**< Context passed to `on_click`. */
+  struct ui_dom_node *row_node;        /**< Row wrapper DOM element. */
+  struct ui_dom_node *dt_node;         /**< `<dt>` term DOM element. */
+  struct ui_dom_node *dd_node;         /**< `<dd>` description DOM element. */
 };
 
 /**
@@ -48,11 +52,11 @@ struct ui_dl_item {
  * @brief Description list component structure.
  */
 struct ui_dl_list {
-  struct ui_component *component;
-  struct ui_dom_node *dl_container;
-  struct ui_dl_item items[UI_DL_LIST_MAX_ITEMS];
-  size_t count;
-  char selected_user_id[64];
+  struct ui_component *component;   /**< Root UI component wrapper. */
+  struct ui_dom_node *dl_container; /**< `<dl>` container DOM node. */
+  struct ui_dl_item items[UI_DL_LIST_MAX_ITEMS]; /**< Rendered row items. */
+  size_t count;                                  /**< Active row item count. */
+  char selected_user_id[64];                     /**< Highlighted user ID. */
 };
 
 /**

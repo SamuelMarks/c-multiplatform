@@ -13,6 +13,12 @@
 /**
  * @brief Safely retrieves an environment variable across compilers without
  * deprecation warnings.
+ *
+ * @param name Environment variable name.
+ * @param out_buf Destination character buffer.
+ * @param buf_size Destination buffer capacity in bytes.
+ * @return OAUTH2_APP_OK if found, OAUTH2_APP_ERROR_NOT_FOUND if unset, or
+ * OAUTH2_APP_ERROR_INVALID_PARAM.
  */
 static enum oauth2_app_error get_env_var(const char *name, char *out_buf,
                                          size_t buf_size) {
@@ -68,17 +74,45 @@ app_state_as_auth_failed(enum oauth2_app_error rc) {
   return OAUTH2_APP_ERROR_AUTH_FAILED;
 }
 
-enum oauth2_app_error app_state_init(struct app_state **out_state) {
-  struct app_state *state;
-  char env_url_buf[256];
+/**
+ * @brief Resolves the backend server URL from `OAUTH2_BACKEND_URL`,
+ * `BACKEND_URL`, or falls back to `http://127.0.0.1:8080`.
+ *
+ * @param out_buf Destination URL buffer.
+ * @param buf_size Capacity of `out_buf` in bytes.
+ * @return OAUTH2_APP_OK on success, or an error code.
+ */
+static enum oauth2_app_error resolve_backend_url(char *out_buf,
+                                                 size_t buf_size) {
   enum oauth2_app_error rc;
-  enum oauth2_app_error env_rc;
-  enum oauth2_app_error env_rc2;
-  enum oauth2_app_error clean_rc;
+  enum oauth2_app_error rc2;
+
+  out_buf[0] = '\0';
+  rc = get_env_var("OAUTH2_BACKEND_URL", out_buf, buf_size);
+  if (rc != OAUTH2_APP_OK) {
+    if (rc != OAUTH2_APP_ERROR_NOT_FOUND) {
+      return rc;
+    }
+    rc2 = get_env_var("BACKEND_URL", out_buf, buf_size);
+    if (rc2 != OAUTH2_APP_OK) {
+      if (rc2 != OAUTH2_APP_ERROR_NOT_FOUND) {
+        return rc2;
+      }
+      return oauth2_safe_strcpy(out_buf, buf_size, "http://127.0.0.1:8080");
+    }
+  }
+  return OAUTH2_APP_OK;
+}
+
+enum oauth2_app_error app_state_init(struct app_state **out_state) {
+  struct app_state *state = NULL;
+  char env_url_buf[256];
+  enum oauth2_app_error rc = OAUTH2_APP_OK;
 
   if (out_state == NULL) {
     return OAUTH2_APP_ERROR_INVALID_PARAM;
   }
+  *out_state = NULL;
 
   state = (struct app_state *)malloc(sizeof(struct app_state));
   if (state == NULL) {
@@ -91,102 +125,65 @@ enum oauth2_app_error app_state_init(struct app_state **out_state) {
 
   rc = oauth2_user_init(&state->current_user);
   if (rc != OAUTH2_APP_OK) {
-    free(state);
-    return rc;
+    goto cleanup;
   }
 
   rc = oauth2_session_init(&state->current_session);
   if (rc != OAUTH2_APP_OK) {
-    free(state);
-    return rc;
+    goto cleanup;
   }
 
   rc = oauth2_offline_store_init(&state->offline_store);
   if (rc != OAUTH2_APP_OK) {
-    free(state);
-    return rc;
+    goto cleanup;
   }
 
   rc = oauth2_offline_store_seed_defaults(state->offline_store);
   if (rc != OAUTH2_APP_OK) {
-    clean_rc = oauth2_offline_store_destroy(state->offline_store);
-    if (clean_rc != OAUTH2_APP_OK) {
-      free(state);
-      return clean_rc;
-    }
-    free(state);
-    return rc;
+    goto cleanup;
   }
 
-  env_url_buf[0] = '\0';
-  env_rc = get_env_var("OAUTH2_BACKEND_URL", env_url_buf, sizeof(env_url_buf));
-  if (env_rc != OAUTH2_APP_OK) {
-    if (env_rc != OAUTH2_APP_ERROR_NOT_FOUND) {
-      clean_rc = oauth2_offline_store_destroy(state->offline_store);
-      if (clean_rc != OAUTH2_APP_OK) {
-        free(state);
-        return clean_rc;
-      }
-      free(state);
-      return env_rc;
-    }
-    env_rc2 = get_env_var("BACKEND_URL", env_url_buf, sizeof(env_url_buf));
-    if (env_rc2 != OAUTH2_APP_OK) {
-      if (env_rc2 != OAUTH2_APP_ERROR_NOT_FOUND) {
-        clean_rc = oauth2_offline_store_destroy(state->offline_store);
-        if (clean_rc != OAUTH2_APP_OK) {
-          free(state);
-          return clean_rc;
-        }
-        free(state);
-        return env_rc2;
-      }
-    }
-  }
-
-  rc = oauth2_client_init(env_url_buf[0] != '\0' ? env_url_buf
-                                                 : "http://127.0.0.1:8080",
-                          &state->online_client);
+  rc = resolve_backend_url(env_url_buf, sizeof(env_url_buf));
   if (rc != OAUTH2_APP_OK) {
-    clean_rc = oauth2_offline_store_destroy(state->offline_store);
-    if (clean_rc != OAUTH2_APP_OK) {
-      free(state);
-      return clean_rc;
-    }
-    free(state);
-    return rc;
+    goto cleanup;
+  }
+
+  rc = oauth2_client_init(env_url_buf, &state->online_client);
+  if (rc != OAUTH2_APP_OK) {
+    goto cleanup;
   }
 
   *out_state = state;
-  return OAUTH2_APP_OK;
+  state = NULL;
+
+cleanup:
+  if (state != NULL) {
+    rc = oauth2_error_coalesce_destroy(rc, app_state_destroy(state));
+  }
+  return rc;
 }
 
 enum oauth2_app_error app_state_destroy(struct app_state *state) {
-  enum oauth2_app_error rc;
-  enum oauth2_app_error ret = OAUTH2_APP_OK;
+  enum oauth2_app_error rc = OAUTH2_APP_OK;
 
   if (state == NULL) {
     return OAUTH2_APP_ERROR_INVALID_PARAM;
   }
 
   if (state->offline_store != NULL) {
-    rc = oauth2_offline_store_destroy(state->offline_store);
-    if (rc != OAUTH2_APP_OK && ret == OAUTH2_APP_OK) {
-      ret = rc;
-    }
+    rc = oauth2_error_coalesce_destroy(
+        rc, oauth2_offline_store_destroy(state->offline_store));
     state->offline_store = NULL;
   }
 
   if (state->online_client != NULL) {
-    rc = oauth2_client_destroy(state->online_client);
-    if (rc != OAUTH2_APP_OK && ret == OAUTH2_APP_OK) {
-      ret = rc;
-    }
+    rc = oauth2_error_coalesce_destroy(
+        rc, oauth2_client_destroy(state->online_client));
     state->online_client = NULL;
   }
 
   free(state);
-  return ret;
+  return rc;
 }
 
 enum oauth2_app_error app_state_set_mode(struct app_state *state,

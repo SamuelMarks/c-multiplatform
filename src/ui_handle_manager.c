@@ -97,11 +97,6 @@ struct ui_handle_manager {
  * @param[in,out] lock The lock to acquire.
  * @return UI_ERROR_NONE on success.
  */
-/**
- * @brief spin_lock.
- * @param lock Parameter lock.
- * @return Return value.
- */
 static ui_error_t spin_lock(ui_atomic_t *lock) {
   int is_swapped = 0;
   ui_error_t cas_rc;
@@ -118,11 +113,6 @@ static ui_error_t spin_lock(ui_atomic_t *lock) {
  * @brief Releases a spin lock.
  * @param[in,out] lock The lock to release.
  * @return UI_ERROR_NONE on success.
- */
-/**
- * @brief spin_unlock.
- * @param lock Parameter lock.
- * @return Return value.
  */
 static ui_error_t spin_unlock(ui_atomic_t *lock) {
   ui_error_t store_rc = ui_atomic_store(lock, 0);
@@ -155,6 +145,7 @@ ui_error_t ui_handle_manager_create(ui_uint32 capacity,
     rc = UI_ERROR_OUT_OF_MEMORY;
     goto cleanup;
   }
+  manager->entries = NULL;
 
   manager->entries = (struct ui_handle_entry *)C_MULTIPLATFORM_MALLOC(
       (size_t)capacity * sizeof(struct ui_handle_entry));
@@ -182,7 +173,9 @@ ui_error_t ui_handle_manager_create(ui_uint32 capacity,
 
 cleanup:
   if (manager) {
-    C_MULTIPLATFORM_FREE(manager->entries);
+    if (manager->entries) {
+      C_MULTIPLATFORM_FREE(manager->entries);
+    }
     C_MULTIPLATFORM_FREE(manager);
   }
   return rc;
@@ -198,7 +191,9 @@ ui_error_t ui_handle_manager_destroy(struct ui_handle_manager *manager) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  C_MULTIPLATFORM_FREE(manager->entries);
+  if (manager->entries) {
+    C_MULTIPLATFORM_FREE(manager->entries);
+  }
 
   C_MULTIPLATFORM_FREE(manager);
   return UI_ERROR_NONE;

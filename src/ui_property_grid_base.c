@@ -89,7 +89,8 @@ ui_error_t
 ui_property_grid_base_create(struct ui_arena *arena,
                              struct ui_property_grid_base **out_grid) {
   void *ptr = NULL;
-  ui_error_t rc;
+  struct ui_property_grid_base *grid = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
   union ui_signal_payload initial_payload;
 
   if (!arena || !out_grid) {
@@ -100,48 +101,65 @@ ui_property_grid_base_create(struct ui_arena *arena,
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+  memset(ptr, 0, sizeof(struct ui_property_grid_base));
 
-  *out_grid = (struct ui_property_grid_base *)ptr;
-  (*out_grid)->arena = arena;
-  (*out_grid)->num_rows = 0;
-  (*out_grid)->num_groups = 0;
-  (*out_grid)->editor_factory = NULL;
-  (*out_grid)->factory_user_data = NULL;
-  (*out_grid)->current_filter = NULL;
+  grid = (struct ui_property_grid_base *)ptr;
+  grid->arena = arena;
 
+  memset(&initial_payload, 0, sizeof(initial_payload));
   initial_payload.ptr_val = NULL;
   rc = ui_signal_create(arena, initial_payload, UI_SIGNAL_TYPE_POINTER,
                         pointer_equality, NULL, UI_SIGNAL_MODE_SINGLE_THREADED,
-                        &(*out_grid)->value_changed_signal);
+                        &grid->value_changed_signal);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
 #ifdef UI_TEST_MOCK_ALLOC
   {
     void *dummy = C_MULTIPLATFORM_MALLOC(1);
     if (!dummy) {
       rc = UI_ERROR_OUT_OF_MEMORY;
-    } else {
-      C_MULTIPLATFORM_FREE(dummy);
+      goto cleanup;
     }
+    C_MULTIPLATFORM_FREE(dummy);
   }
 #endif
-  if (rc != UI_ERROR_NONE) {
-    return rc;
-  }
 
-  return UI_ERROR_NONE;
+  *out_grid = grid;
+  grid = NULL;
+
+cleanup:
+  if (grid) {
+    rc = ui_error_coalesce_destroy(rc, ui_property_grid_base_destroy(grid));
+  }
+  return rc;
 }
 
 /**
- * \brief Destroys a Property Grid base component.
+ * @brief Destroys a Property Grid base component.
  *
- * \param grid The component to destroy.
- * \return UI_ERROR_NONE on success, or an appropriate error code.
+ * @param grid The component to destroy.
+ * @return UI_ERROR_NONE on success, or the first teardown error code.
  */
 ui_error_t ui_property_grid_base_destroy(struct ui_property_grid_base *grid) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!grid) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  return ui_signal_destroy(grid->value_changed_signal);
+  grid->editor_factory = NULL;
+  grid->factory_user_data = NULL;
+  grid->current_filter = NULL;
+
+  if (grid->value_changed_signal) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_signal_destroy(grid->value_changed_signal));
+    grid->value_changed_signal = NULL;
+  }
+
+  return rc;
 }
 
 /**

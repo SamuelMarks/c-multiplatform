@@ -12,42 +12,63 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force page control base create failure. */
 int g_cupertino_page_control_mock_base_create_fail = 0;
+/** @brief Mock flag to force page control base destroy failure. */
 int g_cupertino_page_control_mock_base_destroy_fail = 0;
+/** @brief Mock flag to force page control base set_number_of_pages failure. */
 int g_cupertino_page_control_mock_base_set_pages_fail = 0;
+/** @brief Mock flag to force page control base set_current_page failure. */
 int g_cupertino_page_control_mock_base_set_page_fail = 0;
 
+/**
+ * @brief Mock wrapper for ui_page_control_base_create.
+ * @param out_base Output base pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_ui_page_control_base_create(struct ui_page_control_base **out_base) {
   if (g_cupertino_page_control_mock_base_create_fail) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
-  return ui_page_control_base_create(out_base);
+  return (ui_page_control_base_create)(out_base);
 }
 #undef ui_page_control_base_create
 /** @cond */
 #define ui_page_control_base_create mock_ui_page_control_base_create
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_page_control_base_destroy.
+ * @param base Page control base pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_ui_page_control_base_destroy(struct ui_page_control_base *base) {
   if (g_cupertino_page_control_mock_base_destroy_fail) {
+    (ui_page_control_base_destroy)(base);
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_page_control_base_destroy(base);
+  return (ui_page_control_base_destroy)(base);
 }
 #undef ui_page_control_base_destroy
 /** @cond */
 #define ui_page_control_base_destroy mock_ui_page_control_base_destroy
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_page_control_base_set_number_of_pages.
+ * @param base Page control base pointer.
+ * @param count Page count.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_ui_page_control_base_set_number_of_pages(struct ui_page_control_base *base,
                                               int count) {
   if (g_cupertino_page_control_mock_base_set_pages_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_page_control_base_set_number_of_pages(base, count);
+  return (ui_page_control_base_set_number_of_pages)(base, count);
 }
 #undef ui_page_control_base_set_number_of_pages
 /** @cond */
@@ -55,13 +76,19 @@ mock_ui_page_control_base_set_number_of_pages(struct ui_page_control_base *base,
   mock_ui_page_control_base_set_number_of_pages
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_page_control_base_set_current_page.
+ * @param base Page control base pointer.
+ * @param page Current page index.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_ui_page_control_base_set_current_page(struct ui_page_control_base *base,
                                            int page) {
   if (g_cupertino_page_control_mock_base_set_page_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_page_control_base_set_current_page(base, page);
+  return (ui_page_control_base_set_current_page)(base, page);
 }
 #undef ui_page_control_base_set_current_page
 /** @cond */
@@ -71,13 +98,24 @@ mock_ui_page_control_base_set_current_page(struct ui_page_control_base *base,
 
 #endif /* UI_TEST_MOCK_ALLOC */
 
+/**
+ * @brief Helper restoring previous page count on base during rollback.
+ * @param base Page control base pointer.
+ * @param count Previous page count.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t rollback_page_count_destroy(struct ui_page_control_base *base,
+                                              int count) {
+  return ui_page_control_base_set_number_of_pages(base, count);
+}
+
 /** @brief cupertino_page_control_create function. */
 ui_error_t cupertino_page_control_create(
     struct ui_engine *engine,
     const struct cupertino_page_control_descriptor *desc,
     struct cupertino_page_control **out_control) {
-  struct cupertino_page_control *ctrl;
-  ui_error_t rc;
+  struct cupertino_page_control *ctrl = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !desc || !out_control) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -109,72 +147,69 @@ ui_error_t cupertino_page_control_create(
 
   rc = ui_page_control_base_create(&ctrl->base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(ctrl);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_page_control_base_set_number_of_pages(ctrl->base,
                                                 ctrl->number_of_pages);
   if (rc != UI_ERROR_NONE) {
-    ui_error_t destroy_rc;
-    destroy_rc = ui_page_control_base_destroy(ctrl->base);
-    if (destroy_rc != UI_ERROR_NONE) {
-      /* Keep original error */
-    }
-    C_MULTIPLATFORM_FREE(ctrl);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_page_control_base_set_current_page(ctrl->base, ctrl->current_page);
   if (rc != UI_ERROR_NONE) {
-    ui_error_t destroy_rc;
-    destroy_rc = ui_page_control_base_destroy(ctrl->base);
-    if (destroy_rc != UI_ERROR_NONE) {
-      /* Keep original error */
-    }
-    C_MULTIPLATFORM_FREE(ctrl);
-    return rc;
+    goto cleanup;
   }
 
   *out_control = ctrl;
-  return UI_ERROR_NONE;
+  ctrl = NULL;
+
+cleanup:
+  if (ctrl) {
+    if (ctrl->base) {
+      rc = ui_error_coalesce_destroy(rc,
+                                     ui_page_control_base_destroy(ctrl->base));
+    }
+    C_MULTIPLATFORM_FREE(ctrl);
+  }
+  return rc;
 }
 
 /** @brief cupertino_page_control_destroy function. */
 ui_error_t
 cupertino_page_control_destroy(struct cupertino_page_control *control) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!control) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (control->base) {
-    rc = ui_page_control_base_destroy(control->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_page_control_base_destroy(control->base));
     control->base = NULL;
   }
 
   C_MULTIPLATFORM_FREE(control);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief cupertino_page_control_set_number_of_pages function. */
 ui_error_t cupertino_page_control_set_number_of_pages(
     struct cupertino_page_control *control, int count) {
-  ui_error_t rc;
+  int need_rollback_count = 0;
+  int new_page;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!control || count < 0) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  control->number_of_pages = count;
+  new_page = control->current_page;
   if (count == 0) {
-    control->current_page = 0;
-  } else if (control->current_page >= count) {
-    control->current_page = count - 1;
+    new_page = 0;
+  } else if (new_page >= count) {
+    new_page = count - 1;
   }
 
   if (control->base) {
@@ -182,14 +217,24 @@ ui_error_t cupertino_page_control_set_number_of_pages(
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
-    rc = ui_page_control_base_set_current_page(control->base,
-                                               control->current_page);
+    need_rollback_count = 1;
+    rc = ui_page_control_base_set_current_page(control->base, new_page);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
   }
 
-  return UI_ERROR_NONE;
+  need_rollback_count = 0;
+  control->number_of_pages = count;
+  control->current_page = new_page;
+
+cleanup:
+  if (need_rollback_count) {
+    rc = ui_error_coalesce_destroy(
+        rc,
+        rollback_page_count_destroy(control->base, control->number_of_pages));
+  }
+  return rc;
 }
 
 /** @brief cupertino_page_control_get_number_of_pages function. */
@@ -216,13 +261,13 @@ cupertino_page_control_set_current_page(struct cupertino_page_control *control,
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  control->current_page = page;
   if (control->base) {
     rc = ui_page_control_base_set_current_page(control->base, page);
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
   }
+  control->current_page = page;
 
   return UI_ERROR_NONE;
 }
@@ -255,9 +300,6 @@ ui_error_t cupertino_page_control_scrub(struct cupertino_page_control *control,
     return UI_ERROR_NONE;
   }
 
-  control->is_scrubbing = 1;
-  control->scrub_touch_x = touch_x;
-
   pitch =
       CUPERTINO_PAGE_CONTROL_DOT_DIAMETER + CUPERTINO_PAGE_CONTROL_DOT_SPACING;
   rel_x = touch_x - 16.0f;
@@ -271,18 +313,20 @@ ui_error_t cupertino_page_control_scrub(struct cupertino_page_control *control,
   }
 
   if (target_page != control->current_page) {
-    control->current_page = target_page;
     if (control->base) {
       rc = ui_page_control_base_set_current_page(control->base, target_page);
       if (rc != UI_ERROR_NONE) {
         return rc;
       }
     }
+    control->current_page = target_page;
     *out_page_changed = 1;
   } else {
     *out_page_changed = 0;
   }
 
+  control->is_scrubbing = 1;
+  control->scrub_touch_x = touch_x;
   return UI_ERROR_NONE;
 }
 

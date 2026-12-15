@@ -149,7 +149,8 @@ static void test_action_sheet_edge_cases(void) {
       ui_error_t rc_cleanup = ui_component_destroy(cancel);
       assert(rc_cleanup == UI_ERROR_NONE);
     }
-    cancel2->shadow_root = NULL;
+    /* cancel2 was also detached on action sheet teardown, so its shadow_root
+     * remains owned by cancel2 and is cleanly destroyed here */
     {
       ui_error_t rc_cleanup = ui_component_destroy(cancel2);
       assert(rc_cleanup == UI_ERROR_NONE);
@@ -372,7 +373,8 @@ static int test_action_sheet_mock_failures(void) {
     }
   }
 
-  /* 5. destroy with deactivate failure */
+  /* 5. destroy with deactivate failure (complete teardown still destroys
+   * sheet and detaches borrowed child shadow roots) */
   g_action_sheet_mock_fail = 5;
   rc = ui_action_sheet_base_destroy(sheet);
   if (rc == UI_ERROR_NONE) {
@@ -380,15 +382,45 @@ static int test_action_sheet_mock_failures(void) {
   }
   g_action_sheet_mock_fail = 0;
 
-  /* destroy for real */
-  rc = ui_action_sheet_base_destroy(sheet);
+  /* Clean up standalone component (its shadow_root was detached, not freed) */
+  rc = ui_component_destroy(comp);
   if (rc != UI_ERROR_NONE) {
     return 1;
   }
 
-  /* Clean up standalone component */
-  comp->shadow_root = NULL;
-  ui_component_destroy(comp);
+  /* 6. destroy when remove_child fails still severs borrowed child shadow_root
+   * without double-freeing it */
+  {
+    struct ui_action_sheet_base *sheet_rm_fail = NULL;
+    struct ui_component *borrowed_act = NULL;
+    rc = ui_action_sheet_base_create(&sheet_rm_fail);
+    if (rc != UI_ERROR_NONE) {
+      return 1;
+    }
+    rc = ui_component_create(&borrowed_act);
+    if (rc != UI_ERROR_NONE) {
+      return 1;
+    }
+    rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT,
+                            &borrowed_act->shadow_root);
+    if (rc != UI_ERROR_NONE) {
+      return 1;
+    }
+    rc = ui_action_sheet_base_add_action(sheet_rm_fail, borrowed_act);
+    if (rc != UI_ERROR_NONE) {
+      return 1;
+    }
+    g_action_sheet_mock_fail = 7;
+    rc = ui_action_sheet_base_destroy(sheet_rm_fail);
+    g_action_sheet_mock_fail = 0;
+    if (rc == UI_ERROR_NONE) {
+      return 1;
+    }
+    rc = ui_component_destroy(borrowed_act);
+    if (rc != UI_ERROR_NONE) {
+      return 1;
+    }
+  }
 
   ui_keyboard_responder_destroy(keyboard);
   ui_focus_manager_destroy(focus);
@@ -496,8 +528,6 @@ int main(void) {
     ui_error_t rc_cleanup = ui_action_sheet_base_destroy(sheet);
     assert(rc_cleanup == UI_ERROR_NONE);
   }
-  action1->shadow_root = NULL; /* was destroyed by action sheet */
-  cancel->shadow_root = NULL;  /* was destroyed by action sheet */
   {
     ui_error_t rc_cleanup = ui_component_destroy(action1);
     assert(rc_cleanup == UI_ERROR_NONE);

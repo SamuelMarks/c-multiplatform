@@ -197,7 +197,7 @@ int main(void) {
     assert(rc == UI_ERROR_NONE);
 
     /* Truncation loops testing every buffer boundary failure */
-    for (sz = 1; sz <= 2000; sz += 1) {
+    for (sz = 1; sz <= 4000; sz += 1) {
       rc = ui_runtime_eject_tree_to_c_buffer(node, "mount_one", c_buf, sz,
                                              h_buf, sizeof(h_buf));
       if (rc != UI_ERROR_NONE) {
@@ -211,7 +211,7 @@ int main(void) {
         /* expected truncation error */
       }
     }
-    for (sz = 1; sz <= 10000; sz += 1) {
+    for (sz = 1; sz <= 16000; sz += 1) {
       rc = ui_runtime_eject_tree_to_c_buffer(comp_node, "mount_all", c_buf, sz,
                                              h_buf, sizeof(h_buf));
       if (rc != UI_ERROR_NONE) {
@@ -329,11 +329,16 @@ int main(void) {
     }
     g_eject_mock_format_fail = 0;
 
-    /* 6 calls in declarations, 7th in body */
+    /* 6 calls in declarations, 7th in body, 13th in cleanup */
     g_eject_mock_format_fail = 7;
     rc =
         ui_runtime_eject_tree_to_c_buffer(&single_node, "test_body_fail", c_buf,
                                           sizeof(c_buf), h_buf, sizeof(h_buf));
+    assert(rc != UI_ERROR_NONE);
+    g_eject_mock_format_fail = 13;
+    rc = ui_runtime_eject_tree_to_c_buffer(&single_node, "test_cleanup_fail",
+                                           c_buf, sizeof(c_buf), h_buf,
+                                           sizeof(h_buf));
     assert(rc != UI_ERROR_NONE);
     g_eject_mock_format_fail = 0;
 
@@ -352,6 +357,22 @@ int main(void) {
                                            sizeof(h_buf));
     assert(rc != UI_ERROR_NONE);
     g_eject_mock_copy_fail = 0;
+
+    /* ui_input_base with non-CVA binding */
+    {
+      struct ui_runtime_node inp_no_cva;
+      struct ui_runtime_binding non_cva_bind;
+      memset(&inp_no_cva, 0, sizeof(inp_no_cva));
+      memset(&non_cva_bind, 0, sizeof(non_cva_bind));
+      inp_no_cva.type = (char *)"ui_input_base";
+      non_cva_bind.type = UI_RUNTIME_BINDING_DISABLED;
+      non_cva_bind.source_path = (char *)"is_disabled";
+      inp_no_cva.bindings = &non_cva_bind;
+      rc = ui_runtime_eject_tree_to_c_buffer(&inp_no_cva, "test_inp_no_cva",
+                                             c_buf, sizeof(c_buf), h_buf,
+                                             sizeof(h_buf));
+      assert(rc == UI_ERROR_NONE);
+    }
   }
 #endif
 

@@ -13,10 +13,15 @@
 
 #ifdef UI_TEST_MOCK_ALLOC
 extern int g_malloc_fail_countdown;
+/** @brief Fault-injection countdown for remove_attribute. */
 int g_select_base_mock_remove_attr_fail = 0;
+/** @brief Fault-injection countdown for append_child. */
 int g_select_base_mock_append_child_fail = 0;
+/** @brief Fault-injection flag for gesture recognizer destruction. */
 int g_select_base_mock_gesture_destroy_fail = 0;
+/** @brief Fault-injection flag for component destruction. */
 int g_select_base_mock_comp_destroy_fail = 0;
+/** @brief Fault-injection flag for setting default component style. */
 int g_select_base_mock_set_style_fail = 0;
 
 /**
@@ -83,17 +88,19 @@ mock_select_component_set_default_style(struct ui_component *comp,
 /** @endcond */
 
 /**
- * @brief mock_select_gesture_recognizer_destroy.
+ * @brief Mock wrapper for ui_gesture_recognizer_destroy supporting fault
+ * injection.
  * @param recognizer Parameter recognizer.
  * @return Return value.
  */
 static ui_error_t mock_select_gesture_recognizer_destroy(
     struct ui_gesture_recognizer *recognizer) {
+  ui_error_t rc = (ui_gesture_recognizer_destroy)(recognizer);
   if (g_select_base_mock_gesture_destroy_fail) {
     g_select_base_mock_gesture_destroy_fail = 0;
     return UI_ERROR_UNKNOWN;
   }
-  return (ui_gesture_recognizer_destroy)(recognizer);
+  return rc;
 }
 #undef ui_gesture_recognizer_destroy
 /** @cond */
@@ -101,17 +108,18 @@ static ui_error_t mock_select_gesture_recognizer_destroy(
 /** @endcond */
 
 /**
- * @brief mock_select_component_destroy.
+ * @brief Mock wrapper for ui_component_destroy supporting fault injection.
  * @param component Parameter component.
  * @return Return value.
  */
 static ui_error_t
 mock_select_component_destroy(struct ui_component *component) {
+  ui_error_t rc = (ui_component_destroy)(component);
   if (g_select_base_mock_comp_destroy_fail) {
     g_select_base_mock_comp_destroy_fail = 0;
     return UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(component);
+  return rc;
 }
 #undef ui_component_destroy
 /** @cond */
@@ -144,23 +152,26 @@ static const char *ui_select_base_default_css =
     "cursor: not-allowed; "
     "}";
 
+struct select_cva_wrapper;
+
 /**
  * @struct ui_select_base
- * \brief ui_select_base structure.
- * \details Internal state for the select base component.
+ * @brief Internal state for the select base component.
  */
 struct ui_select_base {
-  struct ui_component *component;                   /**< component */
-  struct ui_gesture_recognizer *gesture_recognizer; /**< gesture_recognizer */
-  int is_open;                                      /**< is_open */
-  int disabled;                                     /**< disabled */
-  int num_items;                                    /**< num_items */
-  int highlighted_index;                            /**< highlighted_index */
-  int selected_index;                               /**< selected_index */
-  ui_select_on_change_t on_change;                  /**< on_change */
-  void *change_user_data;                           /**< change_user_data */
-  ui_select_on_open_change_t on_open_change;        /**< on_open_change */
-  void *open_change_user_data; /**< open_change_user_data */
+  struct ui_component *component;                   /**< Underlying component */
+  struct ui_gesture_recognizer *gesture_recognizer; /**< Gesture recognizer */
+  int is_open;                                      /**< Dropdown open flag */
+  int disabled;                                     /**< Disabled flag */
+  int num_items;                                    /**< Item count */
+  int highlighted_index;                            /**< Highlighted index */
+  int selected_index;                               /**< Selected index */
+  ui_select_on_change_t on_change;                  /**< Change callback */
+  void *change_user_data;                           /**< Change user data */
+  ui_select_on_open_change_t on_open_change;        /**< Open change callback */
+  void *open_change_user_data;                      /**< Open user data */
+  struct select_cva_wrapper
+      *owned_cva_wrapper; /**< Owned CVA wrapper, if any */
 };
 
 /**
@@ -228,13 +239,13 @@ static ui_error_t update_dom_state(struct ui_select_base *select) {
 }
 
 /**
- * \brief Creates a new select base component.
- * \param out_select Pointer to store the created component.
- * \return UI_ERROR_NONE on success, or an error code.
+ * @brief Creates a new select base component.
+ * @param out_select Pointer to store the created component.
+ * @return UI_ERROR_NONE on success, or an error code.
  */
 ui_error_t ui_select_base_create(struct ui_select_base **out_select) {
-  struct ui_select_base *sel;
-  ui_error_t rc;
+  struct ui_select_base *sel = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
   struct ui_dom_node *root_node = NULL;
   struct ui_css_stylesheet *default_style = NULL;
 
@@ -258,6 +269,7 @@ ui_error_t ui_select_base_create(struct ui_select_base **out_select) {
   sel->change_user_data = NULL;
   sel->on_open_change = NULL;
   sel->open_change_user_data = NULL;
+  sel->owned_cva_wrapper = NULL;
 
   rc = ui_component_create(&sel->component);
   if (rc != UI_ERROR_NONE) {
@@ -291,9 +303,9 @@ ui_error_t ui_select_base_create(struct ui_select_base **out_select) {
 
   rc = ui_component_set_default_style(sel->component, default_style);
   if (rc != UI_ERROR_NONE) {
-    ui_css_stylesheet_destroy(default_style);
     goto cleanup;
   }
+  default_style = NULL;
 
   sel->component->shadow_root = root_node;
   root_node = NULL; /* Owned by component now */
@@ -304,44 +316,45 @@ ui_error_t ui_select_base_create(struct ui_select_base **out_select) {
   }
 
   *out_select = sel;
-  return UI_ERROR_NONE;
+  sel = NULL;
 
 cleanup:
+  if (default_style) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_css_stylesheet_destroy(default_style));
+  }
   if (root_node) {
-    ui_dom_node_destroy(root_node);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
   }
-  if (sel->gesture_recognizer) {
-    ui_gesture_recognizer_destroy(sel->gesture_recognizer);
+  if (sel) {
+    rc = ui_error_coalesce_destroy(rc, ui_select_base_destroy(sel));
   }
-  if (sel->component) {
-    ui_component_destroy(sel->component);
-  }
-  C_MULTIPLATFORM_FREE(sel);
   return rc;
 }
 
 /**
- * \brief Destroys a select base component.
- * \param select The select base component to destroy.
- * \return UI_ERROR_NONE on success.
+ * @brief Destroys a select base component and any owned CVA wrapper.
+ * @param select The select base component to destroy.
+ * @return UI_ERROR_NONE on success, or the first teardown error code.
  */
 ui_error_t ui_select_base_destroy(struct ui_select_base *select) {
   ui_error_t rc = UI_ERROR_NONE;
-  ui_error_t rc_cleanup;
 
-  if (!select)
+  if (!select) {
     return UI_ERROR_NONE;
+  }
+  if (select->owned_cva_wrapper) {
+    C_MULTIPLATFORM_FREE(select->owned_cva_wrapper);
+    select->owned_cva_wrapper = NULL;
+  }
   if (select->gesture_recognizer) {
-    rc_cleanup = ui_gesture_recognizer_destroy(select->gesture_recognizer);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(
+        rc, ui_gesture_recognizer_destroy(select->gesture_recognizer));
+    select->gesture_recognizer = NULL;
   }
   if (select->component) {
-    rc_cleanup = ui_component_destroy(select->component);
-    if (rc_cleanup != UI_ERROR_NONE && rc == UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(select->component));
+    select->component = NULL;
   }
   C_MULTIPLATFORM_FREE(select);
   return rc;
@@ -550,17 +563,22 @@ ui_select_base_get_selected_index(const struct ui_select_base *select,
 }
 
 /**
- * \brief Sets the on change callback.
- * \param select The select component.
- * \param on_change The callback function.
- * \param user_data User data for the callback.
- * \return UI_ERROR_NONE on success.
+ * @brief Sets the on change callback, freeing any previously owned CVA wrapper.
+ * @param select The select component.
+ * @param on_change The callback function.
+ * @param user_data User data for the callback.
+ * @return UI_ERROR_NONE on success.
  */
 ui_error_t ui_select_base_set_on_change(struct ui_select_base *select,
                                         ui_select_on_change_t on_change,
                                         void *user_data) {
-  if (!select)
+  if (!select) {
     return UI_ERROR_INVALID_ARGUMENT;
+  }
+  if (select->owned_cva_wrapper && select->owned_cva_wrapper != user_data) {
+    C_MULTIPLATFORM_FREE(select->owned_cva_wrapper);
+    select->owned_cva_wrapper = NULL;
+  }
   select->on_change = on_change;
   select->change_user_data = user_data;
   return UI_ERROR_NONE;
@@ -705,31 +723,32 @@ static ui_error_t select_on_change_wrapper(struct ui_select_base *select,
 }
 
 /**
- * \brief Registers an on change callback for CVA.
- * \param component The select component.
- * \param callback The callback to register.
- * \param user_data User data for the callback.
- * \return UI_ERROR_NONE on success.
- */
-/**
- * @brief select_cva_register_on_change.
- * @param component Parameter component.
- * @param callback Parameter callback.
- * @param user_data Parameter user_data.
- * @return Return value.
+ * @brief Registers an on change callback for CVA, replacing and freeing any
+ * previous owned CVA wrapper.
+ * @param component The select component.
+ * @param callback The callback to register.
+ * @param user_data User data for the callback.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_OUT_OF_MEMORY.
  */
 static ui_error_t select_cva_register_on_change(
     void *component, ui_error_t (*callback)(union ui_signal_payload, void *),
     void *user_data) {
   struct ui_select_base *select = (struct ui_select_base *)component;
-  struct select_cva_wrapper *wrap;
-  if (!select)
+  struct select_cva_wrapper *wrap = NULL;
+
+  if (!select) {
     return UI_ERROR_INVALID_ARGUMENT;
+  }
   wrap = (struct select_cva_wrapper *)C_MULTIPLATFORM_MALLOC(sizeof(*wrap));
-  if (!wrap)
+  if (!wrap) {
     return UI_ERROR_OUT_OF_MEMORY;
+  }
   wrap->callback = callback;
   wrap->user_data = user_data;
+  if (select->owned_cva_wrapper) {
+    C_MULTIPLATFORM_FREE(select->owned_cva_wrapper);
+  }
+  select->owned_cva_wrapper = wrap;
   return ui_select_base_set_on_change(select, select_on_change_wrapper, wrap);
 }
 
@@ -869,11 +888,11 @@ ui_error_t ui_select_base_add_option(struct ui_select_base *select,
   return UI_ERROR_NONE;
 
 cleanup:
-  if (text_node) {
-    ui_dom_node_destroy(text_node);
+  if (text_node && !text_node->parent) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(text_node));
   }
-  if (option_node) {
-    ui_dom_node_destroy(option_node);
+  if (option_node && !option_node->parent) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(option_node));
   }
   return rc;
 }

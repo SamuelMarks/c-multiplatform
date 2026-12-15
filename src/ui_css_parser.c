@@ -541,10 +541,13 @@ static ui_error_t parse_selectors(struct ui_css_tokenizer *tz,
           if (token.type == TOKEN_IDENT || token.type == TOKEN_STRING) {
             if (token.type == TOKEN_STRING && token.length >= 2) {
               attr_val = (char *)C_MULTIPLATFORM_MALLOC(token.length - 1);
-              if (attr_val) {
-                memcpy(attr_val, token.start + 1, token.length - 2);
-                attr_val[token.length - 2] = '\0';
+              if (!attr_val) {
+                C_MULTIPLATFORM_FREE(attr_name);
+                rc = UI_ERROR_OUT_OF_MEMORY;
+                goto cleanup;
               }
+              memcpy(attr_val, token.start + 1, token.length - 2);
+              attr_val[token.length - 2] = '\0';
             } else {
               attr_val = NULL;
               rc = dup_token_str(&token, &attr_val);
@@ -770,13 +773,15 @@ static ui_error_t parse_rule_list(struct ui_css_tokenizer *tz,
           layer_name = NULL;
           rc = dup_token_str(&token, &layer_name);
           if (rc != UI_ERROR_NONE)
-            return rc;
+            goto cleanup;
           next_tok(tz, &token);
 
           if (token.type == TOKEN_COMMA || token.type == TOKEN_SEMICOLON) {
             rc = ui_css_stylesheet_register_layer(sheet, layer_name, &order);
-            if (rc != UI_ERROR_NONE)
-              return rc;
+            if (rc != UI_ERROR_NONE) {
+              C_MULTIPLATFORM_FREE(layer_name);
+              goto cleanup;
+            }
             C_MULTIPLATFORM_FREE(layer_name);
             while (token.type == TOKEN_COMMA) {
               next_tok(tz, &token);
@@ -784,7 +789,7 @@ static ui_error_t parse_rule_list(struct ui_css_tokenizer *tz,
                 layer_name = NULL;
                 rc = dup_token_str(&token, &layer_name);
                 if (rc != UI_ERROR_NONE)
-                  return rc;
+                  goto cleanup;
                 rc =
                     ui_css_stylesheet_register_layer(sheet, layer_name, &order);
                 if (rc != UI_ERROR_NONE) {
@@ -959,6 +964,9 @@ static ui_error_t parse_rule_list(struct ui_css_tokenizer *tz,
                 }
 
                 if (strcmp(desc_name, "syntax") == 0) {
+                  if (prop_rule->property_syntax) {
+                    C_MULTIPLATFORM_FREE(prop_rule->property_syntax);
+                  }
                   prop_rule->property_syntax = desc_val;
                 } else if (strcmp(desc_name, "inherits") == 0) {
                   if (strcmp(desc_val, "true") == 0) {
@@ -968,6 +976,9 @@ static ui_error_t parse_rule_list(struct ui_css_tokenizer *tz,
                   }
                   C_MULTIPLATFORM_FREE(desc_val);
                 } else if (strcmp(desc_name, "initial-value") == 0) {
+                  if (prop_rule->property_initial_value) {
+                    C_MULTIPLATFORM_FREE(prop_rule->property_initial_value);
+                  }
                   prop_rule->property_initial_value = desc_val;
                 } else {
                   C_MULTIPLATFORM_FREE(desc_val);
@@ -1019,17 +1030,22 @@ static ui_error_t parse_rule_list(struct ui_css_tokenizer *tz,
           prefix = NULL;
           rc = dup_token_str(&token, &prefix);
           if (rc != UI_ERROR_NONE)
-            return rc;
+            goto cleanup;
           next_tok(tz, &token);
         }
 
         if (token.type == TOKEN_STRING || token.type == TOKEN_IDENT) {
           if (token.type == TOKEN_STRING && token.length >= 2) {
             uri = (char *)C_MULTIPLATFORM_MALLOC(token.length - 1);
-            if (uri) {
-              memcpy(uri, token.start + 1, token.length - 2);
-              uri[token.length - 2] = '\0';
+            if (!uri) {
+              if (prefix) {
+                C_MULTIPLATFORM_FREE(prefix);
+              }
+              rc = UI_ERROR_OUT_OF_MEMORY;
+              goto cleanup;
             }
+            memcpy(uri, token.start + 1, token.length - 2);
+            uri[token.length - 2] = '\0';
           } else if (token.type == TOKEN_IDENT &&
                      strncmp(token.start, "url", 3) == 0) {
             const char *s_start = token.start;

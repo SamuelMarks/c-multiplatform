@@ -459,20 +459,24 @@ TEST test_snackbar_error_branches(void) {
     ASSERT_EQ(UI_ERROR_NONE, rc);
   }
 
-  /* 7. Unmount failure in destroy */
+  /* 7. Unmount failure in destroy (complete teardown frees snackbar) */
   rc = ui_snackbar_base_enqueue(snackbar, &sconfig);
   ASSERT_EQ(UI_ERROR_NONE, rc);
   rc = ui_snackbar_base_tick(snackbar);
   ASSERT_EQ(UI_ERROR_NONE, rc);
   {
-    struct ui_overlay_director *orig = snackbar->director;
+    struct ui_overlay *saved_overlay = snackbar->overlay_handle;
     snackbar->director = NULL;
     rc = ui_snackbar_base_destroy(snackbar);
     ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
-    snackbar->director = orig;
+    snackbar = NULL;
+    rc = ui_overlay_director_unmount(director, saved_overlay);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
   }
 
   /* 8. Queue and component destroy failures in destroy */
+  rc = ui_snackbar_base_create(timer, director, &snackbar);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
   g_snackbar_mock_fail = 4;
   rc = ui_snackbar_base_destroy(snackbar);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);

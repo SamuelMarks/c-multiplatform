@@ -25,6 +25,27 @@ int g_mock_macos_font_url_fail = 0;
 int g_mock_macos_font_url_not_ok = 0;
 int g_mock_macos_font_load_fail = 0;
 int g_mock_macos_font_set_metadata_fail = 0;
+
+/**
+ * @brief Mock wrapper for ui_font_set_metadata.
+ * @param font Font handle.
+ * @param family_name Font family name.
+ * @param weight Font weight.
+ * @param is_italic Italic flag.
+ * @return UI_ERROR_NONE on success, or injected error.
+ */
+static ui_error_t mock_font_set_metadata(struct ui_font *font,
+                                         const char *family_name, int weight,
+                                         int is_italic) {
+  if (g_mock_macos_font_set_metadata_fail) {
+    return UI_ERROR_UNKNOWN;
+  }
+  return (ui_font_set_metadata)(font, family_name, weight, is_italic);
+}
+#undef ui_font_set_metadata
+/** @cond */
+#define ui_font_set_metadata mock_font_set_metadata
+/** @endcond */
 #endif
 
 /**
@@ -42,11 +63,12 @@ ui_error_t ui_font_provider_load_system_font(struct ui_font_manager *manager,
                                              struct ui_font **out_font) {
   CFStringRef cfName = NULL;
   CTFontDescriptorRef desc = NULL;
-  CTFontRef font = NULL;
+  CTFontRef ct_font = NULL;
   CFURLRef url = NULL;
+  struct ui_font *font = NULL;
   char path[1024];
   Boolean ok;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
   const char *actual_family;
 
   if (!manager || !family_name || !out_font) {
@@ -71,77 +93,101 @@ ui_error_t ui_font_provider_load_system_font(struct ui_font_manager *manager,
                                      kCFStringEncodingUTF8);
 #ifdef UI_TEST_MOCK_ALLOC
   if (g_mock_macos_font_cfname_fail) {
-    CFRelease(cfName);
+    if (cfName) {
+      CFRelease(cfName);
+    }
     cfName = NULL;
   }
 #endif
   if (!cfName) {
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
   desc = CTFontDescriptorCreateWithNameAndSize(cfName, 0.0);
-  CFRelease(cfName);
 #ifdef UI_TEST_MOCK_ALLOC
   if (g_mock_macos_font_desc_fail) {
-    CFRelease(desc);
+    if (desc) {
+      CFRelease(desc);
+    }
     desc = NULL;
   }
 #endif
   if (!desc) {
-    return UI_ERROR_NOT_FOUND;
+    rc = UI_ERROR_NOT_FOUND;
+    goto cleanup;
   }
 
-  font = CTFontCreateWithFontDescriptor(desc, 16.0, NULL);
-  CFRelease(desc);
+  ct_font = CTFontCreateWithFontDescriptor(desc, 16.0, NULL);
 #ifdef UI_TEST_MOCK_ALLOC
   if (g_mock_macos_font_font_fail) {
-    CFRelease(font);
-    font = NULL;
+    if (ct_font) {
+      CFRelease(ct_font);
+    }
+    ct_font = NULL;
   }
 #endif
-  if (!font) {
-    return UI_ERROR_NOT_FOUND;
+  if (!ct_font) {
+    rc = UI_ERROR_NOT_FOUND;
+    goto cleanup;
   }
 
-  url = (CFURLRef)CTFontCopyAttribute(font, kCTFontURLAttribute);
+  url = (CFURLRef)CTFontCopyAttribute(ct_font, kCTFontURLAttribute);
 #ifdef UI_TEST_MOCK_ALLOC
   if (g_mock_macos_font_url_fail) {
-    CFRelease(url);
+    if (url) {
+      CFRelease(url);
+    }
     url = NULL;
   }
 #endif
-  if (url) {
-    ok = CFURLGetFileSystemRepresentation(url, true, (UInt8 *)path,
-                                          sizeof(path));
-#ifdef UI_TEST_MOCK_ALLOC
-    if (g_mock_macos_font_url_not_ok) {
-      ok = false;
-    }
-#endif
-    CFRelease(url);
-    CFRelease(font);
-    if (ok) {
-#ifdef UI_TEST_MOCK_ALLOC
-      if (g_mock_macos_font_load_fail) {
-        return UI_ERROR_NOT_FOUND;
-      }
-#endif
-      rc = ui_font_manager_load_font_file(manager, path, out_font);
-      if (rc != UI_ERROR_NONE) {
-        return (rc == UI_ERROR_OUT_OF_MEMORY) ? rc : UI_ERROR_NOT_FOUND;
-      }
-#ifdef UI_TEST_MOCK_ALLOC
-      if (g_mock_macos_font_set_metadata_fail) {
-        return UI_ERROR_UNKNOWN;
-      }
-#endif
-      return ui_font_set_metadata(*out_font, actual_family, weight, is_italic);
-    }
-    return UI_ERROR_NOT_FOUND;
+  if (!url) {
+    rc = UI_ERROR_NOT_FOUND;
+    goto cleanup;
   }
 
-  CFRelease(font);
-  return UI_ERROR_NOT_FOUND;
+  ok = CFURLGetFileSystemRepresentation(url, true, (UInt8 *)path, sizeof(path));
+#ifdef UI_TEST_MOCK_ALLOC
+  if (g_mock_macos_font_url_not_ok) {
+    ok = false;
+  }
+#endif
+  if (!ok) {
+    rc = UI_ERROR_NOT_FOUND;
+    goto cleanup;
+  }
+
+#ifdef UI_TEST_MOCK_ALLOC
+  if (g_mock_macos_font_load_fail) {
+    rc = UI_ERROR_NOT_FOUND;
+    goto cleanup;
+  }
+#endif
+  rc = ui_font_manager_load_font_file(manager, path, &font);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+  rc = ui_font_set_metadata(font, actual_family, weight, is_italic);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
+  *out_font = font;
+
+cleanup:
+  if (url) {
+    CFRelease(url);
+  }
+  if (ct_font) {
+    CFRelease(ct_font);
+  }
+  if (desc) {
+    CFRelease(desc);
+  }
+  if (cfName) {
+    CFRelease(cfName);
+  }
+  return rc;
 }
 
 #else

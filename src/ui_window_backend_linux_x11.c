@@ -26,6 +26,7 @@
 struct ui_window {
   Display *display;                                   /**< display */
   Window window;                                      /**< window */
+  Colormap cmap;                                      /**< cmap */
   GLXContext glc;                                     /**< glc */
   void *context;                                      /**< context */
   int is_closing;                                     /**< is_closing */
@@ -52,16 +53,17 @@ struct ui_window {
 static ui_error_t linux_create_window(struct ui_window_backend *backend,
                                       const char *title, int width, int height,
                                       struct ui_window **out_window) {
-  Display *dpy;
-  Window win;
+  Display *dpy = NULL;
+  Window win = None;
   int screen;
-  struct ui_window *win_obj;
+  struct ui_window *win_obj = NULL;
   Atom wm_delete_window;
   GLint att[] = {GLX_RGBA, GLX_DEPTH_SIZE, 24, GLX_DOUBLEBUFFER, None};
-  XVisualInfo *vi;
-  Colormap cmap;
+  XVisualInfo *vi = NULL;
+  Colormap cmap = None;
   XSetWindowAttributes swa;
-  GLXContext glc;
+  GLXContext glc = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!backend || !title || !out_window) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -75,18 +77,26 @@ static ui_error_t linux_create_window(struct ui_window_backend *backend,
   screen = DefaultScreen(dpy);
   vi = glXChooseVisual(dpy, screen, att);
   if (!vi) {
-    XCloseDisplay(dpy);
-    return UI_ERROR_UNKNOWN;
+    rc = UI_ERROR_UNKNOWN;
+    goto cleanup;
   }
 
   cmap =
       XCreateColormap(dpy, RootWindow(dpy, vi->screen), vi->visual, AllocNone);
+  if (cmap == None) {
+    rc = UI_ERROR_UNKNOWN;
+    goto cleanup;
+  }
   swa.colormap = cmap;
   swa.event_mask = ExposureMask | KeyPressMask | StructureNotifyMask;
 
   win = XCreateWindow(dpy, RootWindow(dpy, vi->screen), 10, 10, width, height,
                       0, vi->depth, InputOutput, vi->visual,
                       CWColormap | CWEventMask, &swa);
+  if (win == None) {
+    rc = UI_ERROR_UNKNOWN;
+    goto cleanup;
+  }
 
   XStoreName(dpy, win, title);
 
@@ -94,22 +104,26 @@ static ui_error_t linux_create_window(struct ui_window_backend *backend,
   XSetWMProtocols(dpy, win, &wm_delete_window, 1);
 
   glc = glXCreateContext(dpy, vi, NULL, GL_TRUE);
-  glXMakeCurrent(dpy, win, glc);
+  if (!glc) {
+    rc = UI_ERROR_UNKNOWN;
+    goto cleanup;
+  }
+  if (!glXMakeCurrent(dpy, win, glc)) {
+    rc = UI_ERROR_UNKNOWN;
+    goto cleanup;
+  }
 
   win_obj =
       (struct ui_window *)C_MULTIPLATFORM_MALLOC(sizeof(struct ui_window));
   if (!win_obj) {
-    glXMakeCurrent(dpy, None, NULL);
-    glXDestroyContext(dpy, glc);
-    XDestroyWindow(dpy, win);
-    XCloseDisplay(dpy);
-    XFree(vi);
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
   memset(win_obj, 0, sizeof(struct ui_window));
 
   win_obj->display = dpy;
   win_obj->window = win;
+  win_obj->cmap = cmap;
   win_obj->glc = glc;
   win_obj->context = NULL;
   win_obj->is_closing = 0;
@@ -119,9 +133,29 @@ static ui_error_t linux_create_window(struct ui_window_backend *backend,
   win_obj->wm_delete_window = wm_delete_window;
 
   XFree(vi);
+  vi = NULL;
 
   *out_window = win_obj;
   return UI_ERROR_NONE;
+
+cleanup:
+  if (vi) {
+    XFree(vi);
+  }
+  if (dpy) {
+    if (glc) {
+      glXMakeCurrent(dpy, None, NULL);
+      glXDestroyContext(dpy, glc);
+    }
+    if (win != None) {
+      XDestroyWindow(dpy, win);
+    }
+    if (cmap != None) {
+      XFreeColormap(dpy, cmap);
+    }
+    XCloseDisplay(dpy);
+  }
+  return rc;
 }
 
 /**
@@ -140,8 +174,11 @@ static ui_error_t linux_destroy_window(struct ui_window_backend *backend,
       glXMakeCurrent((Display *)window->display, None, NULL);
       glXDestroyContext((Display *)window->display, window->glc);
     }
-    if (window->window) {
+    if (window->window != None) {
       XDestroyWindow((Display *)window->display, window->window);
+    }
+    if (window->cmap != None) {
+      XFreeColormap((Display *)window->display, window->cmap);
     }
     XCloseDisplay((Display *)window->display);
   }
@@ -251,6 +288,13 @@ static ui_error_t linux_set_on_resize_callback(
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Queries the DPI scale factor of an X11 window.
+ * @param backend Window backend instance.
+ * @param window Window instance.
+ * @param out_scale_factor Output pointer receiving the scale factor.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 static ui_error_t linux_x11_get_scale_factor(struct ui_window_backend *backend,
                                              struct ui_window *window,
                                              float *out_scale_factor) {
@@ -265,6 +309,14 @@ static ui_error_t linux_x11_get_scale_factor(struct ui_window_backend *backend,
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Queries the physical framebuffer pixel dimensions of an X11 window.
+ * @param backend Window backend instance.
+ * @param window Window instance.
+ * @param out_fb_width Output pointer receiving framebuffer width.
+ * @param out_fb_height Output pointer receiving framebuffer height.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 static ui_error_t
 linux_x11_get_framebuffer_size(struct ui_window_backend *backend,
                                struct ui_window *window, int *out_fb_width,
@@ -285,6 +337,14 @@ linux_x11_get_framebuffer_size(struct ui_window_backend *backend,
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Registers a DPI scale change callback on X11.
+ * @param backend Window backend instance.
+ * @param window Window instance.
+ * @param callback DPI change callback function.
+ * @param user_data Opaque user data pointer.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 static ui_error_t linux_x11_set_on_dpi_change_callback(
     struct ui_window_backend *backend, struct ui_window *window,
     ui_error_t (*callback)(void *, float, float), void *user_data) {
@@ -328,7 +388,10 @@ static ui_error_t linux_swap_buffers(struct ui_window_backend *backend,
   return UI_ERROR_NONE;
 }
 
-/* \brief ui_error
+/**
+ * @brief Creates a Linux X11 window backend.
+ * @param out_backend Output pointer receiving the backend.
+ * @return UI_ERROR_NONE on success, or an error code.
  */
 ui_error_t
 ui_window_backend_linux_create(struct ui_window_backend **out_backend) {
@@ -362,7 +425,10 @@ ui_window_backend_linux_create(struct ui_window_backend **out_backend) {
   return UI_ERROR_NONE;
 }
 
-/* \brief ui_error
+/**
+ * @brief Destroys a Linux X11 window backend.
+ * @param backend Backend instance to destroy.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
  */
 ui_error_t ui_window_backend_linux_destroy(struct ui_window_backend *backend) {
   if (!backend) {

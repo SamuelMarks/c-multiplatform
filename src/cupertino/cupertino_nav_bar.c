@@ -10,11 +10,22 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force top app bar base create failure. */
 int g_cupertino_nav_bar_mock_base_create_fail = 0;
+/** @brief Mock flag to force top app bar base destroy failure. */
 int g_cupertino_nav_bar_mock_base_destroy_fail = 0;
+/** @brief Mock flag to force top app bar base handle_scroll failure. */
 int g_cupertino_nav_bar_mock_base_handle_scroll_fail = 0;
+/** @brief Mock flag to force arena destroy failure. */
 int g_cupertino_nav_bar_mock_arena_destroy_fail = 0;
 
+/**
+ * @brief Mock wrapper for ui_top_app_bar_base_create.
+ * @param arena Arena allocator.
+ * @param config Top app bar configuration.
+ * @param out_base Output base pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_ui_top_app_bar_base_create(struct ui_arena *arena,
                                 const struct ui_top_app_bar_config *config,
@@ -22,43 +33,62 @@ mock_ui_top_app_bar_base_create(struct ui_arena *arena,
   if (g_cupertino_nav_bar_mock_base_create_fail) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
-  return ui_top_app_bar_base_create(arena, config, out_base);
+  return (ui_top_app_bar_base_create)(arena, config, out_base);
 }
 #undef ui_top_app_bar_base_create
 /** @cond */
 #define ui_top_app_bar_base_create mock_ui_top_app_bar_base_create
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_top_app_bar_base_destroy.
+ * @param base Top app bar base pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_ui_top_app_bar_base_destroy(struct ui_top_app_bar_base *base) {
   if (g_cupertino_nav_bar_mock_base_destroy_fail) {
+    (ui_top_app_bar_base_destroy)(base);
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_top_app_bar_base_destroy(base);
+  return (ui_top_app_bar_base_destroy)(base);
 }
 #undef ui_top_app_bar_base_destroy
 /** @cond */
 #define ui_top_app_bar_base_destroy mock_ui_top_app_bar_base_destroy
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_top_app_bar_base_handle_scroll.
+ * @param base Top app bar base pointer.
+ * @param scroll_y Vertical scroll offset.
+ * @param delta_y Scroll delta.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_ui_top_app_bar_base_handle_scroll(struct ui_top_app_bar_base *base,
                                        float scroll_y, float delta_y) {
   if (g_cupertino_nav_bar_mock_base_handle_scroll_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_top_app_bar_base_handle_scroll(base, scroll_y, delta_y);
+  return (ui_top_app_bar_base_handle_scroll)(base, scroll_y, delta_y);
 }
 #undef ui_top_app_bar_base_handle_scroll
 /** @cond */
 #define ui_top_app_bar_base_handle_scroll mock_ui_top_app_bar_base_handle_scroll
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_arena_destroy.
+ * @param arena Arena pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_ui_arena_destroy(struct ui_arena *arena) {
   if (g_cupertino_nav_bar_mock_arena_destroy_fail) {
+    (ui_arena_destroy)(arena);
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_arena_destroy(arena);
+  return (ui_arena_destroy)(arena);
 }
 #undef ui_arena_destroy
 /** @cond */
@@ -171,9 +201,9 @@ ui_error_t
 cupertino_nav_bar_create(struct ui_engine *engine,
                          const struct cupertino_nav_bar_descriptor *desc,
                          struct cupertino_nav_bar **out_bar) {
-  struct cupertino_nav_bar *bar;
+  struct cupertino_nav_bar *bar = NULL;
   struct ui_top_app_bar_config config;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !desc || !out_bar) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -221,8 +251,7 @@ cupertino_nav_bar_create(struct ui_engine *engine,
 
   rc = ui_arena_create(4096, &bar->arena);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(bar);
-    return rc;
+    goto cleanup;
   }
 
   memset(&config, 0, sizeof(config));
@@ -235,45 +264,40 @@ cupertino_nav_bar_create(struct ui_engine *engine,
 
   rc = ui_top_app_bar_base_create(bar->arena, &config, &bar->base);
   if (rc != UI_ERROR_NONE) {
-    ui_error_t destroy_rc;
-    destroy_rc = ui_arena_destroy(bar->arena);
-    if (destroy_rc != UI_ERROR_NONE) {
-      /* Keep original error */
-    }
-    C_MULTIPLATFORM_FREE(bar);
-    return rc;
+    goto cleanup;
   }
 
   *out_bar = bar;
   return cupertino_nav_bar_update_metrics(bar);
+
+cleanup:
+  if (bar->arena) {
+    rc = ui_error_coalesce_destroy(rc, ui_arena_destroy(bar->arena));
+  }
+  C_MULTIPLATFORM_FREE(bar);
+  return rc;
 }
 
 /** @brief cupertino_nav_bar_destroy function. */
 ui_error_t cupertino_nav_bar_destroy(struct cupertino_nav_bar *bar) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!bar) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (bar->base) {
-    rc = ui_top_app_bar_base_destroy(bar->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_top_app_bar_base_destroy(bar->base));
     bar->base = NULL;
   }
 
   if (bar->arena) {
-    rc = ui_arena_destroy(bar->arena);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_arena_destroy(bar->arena));
     bar->arena = NULL;
   }
 
   C_MULTIPLATFORM_FREE(bar);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief cupertino_nav_bar_set_title function. */
@@ -405,14 +429,13 @@ ui_error_t cupertino_nav_bar_handle_scroll(struct cupertino_nav_bar *bar,
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  bar->scroll_offset = scroll_y;
-
   if (bar->base) {
     rc = ui_top_app_bar_base_handle_scroll(bar->base, scroll_y, delta_y);
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
   }
+  bar->scroll_offset = scroll_y;
 
   return cupertino_nav_bar_update_metrics(bar);
 }

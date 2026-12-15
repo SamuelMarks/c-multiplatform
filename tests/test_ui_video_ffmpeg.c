@@ -23,7 +23,8 @@ struct ui_ffmpeg_api {
   int (*avcodec_receive_frame)(void *avctx, void *frame);
 };
 
-extern void ui_video_ffmpeg_set_mock_api(const struct ui_ffmpeg_api *mock);
+extern ui_error_t
+ui_video_ffmpeg_set_mock_api(const struct ui_ffmpeg_api *mock);
 
 static int mock_find_ret = 1;
 static int mock_alloc_ret = 1;
@@ -99,7 +100,7 @@ static struct ui_ffmpeg_api mock_api = {
     my_avcodec_send_packet,    my_av_frame_alloc,       my_av_frame_free,
     my_avcodec_receive_frame};
 
-static void reset_mocks(void) {
+static ui_error_t reset_mocks(void) {
   mock_find_ret = 1;
   mock_alloc_ret = 1;
   mock_open_ret = 0;
@@ -107,7 +108,7 @@ static void reset_mocks(void) {
   mock_frame_alloc_ret = 1;
   mock_send_ret = 0;
   mock_recv_ret = 0;
-  ui_video_ffmpeg_set_mock_api(&mock_api);
+  return ui_video_ffmpeg_set_mock_api(&mock_api);
 }
 
 TEST test_ffmpeg_get_backend_null(void) {

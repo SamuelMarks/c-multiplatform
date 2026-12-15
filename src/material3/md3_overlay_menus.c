@@ -15,8 +15,6 @@
 int g_md3_overlay_menus_mock_fail = 0;
 
 /**
- * @brief Mock for ui_date_range_picker_base_create.
- * @param out Output date range picker pointer.
  * @brief Mock for ui_hover_card_base_create.
  * @param out Output hover card pointer.
  * @return ui_error_t result code.
@@ -25,7 +23,7 @@ static ui_error_t mock_hover_card_base_create(struct ui_hover_card_base **out) {
   if (g_md3_overlay_menus_mock_fail == 7) {
     return UI_ERROR_UNKNOWN;
   }
-  return ui_hover_card_base_create(out);
+  return (ui_hover_card_base_create)(out);
 }
 
 /**
@@ -35,9 +33,10 @@ static ui_error_t mock_hover_card_base_create(struct ui_hover_card_base **out) {
  */
 static ui_error_t mock_hover_card_base_destroy(struct ui_hover_card_base *b) {
   if (g_md3_overlay_menus_mock_fail == 8) {
+    (ui_hover_card_base_destroy)(b);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_hover_card_base_destroy(b);
+  return (ui_hover_card_base_destroy)(b);
 }
 
 /**
@@ -88,9 +87,10 @@ static ui_error_t mock_popover_base_create(struct ui_popover_base **out) {
  */
 static ui_error_t mock_popover_base_destroy(struct ui_popover_base *b) {
   if (g_md3_overlay_menus_mock_fail == 12) {
+    (ui_popover_base_destroy)(b);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_popover_base_destroy(b);
+  return (ui_popover_base_destroy)(b);
 }
 
 /**
@@ -124,9 +124,10 @@ static ui_error_t mock_banner_base_create(struct ui_banner_base **out) {
  */
 static ui_error_t mock_banner_base_destroy(struct ui_banner_base *b) {
   if (g_md3_overlay_menus_mock_fail == 15) {
+    (ui_banner_base_destroy)(b);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_banner_base_destroy(b);
+  return (ui_banner_base_destroy)(b);
 }
 
 /**
@@ -188,9 +189,10 @@ static ui_error_t mock_alert_base_set_role(struct ui_alert_base *b,
  */
 static ui_error_t mock_alert_base_destroy(struct ui_alert_base *b) {
   if (g_md3_overlay_menus_mock_fail == 20) {
+    (ui_alert_base_destroy)(b);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_alert_base_destroy(b);
+  return (ui_alert_base_destroy)(b);
 }
 
 /**
@@ -220,15 +222,16 @@ static ui_error_t mock_menubar_base_create(struct ui_menubar_base **out) {
 }
 
 /**
- * @brief Mock for ui_component_destroy.
- * @param c Component pointer.
+ * @brief Mock for ui_menubar_base_destroy.
+ * @param b Menubar base pointer.
  * @return ui_error_t result code.
  */
-static ui_error_t mock_component_destroy(struct ui_component *c) {
+static ui_error_t mock_menubar_base_destroy(struct ui_menubar_base *b) {
   if (g_md3_overlay_menus_mock_fail == 23) {
+    (ui_menubar_base_destroy)(b);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_component_destroy(c);
+  return (ui_menubar_base_destroy)(b);
 }
 
 /**
@@ -280,9 +283,10 @@ mock_context_menu_base_create(struct ui_context_menu_base **out) {
 static ui_error_t
 mock_context_menu_base_destroy(struct ui_context_menu_base *b) {
   if (g_md3_overlay_menus_mock_fail == 27) {
+    (ui_context_menu_base_destroy)(b);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_context_menu_base_destroy(b);
+  return (ui_context_menu_base_destroy)(b);
 }
 
 /**
@@ -306,9 +310,10 @@ mock_action_sheet_base_create(struct ui_action_sheet_base **out) {
 static ui_error_t
 mock_action_sheet_base_destroy(struct ui_action_sheet_base *b) {
   if (g_md3_overlay_menus_mock_fail == 29) {
+    (ui_action_sheet_base_destroy)(b);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_action_sheet_base_destroy(b);
+  return (ui_action_sheet_base_destroy)(b);
 }
 
 /**
@@ -348,9 +353,10 @@ mock_color_picker_base_create(struct ui_color_picker_base **out,
 static ui_error_t
 mock_color_picker_base_destroy(struct ui_color_picker_base *b) {
   if (g_md3_overlay_menus_mock_fail == 32) {
+    (ui_color_picker_base_destroy)(b);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_color_picker_base_destroy(b);
+  return (ui_color_picker_base_destroy)(b);
 }
 
 /**
@@ -410,21 +416,7 @@ static ui_error_t mock_color_picker_hex_to_rgb(const char *hex,
   return ui_color_picker_hex_to_rgb(hex, rgb);
 }
 
-#undef ui_date_range_picker_base_create
-#define ui_date_range_picker_base_create mock_date_range_picker_base_create
-#undef ui_date_range_picker_base_destroy
-#define ui_date_range_picker_base_destroy mock_date_range_picker_base_destroy
-#undef ui_date_range_picker_base_select_date
-#define ui_date_range_picker_base_select_date                                  \
-  mock_date_range_picker_base_select_date
-#undef ui_date_range_picker_base_get_range
-#define ui_date_range_picker_base_get_range                                    \
-  mock_date_range_picker_base_get_range
-#undef ui_date_range_picker_base_set_hover_date
-#define ui_date_range_picker_base_set_hover_date                               \
-  mock_date_range_picker_base_set_hover_date
-#undef ui_date_range_picker_base_clear
-#define ui_date_range_picker_base_clear mock_date_range_picker_base_clear
+/** @cond */
 #undef ui_hover_card_base_create
 #define ui_hover_card_base_create mock_hover_card_base_create
 #undef ui_hover_card_base_destroy
@@ -457,8 +449,8 @@ static ui_error_t mock_color_picker_hex_to_rgb(const char *hex,
 #define ui_alert_base_set_dismissible mock_alert_base_set_dismissible
 #undef ui_menubar_base_create
 #define ui_menubar_base_create mock_menubar_base_create
-#undef ui_component_destroy
-#define ui_component_destroy mock_component_destroy
+#undef ui_menubar_base_destroy
+#define ui_menubar_base_destroy mock_menubar_base_destroy
 #undef ui_dom_node_create
 #define ui_dom_node_create mock_dom_node_create
 #undef ui_menubar_base_append_item
@@ -485,6 +477,7 @@ static ui_error_t mock_color_picker_hex_to_rgb(const char *hex,
 #define ui_color_picker_rgb_to_hsv mock_color_picker_rgb_to_hsv
 #undef ui_color_picker_hex_to_rgb
 #define ui_color_picker_hex_to_rgb mock_color_picker_hex_to_rgb
+/** @endcond */
 #endif
 
 /* Hover Card Implementation                                                 */
@@ -525,53 +518,51 @@ ui_error_t md3_hover_card_create(struct ui_engine *engine,
 
 /** @brief md3_hover_card_destroy function. */
 ui_error_t md3_hover_card_destroy(struct md3_hover_card *hover_card) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!hover_card) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (hover_card->base) {
-    rc = ui_hover_card_base_destroy(hover_card->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(
+        rc, ui_hover_card_base_destroy(hover_card->base));
   }
 
   C_MULTIPLATFORM_FREE(hover_card);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md3_hover_card_show function. */
 ui_error_t md3_hover_card_show(struct md3_hover_card *hover_card) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!hover_card) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  hover_card->is_visible = 1;
   rc = ui_hover_card_base_on_mouse_enter(hover_card->base);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+  hover_card->is_visible = 1;
 
   return UI_ERROR_NONE;
 }
 
 /** @brief md3_hover_card_hide function. */
 ui_error_t md3_hover_card_hide(struct md3_hover_card *hover_card) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!hover_card) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  hover_card->is_visible = 0;
   rc = ui_hover_card_base_on_mouse_leave(hover_card->base, 0.0f, 0.0f);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+  hover_card->is_visible = 0;
 
   return UI_ERROR_NONE;
 }
@@ -614,21 +605,18 @@ ui_error_t md3_popover_create(struct ui_engine *engine,
 
 /** @brief md3_popover_destroy function. */
 ui_error_t md3_popover_destroy(struct md3_popover *popover) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!popover) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (popover->base) {
-    rc = ui_popover_base_destroy(popover->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_popover_base_destroy(popover->base));
   }
 
   C_MULTIPLATFORM_FREE(popover);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md3_popover_open function. */
@@ -643,17 +631,17 @@ ui_error_t md3_popover_open(struct md3_popover *popover) {
 
 /** @brief md3_popover_close function. */
 ui_error_t md3_popover_close(struct md3_popover *popover) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!popover) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  popover->is_open = 0;
   rc = ui_popover_base_close(popover->base);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+  popover->is_open = 0;
 
   return UI_ERROR_NONE;
 }
@@ -704,29 +692,31 @@ ui_error_t md3_banner_create(struct ui_engine *engine,
 
 /** @brief md3_banner_destroy function. */
 ui_error_t md3_banner_destroy(struct md3_banner *banner) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!banner) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (banner->base) {
-    rc = ui_banner_base_destroy(banner->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_banner_base_destroy(banner->base));
   }
 
   C_MULTIPLATFORM_FREE(banner);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md3_banner_set_text function. */
 ui_error_t md3_banner_set_text(struct md3_banner *banner, const char *text) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!banner || !text) {
     return UI_ERROR_INVALID_ARGUMENT;
+  }
+
+  rc = ui_banner_base_set_text(banner->base, text);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
 
 #if defined(_MSC_VER)
@@ -735,11 +725,6 @@ ui_error_t md3_banner_set_text(struct md3_banner *banner, const char *text) {
   strncpy(banner->message, text, sizeof(banner->message) - 1);
   banner->message[sizeof(banner->message) - 1] = '\0';
 #endif
-
-  rc = ui_banner_base_set_text(banner->base, text);
-  if (rc != UI_ERROR_NONE) {
-    return rc;
-  }
 
   return UI_ERROR_NONE;
 }
@@ -775,17 +760,19 @@ ui_error_t md3_banner_set_action(struct md3_banner *banner, int action_index,
 
 /** @brief md3_banner_set_open function. */
 ui_error_t md3_banner_set_open(struct md3_banner *banner, int is_open) {
-  ui_error_t rc;
+  int normalized = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!banner) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  banner->is_open = (is_open != 0);
-  rc = ui_banner_base_set_open(banner->base, banner->is_open);
+  normalized = (is_open != 0);
+  rc = ui_banner_base_set_open(banner->base, normalized);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+  banner->is_open = normalized;
 
   return UI_ERROR_NONE;
 }
@@ -851,21 +838,18 @@ ui_error_t md3_inline_alert_create(struct ui_engine *engine,
 
 /** @brief md3_inline_alert_destroy function. */
 ui_error_t md3_inline_alert_destroy(struct md3_inline_alert *alert) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!alert) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (alert->base) {
-    rc = ui_alert_base_destroy(alert->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_alert_base_destroy(alert->base));
   }
 
   C_MULTIPLATFORM_FREE(alert);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md3_inline_alert_set_title function. */
@@ -905,17 +889,19 @@ ui_error_t md3_inline_alert_set_message(struct md3_inline_alert *alert,
 /** @brief md3_inline_alert_set_dismissible function. */
 ui_error_t md3_inline_alert_set_dismissible(struct md3_inline_alert *alert,
                                             int dismissible) {
-  ui_error_t rc;
+  int normalized = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!alert) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  alert->is_dismissible = (dismissible != 0);
-  rc = ui_alert_base_set_dismissible(alert->base, alert->is_dismissible);
+  normalized = (dismissible != 0);
+  rc = ui_alert_base_set_dismissible(alert->base, normalized);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+  alert->is_dismissible = normalized;
 
   return UI_ERROR_NONE;
 }
@@ -927,8 +913,8 @@ ui_error_t md3_inline_alert_set_dismissible(struct md3_inline_alert *alert,
 /** @brief md3_menubar_create function. */
 ui_error_t md3_menubar_create(struct ui_engine *engine,
                               struct md3_menubar **out_menubar) {
-  struct md3_menubar *mb;
-  ui_error_t rc;
+  struct md3_menubar *mb = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_menubar) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -943,37 +929,40 @@ ui_error_t md3_menubar_create(struct ui_engine *engine,
 
   rc = ui_menubar_base_create(&mb->base);
   if (rc != UI_ERROR_NONE) {
-    md3_menubar_destroy(mb);
-    return rc;
+    goto cleanup;
   }
 
   *out_menubar = mb;
-  return UI_ERROR_NONE;
+  mb = NULL;
+
+cleanup:
+  if (mb) {
+    md3_menubar_destroy(mb);
+  }
+  return rc;
 }
 
 /** @brief md3_menubar_destroy function. */
 ui_error_t md3_menubar_destroy(struct md3_menubar *menubar) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!menubar) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (menubar->base) {
-    rc = ui_component_destroy((struct ui_component *)menubar->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_menubar_base_destroy(menubar->base));
   }
 
   C_MULTIPLATFORM_FREE(menubar);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md3_menubar_append_item function. */
 ui_error_t md3_menubar_append_item(struct md3_menubar *menubar,
                                    struct ui_component *item) {
-  ui_error_t rc;
+  int created_shadow_root = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!menubar || !item) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -984,15 +973,23 @@ ui_error_t md3_menubar_append_item(struct md3_menubar *menubar,
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
+    created_shadow_root = 1;
   }
 
   rc = ui_menubar_base_append_item(menubar->base, item);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
+  created_shadow_root = 0;
 
   menubar->item_count++;
-  return UI_ERROR_NONE;
+
+cleanup:
+  if (created_shadow_root && item->shadow_root) {
+    ui_dom_node_destroy(item->shadow_root);
+    item->shadow_root = NULL;
+  }
+  return rc;
 }
 
 /* ========================================================================= */
@@ -1029,21 +1026,19 @@ ui_error_t md3_context_menu_create(struct ui_engine *engine,
 
 /** @brief md3_context_menu_destroy function. */
 ui_error_t md3_context_menu_destroy(struct md3_context_menu *menu) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!menu) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (menu->base) {
-    rc = ui_context_menu_base_destroy(menu->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc =
+        ui_error_coalesce_destroy(rc, ui_context_menu_base_destroy(menu->base));
   }
 
   C_MULTIPLATFORM_FREE(menu);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md3_context_menu_open_at function. */
@@ -1095,21 +1090,19 @@ ui_error_t md3_action_sheet_create(struct ui_engine *engine,
 
 /** @brief md3_action_sheet_destroy function. */
 ui_error_t md3_action_sheet_destroy(struct md3_action_sheet *sheet) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!sheet) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (sheet->base) {
-    rc = ui_action_sheet_base_destroy(sheet->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_action_sheet_base_destroy(sheet->base));
   }
 
   C_MULTIPLATFORM_FREE(sheet);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md3_action_sheet_add_action function. */
@@ -1163,17 +1156,19 @@ ui_error_t md3_action_sheet_set_cancel_action(struct md3_action_sheet *sheet,
 /** @brief md3_action_sheet_set_open function. */
 ui_error_t md3_action_sheet_set_open(struct md3_action_sheet *sheet,
                                      int is_open) {
-  ui_error_t rc;
+  int normalized = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!sheet) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  sheet->is_open = (is_open != 0);
-  rc = ui_action_sheet_base_set_open(sheet->base, sheet->is_open);
+  normalized = (is_open != 0);
+  rc = ui_action_sheet_base_set_open(sheet->base, normalized);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+  sheet->is_open = normalized;
 
   return UI_ERROR_NONE;
 }
@@ -1353,47 +1348,54 @@ ui_error_t md3_color_picker_create(struct ui_engine *engine,
 
 /** @brief md3_color_picker_destroy function. */
 ui_error_t md3_color_picker_destroy(struct md3_color_picker *picker) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!picker) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (picker->base) {
-    rc = ui_color_picker_base_destroy(picker->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_color_picker_base_destroy(picker->base));
   }
 
   C_MULTIPLATFORM_FREE(picker);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md3_color_picker_set_hsv function. */
 ui_error_t md3_color_picker_set_hsv(struct md3_color_picker *picker, double h,
                                     double s, double v) {
-  ui_error_t rc;
+  struct ui_color_hsv new_hsv;
+  struct ui_color_rgb new_rgb;
+  char new_hex[16];
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!picker || h < 0.0 || h >= 360.0 || s < 0.0 || s > 1.0 || v < 0.0 ||
       v > 1.0) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  picker->hsv.h = h;
-  picker->hsv.s = s;
-  picker->hsv.v = v;
+  new_hsv.h = h;
+  new_hsv.s = s;
+  new_hsv.v = v;
+  memset(&new_rgb, 0, sizeof(new_rgb));
+  memset(new_hex, 0, sizeof(new_hex));
 
-  rc = ui_color_picker_hsv_to_rgb(&picker->hsv, &picker->rgb);
+  rc = ui_color_picker_hsv_to_rgb(&new_hsv, &new_rgb);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
 
-  rc = ui_color_picker_rgb_to_hex(&picker->rgb, picker->hex_string,
-                                  sizeof(picker->hex_string));
+  rc =
+      ui_color_picker_rgb_to_hex(&new_rgb, new_hex, sizeof(picker->hex_string));
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+
+  picker->hsv = new_hsv;
+  picker->rgb = new_rgb;
+  memcpy(picker->hex_string, new_hex, sizeof(picker->hex_string));
 
   return UI_ERROR_NONE;
 }
@@ -1416,26 +1418,35 @@ ui_error_t md3_color_picker_get_hsv(const struct md3_color_picker *picker,
 ui_error_t md3_color_picker_set_rgb(struct md3_color_picker *picker,
                                     unsigned char r, unsigned char g,
                                     unsigned char b) {
-  ui_error_t rc;
+  struct ui_color_rgb new_rgb;
+  struct ui_color_hsv new_hsv;
+  char new_hex[16];
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!picker) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  picker->rgb.r = r;
-  picker->rgb.g = g;
-  picker->rgb.b = b;
+  new_rgb.r = r;
+  new_rgb.g = g;
+  new_rgb.b = b;
+  memset(&new_hsv, 0, sizeof(new_hsv));
+  memset(new_hex, 0, sizeof(new_hex));
 
-  rc = ui_color_picker_rgb_to_hsv(&picker->rgb, &picker->hsv);
+  rc = ui_color_picker_rgb_to_hsv(&new_rgb, &new_hsv);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
 
-  rc = ui_color_picker_rgb_to_hex(&picker->rgb, picker->hex_string,
-                                  sizeof(picker->hex_string));
+  rc =
+      ui_color_picker_rgb_to_hex(&new_rgb, new_hex, sizeof(picker->hex_string));
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+
+  picker->rgb = new_rgb;
+  picker->hsv = new_hsv;
+  memcpy(picker->hex_string, new_hex, sizeof(picker->hex_string));
 
   return UI_ERROR_NONE;
 }
@@ -1457,22 +1468,29 @@ ui_error_t md3_color_picker_get_rgb(const struct md3_color_picker *picker,
 /** @brief md3_color_picker_set_hex function. */
 ui_error_t md3_color_picker_set_hex(struct md3_color_picker *picker,
                                     const char *hex) {
-  ui_error_t rc;
+  struct ui_color_rgb new_rgb;
+  struct ui_color_hsv new_hsv;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!picker || !hex) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_color_picker_hex_to_rgb(hex, &picker->rgb);
+  memset(&new_rgb, 0, sizeof(new_rgb));
+  memset(&new_hsv, 0, sizeof(new_hsv));
+
+  rc = ui_color_picker_hex_to_rgb(hex, &new_rgb);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
 
-  rc = ui_color_picker_rgb_to_hsv(&picker->rgb, &picker->hsv);
+  rc = ui_color_picker_rgb_to_hsv(&new_rgb, &new_hsv);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
 
+  picker->rgb = new_rgb;
+  picker->hsv = new_hsv;
 #if defined(_MSC_VER)
   strncpy_s(picker->hex_string, sizeof(picker->hex_string), hex, _TRUNCATE);
 #else

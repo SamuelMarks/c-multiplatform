@@ -729,7 +729,7 @@ static ui_error_t run_mock_fail_tests(void) {
     g_bottom_sheet_mock_fail = f_id;                                           \
     action;                                                                    \
     g_bottom_sheet_mock_fail = 0;                                              \
-    if (f_id != 8 && f_id != 9 && f_id != 10)                                  \
+    if (sheet && f_id != 8 && f_id != 9 && f_id != 10)                         \
       ui_bottom_sheet_base_destroy(sheet);                                     \
     ui_overlay_director_destroy(director);                                     \
     ui_dom_node_destroy(root);                                                 \
@@ -759,6 +759,7 @@ static ui_error_t run_mock_fail_tests(void) {
     ui_bottom_sheet_base_set_open(sheet, 1);
     g_bottom_sheet_mock_fail = 7;
     ui_bottom_sheet_base_destroy(sheet);
+    sheet = NULL;
     g_bottom_sheet_mock_fail = 0;
   });
   TEST_MOCK(12, ui_bottom_sheet_base_update(sheet, 100.0));

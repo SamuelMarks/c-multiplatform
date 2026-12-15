@@ -30,6 +30,9 @@ struct oauth2_room_user_row {
   int64_t updated_at;  /**< Last modified UTC epoch seconds. */
 };
 
+/**
+ * @brief Column metadata descriptors for `struct oauth2_room_user_row`.
+ */
 static const c_orm_column_meta_t g_oauth2_room_user_cols[] = {
     C_ORM_DEFINE_COLUMN("id", C_ORM_TYPE_STRING,
                         offsetof(struct oauth2_room_user_row, id), true, false,
@@ -50,6 +53,9 @@ static const c_orm_column_meta_t g_oauth2_room_user_cols[] = {
                         offsetof(struct oauth2_room_user_row, updated_at),
                         false, false, NULL, false, false)};
 
+/**
+ * @brief Table metadata descriptor for the SQLite `users` table.
+ */
 static const c_orm_table_meta_t g_oauth2_room_user_meta = C_ORM_DEFINE_MODEL(
     "users", g_oauth2_room_user_cols, 6u, sizeof(struct oauth2_room_user_row),
     "SELECT id, username, about_me, role, sync_status, updated_at FROM users "
@@ -65,6 +71,9 @@ static const c_orm_table_meta_t g_oauth2_room_user_meta = C_ORM_DEFINE_MODEL(
     "WHERE id = ?",
     false, 0u, 0u, NULL, 0u);
 
+/**
+ * @brief DDL statement creating the SQLite `users` table if absent.
+ */
 static const char *k_oauth2_users_ddl =
     "CREATE TABLE IF NOT EXISTS users ("
     "id TEXT PRIMARY KEY, "
@@ -226,6 +235,118 @@ static CFC_NO_DISCARD cfc_error_e oauth2_room_to_json_cb(const void *entity,
 }
 
 /**
+ * @brief Coalesces a primary `cfc_error_e` with a secondary cleanup status.
+ *
+ * @param primary_err Primary c-frontend-core error status.
+ * @param cleanup_err Secondary cleanup or destructor status.
+ * @return `primary_err` if non-`CFC_OK`, else `cleanup_err`.
+ */
+static cfc_error_e oauth2_cfc_coalesce_destroy(cfc_error_e primary_err,
+                                               cfc_error_e cleanup_err) {
+  return (primary_err != CFC_OK) ? primary_err : cleanup_err;
+}
+
+/**
+ * @brief Releases heap string fields of `row` via
+ * `cfc_room_entity_free_fields`.
+ *
+ * @param row Non-NULL Room user row.
+ * @return `CFC_OK` on success, or error code.
+ */
+static cfc_error_e
+oauth2_room_row_fields_destroy(struct oauth2_room_user_row *row) {
+  return cfc_room_entity_free_fields(&g_oauth2_room_user_meta, row);
+}
+
+/**
+ * @brief Releases heap string fields of `row` and maps status to
+ * `enum oauth2_app_error`.
+ *
+ * @param row Non-NULL Room user row.
+ * @return `OAUTH2_APP_OK` on success, or mapped error code.
+ */
+static enum oauth2_app_error
+oauth2_app_row_fields_destroy(struct oauth2_room_user_row *row) {
+  return oauth2_map_cfc_err(
+      cfc_room_entity_free_fields(&g_oauth2_room_user_meta, row));
+}
+
+/**
+ * @brief Releases a `cfc_room_array_t` of user rows and maps status to
+ * `enum oauth2_app_error`.
+ *
+ * @param arr Non-NULL Room array pointer.
+ * @return `OAUTH2_APP_OK` on success, or mapped error code.
+ */
+static enum oauth2_app_error oauth2_room_array_destroy(cfc_room_array_t *arr) {
+  return oauth2_map_cfc_err(cfc_room_array_free(&g_oauth2_room_user_meta, arr));
+}
+
+/**
+ * @brief Destroys a `cfc_room_sync_t` handle and maps status to
+ * `enum oauth2_app_error`.
+ *
+ * @param sync Non-NULL pointer to `cfc_room_sync_t *`.
+ * @return `OAUTH2_APP_OK` on success, or mapped error code.
+ */
+static enum oauth2_app_error
+oauth2_room_sync_handle_destroy(cfc_room_sync_t **sync) {
+  return oauth2_map_cfc_err(cfc_room_sync_destroy(sync));
+}
+
+/**
+ * @brief Destroys a `cfc_room_dao_t` handle and maps status to
+ * `enum oauth2_app_error`.
+ *
+ * @param dao Non-NULL pointer to `cfc_room_dao_t *`.
+ * @return `OAUTH2_APP_OK` on success, or mapped error code.
+ */
+static enum oauth2_app_error
+oauth2_room_dao_handle_destroy(cfc_room_dao_t **dao) {
+  return oauth2_map_cfc_err(cfc_room_dao_destroy(dao));
+}
+
+/**
+ * @brief Closes a `cfc_room_db_t` handle and maps status to
+ * `enum oauth2_app_error`.
+ *
+ * @param db Non-NULL pointer to `cfc_room_db_t *`.
+ * @return `OAUTH2_APP_OK` on success, or mapped error code.
+ */
+static enum oauth2_app_error oauth2_room_db_handle_destroy(cfc_room_db_t **db) {
+  return oauth2_map_cfc_err(cfc_room_db_close(db));
+}
+
+/**
+ * @brief Releases heap string fields of `tok` and maps status to
+ * `enum oauth2_app_error`.
+ *
+ * @param tok Non-NULL OAuth2 ORM token struct.
+ * @return `OAUTH2_APP_OK` on success, or mapped error code.
+ */
+static enum oauth2_app_error
+oauth2_orm_token_fields_destroy(c_orm_oauth2_token_t *tok) {
+  return oauth2_map_cfc_err(
+      cfc_room_entity_free_fields(&c_orm_token_meta, tok));
+}
+
+/**
+ * @brief Releases a `cdd-c` `JSON_Value` and maps status to
+ * `enum oauth2_app_error`.
+ *
+ * @param val Optional `JSON_Value` pointer.
+ * @return `OAUTH2_APP_OK` on success, or `OAUTH2_APP_ERROR_MEMORY`.
+ */
+static enum oauth2_app_error oauth2_store_json_value_destroy(JSON_Value *val) {
+  cdd_c_error_t jrc;
+  if (!val) {
+    return OAUTH2_APP_OK;
+  }
+  jrc = cdd_json_value_free(val);
+  return (jrc == CDD_C_SUCCESS) ? OAUTH2_APP_OK : OAUTH2_APP_ERROR_MEMORY;
+}
+
+/**
  * @brief `cfc_room_from_json_fn` codec deserializing JSON into a
  * `struct oauth2_room_user_row` via `cdd-c`'s `oauth2_user_from_json`.
  *
@@ -240,8 +361,9 @@ static CFC_NO_DISCARD cfc_error_e oauth2_room_from_json_cb(const char *json_str,
   struct oauth2_room_user_row *row = (struct oauth2_room_user_row *)out_entity;
   struct oauth2_user u;
   void *unused_ud = userdata;
+  int partial_alloc = 0;
   enum oauth2_app_error rc;
-  cfc_error_e cfc_rc;
+  cfc_error_e cfc_rc = CFC_OK;
 
   userdata = unused_ud;
   rc = oauth2_user_from_json(json_str, &u);
@@ -255,27 +377,31 @@ static CFC_NO_DISCARD cfc_error_e oauth2_room_from_json_cb(const char *json_str,
     return cfc_rc;
   }
   memset(row, 0, sizeof(*row));
+  partial_alloc = 1;
 
   cfc_rc = oauth2_orm_strdup(u.id, &row->id);
   if (cfc_rc != CFC_OK) {
-    return cfc_rc;
+    goto cleanup;
   }
   cfc_rc = oauth2_orm_strdup(u.username, &row->username);
   if (cfc_rc != CFC_OK) {
-    return (cfc_error_e)((int)cfc_rc + ((int)cfc_room_entity_free_fields(
-                                            &g_oauth2_room_user_meta, row) *
-                                        0));
+    goto cleanup;
   }
   cfc_rc = oauth2_orm_strdup(u.about_me, &row->about_me);
   if (cfc_rc != CFC_OK) {
-    return (cfc_error_e)((int)cfc_rc + ((int)cfc_room_entity_free_fields(
-                                            &g_oauth2_room_user_meta, row) *
-                                        0));
+    goto cleanup;
   }
   row->role = (int32_t)u.role;
   row->sync_status = (int32_t)OAUTH2_SYNC_STATUS_SYNCED;
   row->updated_at = (int64_t)u.updated_at;
-  return CFC_OK;
+  partial_alloc = 0;
+
+cleanup:
+  if (partial_alloc) {
+    cfc_rc = oauth2_cfc_coalesce_destroy(cfc_rc,
+                                         oauth2_room_row_fields_destroy(row));
+  }
+  return cfc_rc;
 }
 
 /**
@@ -303,17 +429,18 @@ static CFC_NO_DISCARD cfc_error_e oauth2_room_free_json_cb(char *json_str,
 static enum oauth2_app_error
 oauth2_offline_store_refresh_cache(struct oauth2_offline_store *store) {
   cfc_room_array_t arr;
-  const struct oauth2_room_user_row *rows;
+  const struct oauth2_room_user_row *rows = NULL;
   size_t i;
   size_t lim;
-  cfc_error_e cfc_rc;
-  enum oauth2_app_error rc;
+  int arr_loaded = 0;
+  enum oauth2_app_error rc = OAUTH2_APP_OK;
 
   memset(&arr, 0, sizeof(arr));
-  cfc_rc = cfc_room_dao_find_all(store->user_dao, &arr);
-  if (cfc_rc != CFC_OK) {
-    return oauth2_map_cfc_err(cfc_rc);
+  rc = oauth2_map_cfc_err(cfc_room_dao_find_all(store->user_dao, &arr));
+  if (rc != OAUTH2_APP_OK) {
+    goto cleanup;
   }
+  arr_loaded = 1;
 
   rows = (const struct oauth2_room_user_row *)arr.data;
   lim = (arr.length < OAUTH2_MAX_STORED_USERS) ? arr.length
@@ -322,17 +449,16 @@ oauth2_offline_store_refresh_cache(struct oauth2_offline_store *store) {
   for (i = 0; i < lim; ++i) {
     rc = oauth2_row_to_user(&rows[i], &store->users[i]);
     if (rc != OAUTH2_APP_OK) {
-      cfc_error_e fr = cfc_room_array_free(&g_oauth2_room_user_meta, &arr);
-      return (enum oauth2_app_error)((int)rc + ((int)fr * 0));
+      goto cleanup;
     }
     store->count += 1u;
   }
 
-  cfc_rc = cfc_room_array_free(&g_oauth2_room_user_meta, &arr);
-  if (cfc_rc != CFC_OK) {
-    return oauth2_map_cfc_err(cfc_rc);
+cleanup:
+  if (arr_loaded) {
+    rc = oauth2_error_coalesce_destroy(rc, oauth2_room_array_destroy(&arr));
   }
-  return OAUTH2_APP_OK;
+  return rc;
 }
 
 /**
@@ -349,36 +475,40 @@ oauth2_offline_store_mark_outbox(struct oauth2_offline_store *store,
                                  const char *user_id, int is_created) {
   cfc_room_sync_config_t cfg;
   cfc_room_sync_t *sync = NULL;
-  cfc_error_e cfc_rc;
-  cfc_error_e d_rc;
+  enum oauth2_app_error rc = OAUTH2_APP_OK;
 
   memset(&cfg, 0, sizeof(cfg));
-  cfc_rc = cfc_room_sync_create(store->user_dao, &cfg, &sync);
-  if (cfc_rc != CFC_OK) {
-    return oauth2_map_cfc_err(cfc_rc);
+  rc = oauth2_map_cfc_err(cfc_room_sync_create(store->user_dao, &cfg, &sync));
+  if (rc != OAUTH2_APP_OK) {
+    goto cleanup;
   }
 
-  cfc_rc = is_created ? cfc_room_sync_record_created(sync, user_id)
-                      : cfc_room_sync_record_updated(sync, user_id);
-  if (cfc_rc != CFC_OK) {
-    d_rc = cfc_room_sync_destroy(&sync);
-    return (enum oauth2_app_error)((int)oauth2_map_cfc_err(cfc_rc) +
-                                   ((int)d_rc * 0));
+  if (is_created) {
+    rc = oauth2_map_cfc_err(cfc_room_sync_record_created(sync, user_id));
+    if (rc != OAUTH2_APP_OK) {
+      goto cleanup;
+    }
+  } else {
+    rc = oauth2_map_cfc_err(cfc_room_sync_record_updated(sync, user_id));
+    if (rc != OAUTH2_APP_OK) {
+      goto cleanup;
+    }
   }
 
-  d_rc = cfc_room_sync_destroy(&sync);
-  if (d_rc != CFC_OK) {
-    return oauth2_map_cfc_err(d_rc);
+cleanup:
+  if (sync != NULL) {
+    rc = oauth2_error_coalesce_destroy(rc,
+                                       oauth2_room_sync_handle_destroy(&sync));
   }
-  return OAUTH2_APP_OK;
+  return rc;
 }
 
 enum oauth2_app_error
 oauth2_offline_store_init(struct oauth2_offline_store **out_store) {
-  struct oauth2_offline_store *store;
+  struct oauth2_offline_store *store = NULL;
   cfc_room_sync_config_t boot_cfg;
   cfc_room_sync_t *boot_sync = NULL;
-  cfc_error_e cfc_rc;
+  enum oauth2_app_error rc = OAUTH2_APP_OK;
 
   if (out_store == NULL) {
     return OAUTH2_APP_ERROR_INVALID_PARAM;
@@ -392,114 +522,67 @@ oauth2_offline_store_init(struct oauth2_offline_store **out_store) {
   }
   memset(store, 0, sizeof(*store));
 
-  cfc_rc = cfc_room_db_open_sqlite(":memory:", &store->room_db);
-  if (cfc_rc != CFC_OK) {
-    free(store);
-    return oauth2_map_cfc_err(cfc_rc);
+  rc = oauth2_map_cfc_err(cfc_room_db_open_sqlite(":memory:", &store->room_db));
+  if (rc != OAUTH2_APP_OK) {
+    goto cleanup;
   }
 
-  cfc_rc = cfc_room_db_execute(store->room_db, k_oauth2_users_ddl);
-  if (cfc_rc != CFC_OK) {
-    cfc_error_e cr;
-    cr = cfc_room_db_close(&store->room_db);
-    if (cr != CFC_OK) {
-      free(store);
-      return oauth2_map_cfc_err(cr);
-    }
-    free(store);
-    return oauth2_map_cfc_err(cfc_rc);
+  rc = oauth2_map_cfc_err(
+      cfc_room_db_execute(store->room_db, k_oauth2_users_ddl));
+  if (rc != OAUTH2_APP_OK) {
+    goto cleanup;
   }
 
-  cfc_rc = cfc_room_dao_create(store->room_db, &g_oauth2_room_user_meta,
-                               &store->user_dao);
-  if (cfc_rc != CFC_OK) {
-    cfc_error_e cr;
-    cr = cfc_room_db_close(&store->room_db);
-    if (cr != CFC_OK) {
-      free(store);
-      return oauth2_map_cfc_err(cr);
-    }
-    free(store);
-    return oauth2_map_cfc_err(cfc_rc);
+  rc = oauth2_map_cfc_err(cfc_room_dao_create(
+      store->room_db, &g_oauth2_room_user_meta, &store->user_dao));
+  if (rc != OAUTH2_APP_OK) {
+    goto cleanup;
   }
 
   /* Bootstrap _cfc_room_sync_outbox & _cfc_room_sync_cursor tables */
   memset(&boot_cfg, 0, sizeof(boot_cfg));
-  cfc_rc = cfc_room_sync_create(store->user_dao, &boot_cfg, &boot_sync);
-  if (cfc_rc != CFC_OK) {
-    cfc_error_e dr;
-    cfc_error_e cr;
-    dr = cfc_room_dao_destroy(&store->user_dao);
-    if (dr != CFC_OK) {
-      cr = cfc_room_db_close(&store->room_db);
-      if (cr != CFC_OK) {
-        free(store);
-        return oauth2_map_cfc_err(cr);
-      }
-      free(store);
-      return oauth2_map_cfc_err(dr);
-    }
-    cr = cfc_room_db_close(&store->room_db);
-    if (cr != CFC_OK) {
-      free(store);
-      return oauth2_map_cfc_err(cr);
-    }
-    free(store);
-    return oauth2_map_cfc_err(cfc_rc);
+  rc = oauth2_map_cfc_err(
+      cfc_room_sync_create(store->user_dao, &boot_cfg, &boot_sync));
+  if (rc != OAUTH2_APP_OK) {
+    goto cleanup;
   }
-  cfc_rc = cfc_room_sync_destroy(&boot_sync);
-  if (cfc_rc != CFC_OK) {
-    cfc_error_e dr;
-    cfc_error_e cr;
-    dr = cfc_room_dao_destroy(&store->user_dao);
-    if (dr != CFC_OK) {
-      cr = cfc_room_db_close(&store->room_db);
-      if (cr != CFC_OK) {
-        free(store);
-        return oauth2_map_cfc_err(cr);
-      }
-      free(store);
-      return oauth2_map_cfc_err(dr);
-    }
-    cr = cfc_room_db_close(&store->room_db);
-    if (cr != CFC_OK) {
-      free(store);
-      return oauth2_map_cfc_err(cr);
-    }
-    free(store);
-    return oauth2_map_cfc_err(cfc_rc);
+  rc = oauth2_room_sync_handle_destroy(&boot_sync);
+  if (rc != OAUTH2_APP_OK) {
+    goto cleanup;
   }
 
   *out_store = store;
-  return OAUTH2_APP_OK;
+  store = NULL;
+
+cleanup:
+  if (boot_sync != NULL) {
+    rc = oauth2_error_coalesce_destroy(
+        rc, oauth2_room_sync_handle_destroy(&boot_sync));
+  }
+  if (store != NULL) {
+    rc = oauth2_error_coalesce_destroy(rc, oauth2_offline_store_destroy(store));
+  }
+  return rc;
 }
 
 enum oauth2_app_error
 oauth2_offline_store_destroy(struct oauth2_offline_store *store) {
-  cfc_error_e d_rc;
-  cfc_error_e c_rc;
+  enum oauth2_app_error rc = OAUTH2_APP_OK;
 
   if (store == NULL) {
     return OAUTH2_APP_ERROR_INVALID_PARAM;
   }
 
-  d_rc = cfc_room_dao_destroy(&store->user_dao);
-  if (d_rc != CFC_OK) {
-    c_rc = cfc_room_db_close(&store->room_db);
-    if (c_rc != CFC_OK) {
-      free(store);
-      return oauth2_map_cfc_err(c_rc);
-    }
-    free(store);
-    return oauth2_map_cfc_err(d_rc);
+  if (store->user_dao != NULL) {
+    rc = oauth2_error_coalesce_destroy(
+        rc, oauth2_room_dao_handle_destroy(&store->user_dao));
   }
-  c_rc = cfc_room_db_close(&store->room_db);
-  if (c_rc != CFC_OK) {
-    free(store);
-    return oauth2_map_cfc_err(c_rc);
+  if (store->room_db != NULL) {
+    rc = oauth2_error_coalesce_destroy(
+        rc, oauth2_room_db_handle_destroy(&store->room_db));
   }
   free(store);
-  return OAUTH2_APP_OK;
+  return rc;
 }
 
 enum oauth2_app_error
@@ -651,63 +734,62 @@ oauth2_offline_store_get_user_by_id(const struct oauth2_offline_store *store,
                                     const char *user_id,
                                     struct oauth2_user *out_user) {
   struct oauth2_room_user_row row;
-  cfc_error_e cfc_rc;
-  enum oauth2_app_error rc;
+  int has_row = 0;
+  enum oauth2_app_error rc = OAUTH2_APP_OK;
 
   if (store == NULL || user_id == NULL || out_user == NULL) {
     return OAUTH2_APP_ERROR_INVALID_PARAM;
   }
 
   memset(&row, 0, sizeof(row));
-  cfc_rc = cfc_room_dao_find_by_id_string(store->user_dao, user_id, &row);
-  if (cfc_rc != CFC_OK) {
-    return oauth2_map_cfc_err(cfc_rc);
+  rc = oauth2_map_cfc_err(
+      cfc_room_dao_find_by_id_string(store->user_dao, user_id, &row));
+  if (rc != OAUTH2_APP_OK) {
+    goto cleanup;
   }
+  has_row = 1;
+
   rc = oauth2_row_to_user(&row, out_user);
   if (rc != OAUTH2_APP_OK) {
-    cfc_rc = cfc_room_entity_free_fields(&g_oauth2_room_user_meta, &row);
-    if (cfc_rc != CFC_OK) {
-      return oauth2_map_cfc_err(cfc_rc);
-    }
-    return rc;
+    goto cleanup;
   }
-  cfc_rc = cfc_room_entity_free_fields(&g_oauth2_room_user_meta, &row);
-  if (cfc_rc != CFC_OK) {
-    return oauth2_map_cfc_err(cfc_rc);
+
+cleanup:
+  if (has_row) {
+    rc = oauth2_error_coalesce_destroy(rc, oauth2_app_row_fields_destroy(&row));
   }
-  return OAUTH2_APP_OK;
+  return rc;
 }
 
 enum oauth2_app_error oauth2_offline_store_get_user_by_username(
     const struct oauth2_offline_store *store, const char *username,
     struct oauth2_user *out_user) {
   struct oauth2_room_user_row row;
-  cfc_error_e cfc_rc;
-  enum oauth2_app_error rc;
+  int has_row = 0;
+  enum oauth2_app_error rc = OAUTH2_APP_OK;
 
   if (store == NULL || username == NULL || out_user == NULL) {
     return OAUTH2_APP_ERROR_INVALID_PARAM;
   }
 
   memset(&row, 0, sizeof(row));
-  cfc_rc = cfc_room_dao_find_one_by_string(store->user_dao, "username",
-                                           username, &row);
-  if (cfc_rc != CFC_OK) {
-    return oauth2_map_cfc_err(cfc_rc);
+  rc = oauth2_map_cfc_err(cfc_room_dao_find_one_by_string(
+      store->user_dao, "username", username, &row));
+  if (rc != OAUTH2_APP_OK) {
+    goto cleanup;
   }
+  has_row = 1;
+
   rc = oauth2_row_to_user(&row, out_user);
   if (rc != OAUTH2_APP_OK) {
-    cfc_rc = cfc_room_entity_free_fields(&g_oauth2_room_user_meta, &row);
-    if (cfc_rc != CFC_OK) {
-      return oauth2_map_cfc_err(cfc_rc);
-    }
-    return rc;
+    goto cleanup;
   }
-  cfc_rc = cfc_room_entity_free_fields(&g_oauth2_room_user_meta, &row);
-  if (cfc_rc != CFC_OK) {
-    return oauth2_map_cfc_err(cfc_rc);
+
+cleanup:
+  if (has_row) {
+    rc = oauth2_error_coalesce_destroy(rc, oauth2_app_row_fields_destroy(&row));
   }
-  return OAUTH2_APP_OK;
+  return rc;
 }
 
 enum oauth2_app_error
@@ -823,24 +905,6 @@ oauth2_prepare_sync_cfg(struct oauth2_client *client, char *collection_url_buf,
   return OAUTH2_APP_OK;
 }
 
-/**
- * @brief Frees any `c-orm` string fields inside `tok` while preserving `prev`.
- *
- * @param tok Non-NULL token struct.
- * @param prev Error code to preserve.
- * @return `prev` unchanged.
- */
-static enum oauth2_app_error
-oauth2_free_orm_token_fields(c_orm_oauth2_token_t *tok,
-                             enum oauth2_app_error prev) {
-  cfc_error_e fr;
-  fr = cfc_room_entity_free_fields(&c_orm_token_meta, tok);
-  if (fr != CFC_OK) {
-    return oauth2_map_cfc_err(fr);
-  }
-  return prev;
-}
-
 enum oauth2_app_error oauth2_offline_store_sync_with_client(
     struct oauth2_offline_store *store, struct oauth2_client *client,
     struct oauth2_session *session, cfc_room_conflict_policy_e conflict_policy,
@@ -851,11 +915,10 @@ enum oauth2_app_error oauth2_offline_store_sync_with_client(
   cfc_room_sync_t *sync = NULL;
   c_orm_oauth2_token_t orm_tok;
   int has_tok = 0;
+  int tok_fields_alloc = 0;
   size_t pending_before = 0;
   size_t pending_after = 0;
-  enum oauth2_app_error rc;
-  cfc_error_e cfc_rc;
-  cfc_error_e d_rc;
+  enum oauth2_app_error rc = OAUTH2_APP_OK;
 
   if (store == NULL || client == NULL) {
     return OAUTH2_APP_ERROR_INVALID_PARAM;
@@ -875,19 +938,22 @@ enum oauth2_app_error oauth2_offline_store_sync_with_client(
       }
       now_ts = (int64_t)time(NULL);
     }
-    cfc_rc = oauth2_orm_strdup(session->access_token, &orm_tok.access_token);
-    if (cfc_rc != CFC_OK) {
-      return oauth2_map_cfc_err(cfc_rc);
+    tok_fields_alloc = 1;
+    rc = oauth2_map_cfc_err(
+        oauth2_orm_strdup(session->access_token, &orm_tok.access_token));
+    if (rc != OAUTH2_APP_OK) {
+      goto cleanup;
     }
-    cfc_rc = oauth2_orm_strdup(session->refresh_token, &orm_tok.refresh_token);
-    if (cfc_rc != CFC_OK) {
-      return oauth2_free_orm_token_fields(&orm_tok, oauth2_map_cfc_err(cfc_rc));
+    rc = oauth2_map_cfc_err(
+        oauth2_orm_strdup(session->refresh_token, &orm_tok.refresh_token));
+    if (rc != OAUTH2_APP_OK) {
+      goto cleanup;
     }
-    cfc_rc = oauth2_orm_strdup(session->token_type[0] ? session->token_type
-                                                      : "Bearer",
-                               &orm_tok.token_type);
-    if (cfc_rc != CFC_OK) {
-      return oauth2_free_orm_token_fields(&orm_tok, oauth2_map_cfc_err(cfc_rc));
+    rc = oauth2_map_cfc_err(oauth2_orm_strdup(
+        session->token_type[0] ? session->token_type : "Bearer",
+        &orm_tok.token_type));
+    if (rc != OAUTH2_APP_OK) {
+      goto cleanup;
     }
     orm_tok.created_at = now_ts;
     orm_tok.expires_in =
@@ -900,41 +966,34 @@ enum oauth2_app_error oauth2_offline_store_sync_with_client(
                                has_tok ? &orm_tok : NULL, conflict_policy,
                                progress_binding, &cfg);
   if (rc != OAUTH2_APP_OK) {
-    return oauth2_free_orm_token_fields(&orm_tok, rc);
+    goto cleanup;
   }
 
-  cfc_rc = cfc_room_sync_create(store->user_dao, &cfg, &sync);
-  if (cfc_rc != CFC_OK) {
-    return oauth2_free_orm_token_fields(&orm_tok, oauth2_map_cfc_err(cfc_rc));
+  rc = oauth2_map_cfc_err(cfc_room_sync_create(store->user_dao, &cfg, &sync));
+  if (rc != OAUTH2_APP_OK) {
+    goto cleanup;
   }
 
-  cfc_rc = cfc_room_sync_get_pending_count(sync, &pending_before);
-  if (cfc_rc != CFC_OK) {
-    d_rc = cfc_room_sync_destroy(&sync);
-    return oauth2_free_orm_token_fields(
-        &orm_tok, (enum oauth2_app_error)((int)oauth2_map_cfc_err(cfc_rc) +
-                                          ((int)d_rc * 0)));
+  rc = oauth2_map_cfc_err(
+      cfc_room_sync_get_pending_count(sync, &pending_before));
+  if (rc != OAUTH2_APP_OK) {
+    goto cleanup;
   }
 
-  cfc_rc = cfc_room_sync_run(sync);
-  if (cfc_rc != CFC_OK) {
-    d_rc = cfc_room_sync_destroy(&sync);
-    return oauth2_free_orm_token_fields(
-        &orm_tok, (enum oauth2_app_error)((int)oauth2_map_cfc_err(cfc_rc) +
-                                          ((int)d_rc * 0)));
+  rc = oauth2_map_cfc_err(cfc_room_sync_run(sync));
+  if (rc != OAUTH2_APP_OK) {
+    goto cleanup;
   }
 
-  cfc_rc = cfc_room_sync_get_pending_count(sync, &pending_after);
-  if (cfc_rc != CFC_OK) {
-    d_rc = cfc_room_sync_destroy(&sync);
-    return oauth2_free_orm_token_fields(
-        &orm_tok, (enum oauth2_app_error)((int)oauth2_map_cfc_err(cfc_rc) +
-                                          ((int)d_rc * 0)));
+  rc =
+      oauth2_map_cfc_err(cfc_room_sync_get_pending_count(sync, &pending_after));
+  if (rc != OAUTH2_APP_OK) {
+    goto cleanup;
   }
 
-  d_rc = cfc_room_sync_destroy(&sync);
-  if (d_rc != CFC_OK) {
-    return oauth2_free_orm_token_fields(&orm_tok, oauth2_map_cfc_err(d_rc));
+  rc = oauth2_room_sync_handle_destroy(&sync);
+  if (rc != OAUTH2_APP_OK) {
+    goto cleanup;
   }
 
   if (has_tok && session && orm_tok.access_token) {
@@ -942,21 +1001,24 @@ enum oauth2_app_error oauth2_offline_store_sync_with_client(
         oauth2_safe_strcpy(session->access_token, sizeof(session->access_token),
                            orm_tok.access_token);
     if (rc != OAUTH2_APP_OK) {
-      return oauth2_free_orm_token_fields(&orm_tok, rc);
+      goto cleanup;
     }
   }
-  rc = oauth2_free_orm_token_fields(&orm_tok, OAUTH2_APP_OK);
-  if (rc != OAUTH2_APP_OK) {
-    return rc;
+  if (tok_fields_alloc) {
+    tok_fields_alloc = 0;
+    rc = oauth2_orm_token_fields_destroy(&orm_tok);
+    if (rc != OAUTH2_APP_OK) {
+      goto cleanup;
+    }
   }
 
   /* Mark newly synced rows as OAUTH2_SYNC_STATUS_SYNCED in SQLite */
-  cfc_rc = cfc_room_db_execute(
+  rc = oauth2_map_cfc_err(cfc_room_db_execute(
       store->room_db, "UPDATE users SET sync_status = 0 WHERE sync_status = 1 "
                       "AND id NOT IN (SELECT pk_text FROM "
-                      "_cfc_room_sync_outbox WHERE sync_state != 0);");
-  if (cfc_rc != CFC_OK) {
-    return oauth2_map_cfc_err(cfc_rc);
+                      "_cfc_room_sync_outbox WHERE sync_state != 0);"));
+  if (rc != OAUTH2_APP_OK) {
+    goto cleanup;
   }
 
   if (out_synced_count) {
@@ -965,7 +1027,21 @@ enum oauth2_app_error oauth2_offline_store_sync_with_client(
                             : 0;
   }
 
-  return oauth2_offline_store_refresh_cache(store);
+  rc = oauth2_offline_store_refresh_cache(store);
+  if (rc != OAUTH2_APP_OK) {
+    goto cleanup;
+  }
+
+cleanup:
+  if (sync != NULL) {
+    rc = oauth2_error_coalesce_destroy(rc,
+                                       oauth2_room_sync_handle_destroy(&sync));
+  }
+  if (tok_fields_alloc) {
+    rc = oauth2_error_coalesce_destroy(
+        rc, oauth2_orm_token_fields_destroy(&orm_tok));
+  }
+  return rc;
 }
 
 enum oauth2_app_error oauth2_offline_store_handle_sse_event(
@@ -975,9 +1051,7 @@ enum oauth2_app_error oauth2_offline_store_handle_sse_event(
   char refresh_url[256];
   cfc_room_sync_config_t cfg;
   cfc_room_sync_t *sync = NULL;
-  enum oauth2_app_error rc;
-  cfc_error_e cfc_rc;
-  cfc_error_e d_rc;
+  enum oauth2_app_error rc = OAUTH2_APP_OK;
 
   if (!store || !ev) {
     return OAUTH2_APP_ERROR_INVALID_PARAM;
@@ -986,23 +1060,31 @@ enum oauth2_app_error oauth2_offline_store_handle_sse_event(
                                refresh_url, sizeof(refresh_url), NULL,
                                CFC_CONFLICT_SERVER_WINS, NULL, &cfg);
   if (rc != OAUTH2_APP_OK) {
-    return rc;
+    goto cleanup;
   }
-  cfc_rc = cfc_room_sync_create(store->user_dao, &cfg, &sync);
-  if (cfc_rc != CFC_OK) {
-    return oauth2_map_cfc_err(cfc_rc);
+  rc = oauth2_map_cfc_err(cfc_room_sync_create(store->user_dao, &cfg, &sync));
+  if (rc != OAUTH2_APP_OK) {
+    goto cleanup;
   }
-  cfc_rc = cfc_room_sync_handle_sse_event(sync, ev);
-  if (cfc_rc != CFC_OK) {
-    d_rc = cfc_room_sync_destroy(&sync);
-    return (enum oauth2_app_error)((int)oauth2_map_cfc_err(cfc_rc) +
-                                   ((int)d_rc * 0));
+  rc = oauth2_map_cfc_err(cfc_room_sync_handle_sse_event(sync, ev));
+  if (rc != OAUTH2_APP_OK) {
+    goto cleanup;
   }
-  d_rc = cfc_room_sync_destroy(&sync);
-  if (d_rc != CFC_OK) {
-    return oauth2_map_cfc_err(d_rc);
+  rc = oauth2_room_sync_handle_destroy(&sync);
+  if (rc != OAUTH2_APP_OK) {
+    goto cleanup;
   }
-  return oauth2_offline_store_refresh_cache(store);
+  rc = oauth2_offline_store_refresh_cache(store);
+  if (rc != OAUTH2_APP_OK) {
+    goto cleanup;
+  }
+
+cleanup:
+  if (sync != NULL) {
+    rc = oauth2_error_coalesce_destroy(rc,
+                                       oauth2_room_sync_handle_destroy(&sync));
+  }
+  return rc;
 }
 
 enum oauth2_app_error oauth2_offline_store_handle_ws_event(
@@ -1012,9 +1094,7 @@ enum oauth2_app_error oauth2_offline_store_handle_ws_event(
   char refresh_url[256];
   cfc_room_sync_config_t cfg;
   cfc_room_sync_t *sync = NULL;
-  enum oauth2_app_error rc;
-  cfc_error_e cfc_rc;
-  cfc_error_e d_rc;
+  enum oauth2_app_error rc = OAUTH2_APP_OK;
 
   if (!store || !ev) {
     return OAUTH2_APP_ERROR_INVALID_PARAM;
@@ -1023,32 +1103,41 @@ enum oauth2_app_error oauth2_offline_store_handle_ws_event(
                                refresh_url, sizeof(refresh_url), NULL,
                                CFC_CONFLICT_SERVER_WINS, NULL, &cfg);
   if (rc != OAUTH2_APP_OK) {
-    return rc;
+    goto cleanup;
   }
-  cfc_rc = cfc_room_sync_create(store->user_dao, &cfg, &sync);
-  if (cfc_rc != CFC_OK) {
-    return oauth2_map_cfc_err(cfc_rc);
+  rc = oauth2_map_cfc_err(cfc_room_sync_create(store->user_dao, &cfg, &sync));
+  if (rc != OAUTH2_APP_OK) {
+    goto cleanup;
   }
-  cfc_rc = cfc_room_sync_handle_ws_event(sync, ev);
-  if (cfc_rc != CFC_OK) {
-    d_rc = cfc_room_sync_destroy(&sync);
-    return (enum oauth2_app_error)((int)oauth2_map_cfc_err(cfc_rc) +
-                                   ((int)d_rc * 0));
+  rc = oauth2_map_cfc_err(cfc_room_sync_handle_ws_event(sync, ev));
+  if (rc != OAUTH2_APP_OK) {
+    goto cleanup;
   }
-  d_rc = cfc_room_sync_destroy(&sync);
-  if (d_rc != CFC_OK) {
-    return oauth2_map_cfc_err(d_rc);
+  rc = oauth2_room_sync_handle_destroy(&sync);
+  if (rc != OAUTH2_APP_OK) {
+    goto cleanup;
   }
-  return oauth2_offline_store_refresh_cache(store);
+  rc = oauth2_offline_store_refresh_cache(store);
+  if (rc != OAUTH2_APP_OK) {
+    goto cleanup;
+  }
+
+cleanup:
+  if (sync != NULL) {
+    rc = oauth2_error_coalesce_destroy(rc,
+                                       oauth2_room_sync_handle_destroy(&sync));
+  }
+  return rc;
 }
 
 enum oauth2_app_error
 oauth2_offline_store_save_to_file(const struct oauth2_offline_store *store,
                                   const char *file_path) {
   JSON_Value *root_val = NULL;
+  JSON_Value *user_val = NULL;
   size_t i;
   cdd_c_error_t jrc;
-  enum oauth2_app_error rc;
+  enum oauth2_app_error rc = OAUTH2_APP_OK;
 
   if (store == NULL || file_path == NULL) {
     return OAUTH2_APP_ERROR_INVALID_PARAM;
@@ -1060,44 +1149,50 @@ oauth2_offline_store_save_to_file(const struct oauth2_offline_store *store,
   }
 
   for (i = 0; i < store->count; ++i) {
-    JSON_Value *user_val = NULL;
+    user_val = NULL;
     jrc = cdd_json_value_init_object(&user_val);
     if (jrc != CDD_C_SUCCESS) {
-      return (enum oauth2_app_error)((int)OAUTH2_APP_ERROR_MEMORY +
-                                     ((int)cdd_json_value_free(root_val) * 0));
+      rc = OAUTH2_APP_ERROR_MEMORY;
+      goto cleanup;
     }
     rc = oauth2_user_to_json_object(&store->users[i], user_val->object_val);
     if (rc != OAUTH2_APP_OK) {
-      cdd_c_error_t f1 = cdd_json_value_free(user_val);
-      return (enum oauth2_app_error)((int)rc + ((int)f1 * 0) +
-                                     ((int)cdd_json_value_free(root_val) * 0));
+      goto cleanup;
     }
     jrc = cdd_json_array_append_value(root_val->array_val, user_val);
     if (jrc != CDD_C_SUCCESS) {
-      cdd_c_error_t f1 = cdd_json_value_free(user_val);
-      return (enum oauth2_app_error)((int)OAUTH2_APP_ERROR_MEMORY +
-                                     ((int)f1 * 0) +
-                                     ((int)cdd_json_value_free(root_val) * 0));
+      rc = OAUTH2_APP_ERROR_MEMORY;
+      goto cleanup;
     }
+    user_val = NULL;
   }
 
   jrc = cdd_json_serialize_to_file_pretty(root_val, file_path);
   if (jrc != CDD_C_SUCCESS) {
-    return (enum oauth2_app_error)((int)OAUTH2_APP_ERROR_STORAGE_FAILED +
-                                   ((int)cdd_json_value_free(root_val) * 0));
+    rc = OAUTH2_APP_ERROR_STORAGE_FAILED;
+    goto cleanup;
   }
-  return (enum oauth2_app_error)((int)OAUTH2_APP_OK +
-                                 ((int)cdd_json_value_free(root_val) * 0));
+
+cleanup:
+  if (user_val) {
+    rc = oauth2_error_coalesce_destroy(
+        rc, oauth2_store_json_value_destroy(user_val));
+  }
+  if (root_val) {
+    rc = oauth2_error_coalesce_destroy(
+        rc, oauth2_store_json_value_destroy(root_val));
+  }
+  return rc;
 }
 
 enum oauth2_app_error
 oauth2_offline_store_load_from_file(struct oauth2_offline_store *store,
                                     const char *file_path) {
   JSON_Value *root_val = NULL;
-  JSON_Array *arr;
+  JSON_Array *arr = NULL;
   size_t i;
   cdd_c_error_t jrc;
-  cfc_error_e cfc_rc;
+  enum oauth2_app_error rc = OAUTH2_APP_OK;
 
   if (store == NULL || file_path == NULL) {
     return OAUTH2_APP_ERROR_INVALID_PARAM;
@@ -1110,41 +1205,41 @@ oauth2_offline_store_load_from_file(struct oauth2_offline_store *store,
   }
 
   if (root_val->type != JSONArray) {
-    return (enum oauth2_app_error)((int)OAUTH2_APP_ERROR_PARSE_FAILED +
-                                   ((int)cdd_json_value_free(root_val) * 0));
+    rc = OAUTH2_APP_ERROR_PARSE_FAILED;
+    goto cleanup;
   }
   arr = root_val->array_val;
 
-  cfc_rc = cfc_room_dao_delete_all(store->user_dao);
-  if (cfc_rc != CFC_OK) {
-    return (enum oauth2_app_error)((int)oauth2_map_cfc_err(cfc_rc) +
-                                   ((int)cdd_json_value_free(root_val) * 0));
+  rc = oauth2_map_cfc_err(cfc_room_dao_delete_all(store->user_dao));
+  if (rc != OAUTH2_APP_OK) {
+    goto cleanup;
   }
   store->count = 0;
 
   for (i = 0; i < arr->count && i < OAUTH2_MAX_STORED_USERS; ++i) {
     const JSON_Value *item_val = arr->items[i];
     struct oauth2_user u;
-    enum oauth2_app_error rc;
 
     if (item_val->type != JSONObject) {
       continue;
     }
     rc = oauth2_user_from_json_object(item_val->object_val, &u);
     if (rc != OAUTH2_APP_OK) {
-      return (enum oauth2_app_error)((int)rc +
-                                     ((int)cdd_json_value_free(root_val) * 0));
+      goto cleanup;
     }
     if (u.id[0] == '\0' || u.username[0] == '\0') {
       continue;
     }
     rc = oauth2_offline_store_upsert_user(store, &u);
     if (rc != OAUTH2_APP_OK) {
-      return (enum oauth2_app_error)((int)rc +
-                                     ((int)cdd_json_value_free(root_val) * 0));
+      goto cleanup;
     }
   }
 
-  return (enum oauth2_app_error)((int)OAUTH2_APP_OK +
-                                 ((int)cdd_json_value_free(root_val) * 0));
+cleanup:
+  if (root_val) {
+    rc = oauth2_error_coalesce_destroy(
+        rc, oauth2_store_json_value_destroy(root_val));
+  }
+  return rc;
 }

@@ -13,7 +13,15 @@
 
 #if !defined(__APPLE__) && !defined(_WIN32) && !defined(_WIN64)
 
-/** @brief ui_font_provider_load_system_font function. */
+/**
+ * @brief Loads a system font on Linux by probing standard font directories.
+ * @param[in,out] manager Font manager receiving the loaded font.
+ * @param[in] family_name Requested font family or CSS generic name.
+ * @param[in] weight Requested font weight.
+ * @param[in] is_italic Non-zero for italic style.
+ * @param[out] out_font Output receiving the loaded font handle.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 ui_error_t ui_font_provider_load_system_font(struct ui_font_manager *manager,
                                              const char *family_name,
                                              int weight, int is_italic,
@@ -26,6 +34,7 @@ ui_error_t ui_font_provider_load_system_font(struct ui_font_manager *manager,
       "/usr/share/fonts/dejavu/DejaVuSans.ttf",
       NULL};
   int i;
+  struct ui_font *font = NULL;
   ui_error_t rc = UI_ERROR_NOT_FOUND;
 
   if (!manager || !family_name || !out_font) {
@@ -34,10 +43,18 @@ ui_error_t ui_font_provider_load_system_font(struct ui_font_manager *manager,
   *out_font = NULL;
 
   for (i = 0; search_paths[i]; ++i) {
-    rc = ui_font_manager_load_font_file(manager, search_paths[i], out_font);
-    if (rc == UI_ERROR_NONE && *out_font) {
-      rc = ui_font_set_metadata(*out_font, family_name, weight, is_italic);
+    font = NULL;
+    rc = ui_font_manager_load_font_file(manager, search_paths[i], &font);
+    if (rc == UI_ERROR_OUT_OF_MEMORY) {
       return rc;
+    }
+    if (rc == UI_ERROR_NONE && font) {
+      rc = ui_font_set_metadata(font, family_name, weight, is_italic);
+      if (rc != UI_ERROR_NONE) {
+        return rc;
+      }
+      *out_font = font;
+      return UI_ERROR_NONE;
     }
   }
 
@@ -47,6 +64,10 @@ ui_error_t ui_font_provider_load_system_font(struct ui_font_manager *manager,
 #else
 
 /* Dummy for Apple and Windows */
+/**
+ * @brief No-op symbol preventing empty translation unit warnings.
+ * @return UI_ERROR_NONE.
+ */
 ui_error_t ui_font_provider_linux_dummy(void) { return UI_ERROR_NONE; }
 
 #endif

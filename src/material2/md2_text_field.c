@@ -46,13 +46,17 @@ ui_error_t md2_text_field_create(struct ui_engine *engine,
 
 /** @brief md2_text_field_destroy function. */
 ui_error_t md2_text_field_destroy(struct md2_text_field *field) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (field == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  ui_form_field_base_destroy(field->base);
+  if (field->base != NULL) {
+    rc = ui_error_coalesce_destroy(rc, ui_form_field_base_destroy(field->base));
+  }
   C_MULTIPLATFORM_FREE(field);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md2_text_field_get_base function. */

@@ -57,6 +57,7 @@ ui_error_t ui_css_env_manager_create(struct ui_css_env_manager **out_manager) {
 ui_error_t ui_css_env_manager_destroy(struct ui_css_env_manager *manager) {
   struct ui_css_env_entry *current;
   struct ui_css_env_entry *next;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!manager) {
     return UI_ERROR_NONE;
@@ -65,13 +66,14 @@ ui_error_t ui_css_env_manager_destroy(struct ui_css_env_manager *manager) {
   current = manager->head;
   while (current) {
     next = current->next;
-    ui_css_value_ext_destroy(current->value);
+    rc =
+        ui_error_coalesce_destroy(rc, ui_css_value_ext_destroy(current->value));
     C_MULTIPLATFORM_FREE(current);
     current = next;
   }
 
   C_MULTIPLATFORM_FREE(manager);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**
@@ -95,8 +97,10 @@ ui_error_t ui_css_env_manager_set(struct ui_css_env_manager *manager,
   current = manager->head;
   while (current) {
     if (strcmp(current->name, name) == 0) {
-      ui_css_value_ext_destroy(current->value);
-      current->value = value;
+      if (current->value != value) {
+        ui_css_value_ext_destroy(current->value);
+        current->value = value;
+      }
       return UI_ERROR_NONE;
     }
     current = current->next;
@@ -168,9 +172,11 @@ ui_error_t ui_css_env_manager_remove(struct ui_css_env_manager *manager,
         manager->head = current->next;
       }
 
-      ui_css_value_ext_destroy(current->value);
-      C_MULTIPLATFORM_FREE(current);
-      return UI_ERROR_NONE;
+      {
+        ui_error_t destroy_rc = ui_css_value_ext_destroy(current->value);
+        C_MULTIPLATFORM_FREE(current);
+        return destroy_rc;
+      }
     }
     prev = current;
     current = current->next;

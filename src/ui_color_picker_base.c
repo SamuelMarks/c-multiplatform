@@ -116,10 +116,9 @@ static ui_error_t color_picker_cva_write_value(void *component,
 /**
  * @brief color_picker_cva_register_on_change.
  * @param component Parameter component.
- * @param new_value Parameter new_value.
+ * @param callback Parameter callback.
  * @param user_data Parameter user_data.
  * @return Return value.
- * @param callback Parameter callback.
  */
 static ui_error_t color_picker_cva_register_on_change(
     void *component,
@@ -138,10 +137,9 @@ static ui_error_t color_picker_cva_register_on_change(
 /**
  * @brief color_picker_cva_register_on_touched.
  * @param component Parameter component.
- * @param user_data) Parameter user_data).
+ * @param callback Parameter callback.
  * @param user_data Parameter user_data.
  * @return Return value.
- * @param callback Parameter callback.
  */
 static ui_error_t color_picker_cva_register_on_touched(
     void *component, ui_error_t (*callback)(void *user_data), void *user_data) {
@@ -192,6 +190,7 @@ ui_color_picker_base_create(struct ui_color_picker_base **out_picker,
   if (!picker) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
+  memset(picker, 0, sizeof(*picker));
 
   /* Initialize to red (#FF0000) */
   picker->rgb.r = 255;
@@ -200,12 +199,6 @@ ui_color_picker_base_create(struct ui_color_picker_base **out_picker,
   picker->hsv.h = 0.0;
   picker->hsv.s = 1.0;
   picker->hsv.v = 1.0;
-
-  picker->cva_on_change = NULL;
-  picker->cva_on_change_user_data = NULL;
-  picker->cva_on_touched = NULL;
-  picker->cva_on_touched_user_data = NULL;
-  picker->is_disabled = 0;
 
   if (out_cva) {
     out_cva->write_value = color_picker_cva_write_value;
@@ -499,16 +492,18 @@ static ui_error_t mock_color_picker_hsv_to_rgb(const struct ui_color_hsv *hsv,
  */
 ui_error_t ui_color_picker_base_set_rgb(struct ui_color_picker_base *picker,
                                         const struct ui_color_rgb *rgb) {
+  struct ui_color_hsv new_hsv;
   ui_error_t rc;
   if (!picker || !rgb) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  picker->rgb = *rgb;
-  rc = ui_color_picker_rgb_to_hsv(&picker->rgb, &picker->hsv);
+  rc = ui_color_picker_rgb_to_hsv(rgb, &new_hsv);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+  picker->rgb = *rgb;
+  picker->hsv = new_hsv;
   return trigger_cva_change(picker);
 }
 
@@ -520,15 +515,17 @@ ui_error_t ui_color_picker_base_set_rgb(struct ui_color_picker_base *picker,
  */
 ui_error_t ui_color_picker_base_set_hsv(struct ui_color_picker_base *picker,
                                         const struct ui_color_hsv *hsv) {
+  struct ui_color_rgb new_rgb;
   ui_error_t rc;
   if (!picker || !hsv) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  picker->hsv = *hsv;
-  rc = ui_color_picker_hsv_to_rgb(&picker->hsv, &picker->rgb);
+  rc = ui_color_picker_hsv_to_rgb(hsv, &new_rgb);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+  picker->hsv = *hsv;
+  picker->rgb = new_rgb;
   return trigger_cva_change(picker);
 }

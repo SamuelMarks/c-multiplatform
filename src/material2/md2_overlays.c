@@ -41,13 +41,17 @@ ui_error_t md2_dialog_create(struct md2_dialog **out_dialog) {
 
 /** @brief md2_dialog_destroy function. */
 ui_error_t md2_dialog_destroy(struct md2_dialog *dialog) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (dialog == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  ui_dialog_base_destroy(dialog->base);
+  if (dialog->base != NULL) {
+    rc = ui_error_coalesce_destroy(rc, ui_dialog_base_destroy(dialog->base));
+  }
   C_MULTIPLATFORM_FREE(dialog);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md2_dialog_get_base function. */
@@ -93,13 +97,18 @@ ui_error_t md2_bottom_sheet_create(struct md2_bottom_sheet **out_sheet) {
 
 /** @brief md2_bottom_sheet_destroy function. */
 ui_error_t md2_bottom_sheet_destroy(struct md2_bottom_sheet *sheet) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (sheet == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  ui_bottom_sheet_base_destroy(sheet->base);
+  if (sheet->base != NULL) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_bottom_sheet_base_destroy(sheet->base));
+  }
   C_MULTIPLATFORM_FREE(sheet);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md2_bottom_sheet_get_base function. */
@@ -147,13 +156,18 @@ ui_error_t md2_snackbar_create(struct ui_timer *timer,
 
 /** @brief md2_snackbar_destroy function. */
 ui_error_t md2_snackbar_destroy(struct md2_snackbar *snackbar) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (snackbar == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  ui_snackbar_base_destroy(snackbar->base);
+  if (snackbar->base != NULL) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_snackbar_base_destroy(snackbar->base));
+  }
   C_MULTIPLATFORM_FREE(snackbar);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md2_snackbar_get_base function. */
@@ -198,13 +212,17 @@ ui_error_t md2_tabs_create(struct md2_tabs **out_tabs) {
 
 /** @brief md2_tabs_destroy function. */
 ui_error_t md2_tabs_destroy(struct md2_tabs *tabs) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (tabs == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  ui_tabs_base_destroy(tabs->base);
+  if (tabs->base != NULL) {
+    rc = ui_error_coalesce_destroy(rc, ui_tabs_base_destroy(tabs->base));
+  }
   C_MULTIPLATFORM_FREE(tabs);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md2_tabs_get_base function. */

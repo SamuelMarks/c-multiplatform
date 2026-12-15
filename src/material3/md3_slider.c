@@ -15,8 +15,8 @@ ui_error_t md3_slider_create(struct ui_engine *engine,
                              enum md3_slider_type type, float min, float max,
                              struct md3_slider **out_slider,
                              struct ui_control_value_accessor **out_cva) {
-  struct md3_slider *s;
-  ui_error_t rc;
+  struct md3_slider *s = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_slider || min >= max) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -37,21 +37,22 @@ ui_error_t md3_slider_create(struct ui_engine *engine,
 
   rc = ui_slider_base_create(&s->base, &s->cva);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(s);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_slider_base_set_min(s->base, min);
   if (rc != UI_ERROR_NONE) {
-    ui_slider_base_destroy(s->base);
-    C_MULTIPLATFORM_FREE(s);
-    return rc;
+    goto cleanup;
   }
   rc = ui_slider_base_set_max(s->base, max);
   if (rc != UI_ERROR_NONE) {
-    ui_slider_base_destroy(s->base);
-    C_MULTIPLATFORM_FREE(s);
-    return rc;
+    goto cleanup;
+  }
+  if (s->step > 0.0f) {
+    rc = ui_slider_base_set_step(s->base, s->step);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
   }
 
   if (out_cva) {
@@ -59,21 +60,26 @@ ui_error_t md3_slider_create(struct ui_engine *engine,
   }
 
   *out_slider = s;
-  if (s->step > 0.0f) {
-    return ui_slider_base_set_step(s->base, s->step);
-  }
   return UI_ERROR_NONE;
+
+cleanup:
+  if (s) {
+    md3_slider_destroy(s);
+  }
+  return rc;
 }
 
 /** @brief md3_slider_destroy function. */
 ui_error_t md3_slider_destroy(struct md3_slider *slider) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!slider) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_slider_base_destroy(slider->base);
+  if (slider->base) {
+    rc = ui_error_coalesce_destroy(rc, ui_slider_base_destroy(slider->base));
+  }
   C_MULTIPLATFORM_FREE(slider);
   return rc;
 }
@@ -99,12 +105,19 @@ ui_error_t md3_slider_get_value(const struct md3_slider *slider,
 
 /** @brief md3_slider_set_step function. */
 ui_error_t md3_slider_set_step(struct md3_slider *slider, float step) {
+  ui_error_t rc;
+
   if (!slider || step < 0.0f) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  rc = ui_slider_base_set_step(slider->base, step);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+
   slider->step = step;
-  return ui_slider_base_set_step(slider->base, step);
+  return UI_ERROR_NONE;
 }
 
 /** @brief md3_slider_set_disabled function. */
@@ -142,8 +155,8 @@ ui_error_t md3_slider_get_base(struct md3_slider *slider,
 ui_error_t md3_range_slider_create(struct ui_engine *engine, float min,
                                    float max,
                                    struct md3_range_slider **out_slider) {
-  struct md3_range_slider *rs;
-  ui_error_t rc;
+  struct md3_range_slider *rs = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_slider || min >= max) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -161,30 +174,41 @@ ui_error_t md3_range_slider_create(struct ui_engine *engine, float min,
 
   rc = ui_range_slider_base_create(&rs->base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(rs);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_range_slider_base_set_min(rs->base, min);
   if (rc != UI_ERROR_NONE) {
-    ui_range_slider_base_destroy(rs->base);
-    C_MULTIPLATFORM_FREE(rs);
-    return rc;
+    goto cleanup;
+  }
+
+  rc = ui_range_slider_base_set_max(rs->base, max);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   *out_slider = rs;
-  return ui_range_slider_base_set_max(rs->base, max);
+  return UI_ERROR_NONE;
+
+cleanup:
+  if (rs) {
+    md3_range_slider_destroy(rs);
+  }
+  return rc;
 }
 
 /** @brief md3_range_slider_destroy function. */
 ui_error_t md3_range_slider_destroy(struct md3_range_slider *slider) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!slider) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_range_slider_base_destroy(slider->base);
+  if (slider->base) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_range_slider_base_destroy(slider->base));
+  }
   C_MULTIPLATFORM_FREE(slider);
   return rc;
 }

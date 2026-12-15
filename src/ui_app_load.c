@@ -49,7 +49,11 @@ mock_app_load_dom_node_append_child(struct ui_dom_node *parent,
 ui_error_t ui_app_load(const struct ui_app_load_config *config,
                        struct ui_dom_node *mount_host,
                        struct ui_dom_node **out_root) {
-  ui_error_t rc;
+  struct ui_arena *arena = NULL;
+  struct ui_runtime_app_manifest *manifest = NULL;
+  const struct ui_runtime_route_def *target_route = NULL;
+  struct ui_dom_node *dom_tree = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!config || !out_root) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -63,67 +67,67 @@ ui_error_t ui_app_load(const struct ui_app_load_config *config,
                              out_root);
   }
 
-  if (config->mode == UI_APP_LOAD_MODE_RUNTIME) {
-    struct ui_arena *arena = NULL;
-    struct ui_runtime_app_manifest *manifest = NULL;
-    const struct ui_runtime_route_def *target_route = NULL;
-    struct ui_dom_node *dom_tree = NULL;
-
-    if (!config->schema_payload) {
-      return UI_ERROR_INVALID_ARGUMENT;
-    }
-
-    rc = ui_arena_create(65536, &arena);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
-
-    rc = ui_runtime_schema_parse(arena, config->schema_payload, &manifest);
-    if (rc != UI_ERROR_NONE) {
-      ui_arena_destroy(arena);
-      return rc;
-    }
-
-    if (!manifest->routes) {
-      ui_arena_destroy(arena);
-      return UI_ERROR_NOT_FOUND;
-    }
-
-    /* Find target route matching initial_route, or default to first route */
-    target_route = manifest->routes;
-    if (manifest->initial_route) {
-      const struct ui_runtime_route_def *curr = manifest->routes;
-      while (curr) {
-        if (strcmp(curr->path, manifest->initial_route) == 0) {
-          target_route = curr;
-          break;
-        }
-        curr = curr->next;
-      }
-    }
-
-    rc = ui_runtime_build_tree(target_route->root_node, config->registry,
-                               config->ctx, config->app_state, NULL, mount_host,
-                               &dom_tree);
-    if (rc != UI_ERROR_NONE) {
-      ui_arena_destroy(arena);
-      return rc;
-    }
-
-    if (mount_host) {
-      ui_error_t rc_append;
-      rc_append = ui_dom_node_append_child(mount_host, dom_tree);
-      if (rc_append != UI_ERROR_NONE) {
-        ui_arena_destroy(arena);
-        return rc_append;
-      }
-    }
-
-    *out_root = dom_tree;
-    return UI_ERROR_NONE;
+  if (config->mode != UI_APP_LOAD_MODE_RUNTIME) {
+    return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  return UI_ERROR_INVALID_ARGUMENT;
+  if (!config->schema_payload) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+
+  rc = ui_arena_create(65536, &arena);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
+  rc = ui_runtime_schema_parse(arena, config->schema_payload, &manifest);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
+  if (!manifest->routes) {
+    rc = UI_ERROR_NOT_FOUND;
+    goto cleanup;
+  }
+
+  /* Find target route matching initial_route, or default to first route */
+  target_route = manifest->routes;
+  if (manifest->initial_route) {
+    const struct ui_runtime_route_def *curr = manifest->routes;
+    while (curr) {
+      if (strcmp(curr->path, manifest->initial_route) == 0) {
+        target_route = curr;
+        break;
+      }
+      curr = curr->next;
+    }
+  }
+
+  rc = ui_runtime_build_tree(target_route->root_node, config->registry,
+                             config->ctx, config->app_state, NULL, mount_host,
+                             &dom_tree);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
+  if (mount_host) {
+    rc = ui_dom_node_append_child(mount_host, dom_tree);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
+  }
+
+  *out_root = dom_tree;
+  dom_tree = NULL;
+
+cleanup:
+  if (dom_tree) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(dom_tree));
+  }
+  if (arena) {
+    rc = ui_error_coalesce_destroy(rc, ui_arena_destroy(arena));
+  }
+  return rc;
 }
 
 /**
@@ -145,7 +149,7 @@ ui_error_t ui_app_load_snippet(const char *snippet_json,
   struct ui_arena *arena = NULL;
   struct ui_runtime_node *node = NULL;
   struct ui_dom_node *dom_node = NULL;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!snippet_json || !parent_node || !out_snippet_root) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -153,28 +157,34 @@ ui_error_t ui_app_load_snippet(const char *snippet_json,
 
   rc = ui_arena_create(32768, &arena);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_runtime_schema_parse_node(arena, snippet_json, &node);
   if (rc != UI_ERROR_NONE) {
-    ui_arena_destroy(arena);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_runtime_build_tree(node, NULL, ctx, app_state, NULL, parent_node,
                              &dom_node);
   if (rc != UI_ERROR_NONE) {
-    ui_arena_destroy(arena);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_dom_node_append_child(parent_node, dom_node);
   if (rc != UI_ERROR_NONE) {
-    ui_arena_destroy(arena);
-    return rc;
+    goto cleanup;
   }
 
   *out_snippet_root = dom_node;
-  return UI_ERROR_NONE;
+  dom_node = NULL;
+
+cleanup:
+  if (dom_node) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(dom_node));
+  }
+  if (arena) {
+    rc = ui_error_coalesce_destroy(rc, ui_arena_destroy(arena));
+  }
+  return rc;
 }

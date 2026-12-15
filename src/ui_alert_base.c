@@ -8,6 +8,7 @@
 #include "ui_aria.h"
 #include "ui_component.h"
 #include <stdlib.h>
+#include <string.h>
 #include "ui_internal_mem.h"
 /* clang-format on */
 
@@ -126,10 +127,15 @@ struct ui_alert_base {
   struct ui_computed *animating_signal; /**< animating_signal */
 };
 
-/** @brief ui_alert_base_create function. */
+/**
+ * @brief Creates a new base alert component.
+ * @param out_alert Output pointer receiving the created alert.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 ui_error_t ui_alert_base_create(struct ui_alert_base **out_alert) {
-  struct ui_alert_base *alert;
-  ui_error_t rc;
+  struct ui_alert_base *alert = NULL;
+  struct ui_dom_node *root_node = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_alert) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -139,68 +145,61 @@ ui_error_t ui_alert_base_create(struct ui_alert_base **out_alert) {
   if (!alert) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
-
+  memset(alert, 0, sizeof(*alert));
   alert->role = UI_ALERT_ROLE_ALERT;
-  alert->dismissible = 0;
-  alert->on_dismiss = NULL;
-  alert->on_dismiss_data = NULL;
-  alert->focus_return = NULL;
-  alert->is_dismissed = 0;
-  alert->open_signal = NULL;
-  alert->animating_signal = NULL;
-  alert->component = NULL;
 
   rc = ui_component_create(&alert->component);
   if (rc != UI_ERROR_NONE) {
     goto cleanup;
   }
 
-  {
-    struct ui_dom_node *root_node = NULL;
-    rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &root_node);
-    if (rc != UI_ERROR_NONE) {
-      goto cleanup;
-    }
-
-    rc = ui_dom_node_set_tag_name(root_node, "dialog");
-    if (rc != UI_ERROR_NONE) {
-      ui_dom_node_destroy(root_node);
-      goto cleanup;
-    }
-
-    rc = ui_dom_node_set_attribute(root_node, "role", "alert");
-    if (rc != UI_ERROR_NONE) {
-      ui_dom_node_destroy(root_node);
-      goto cleanup;
-    }
-
-    alert->component->shadow_root = root_node;
+  rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &root_node);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
-  /* We could set the initial ARIA role on the shadow root or host node,
-   * but typically this is managed by the layout or DOM mapping logic. */
+  rc = ui_dom_node_set_tag_name(root_node, "dialog");
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
+  rc = ui_dom_node_set_attribute(root_node, "role", "alert");
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
+  alert->component->shadow_root = root_node;
+  root_node = NULL;
 
   *out_alert = alert;
   return UI_ERROR_NONE;
 
 cleanup:
+  if (root_node) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
+  }
   if (alert->component) {
-    ui_component_destroy(alert->component);
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(alert->component));
   }
   C_MULTIPLATFORM_FREE(alert);
   return rc;
 }
 
-/** @brief ui_alert_base_destroy function. */
+/**
+ * @brief Destroys a base alert component.
+ * @param alert Alert instance to destroy.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 ui_error_t ui_alert_base_destroy(struct ui_alert_base *alert) {
+  ui_error_t rc = UI_ERROR_NONE;
   if (!alert) {
     return UI_ERROR_NONE;
   }
   if (alert->component) {
-    ui_component_destroy(alert->component);
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(alert->component));
   }
   C_MULTIPLATFORM_FREE(alert);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief ui_alert_base_get_component function. */

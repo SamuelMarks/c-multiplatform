@@ -133,6 +133,8 @@ TEST test_bidi_root_dom_and_rtl_signal(void) {
     g_malloc_fail_countdown = 0;
     ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, ui_bidi_set_direction(UI_BIDI_DIR_LTR));
     g_malloc_fail_countdown = -1;
+    ASSERT_EQ(UI_ERROR_NONE, ui_bidi_get_direction(&dir));
+    ASSERT_EQ(UI_BIDI_DIR_RTL, dir);
 
     pay.bool_val = CFC_FALSE;
     g_malloc_fail_countdown = 1;

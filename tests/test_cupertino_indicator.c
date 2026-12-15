@@ -98,7 +98,8 @@ TEST test_indicator_invalid_args(void) {
     indicator->base = NULL;
     rc = cupertino_indicator_destroy(indicator);
     ASSERT_EQ(UI_ERROR_NONE, rc);
-    ui_progress_base_destroy(saved_base);
+    rc = ui_progress_base_destroy(saved_base);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
 
     PASS();
   }

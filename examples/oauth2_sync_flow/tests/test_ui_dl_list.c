@@ -88,36 +88,41 @@ static ui_error_t test_dl_list_flow(void) {
   }
   app_rc = oauth2_safe_strcpy(u1.id, sizeof(u1.id), "uid_001");
   if (app_rc != OAUTH2_APP_OK) {
-    return UI_ERROR_INVALID_ARGUMENT;
+    return ui_error_coalesce_destroy(UI_ERROR_INVALID_ARGUMENT,
+                                     ui_dl_list_destroy(dl));
   }
   app_rc = oauth2_safe_strcpy(u1.username, sizeof(u1.username), "admin");
   if (app_rc != OAUTH2_APP_OK) {
-    return UI_ERROR_INVALID_ARGUMENT;
+    return ui_error_coalesce_destroy(UI_ERROR_INVALID_ARGUMENT,
+                                     ui_dl_list_destroy(dl));
   }
   app_rc = oauth2_safe_strcpy(u1.about_me, sizeof(u1.about_me),
                               "Administrator bio here");
   if (app_rc != OAUTH2_APP_OK) {
-    return UI_ERROR_INVALID_ARGUMENT;
+    return ui_error_coalesce_destroy(UI_ERROR_INVALID_ARGUMENT,
+                                     ui_dl_list_destroy(dl));
   }
   u1.role = OAUTH2_ROLE_ADMIN;
 
   app_rc = oauth2_user_init(&u2);
   if (app_rc != OAUTH2_APP_OK) {
-    ui_dl_list_destroy(dl);
-    return UI_ERROR_UNKNOWN;
+    return ui_error_coalesce_destroy(UI_ERROR_UNKNOWN, ui_dl_list_destroy(dl));
   }
   app_rc = oauth2_safe_strcpy(u2.id, sizeof(u2.id), "uid_002");
   if (app_rc != OAUTH2_APP_OK) {
-    return UI_ERROR_INVALID_ARGUMENT;
+    return ui_error_coalesce_destroy(UI_ERROR_INVALID_ARGUMENT,
+                                     ui_dl_list_destroy(dl));
   }
   app_rc = oauth2_safe_strcpy(u2.username, sizeof(u2.username), "alice");
   if (app_rc != OAUTH2_APP_OK) {
-    return UI_ERROR_INVALID_ARGUMENT;
+    return ui_error_coalesce_destroy(UI_ERROR_INVALID_ARGUMENT,
+                                     ui_dl_list_destroy(dl));
   }
   app_rc =
       oauth2_safe_strcpy(u2.about_me, sizeof(u2.about_me), "Alice regular bio");
   if (app_rc != OAUTH2_APP_OK) {
-    return UI_ERROR_INVALID_ARGUMENT;
+    return ui_error_coalesce_destroy(UI_ERROR_INVALID_ARGUMENT,
+                                     ui_dl_list_destroy(dl));
   }
   u2.role = OAUTH2_ROLE_USER;
 

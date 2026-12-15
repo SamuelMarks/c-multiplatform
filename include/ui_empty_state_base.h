@@ -41,6 +41,15 @@ extern C_MULTIPLATFORM_EXPORT ui_error_t
 ui_empty_state_base_create(struct ui_empty_state_base **out_state);
 
 /**
+ * @brief Destroys a base empty state component.
+ *
+ * @param state Pointer to the empty state component to destroy.
+ * @return `UI_ERROR_NONE` on success, or an appropriate error code.
+ */
+extern C_MULTIPLATFORM_EXPORT ui_error_t
+ui_empty_state_base_destroy(struct ui_empty_state_base *state);
+
+/**
  * @brief Sets the title text of the empty state.
  *
  * @param state Pointer to the empty state component.

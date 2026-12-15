@@ -14,17 +14,26 @@
 #include "ui_css_parser.h"
 #include <stddef.h>
 #include <stdio.h>
+#include <string.h>
 #include <math.h>
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Fault-injection countdown for set_attribute. */
 int g_range_slider_mock_set_attribute_fail = 0;
+/** @brief Fault-injection flag for remove_attribute. */
 int g_range_slider_mock_remove_attribute_fail = 0;
+/** @brief Fault-injection countdown for append_child. */
 int g_range_slider_mock_append_child_fail = 0;
+/** @brief Fault-injection flag for CSS stylesheet parsing. */
 int g_range_slider_mock_parse_css_fail = 0;
+/** @brief Fault-injection flag for setting default style. */
 int g_range_slider_mock_set_style_fail = 0;
+/** @brief Fault-injection flag for gesture recognizer destruction. */
 int g_range_slider_mock_gesture_destroy_fail = 0;
+/** @brief Fault-injection flag for component destruction. */
 int g_range_slider_mock_comp_destroy_fail = 0;
+/** @brief Fault-injection flag for bidi key normalization. */
 int g_range_slider_mock_bidi_fail = 0;
 
 /**
@@ -133,10 +142,11 @@ static ui_error_t mock_range_slider_set_style(struct ui_component *comp,
  */
 static ui_error_t
 mock_range_slider_gesture_destroy(struct ui_gesture_recognizer *recognizer) {
+  ui_error_t rc = (ui_gesture_recognizer_destroy)(recognizer);
   if (g_range_slider_mock_gesture_destroy_fail != 0) {
     return UI_ERROR_UNKNOWN;
   }
-  return (ui_gesture_recognizer_destroy)(recognizer);
+  return rc;
 }
 #undef ui_gesture_recognizer_destroy
 /** @cond */
@@ -149,16 +159,18 @@ mock_range_slider_gesture_destroy(struct ui_gesture_recognizer *recognizer) {
  * @return Return value.
  */
 static ui_error_t mock_range_slider_comp_destroy(struct ui_component *comp) {
+  ui_error_t rc = (ui_component_destroy)(comp);
   if (g_range_slider_mock_comp_destroy_fail != 0) {
     return UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(comp);
+  return rc;
 }
 #undef ui_component_destroy
 /** @cond */
 #define ui_component_destroy mock_range_slider_comp_destroy
 /** @endcond */
 
+/** @brief Fault-injection flag for DOM node destruction. */
 int g_range_slider_mock_dom_destroy_fail = 0;
 
 /**
@@ -167,10 +179,11 @@ int g_range_slider_mock_dom_destroy_fail = 0;
  * @return Return value.
  */
 static ui_error_t mock_range_slider_dom_destroy(struct ui_dom_node *node) {
+  ui_error_t rc = (ui_dom_node_destroy)(node);
   if (g_range_slider_mock_dom_destroy_fail != 0) {
     return UI_ERROR_UNKNOWN;
   }
-  return (ui_dom_node_destroy)(node);
+  return rc;
 }
 #undef ui_dom_node_destroy
 /** @cond */
@@ -497,9 +510,9 @@ ui_range_slider_base_create(struct ui_range_slider_base **out_slider) {
 
   rc = ui_component_set_default_style(slider->component, default_style);
   if (rc != UI_ERROR_NONE) {
-    ui_css_stylesheet_destroy(default_style);
     goto cleanup;
   }
+  default_style = NULL;
 
   slider->component->shadow_root = root_node;
   root_node = NULL;
@@ -510,43 +523,57 @@ ui_range_slider_base_create(struct ui_range_slider_base **out_slider) {
   }
 
   *out_slider = slider;
-  return UI_ERROR_NONE;
+  slider = NULL;
 
 cleanup:
+  if (default_style) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_css_stylesheet_destroy(default_style));
+  }
+  if (slider && slider->thumb_high_node && !slider->thumb_high_node->parent) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_dom_node_destroy(slider->thumb_high_node));
+    slider->thumb_high_node = NULL;
+  }
+  if (slider && slider->thumb_low_node && !slider->thumb_low_node->parent) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_dom_node_destroy(slider->thumb_low_node));
+    slider->thumb_low_node = NULL;
+  }
   if (root_node) {
-    ui_dom_node_destroy(root_node);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
   }
-  if (slider->gesture_recognizer) {
-    ui_gesture_recognizer_destroy(slider->gesture_recognizer);
+  if (slider) {
+    rc = ui_error_coalesce_destroy(rc, ui_range_slider_base_destroy(slider));
   }
-  if (slider->component) {
-    ui_component_destroy(slider->component);
-  }
-  C_MULTIPLATFORM_FREE(slider);
   return rc;
 }
 
 /**
- * \brief Destroys a range slider base component.
+ * @brief Destroys a range slider base component.
  *
- * \param slider The range slider to destroy.
- * \return UI_ERROR_NONE on success, or an appropriate error code.
+ * @param slider The range slider to destroy.
+ * @return UI_ERROR_NONE on success, or the first teardown error code.
  */
 ui_error_t ui_range_slider_base_destroy(struct ui_range_slider_base *slider) {
   ui_error_t rc = UI_ERROR_NONE;
-  ui_error_t rc_cleanup;
 
-  if (!slider)
+  if (!slider) {
     return UI_ERROR_NONE;
-
-  rc_cleanup = ui_gesture_recognizer_destroy(slider->gesture_recognizer);
-  if (rc_cleanup != UI_ERROR_NONE) {
-    rc = rc_cleanup;
   }
 
-  rc_cleanup = ui_component_destroy(slider->component);
-  if (rc_cleanup != UI_ERROR_NONE) {
-    rc = rc_cleanup;
+  slider->on_change = NULL;
+  slider->user_data = NULL;
+
+  if (slider->gesture_recognizer) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_gesture_recognizer_destroy(slider->gesture_recognizer));
+    slider->gesture_recognizer = NULL;
+  }
+
+  if (slider->component) {
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(slider->component));
+    slider->component = NULL;
   }
 
   C_MULTIPLATFORM_FREE(slider);

@@ -11,10 +11,12 @@
 #include "ui_aria.h"
 #include "ui_component.h"
 #include <stdlib.h>
+#include <string.h>
 #include "ui_internal_mem.h"
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock failure selector for list base tests. */
 int g_list_base_mock_fail = 0;
 
 /**
@@ -60,8 +62,8 @@ struct ui_list_item_base {
  * @return UI_ERROR_NONE on success.
  */
 ui_error_t ui_list_base_create(struct ui_list_base **out_list) {
-  struct ui_list_base *list;
-  ui_error_t rc;
+  struct ui_list_base *list = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_list) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -72,12 +74,11 @@ ui_error_t ui_list_base_create(struct ui_list_base **out_list) {
   if (!list) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
+  memset(list, 0, sizeof(*list));
 
   rc = ui_component_create(&list->component);
   if (rc != UI_ERROR_NONE) {
-    list->component = NULL;
-    ui_list_base_destroy(list);
-    return rc;
+    goto cleanup;
   }
 
   list->orientation = UI_LIST_ORIENTATION_VERTICAL;
@@ -86,6 +87,10 @@ ui_error_t ui_list_base_create(struct ui_list_base **out_list) {
 
   *out_list = list;
   return UI_ERROR_NONE;
+
+cleanup:
+  C_MULTIPLATFORM_FREE(list);
+  return rc;
 }
 
 /**
@@ -99,10 +104,7 @@ ui_error_t ui_list_base_destroy(struct ui_list_base *list) {
     return UI_ERROR_NONE;
   }
   if (list->component) {
-    ui_error_t rc_cleanup = ui_component_destroy(list->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(list->component));
   }
   C_MULTIPLATFORM_FREE(list);
   return rc;
@@ -178,8 +180,8 @@ ui_error_t ui_list_base_append_item(struct ui_list_base *list,
  * @return UI_ERROR_NONE on success.
  */
 ui_error_t ui_list_item_base_create(struct ui_list_item_base **out_item) {
-  struct ui_list_item_base *item;
-  ui_error_t rc;
+  struct ui_list_item_base *item = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_item) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -190,18 +192,21 @@ ui_error_t ui_list_item_base_create(struct ui_list_item_base **out_item) {
   if (!item) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
+  memset(item, 0, sizeof(*item));
 
   rc = ui_component_create(&item->component);
   if (rc != UI_ERROR_NONE) {
-    item->component = NULL;
-    ui_list_item_base_destroy(item);
-    return rc;
+    goto cleanup;
   }
 
   /* Role="listitem" setup would occur here */
 
   *out_item = item;
   return UI_ERROR_NONE;
+
+cleanup:
+  C_MULTIPLATFORM_FREE(item);
+  return rc;
 }
 
 /**
@@ -215,10 +220,7 @@ ui_error_t ui_list_item_base_destroy(struct ui_list_item_base *item) {
     return UI_ERROR_NONE;
   }
   if (item->component) {
-    ui_error_t rc_cleanup = ui_component_destroy(item->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(item->component));
   }
   C_MULTIPLATFORM_FREE(item);
   return rc;

@@ -123,7 +123,6 @@ static void write_append_layout_child(struct ui_layout_node *parent,
   }
 }
 
-static ui_error_t
 /**
  * @brief build_tree_recursive.
  * @param dom_node Parameter dom_node.
@@ -131,15 +130,16 @@ static ui_error_t
  * @param out_layout_node Parameter out_layout_node.
  * @return Return value.
  */
+static ui_error_t
 build_tree_recursive(const struct ui_dom_node *dom_node,
                      const struct ui_css_stylesheet *stylesheet,
                      struct ui_layout_node **out_layout_node) {
   struct ui_css_computed_style *style = NULL;
   struct ui_layout_node *lnode = NULL;
   struct ui_layout_node *child_lnode = NULL;
-  struct ui_dom_node *dom_child;
-  const char *display_val;
-  ui_error_t err;
+  struct ui_dom_node *dom_child = NULL;
+  const char *display_val = NULL;
+  ui_error_t err = UI_ERROR_NONE;
 
   *out_layout_node = NULL;
 
@@ -150,19 +150,14 @@ build_tree_recursive(const struct ui_dom_node *dom_node,
   }
 
   /* 2. Check for display: none */
-  {
-    ui_error_t disp_rc =
-        ui_css_computed_style_get_property(style, "display", &display_val);
-
-    if (disp_rc != UI_ERROR_NONE) {
-      if (disp_rc != UI_ERROR_NOT_FOUND) {
-        ui_css_computed_style_destroy(style);
-        return disp_rc;
-      }
-    } else if (strcmp(display_val, "none") == 0) {
-      ui_css_computed_style_destroy(style);
-      return UI_ERROR_NONE; /* Skip this node and its children */
+  err = ui_css_computed_style_get_property(style, "display", &display_val);
+  if (err != UI_ERROR_NONE) {
+    if (err != UI_ERROR_NOT_FOUND) {
+      goto cleanup;
     }
+    err = UI_ERROR_NONE;
+  } else if (strcmp(display_val, "none") == 0) {
+    return ui_css_computed_style_destroy(style);
   }
 
   /* 3. Create layout node */
@@ -170,11 +165,13 @@ build_tree_recursive(const struct ui_dom_node *dom_node,
   if (err != UI_ERROR_NONE) {
     goto cleanup;
   }
+  style = NULL;
 
   /* 3.5 Compute box model metrics */
   err = compute_box_model(lnode);
-  if (err != UI_ERROR_NONE)
+  if (err != UI_ERROR_NONE) {
     goto cleanup;
+  }
 
   /* 4. Recursively build children */
   dom_child = dom_node->first_child;
@@ -197,60 +194,50 @@ build_tree_recursive(const struct ui_dom_node *dom_node,
     int has_inline = 0;
     struct ui_layout_node *curr = lnode->first_child;
     while (curr) {
-      if (curr->display_outside == UI_LAYOUT_DISPLAY_OUTSIDE_BLOCK)
+      if (curr->display_outside == UI_LAYOUT_DISPLAY_OUTSIDE_BLOCK) {
         has_block = 1;
-      if (curr->display_outside == UI_LAYOUT_DISPLAY_OUTSIDE_INLINE)
+      }
+      if (curr->display_outside == UI_LAYOUT_DISPLAY_OUTSIDE_INLINE) {
         has_inline = 1;
+      }
       curr = curr->next_sibling;
     }
 
     if (has_block && has_inline) {
-      struct ui_layout_node *new_first = NULL;
-      struct ui_layout_node *new_last = NULL;
       struct ui_layout_node *anon = NULL;
 
       curr = lnode->first_child;
+      lnode->first_child = NULL;
+      lnode->last_child = NULL;
+
       while (curr) {
         struct ui_layout_node *next = curr->next_sibling;
         curr->next_sibling = NULL;
         curr->previous_sibling = NULL;
 
         if (curr->display_outside == UI_LAYOUT_DISPLAY_OUTSIDE_INLINE) {
-          if (1) {
-            err = create_layout_node(NULL, NULL, 1, &anon);
-            if (err != UI_ERROR_NONE)
-              goto cleanup;
-            anon->display_outside = UI_LAYOUT_DISPLAY_OUTSIDE_BLOCK;
-
-            /* Append anon to new children list */
-            anon->parent = lnode;
-            if (!new_last) {
-              new_first = anon;
-              new_last = anon;
-            } else {
-              new_last->next_sibling = anon;
-              anon->previous_sibling = new_last;
-              new_last = anon;
+          err = create_layout_node(NULL, NULL, 1, &anon);
+          if (err != UI_ERROR_NONE) {
+            write_append_layout_child(lnode, curr);
+            curr = next;
+            while (curr) {
+              next = curr->next_sibling;
+              curr->next_sibling = NULL;
+              curr->previous_sibling = NULL;
+              write_append_layout_child(lnode, curr);
+              curr = next;
             }
+            goto cleanup;
           }
+          anon->display_outside = UI_LAYOUT_DISPLAY_OUTSIDE_BLOCK;
+          write_append_layout_child(lnode, anon);
           write_append_layout_child(anon, curr);
         } else {
-          anon = NULL; /* Break the sequence of inlines */
-          /* Append block child directly */
-          curr->parent = lnode;
-          if (!new_last) {
-            new_first = curr;
-            new_last = curr;
-          } else {
-            new_last->next_sibling = curr;
-            curr->previous_sibling = new_last;
-            new_last = curr;
-          }
+          anon = NULL;
+          write_append_layout_child(lnode, curr);
         }
         curr = next;
       }
-      lnode->first_child = new_first;
-      lnode->last_child = new_last;
     }
   }
 
@@ -258,11 +245,11 @@ build_tree_recursive(const struct ui_dom_node *dom_node,
   return UI_ERROR_NONE;
 
 cleanup:
-  if (style && !lnode) {
-    ui_css_computed_style_destroy(style);
+  if (style) {
+    err = ui_error_coalesce_destroy(err, ui_css_computed_style_destroy(style));
   }
   if (lnode) {
-    ui_layout_tree_destroy(lnode);
+    err = ui_error_coalesce_destroy(err, ui_layout_tree_destroy(lnode));
   }
   return err;
 }
@@ -284,10 +271,15 @@ ui_error_t ui_layout_tree_generate(const struct ui_dom_node *dom_root,
   return build_tree_recursive(dom_root, stylesheet, out_layout_root);
 }
 
-/** @brief ui_layout_tree_destroy function. */
+/**
+ * @brief Destroys a layout node and all of its descendants.
+ * @param node Root layout node to destroy.
+ * @return UI_ERROR_NONE on success, or first error encountered during teardown.
+ */
 ui_error_t ui_layout_tree_destroy(struct ui_layout_node *node) {
   struct ui_layout_node *child;
   struct ui_layout_node *next_child;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!node) {
     return UI_ERROR_NONE;
@@ -296,26 +288,24 @@ ui_error_t ui_layout_tree_destroy(struct ui_layout_node *node) {
   child = node->first_child;
   while (child) {
     next_child = child->next_sibling;
-    ui_layout_tree_destroy(child);
+    rc = ui_error_coalesce_destroy(rc, ui_layout_tree_destroy(child));
     child = next_child;
   }
 
   if (node->computed_style) {
-    ui_css_computed_style_destroy(node->computed_style);
+    rc = ui_error_coalesce_destroy(
+        rc, ui_css_computed_style_destroy(node->computed_style));
   }
 
   C_MULTIPLATFORM_FREE(node);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
+#ifdef UI_TEST_MOCK_ALLOC
 /**
- * @brief Computes basic block layout for a node and its children.
- * @param[in,out] node The layout node to compute.
- * @param[in] available_width The width available for this node.
+ * @brief Executes internal layout tree coverage checks.
  * @return UI_ERROR_NONE on success.
  */
-
-#ifdef UI_TEST_MOCK_ALLOC
 ui_error_t run_layout_tree_coverage(void);
 
 /**
@@ -323,7 +313,6 @@ ui_error_t run_layout_tree_coverage(void);
  * @return Return value.
  */
 ui_error_t run_layout_tree_coverage(void) {
-  create_layout_node(NULL, NULL, 0, NULL);
-  return UI_ERROR_NONE;
+  return create_layout_node(NULL, NULL, 0, NULL);
 }
 #endif

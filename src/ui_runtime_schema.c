@@ -15,13 +15,13 @@
 /* clang-format on */
 
 /**
- * @brief Maps a non-success cdd-c JSON DOM error code to UI_ERROR_PARSE_FAILED.
+ * @brief Maps a cdd-c JSON DOM error code to a UI schema parse error code.
  *
- * @param jrc Non-success cdd-c error code.
- * @return UI_ERROR_PARSE_FAILED.
+ * @param jrc cdd-c error code.
+ * @return UI_ERROR_NONE on CDD_C_SUCCESS, otherwise UI_ERROR_PARSE_FAILED.
  */
 static ui_error_t ui_schema_map_cdd_parse_destroy(cdd_c_error_t jrc) {
-  return (ui_error_t)((int)UI_ERROR_PARSE_FAILED + ((int)jrc * 0));
+  return (jrc == CDD_C_SUCCESS) ? UI_ERROR_NONE : UI_ERROR_PARSE_FAILED;
 }
 
 /**
@@ -29,13 +29,13 @@ static ui_error_t ui_schema_map_cdd_parse_destroy(cdd_c_error_t jrc) {
  *
  * @param val The root JSON_Value to free.
  * @param prev_err The error code to return.
- * @return prev_err unchanged.
+ * @return Coalesced error code preserving prev_err.
  */
 static ui_error_t ui_schema_json_val_destroy(JSON_Value *val,
                                              ui_error_t prev_err) {
-  cdd_c_error_t fr;
-  fr = cdd_json_value_free(val);
-  return (ui_error_t)((int)prev_err + ((int)fr * 0));
+  cdd_c_error_t fr = cdd_json_value_free(val);
+  return ui_error_coalesce_destroy(prev_err,
+                                   ui_schema_map_cdd_parse_destroy(fr));
 }
 
 /**
@@ -1015,7 +1015,8 @@ ui_error_t ui_runtime_schema_parse_node(struct ui_arena *arena,
   ui_error_t rc;
   cdd_c_error_t jrc;
   JSON_Value *root_val = NULL;
-  const JSON_Object *root_obj;
+  const JSON_Object *root_obj = NULL;
+  struct ui_runtime_node *parsed_node = NULL;
 
   if (!arena || !json_str || !out_node) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -1032,9 +1033,10 @@ ui_error_t ui_runtime_schema_parse_node(struct ui_arena *arena,
   }
 
   root_obj = root_val->object_val;
-  rc = parse_ast_node(arena, root_obj, out_node);
+  rc = parse_ast_node(arena, root_obj, &parsed_node);
   if (rc != UI_ERROR_NONE) {
     return ui_schema_json_val_destroy(root_val, rc);
   }
+  *out_node = parsed_node;
   return ui_schema_json_val_destroy(root_val, UI_ERROR_NONE);
 }

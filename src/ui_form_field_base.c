@@ -19,7 +19,9 @@
 #endif
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Countdown fault-injection selector for form field tests. */
 int g_form_field_mock_fail = -1;
+/** @brief Fault-injection flag for ui_form_control_get_errors_signal. */
 int g_form_field_mock_err_sig_fail = 0;
 
 /**
@@ -77,7 +79,6 @@ mock_component_set_default_style(struct ui_component *component,
                                  struct ui_css_stylesheet *stylesheet) {
   if (g_form_field_mock_fail == 0) {
     g_form_field_mock_fail = -1;
-    ui_css_stylesheet_destroy(stylesheet);
     return UI_ERROR_UNKNOWN;
   }
   if (g_form_field_mock_fail > 0) {
@@ -245,11 +246,13 @@ cleanup:
 /**
  * @brief Destroys a DOM node if it is non-NULL and has no parent attached.
  * @param[in,out] node Candidate orphan DOM node.
+ * @return UI_ERROR_NONE on success, or an error code.
  */
-static void destroy_orphan_dom_node(struct ui_dom_node *node) {
+static ui_error_t form_field_orphan_node_destroy(struct ui_dom_node *node) {
   if (node && node->parent == NULL) {
-    ui_dom_node_destroy(node);
+    return ui_dom_node_destroy(node);
   }
+  return UI_ERROR_NONE;
 }
 
 /**
@@ -258,9 +261,10 @@ static void destroy_orphan_dom_node(struct ui_dom_node *node) {
  * @return UI_ERROR_NONE on success.
  */
 ui_error_t ui_form_field_base_create(struct ui_form_field_base **out_field) {
-  struct ui_form_field_base *field;
-  ui_error_t rc;
+  struct ui_form_field_base *field = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
   struct ui_css_stylesheet *default_style = NULL;
+  struct ui_dom_node *text_node = NULL;
 
   if (!out_field)
     return UI_ERROR_INVALID_ARGUMENT;
@@ -271,8 +275,6 @@ ui_error_t ui_form_field_base_create(struct ui_form_field_base **out_field) {
     return UI_ERROR_OUT_OF_MEMORY;
 
   memset(field, 0, sizeof(struct ui_form_field_base));
-  field->binding_arena = NULL;
-  field->binding_effect = NULL;
 
   rc = ui_component_create(&field->component);
   if (rc != UI_ERROR_NONE)
@@ -347,17 +349,13 @@ ui_error_t ui_form_field_base_create(struct ui_form_field_base **out_field) {
   rc = ui_dom_node_set_attribute(field->label_node, "class", "label");
   if (rc != UI_ERROR_NONE)
     goto cleanup;
-  {
-    struct ui_dom_node *text_node;
-    rc = ui_dom_node_create(UI_DOM_NODE_TYPE_TEXT, &text_node);
-    if (rc != UI_ERROR_NONE)
-      goto cleanup;
-    rc = ui_dom_node_append_child(field->label_node, text_node);
-    if (rc != UI_ERROR_NONE) {
-      ui_dom_node_destroy(text_node);
-      goto cleanup;
-    }
-  }
+  rc = ui_dom_node_create(UI_DOM_NODE_TYPE_TEXT, &text_node);
+  if (rc != UI_ERROR_NONE)
+    goto cleanup;
+  rc = ui_dom_node_append_child(field->label_node, text_node);
+  if (rc != UI_ERROR_NONE)
+    goto cleanup;
+  text_node = NULL;
   rc = ui_dom_node_append_child(field->wrapper_node, field->label_node);
   if (rc != UI_ERROR_NONE)
     goto cleanup;
@@ -384,17 +382,13 @@ ui_error_t ui_form_field_base_create(struct ui_form_field_base **out_field) {
   rc = ui_dom_node_set_attribute(field->hint_node, "class", "hint");
   if (rc != UI_ERROR_NONE)
     goto cleanup;
-  {
-    struct ui_dom_node *text_node;
-    rc = ui_dom_node_create(UI_DOM_NODE_TYPE_TEXT, &text_node);
-    if (rc != UI_ERROR_NONE)
-      goto cleanup;
-    rc = ui_dom_node_append_child(field->hint_node, text_node);
-    if (rc != UI_ERROR_NONE) {
-      ui_dom_node_destroy(text_node);
-      goto cleanup;
-    }
-  }
+  rc = ui_dom_node_create(UI_DOM_NODE_TYPE_TEXT, &text_node);
+  if (rc != UI_ERROR_NONE)
+    goto cleanup;
+  rc = ui_dom_node_append_child(field->hint_node, text_node);
+  if (rc != UI_ERROR_NONE)
+    goto cleanup;
+  text_node = NULL;
   rc = ui_dom_node_append_child(field->subscript_node, field->hint_node);
   if (rc != UI_ERROR_NONE)
     goto cleanup;
@@ -408,17 +402,13 @@ ui_error_t ui_form_field_base_create(struct ui_form_field_base **out_field) {
   rc = ui_dom_node_set_attribute(field->error_node, "class", "error-text");
   if (rc != UI_ERROR_NONE)
     goto cleanup;
-  {
-    struct ui_dom_node *text_node;
-    rc = ui_dom_node_create(UI_DOM_NODE_TYPE_TEXT, &text_node);
-    if (rc != UI_ERROR_NONE)
-      goto cleanup;
-    rc = ui_dom_node_append_child(field->error_node, text_node);
-    if (rc != UI_ERROR_NONE) {
-      ui_dom_node_destroy(text_node);
-      goto cleanup;
-    }
-  }
+  rc = ui_dom_node_create(UI_DOM_NODE_TYPE_TEXT, &text_node);
+  if (rc != UI_ERROR_NONE)
+    goto cleanup;
+  rc = ui_dom_node_append_child(field->error_node, text_node);
+  if (rc != UI_ERROR_NONE)
+    goto cleanup;
+  text_node = NULL;
   rc = ui_dom_node_append_child(field->subscript_node, field->error_node);
   if (rc != UI_ERROR_NONE)
     goto cleanup;
@@ -430,6 +420,7 @@ ui_error_t ui_form_field_base_create(struct ui_form_field_base **out_field) {
   rc = ui_component_set_default_style(field->component, default_style);
   if (rc != UI_ERROR_NONE)
     goto cleanup;
+  default_style = NULL;
 
   field->component->shadow_root = field->root_node;
 
@@ -437,19 +428,32 @@ ui_error_t ui_form_field_base_create(struct ui_form_field_base **out_field) {
   return UI_ERROR_NONE;
 
 cleanup:
-  destroy_orphan_dom_node(field->error_node);
-  destroy_orphan_dom_node(field->hint_node);
-  destroy_orphan_dom_node(field->subscript_node);
-  destroy_orphan_dom_node(field->label_node);
-  destroy_orphan_dom_node(field->suffix_container);
-  destroy_orphan_dom_node(field->control_container);
-  destroy_orphan_dom_node(field->prefix_container);
-  destroy_orphan_dom_node(field->wrapper_node);
+  if (default_style) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_css_stylesheet_destroy(default_style));
+  }
+  rc = ui_error_coalesce_destroy(rc, form_field_orphan_node_destroy(text_node));
+  rc = ui_error_coalesce_destroy(
+      rc, form_field_orphan_node_destroy(field->error_node));
+  rc = ui_error_coalesce_destroy(
+      rc, form_field_orphan_node_destroy(field->hint_node));
+  rc = ui_error_coalesce_destroy(
+      rc, form_field_orphan_node_destroy(field->subscript_node));
+  rc = ui_error_coalesce_destroy(
+      rc, form_field_orphan_node_destroy(field->label_node));
+  rc = ui_error_coalesce_destroy(
+      rc, form_field_orphan_node_destroy(field->suffix_container));
+  rc = ui_error_coalesce_destroy(
+      rc, form_field_orphan_node_destroy(field->control_container));
+  rc = ui_error_coalesce_destroy(
+      rc, form_field_orphan_node_destroy(field->prefix_container));
+  rc = ui_error_coalesce_destroy(
+      rc, form_field_orphan_node_destroy(field->wrapper_node));
   if (field->root_node) {
-    ui_dom_node_destroy(field->root_node);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(field->root_node));
   }
   if (field->component) {
-    ui_component_destroy(field->component);
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(field->component));
   }
   C_MULTIPLATFORM_FREE(field);
   return rc;
@@ -461,13 +465,19 @@ cleanup:
  * @return UI_ERROR_NONE on success.
  */
 ui_error_t ui_form_field_base_destroy(struct ui_form_field_base *field) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!field)
     return UI_ERROR_NONE;
+  field->prefix = NULL;
+  field->suffix = NULL;
+  field->control = NULL;
   if (field->binding_effect) {
-    ui_effect_destroy(field->binding_effect);
+    rc =
+        ui_error_coalesce_destroy(rc, ui_effect_destroy(field->binding_effect));
   }
   if (field->binding_arena) {
-    ui_arena_destroy(field->binding_arena);
+    rc = ui_error_coalesce_destroy(rc, ui_arena_destroy(field->binding_arena));
   }
   if (field->label_text)
     C_MULTIPLATFORM_FREE(field->label_text);
@@ -476,10 +486,10 @@ ui_error_t ui_form_field_base_destroy(struct ui_form_field_base *field) {
   if (field->error_text)
     C_MULTIPLATFORM_FREE(field->error_text);
   if (field->component) {
-    ui_component_destroy(field->component);
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(field->component));
   }
   C_MULTIPLATFORM_FREE(field);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**
@@ -491,7 +501,8 @@ ui_error_t ui_form_field_base_destroy(struct ui_form_field_base *field) {
 ui_error_t ui_form_field_base_set_label(struct ui_form_field_base *field,
                                         const char *label) {
   char *new_label = NULL;
-  ui_error_t rc;
+  char *old_label = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!field)
     return UI_ERROR_INVALID_ARGUMENT;
@@ -503,13 +514,19 @@ ui_error_t ui_form_field_base_set_label(struct ui_form_field_base *field,
       return rc;
   }
 
-  if (field->label_text)
-    C_MULTIPLATFORM_FREE(field->label_text);
+  old_label = field->label_text;
   field->label_text = new_label;
   rc = update_dom_state(field);
-  if (rc != UI_ERROR_NONE)
+  if (rc != UI_ERROR_NONE) {
+    field->label_text = old_label;
+    if (new_label) {
+      C_MULTIPLATFORM_FREE(new_label);
+    }
     return rc;
+  }
 
+  if (old_label)
+    C_MULTIPLATFORM_FREE(old_label);
   return UI_ERROR_NONE;
 }
 
@@ -522,7 +539,8 @@ ui_error_t ui_form_field_base_set_label(struct ui_form_field_base *field,
 ui_error_t ui_form_field_base_set_hint(struct ui_form_field_base *field,
                                        const char *hint) {
   char *new_hint = NULL;
-  ui_error_t rc;
+  char *old_hint = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!field)
     return UI_ERROR_INVALID_ARGUMENT;
@@ -534,13 +552,19 @@ ui_error_t ui_form_field_base_set_hint(struct ui_form_field_base *field,
       return rc;
   }
 
-  if (field->hint_text)
-    C_MULTIPLATFORM_FREE(field->hint_text);
+  old_hint = field->hint_text;
   field->hint_text = new_hint;
   rc = update_dom_state(field);
-  if (rc != UI_ERROR_NONE)
+  if (rc != UI_ERROR_NONE) {
+    field->hint_text = old_hint;
+    if (new_hint) {
+      C_MULTIPLATFORM_FREE(new_hint);
+    }
     return rc;
+  }
 
+  if (old_hint)
+    C_MULTIPLATFORM_FREE(old_hint);
   return UI_ERROR_NONE;
 }
 
@@ -553,7 +577,8 @@ ui_error_t ui_form_field_base_set_hint(struct ui_form_field_base *field,
 ui_error_t ui_form_field_base_set_error(struct ui_form_field_base *field,
                                         const char *error_msg) {
   char *new_err = NULL;
-  ui_error_t rc;
+  char *old_err = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!field)
     return UI_ERROR_INVALID_ARGUMENT;
@@ -566,13 +591,19 @@ ui_error_t ui_form_field_base_set_error(struct ui_form_field_base *field,
       return rc;
   }
 
-  if (field->error_text)
-    C_MULTIPLATFORM_FREE(field->error_text);
+  old_err = field->error_text;
   field->error_text = new_err;
   rc = update_dom_state(field);
-  if (rc != UI_ERROR_NONE)
+  if (rc != UI_ERROR_NONE) {
+    field->error_text = old_err;
+    if (new_err) {
+      C_MULTIPLATFORM_FREE(new_err);
+    }
     return rc;
+  }
 
+  if (old_err)
+    C_MULTIPLATFORM_FREE(old_err);
   return UI_ERROR_NONE;
 }
 
@@ -721,12 +752,10 @@ ui_form_field_base_bind_form_control(struct ui_form_field_base *field,
                                      struct ui_form_control *form_control,
                                      struct ui_reactor *reactor) {
   ui_signal_t *err_sig = NULL;
-  struct field_effect_data *data;
+  struct field_effect_data *data = NULL;
   ui_effect_t *eff = NULL;
-  /* simplistic, leaking the arena and effect for now in the prototype unless we
-   * attach them */
   struct ui_arena *arena = NULL;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!field || !form_control || !reactor)
     return UI_ERROR_INVALID_ARGUMENT;
@@ -737,13 +766,6 @@ ui_form_field_base_bind_form_control(struct ui_form_field_base *field,
 
   if (field->binding_effect) {
     field->binding_data->errors_signal = err_sig;
-    /* Re-run the effect so it can update its dependencies */
-    /* Wait, ui_effect_on_notify is static in ui_effect.c.
-       We can't call it here. We just need to trigger the effect.
-       But the signal will trigger it when it changes. */
-    /* To trigger it now, we can just evaluate it indirectly by notifying the
-     * reactor? */
-    /* Actually, just leave it as is, and the form control will update it. */
     return UI_ERROR_NONE;
   }
 
@@ -753,16 +775,14 @@ ui_form_field_base_bind_form_control(struct ui_form_field_base *field,
 
   rc = ui_arena_alloc(arena, sizeof(*data), 8, (void **)&data);
   if (rc != UI_ERROR_NONE) {
-    ui_arena_destroy(arena);
-    return rc;
+    goto cleanup;
   }
   data->field = field;
   data->errors_signal = err_sig;
 
   rc = ui_effect_create(arena, error_effect_runner, data, reactor, &eff);
   if (rc != UI_ERROR_NONE) {
-    ui_arena_destroy(arena);
-    return rc;
+    goto cleanup;
   }
 
   field->binding_arena = arena;
@@ -770,6 +790,12 @@ ui_form_field_base_bind_form_control(struct ui_form_field_base *field,
   field->binding_data = data;
 
   return UI_ERROR_NONE;
+
+cleanup:
+  if (arena) {
+    rc = ui_error_coalesce_destroy(rc, ui_arena_destroy(arena));
+  }
+  return rc;
 }
 
 /**

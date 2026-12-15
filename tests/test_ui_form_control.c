@@ -1016,6 +1016,8 @@ TEST test_form_control_null_and_oom(void) {
                                                     NULL, pool, NULL));
       g_malloc_fail_countdown = -1;
 
+      ASSERT_EQ(UI_ERROR_NONE,
+                _ui_form_control_set_parent(ctrl, NULL, "prev_key", NULL));
       g_malloc_fail_countdown = 0;
       ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY,
                 _ui_form_control_set_parent(ctrl, NULL, "oom_key", NULL));

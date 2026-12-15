@@ -12,6 +12,7 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock failure selector for dockable layout tests. */
 int g_dockable_layout_mock_fail = 0;
 
 /**
@@ -66,9 +67,8 @@ struct ui_dockable_layout_base {
  */
 ui_error_t
 ui_dockable_layout_base_create(struct ui_dockable_layout_base **out_layout) {
-  struct ui_dockable_layout_base *layout;
-  ui_error_t rc;
-  int i;
+  struct ui_dockable_layout_base *layout = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_layout) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -79,21 +79,19 @@ ui_dockable_layout_base_create(struct ui_dockable_layout_base **out_layout) {
   if (!layout) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
+  memset(layout, 0, sizeof(*layout));
 
   rc = ui_component_create(&layout->component);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(layout);
-    return rc;
-  }
-
-  layout->drag_ctx = NULL;
-
-  for (i = 0; i < MAX_PANELS; i++) {
-    layout->nodes[i].in_use = 0;
+    goto cleanup;
   }
 
   *out_layout = layout;
   return UI_ERROR_NONE;
+
+cleanup:
+  C_MULTIPLATFORM_FREE(layout);
+  return rc;
 }
 
 /**
@@ -107,11 +105,8 @@ ui_dockable_layout_base_destroy(struct ui_dockable_layout_base *layout) {
   if (!layout) {
     return UI_ERROR_NONE;
   }
-  {
-    ui_error_t rc_cleanup = ui_component_destroy(layout->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+  if (layout->component) {
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(layout->component));
   }
   C_MULTIPLATFORM_FREE(layout);
   return rc;

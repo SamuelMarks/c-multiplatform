@@ -9,6 +9,32 @@
 #include <string.h>
 /* clang-format on */
 
+#ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock failure selector for md3_segmented_button tests. */
+int g_md3_segmented_button_mock_fail = 0;
+
+/**
+ * @brief Mock wrapper for ui_segmented_control_base_set_mode.
+ * @param control Segmented control base instance.
+ * @param mode Selection mode.
+ * @return UI_ERROR_UNKNOWN on injected failure, or
+ * ui_segmented_control_base_set_mode result.
+ */
+static ui_error_t mock_md3_segmented_control_base_set_mode(
+    struct ui_segmented_control_base *control,
+    enum ui_segmented_control_mode mode) {
+  if (g_md3_segmented_button_mock_fail == 1) {
+    return UI_ERROR_UNKNOWN;
+  }
+  return (ui_segmented_control_base_set_mode)(control, mode);
+}
+#undef ui_segmented_control_base_set_mode
+/** @cond */
+#define ui_segmented_control_base_set_mode                                     \
+  mock_md3_segmented_control_base_set_mode
+/** @endcond */
+#endif
+
 /** @brief md3_segmented_button_cva_write_value function. */
 static ui_error_t
 md3_segmented_button_cva_write_value(void *component,
@@ -39,8 +65,8 @@ md3_segmented_button_create(struct ui_engine *engine,
                             enum ui_segmented_control_mode mode,
                             struct md3_segmented_button **out_button,
                             struct ui_control_value_accessor **out_cva) {
-  struct md3_segmented_button *btn;
-  ui_error_t rc;
+  struct md3_segmented_button *btn = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_button) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -58,8 +84,12 @@ md3_segmented_button_create(struct ui_engine *engine,
 
   rc = ui_segmented_control_base_create(&btn->base, NULL);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(btn);
-    return rc;
+    goto cleanup;
+  }
+
+  rc = ui_segmented_control_base_set_mode(btn->base, mode);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   btn->cva.component = btn;
@@ -73,7 +103,13 @@ md3_segmented_button_create(struct ui_engine *engine,
   }
 
   *out_button = btn;
-  return ui_segmented_control_base_set_mode(btn->base, mode);
+  return UI_ERROR_NONE;
+
+cleanup:
+  if (btn) {
+    md3_segmented_button_destroy(btn);
+  }
+  return rc;
 }
 
 /** @brief md3_segmented_button_destroy function. */
@@ -87,12 +123,16 @@ ui_error_t md3_segmented_button_destroy(struct md3_segmented_button *button) {
 
   for (i = 0; i < button->segment_count; i++) {
     if (button->segments[i].base) {
-      rc = ui_segmented_button_base_destroy(button->segments[i].base);
+      rc = ui_error_coalesce_destroy(
+          rc, ui_segmented_button_base_destroy(button->segments[i].base));
       button->segments[i].base = NULL;
     }
   }
 
-  rc = ui_segmented_control_base_destroy(button->base);
+  if (button->base) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_segmented_control_base_destroy(button->base));
+  }
   C_MULTIPLATFORM_FREE(button);
   return rc;
 }
@@ -101,8 +141,8 @@ ui_error_t md3_segmented_button_destroy(struct md3_segmented_button *button) {
 ui_error_t md3_segmented_button_add_segment(
     struct md3_segmented_button *button, const char *label, const char *icon,
     int segment_id, struct ui_segmented_button_base **out_segment) {
-  struct ui_segmented_button_base *seg;
-  ui_error_t rc;
+  struct ui_segmented_button_base *seg = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
   size_t idx;
 
   if (!button || button->segment_count >= MD3_SEGMENTED_BUTTON_MAX_SEGMENTS) {
@@ -116,8 +156,7 @@ ui_error_t md3_segmented_button_add_segment(
 
   rc = ui_segmented_control_base_append_segment(button->base, seg);
   if (rc != UI_ERROR_NONE) {
-    ui_segmented_button_base_destroy(seg);
-    return rc;
+    goto cleanup;
   }
 
   idx = button->segment_count++;
@@ -151,6 +190,12 @@ ui_error_t md3_segmented_button_add_segment(
   }
 
   return UI_ERROR_NONE;
+
+cleanup:
+  if (seg) {
+    ui_segmented_button_base_destroy(seg);
+  }
+  return rc;
 }
 
 /** @brief md3_segmented_button_select_segment function. */
@@ -170,11 +215,11 @@ md3_segmented_button_select_segment(struct md3_segmented_button *button,
     if (button->segments[i].id == segment_id) {
       found = 1;
       if (button->mode == UI_SEGMENTED_CONTROL_MODE_SINGLE) {
-        button->selected_segment_id = segment_id;
         rc = ui_segmented_button_base_set_selected(button->segments[i].base, 1);
         if (rc != UI_ERROR_NONE) {
           return rc;
         }
+        button->selected_segment_id = segment_id;
       } else {
         int current_sel = 0;
         rc = ui_segmented_button_base_get_selected(button->segments[i].base,

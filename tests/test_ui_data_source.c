@@ -185,6 +185,13 @@ TEST test_data_source_callbacks_and_reactive_signals(void) {
   ASSERT_EQ(UI_ERROR_UNSUPPORTED, ui_data_source_apply_sort(ds, NULL, 0));
   ASSERT_EQ(UI_ERROR_UNSUPPORTED, ui_data_source_apply_filter(ds, NULL, 0));
 
+  /* Failing ui_signal_set during bind_state does not commit bound_state_signal
+   */
+  g_state_eq_fail_countdown = 0;
+  ASSERT_EQ(UI_ERROR_SYNC_FAILED, ui_data_source_bind_state(ds, state_sig));
+  g_state_eq_fail_countdown = -1;
+  ASSERT_EQ(UI_ERROR_NONE, ui_data_source_notify_loaded(ds, NULL, 0, 0));
+
   ASSERT_EQ(UI_ERROR_NONE, ui_data_source_bind_state(ds, state_sig));
   ASSERT_EQ(UI_ERROR_NONE, ui_data_source_bind_data(ds, data_sig));
 

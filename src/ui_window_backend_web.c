@@ -80,17 +80,21 @@ static ui_error_t web_create_window(struct ui_window_backend* backend, const cha
 #endif
 
     ctx = emscripten_webgl_create_context("#canvas", &attr);
-    if (!ctx) {
+    if (ctx <= 0) {
         /* Fallback to WebGL 1 */
         attr.majorVersion = 1;
         ctx = emscripten_webgl_create_context("#canvas", &attr);
-        if (!ctx) {
+        if (ctx <= 0) {
             C_MULTIPLATFORM_FREE(win);
             return UI_ERROR_UNKNOWN;
         }
     }
 
-    emscripten_webgl_make_context_current(ctx);
+    if (emscripten_webgl_make_context_current(ctx) != EMSCRIPTEN_RESULT_SUCCESS) {
+        emscripten_webgl_destroy_context(ctx);
+        C_MULTIPLATFORM_FREE(win);
+        return UI_ERROR_UNKNOWN;
+    }
     win->gl_context = ctx;
 
     if (bdata) {
@@ -108,10 +112,15 @@ static ui_error_t web_create_window(struct ui_window_backend* backend, const cha
  * @return Return value.
  */
 static ui_error_t web_destroy_window(struct ui_window_backend* backend, struct ui_window* window) {
+    struct web_backend_data* bdata;
     if (!backend || !window) {
         return UI_ERROR_INVALID_ARGUMENT;
     }
-    if (window->gl_context) {
+    bdata = (struct web_backend_data*)backend->user_data;
+    if (bdata && bdata->active_window == window) {
+        bdata->active_window = NULL;
+    }
+    if (window->gl_context > 0) {
         emscripten_webgl_destroy_context(window->gl_context);
     }
     C_MULTIPLATFORM_FREE(window);
@@ -209,6 +218,14 @@ static EM_BOOL web_resize_callback(int eventType, const EmscriptenUiEvent *uiEve
     return EM_TRUE;
 }
 
+/**
+ * @brief Registers a window resize callback on Emscripten Web.
+ * @param backend Window backend instance.
+ * @param window Window instance.
+ * @param cb Resize callback function.
+ * @param user_data Opaque user data pointer.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 static ui_error_t web_set_on_resize_callback(struct ui_window_backend* backend, struct ui_window* window, ui_error_t (*cb)(void*, int, int), void* user_data) {
     struct web_backend_data* bdata;
     if (window) {
@@ -220,6 +237,13 @@ static ui_error_t web_set_on_resize_callback(struct ui_window_backend* backend, 
     return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Queries the device pixel ratio on Emscripten Web.
+ * @param backend Window backend instance.
+ * @param window Window instance.
+ * @param out_scale_factor Output pointer receiving the scale factor.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 static ui_error_t web_get_scale_factor(struct ui_window_backend* backend, struct ui_window* window, float* out_scale_factor) {
     if (!backend || !window || !out_scale_factor) {
         return UI_ERROR_INVALID_ARGUMENT;
@@ -239,6 +263,14 @@ static ui_error_t web_get_scale_factor(struct ui_window_backend* backend, struct
     return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Queries the physical framebuffer pixel dimensions on Emscripten Web.
+ * @param backend Window backend instance.
+ * @param window Window instance.
+ * @param out_fb_width Output pointer receiving framebuffer width.
+ * @param out_fb_height Output pointer receiving framebuffer height.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 static ui_error_t web_get_framebuffer_size(struct ui_window_backend* backend, struct ui_window* window, int* out_fb_width, int* out_fb_height) {
     float scale;
     ui_error_t rc;
@@ -256,6 +288,14 @@ static ui_error_t web_get_framebuffer_size(struct ui_window_backend* backend, st
     return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Registers a DPI scale change callback on Emscripten Web.
+ * @param backend Window backend instance.
+ * @param window Window instance.
+ * @param cb DPI change callback function.
+ * @param user_data Opaque user data pointer.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 static ui_error_t web_set_on_dpi_change_callback(struct ui_window_backend* backend, struct ui_window* window, ui_error_t (*cb)(void*, float, float), void* user_data) {
     struct web_backend_data* bdata;
     if (window) {
@@ -325,6 +365,7 @@ ui_error_t ui_window_backend_web_destroy(struct ui_window_backend* backend) {
     if (!backend) {
         return UI_ERROR_INVALID_ARGUMENT;
     }
+    emscripten_set_resize_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, NULL, 1, NULL);
     if (backend->user_data) {
         C_MULTIPLATFORM_FREE(backend->user_data);
     }

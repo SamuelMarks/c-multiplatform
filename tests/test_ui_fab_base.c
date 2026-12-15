@@ -7,6 +7,9 @@
 /* clang-format on */
 
 extern int g_malloc_fail_countdown;
+#ifdef UI_TEST_MOCK_ALLOC
+extern int g_fab_mock_fail;
+#endif
 
 static int run_normal_tests(void) {
   struct ui_fab_base *fab = NULL;
@@ -216,6 +219,15 @@ static int run_oom_tests(void) {
 
   if (rc != UI_ERROR_OUT_OF_MEMORY)
     return 1;
+
+#ifdef UI_TEST_MOCK_ALLOC
+  fab = NULL;
+  g_fab_mock_fail = 1;
+  rc = ui_fab_base_create(&fab);
+  g_fab_mock_fail = 0;
+  if (rc != UI_ERROR_UNKNOWN || fab != NULL)
+    return 1;
+#endif
 
   rc = ui_fab_base_create(&fab);
   if (rc != UI_ERROR_NONE)

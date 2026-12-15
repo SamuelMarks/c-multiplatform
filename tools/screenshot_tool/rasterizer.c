@@ -11,7 +11,9 @@
 
 
 
+/** @brief Custom allocator hook for stb_truetype. */
 #define STBTT_malloc(x,u)  ((u) ? C_MULTIPLATFORM_MALLOC(x) : C_MULTIPLATFORM_MALLOC(x))
+/** @brief Custom deallocator hook for stb_truetype. */
 #define STBTT_free(x,u)    do { if (u) {} C_MULTIPLATFORM_FREE(x); } while (0)
 #include "stb/stb_truetype.h"
 #include <math.h>
@@ -20,10 +22,12 @@
 #include <string.h>
 /* clang-format on */
 
+/** @brief Fallback bitmap font glyph width in pixels. */
 #define FONT_WIDTH 8
+/** @brief Fallback bitmap font glyph height in pixels. */
 #define FONT_HEIGHT 16
 
-/* Standard 8x16 Bitmap Font Data (ASCII 32 to 126) */
+/** @brief Standard 8x16 Bitmap Font Data (ASCII 32 to 126). */
 static const unsigned char g_font_8x16[95][16] = {
     /* 32: Space */
     {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -311,6 +315,7 @@ static const unsigned char g_font_8x16[95][16] = {
     {0x00, 0x76, 0xdc, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
      0x00, 0x00, 0x00, 0x00}};
 
+/** @brief Global DPI scaling factor applied during canvas creation. */
 static float g_rasterizer_dpi_scale = 1.0f;
 
 ui_error_t rasterizer_set_dpi_scale(float dpi_scale) {
@@ -892,66 +897,94 @@ ui_error_t draw_line(struct canvas *c, float x0, float y0, float x1, float y1,
   return UI_ERROR_NONE;
 }
 
+/** @brief Heap-allocated buffer holding the active TrueType font file bytes. */
 static unsigned char *g_ttf_buffer = NULL;
+/** @brief Parsed stb_truetype font descriptor referencing g_ttf_buffer. */
 static stbtt_fontinfo g_stb_font;
+/** @brief Non-zero when a TrueType font is currently loaded in g_stb_font. */
 static int g_has_ttf_font = 0;
 
+ui_error_t rasterizer_unload_font(void) {
+  if (g_ttf_buffer) {
+    C_MULTIPLATFORM_FREE(g_ttf_buffer);
+    g_ttf_buffer = NULL;
+  }
+  memset(&g_stb_font, 0, sizeof(g_stb_font));
+  g_has_ttf_font = 0;
+  return UI_ERROR_NONE;
+}
+
 ui_error_t rasterizer_load_font(const char *ttf_path) {
-  FILE *f;
-  long sz;
-  unsigned char *buf;
-  size_t rd;
+  FILE *f = NULL;
+  long sz = 0;
+  unsigned char *buf = NULL;
+  size_t rd = 0;
+  ui_error_t rc = UI_ERROR_NONE;
+#if defined(_MSC_VER)
+  errno_t err = 0;
+#endif
 
   if (!ttf_path) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 #if defined(_MSC_VER)
-  {
-    errno_t err = fopen_s(&f, ttf_path, "rb");
-    if (err != 0 || !f) {
-      return UI_ERROR_NOT_FOUND;
-    }
+  err = fopen_s(&f, ttf_path, "rb");
+  if (err != 0 || !f) {
+    f = NULL;
+    rc = UI_ERROR_NOT_FOUND;
+    goto cleanup;
   }
 #else
   f = fopen(ttf_path, "rb");
   if (!f) {
-    return UI_ERROR_NOT_FOUND;
+    rc = UI_ERROR_NOT_FOUND;
+    goto cleanup;
   }
 #endif
   if (fseek(f, 0, SEEK_END) != 0) {
-    fclose(f);
-    return UI_ERROR_IO_FAILED;
+    rc = UI_ERROR_IO_FAILED;
+    goto cleanup;
   }
   sz = ftell(f);
   if (sz <= 0) {
-    fclose(f);
-    return UI_ERROR_INVALID_ARGUMENT;
+    rc = UI_ERROR_INVALID_ARGUMENT;
+    goto cleanup;
   }
   if (fseek(f, 0, SEEK_SET) != 0) {
-    fclose(f);
-    return UI_ERROR_IO_FAILED;
+    rc = UI_ERROR_IO_FAILED;
+    goto cleanup;
   }
   buf = (unsigned char *)C_MULTIPLATFORM_MALLOC((size_t)sz);
   if (!buf) {
-    fclose(f);
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
   rd = fread(buf, 1, (size_t)sz, f);
   fclose(f);
+  f = NULL;
   if (rd != (size_t)sz) {
-    C_MULTIPLATFORM_FREE(buf);
-    return UI_ERROR_IO_FAILED;
+    rc = UI_ERROR_IO_FAILED;
+    goto cleanup;
   }
   if (!stbtt_InitFont(&g_stb_font, buf, 0)) {
-    C_MULTIPLATFORM_FREE(buf);
-    return UI_ERROR_INVALID_ARGUMENT;
+    rc = UI_ERROR_INVALID_ARGUMENT;
+    goto cleanup;
   }
   if (g_ttf_buffer) {
     C_MULTIPLATFORM_FREE(g_ttf_buffer);
   }
   g_ttf_buffer = buf;
+  buf = NULL;
   g_has_ttf_font = 1;
-  return UI_ERROR_NONE;
+
+cleanup:
+  if (f) {
+    fclose(f);
+  }
+  if (buf) {
+    C_MULTIPLATFORM_FREE(buf);
+  }
+  return rc;
 }
 
 ui_error_t measure_text_width(const char *text, float scale, float *out_width) {
@@ -985,10 +1018,11 @@ ui_error_t measure_text_width(const char *text, float scale, float *out_width) {
 ui_error_t draw_text(struct canvas *c, float x, float y, const char *text,
                      float scale, ui_color_t color) {
   unsigned char r, g, b;
+  unsigned char *bitmap = NULL;
   float alpha_mult;
   float cur_x;
   const char *p;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!c || !c->pixels || !text) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -1026,8 +1060,7 @@ ui_error_t draw_text(struct canvas *c, float x, float y, const char *text,
       gw = x1 - x0;
       gh = y1 - y0;
       if (gw > 0 && gh > 0) {
-        unsigned char *bitmap =
-            (unsigned char *)C_MULTIPLATFORM_MALLOC((size_t)(gw * gh));
+        bitmap = (unsigned char *)C_MULTIPLATFORM_MALLOC((size_t)(gw * gh));
         if (bitmap) {
           int row, col;
           stbtt_MakeCodepointBitmapSubpixel(&g_stb_font, bitmap, gw, gh, gw,
@@ -1043,13 +1076,13 @@ ui_error_t draw_text(struct canvas *c, float x, float y, const char *text,
                     (int)floor((double)(baseline_y + (float)y0 + (float)row));
                 rc = blend_pixel(c, dst_x, dst_y, r, g, b, cov, alpha_mult);
                 if (rc != UI_ERROR_NONE) {
-                  C_MULTIPLATFORM_FREE(bitmap);
-                  return rc;
+                  goto cleanup;
                 }
               }
             }
           }
           C_MULTIPLATFORM_FREE(bitmap);
+          bitmap = NULL;
         }
       }
       cur_x += (float)advance * f_scale;
@@ -1059,7 +1092,7 @@ ui_error_t draw_text(struct canvas *c, float x, float y, const char *text,
         cur_x += (float)kern * f_scale;
       }
     }
-    return UI_ERROR_NONE;
+    goto cleanup;
   }
 
   cur_x = x;
@@ -1112,7 +1145,7 @@ ui_error_t draw_text(struct canvas *c, float x, float y, const char *text,
                 }
                 rc = blend_pixel(c, ix, iy, r, g, b, area_cov, alpha_mult);
                 if (rc != UI_ERROR_NONE) {
-                  return rc;
+                  goto cleanup;
                 }
               }
             }
@@ -1122,7 +1155,12 @@ ui_error_t draw_text(struct canvas *c, float x, float y, const char *text,
     }
     cur_x += (float)FONT_WIDTH * scale;
   }
-  return UI_ERROR_NONE;
+
+cleanup:
+  if (bitmap) {
+    C_MULTIPLATFORM_FREE(bitmap);
+  }
+  return rc;
 }
 
 ui_error_t draw_text_centered(struct canvas *c, float cx, float y,

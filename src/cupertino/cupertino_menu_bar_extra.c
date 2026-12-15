@@ -10,6 +10,8 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force cupertino_menu_bar_extra_recompute_bounds failure.
+ */
 int g_cupertino_menu_bar_extra_mock_recompute_fail = 0;
 #endif
 
@@ -131,10 +133,14 @@ cupertino_menu_bar_extra_destroy(struct cupertino_menu_bar_extra *extra) {
 ui_error_t
 cupertino_menu_bar_extra_set_title(struct cupertino_menu_bar_extra *extra,
                                    const char *title) {
+  char prev_title[sizeof(extra->title)];
+  ui_error_t rc;
+
   if (!extra) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  memcpy(prev_title, extra->title, sizeof(prev_title));
   if (title) {
 #if defined(_MSC_VER)
     strncpy_s(extra->title, sizeof(extra->title), title, _TRUNCATE);
@@ -146,7 +152,12 @@ cupertino_menu_bar_extra_set_title(struct cupertino_menu_bar_extra *extra,
     extra->title[0] = '\0';
   }
 
-  return cupertino_menu_bar_extra_recompute_bounds(extra);
+  rc = cupertino_menu_bar_extra_recompute_bounds(extra);
+  if (rc != UI_ERROR_NONE) {
+    memcpy(extra->title, prev_title, sizeof(extra->title));
+    return rc;
+  }
+  return UI_ERROR_NONE;
 }
 
 /** @brief cupertino_menu_bar_extra_get_title function. */
@@ -165,10 +176,14 @@ cupertino_menu_bar_extra_get_title(const struct cupertino_menu_bar_extra *extra,
 ui_error_t
 cupertino_menu_bar_extra_set_icon(struct cupertino_menu_bar_extra *extra,
                                   const char *icon_symbol) {
+  char prev_icon[sizeof(extra->icon_symbol)];
+  ui_error_t rc;
+
   if (!extra) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  memcpy(prev_icon, extra->icon_symbol, sizeof(prev_icon));
   if (icon_symbol) {
 #if defined(_MSC_VER)
     strncpy_s(extra->icon_symbol, sizeof(extra->icon_symbol), icon_symbol,
@@ -181,7 +196,12 @@ cupertino_menu_bar_extra_set_icon(struct cupertino_menu_bar_extra *extra,
     extra->icon_symbol[0] = '\0';
   }
 
-  return cupertino_menu_bar_extra_recompute_bounds(extra);
+  rc = cupertino_menu_bar_extra_recompute_bounds(extra);
+  if (rc != UI_ERROR_NONE) {
+    memcpy(extra->icon_symbol, prev_icon, sizeof(extra->icon_symbol));
+    return rc;
+  }
+  return UI_ERROR_NONE;
 }
 
 /** @brief cupertino_menu_bar_extra_get_icon function. */

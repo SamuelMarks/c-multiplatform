@@ -8,12 +8,23 @@
 #include "ui_arena.h"
 #include "ui_error.h"
 #include <stddef.h>
+#include <string.h>
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Fault-injection selector for signal destruction in node graph tests.
+ */
 int g_node_graph_signal_destroy_mock_fail = 0;
+/** @brief Fault-injection flag for matrix initialization in node graph tests.
+ */
 int g_node_graph_matrix_init_mock_fail = 0;
 
+/**
+ * @brief Mock wrapper for ui_dom_matrix_init_identity supporting fault
+ * injection.
+ * @param matrix Target matrix.
+ * @return UI_ERROR_UNKNOWN when fault-injected, else real status.
+ */
 static ui_error_t mock_node_graph_matrix_init(struct ui_dom_matrix *matrix) {
   if (g_node_graph_matrix_init_mock_fail == 1) {
     return UI_ERROR_UNKNOWN;
@@ -25,16 +36,21 @@ static ui_error_t mock_node_graph_matrix_init(struct ui_dom_matrix *matrix) {
 #define ui_dom_matrix_init_identity mock_node_graph_matrix_init
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_signal_destroy supporting fault injection.
+ * @param signal Signal to destroy.
+ * @return UI_ERROR_UNKNOWN when fault-injected, else real destructor status.
+ */
 static ui_error_t mock_node_graph_signal_destroy(ui_signal_t *signal) {
+  ui_error_t rc = (ui_signal_destroy)(signal);
   if (g_node_graph_signal_destroy_mock_fail == 1) {
-    (ui_signal_destroy)(signal);
     return UI_ERROR_UNKNOWN;
   }
   if (g_node_graph_signal_destroy_mock_fail == 2) {
     g_node_graph_signal_destroy_mock_fail = 1;
-    return (ui_signal_destroy)(signal);
+    return rc;
   }
-  return (ui_signal_destroy)(signal);
+  return rc;
 }
 #undef ui_signal_destroy
 /** @cond */
@@ -139,73 +155,82 @@ ui_error_t ui_node_graph_base_create(
     struct ui_arena *arena,
     const struct ui_node_graph_camera_config *camera_config,
     struct ui_node_graph_base **out_graph) {
-  ui_error_t err;
-  void *ptr;
+  ui_error_t rc = UI_ERROR_NONE;
+  void *ptr = NULL;
+  struct ui_node_graph_base *graph = NULL;
   union ui_signal_payload initial_payload;
 
   if (!arena || !camera_config || !out_graph) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  err = ui_arena_alloc(arena, sizeof(struct ui_node_graph_base), 8, &ptr);
-  if (err != UI_ERROR_NONE)
-    return err;
+  rc = ui_arena_alloc(arena, sizeof(struct ui_node_graph_base), 8, &ptr);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+  memset(ptr, 0, sizeof(struct ui_node_graph_base));
 
-  *out_graph = (struct ui_node_graph_base *)ptr;
-  (*out_graph)->arena = arena;
-  (*out_graph)->camera_config = *camera_config;
-  (*out_graph)->zoom = 1.0f;
-  (*out_graph)->pan_x = 0.0f;
-  (*out_graph)->pan_y = 0.0f;
-  (*out_graph)->num_connections = 0;
-  (*out_graph)->has_marquee = UI_FALSE;
-  (*out_graph)->camera_signal = NULL;
-  (*out_graph)->topology_signal = NULL;
+  graph = (struct ui_node_graph_base *)ptr;
+  graph->arena = arena;
+  graph->camera_config = *camera_config;
+  graph->zoom = 1.0f;
+  graph->pan_x = 0.0f;
+  graph->pan_y = 0.0f;
+  graph->num_connections = 0;
+  graph->has_marquee = UI_FALSE;
+  graph->camera_signal = NULL;
+  graph->topology_signal = NULL;
 
-  err = ui_dom_matrix_init_identity(&(*out_graph)->camera_matrix);
-  if (err != UI_ERROR_NONE) {
-    return err;
+  rc = ui_dom_matrix_init_identity(&graph->camera_matrix);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
-  initial_payload.ptr_val = &(*out_graph)->camera_matrix;
-  err = ui_signal_create(arena, initial_payload, UI_SIGNAL_TYPE_POINTER,
-                         pointer_equality, NULL, UI_SIGNAL_MODE_SINGLE_THREADED,
-                         &(*out_graph)->camera_signal);
-  if (err != UI_ERROR_NONE) {
-    return err;
+  memset(&initial_payload, 0, sizeof(initial_payload));
+  initial_payload.ptr_val = &graph->camera_matrix;
+  rc = ui_signal_create(arena, initial_payload, UI_SIGNAL_TYPE_POINTER,
+                        pointer_equality, NULL, UI_SIGNAL_MODE_SINGLE_THREADED,
+                        &graph->camera_signal);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   initial_payload.ptr_val = NULL;
-  err = ui_signal_create(arena, initial_payload, UI_SIGNAL_TYPE_POINTER,
-                         void_equality, NULL, UI_SIGNAL_MODE_SINGLE_THREADED,
-                         &(*out_graph)->topology_signal);
-  if (err != UI_ERROR_NONE) {
-    return err;
+  rc = ui_signal_create(arena, initial_payload, UI_SIGNAL_TYPE_POINTER,
+                        void_equality, NULL, UI_SIGNAL_MODE_SINGLE_THREADED,
+                        &graph->topology_signal);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
-  return UI_ERROR_NONE;
+  *out_graph = graph;
+  graph = NULL;
+
+cleanup:
+  if (graph) {
+    rc = ui_error_coalesce_destroy(rc, ui_node_graph_base_destroy(graph));
+  }
+  return rc;
 }
 
 /**
  * @brief Destroys a node graph widget.
  * @param[in,out] graph The node graph widget to destroy.
- * @return UI_ERROR_NONE on success.
+ * @return UI_ERROR_NONE on success, or the first teardown error code.
  */
 ui_error_t ui_node_graph_base_destroy(struct ui_node_graph_base *graph) {
   ui_error_t rc = UI_ERROR_NONE;
-  if (!graph)
+  if (!graph) {
     return UI_ERROR_INVALID_ARGUMENT;
+  }
   if (graph->camera_signal) {
-    ui_error_t rc_cleanup = ui_signal_destroy(graph->camera_signal);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_signal_destroy(graph->camera_signal));
+    graph->camera_signal = NULL;
   }
   if (graph->topology_signal) {
-    ui_error_t rc_cleanup = ui_signal_destroy(graph->topology_signal);
-    if (rc_cleanup != UI_ERROR_NONE && rc == UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_signal_destroy(graph->topology_signal));
+    graph->topology_signal = NULL;
   }
   return rc;
 }

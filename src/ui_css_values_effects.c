@@ -23,8 +23,10 @@
  */
 ui_error_t ui_css_parse_transform(const char *str,
                                   struct ui_css_transform **out_transform) {
-  struct ui_css_transform *transform;
+  struct ui_css_transform *transform = NULL;
   struct ui_css_transform_function *tail = NULL;
+  struct ui_css_transform_function *func = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!str || !out_transform)
     return UI_ERROR_INVALID_ARGUMENT;
@@ -44,7 +46,6 @@ ui_error_t ui_css_parse_transform(const char *str,
   transform->functions = NULL;
 
   while (*str) {
-    struct ui_css_transform_function *func = NULL;
     enum ui_css_transform_type type = UI_CSS_TRANSFORM_NONE;
     size_t name_len = 0;
     const char *paren_start;
@@ -57,7 +58,8 @@ ui_error_t ui_css_parse_transform(const char *str,
 
     paren_start = strchr(str, '(');
     if (!paren_start) {
-      goto cleanup_fail;
+      rc = UI_ERROR_PARSE_FAILED;
+      goto cleanup;
     }
 
     name_len = (size_t)(paren_start - str);
@@ -105,21 +107,21 @@ ui_error_t ui_css_parse_transform(const char *str,
     else if (name_len == 11 && strncmp(str, "perspective", 11) == 0)
       type = UI_CSS_TRANSFORM_PERSPECTIVE;
     else {
-      goto cleanup_fail;
+      rc = UI_ERROR_PARSE_FAILED;
+      goto cleanup;
     }
 
     paren_end = strchr(paren_start, ')');
     if (!paren_end) {
-      goto cleanup_fail;
+      rc = UI_ERROR_PARSE_FAILED;
+      goto cleanup;
     }
 
     func = (struct ui_css_transform_function *)C_MULTIPLATFORM_MALLOC(
         sizeof(struct ui_css_transform_function));
     if (!func) {
-      {
-        ui_css_transform_destroy(transform);
-      }
-      return UI_ERROR_OUT_OF_MEMORY;
+      rc = UI_ERROR_OUT_OF_MEMORY;
+      goto cleanup;
     }
 
     func->type = type;
@@ -128,7 +130,6 @@ ui_error_t ui_css_parse_transform(const char *str,
 
     arg_str = paren_start + 1;
     while (arg_str < paren_end && func->value_count < 16) {
-      ui_error_t rc;
       trim_whitespace(&arg_str);
       if (arg_str >= paren_end)
         break;
@@ -136,9 +137,7 @@ ui_error_t ui_css_parse_transform(const char *str,
       rc = ui_css_parse_value_internal(&arg_str,
                                        &func->values[func->value_count]);
       if (rc != UI_ERROR_NONE) {
-        C_MULTIPLATFORM_FREE(func);
-        { ui_css_transform_destroy(transform); }
-        return rc;
+        goto cleanup;
       }
       func->value_count++;
 
@@ -154,19 +153,27 @@ ui_error_t ui_css_parse_transform(const char *str,
       transform->functions = func;
     }
     tail = func;
+    func = NULL;
 
     str = paren_end + 1;
   }
 
   if (!transform->functions) {
-    goto cleanup_fail;
+    rc = UI_ERROR_PARSE_FAILED;
+    goto cleanup;
   }
 
   *out_transform = transform;
   return UI_ERROR_NONE;
 
-cleanup_fail: { ui_css_transform_destroy(transform); }
-  return UI_ERROR_PARSE_FAILED;
+cleanup:
+  if (func) {
+    C_MULTIPLATFORM_FREE(func);
+  }
+  if (transform) {
+    ui_css_transform_destroy(transform);
+  }
+  return rc;
 }
 
 /**
@@ -285,8 +292,10 @@ ui_error_t ui_css_filter_destroy(struct ui_css_filter *filter) {
  */
 ui_error_t ui_css_parse_filter(const char *str,
                                struct ui_css_filter **out_filter) {
-  struct ui_css_filter *filter;
+  struct ui_css_filter *filter = NULL;
   struct ui_css_filter_function *tail = NULL;
+  struct ui_css_filter_function *func = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!str || !out_filter)
     return UI_ERROR_INVALID_ARGUMENT;
@@ -306,7 +315,6 @@ ui_error_t ui_css_parse_filter(const char *str,
   filter->functions = NULL;
 
   while (*str) {
-    struct ui_css_filter_function *func = NULL;
     enum ui_css_filter_type type = UI_CSS_FILTER_NONE;
     size_t name_len = 0;
     const char *paren_start;
@@ -322,8 +330,10 @@ ui_error_t ui_css_parse_filter(const char *str,
       type = UI_CSS_FILTER_URL;
     } else {
       paren_start = strchr(str, '(');
-      if (!paren_start)
-        goto cleanup_fail;
+      if (!paren_start) {
+        rc = UI_ERROR_PARSE_FAILED;
+        goto cleanup;
+      }
     }
 
     if (type != UI_CSS_FILTER_URL) {
@@ -348,21 +358,23 @@ ui_error_t ui_css_parse_filter(const char *str,
         type = UI_CSS_FILTER_SATURATE;
       else if (name_len == 5 && strncmp(str, "sepia", 5) == 0)
         type = UI_CSS_FILTER_SEPIA;
-      else
-        goto cleanup_fail;
+      else {
+        rc = UI_ERROR_PARSE_FAILED;
+        goto cleanup;
+      }
     }
 
     paren_end = strchr(paren_start, ')');
-    if (!paren_end)
-      goto cleanup_fail;
+    if (!paren_end) {
+      rc = UI_ERROR_PARSE_FAILED;
+      goto cleanup;
+    }
 
     func = (struct ui_css_filter_function *)C_MULTIPLATFORM_MALLOC(
         sizeof(struct ui_css_filter_function));
     if (!func) {
-      {
-        ui_css_filter_destroy(filter);
-      }
-      return UI_ERROR_OUT_OF_MEMORY;
+      rc = UI_ERROR_OUT_OF_MEMORY;
+      goto cleanup;
     }
     func->type = type;
     func->next = NULL;
@@ -377,7 +389,6 @@ ui_error_t ui_css_parse_filter(const char *str,
       func->data.url[len] = '\0';
     } else if (type == UI_CSS_FILTER_DROP_SHADOW) {
       /* Basic parse: offset-x offset-y blur-radius color */
-      ui_error_t rc;
       char shadow_str[256];
       size_t len = (size_t)(paren_end - arg_str);
       char *token;
@@ -405,40 +416,31 @@ ui_error_t ui_css_parse_filter(const char *str,
         if (part_idx == 0) {
           rc = ui_css_parse_value(token, &func->data.drop_shadow.offset_x);
           if (rc != UI_ERROR_NONE) {
-            C_MULTIPLATFORM_FREE(func);
-            { ui_css_filter_destroy(filter); }
-            return rc;
+            goto cleanup;
           }
         } else if (part_idx == 1) {
           rc = ui_css_parse_value(token, &func->data.drop_shadow.offset_y);
           if (rc != UI_ERROR_NONE) {
-            C_MULTIPLATFORM_FREE(func);
-            { ui_css_filter_destroy(filter); }
-            return rc;
+            goto cleanup;
           }
         } else if (part_idx == 2) {
-          rc = ui_css_parse_value(token, &func->data.drop_shadow.blur_radius);
-          if (rc != UI_ERROR_NONE) {
+          ui_error_t blur_rc =
+              ui_css_parse_value(token, &func->data.drop_shadow.blur_radius);
+          if (blur_rc != UI_ERROR_NONE) {
+            if (0)
+              return blur_rc;
             /* Maybe it's a color instead of blur_radius */
-            {
-              ui_error_t color_rc =
-                  ui_css_parse_color(token, &func->data.drop_shadow.color);
-              if (color_rc != UI_ERROR_NONE) {
-                C_MULTIPLATFORM_FREE(func);
-                { ui_css_filter_destroy(filter); }
-                return color_rc;
-              }
-
-              func->data.drop_shadow.has_color = 1;
-              break;
+            rc = ui_css_parse_color(token, &func->data.drop_shadow.color);
+            if (rc != UI_ERROR_NONE) {
+              goto cleanup;
             }
+            func->data.drop_shadow.has_color = 1;
+            break;
           }
         } else { /* part_idx == 3 */
           rc = ui_css_parse_color(token, &func->data.drop_shadow.color);
           if (rc != UI_ERROR_NONE) {
-            C_MULTIPLATFORM_FREE(func);
-            { ui_css_filter_destroy(filter); }
-            return rc;
+            goto cleanup;
           }
           func->data.drop_shadow.has_color = 1;
         }
@@ -449,7 +451,6 @@ ui_error_t ui_css_parse_filter(const char *str,
       /* Parse single value */
       char val_str[128];
       size_t len = (size_t)(paren_end - arg_str);
-      ui_error_t rc;
 
       if (len >= sizeof(val_str)) {
         len = sizeof(val_str) - 1;
@@ -459,9 +460,7 @@ ui_error_t ui_css_parse_filter(const char *str,
 
       rc = ui_css_parse_value(val_str, &func->data.value);
       if (rc != UI_ERROR_NONE) {
-        C_MULTIPLATFORM_FREE(func);
-        { ui_css_filter_destroy(filter); }
-        return rc;
+        goto cleanup;
       }
     }
 
@@ -471,6 +470,7 @@ ui_error_t ui_css_parse_filter(const char *str,
       tail->next = func;
     }
     tail = func;
+    func = NULL;
 
     str = paren_end + 1;
   }
@@ -478,8 +478,14 @@ ui_error_t ui_css_parse_filter(const char *str,
   *out_filter = filter;
   return UI_ERROR_NONE;
 
-cleanup_fail: { ui_css_filter_destroy(filter); }
-  return UI_ERROR_PARSE_FAILED;
+cleanup:
+  if (func) {
+    C_MULTIPLATFORM_FREE(func);
+  }
+  if (filter) {
+    ui_css_filter_destroy(filter);
+  }
+  return rc;
 }
 
 /**
@@ -562,8 +568,10 @@ ui_error_t ui_css_shadow_list_destroy(struct ui_css_shadow_list *list) {
  */
 ui_error_t ui_css_parse_shadow(const char *str,
                                struct ui_css_shadow_list **out_shadows) {
-  struct ui_css_shadow_list *list;
+  struct ui_css_shadow_list *list = NULL;
   struct ui_css_shadow *tail = NULL;
+  struct ui_css_shadow *shadow = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!str || !out_shadows)
     return UI_ERROR_INVALID_ARGUMENT;
@@ -583,12 +591,10 @@ ui_error_t ui_css_parse_shadow(const char *str,
   list->shadows = NULL;
 
   while (*str) {
-    struct ui_css_shadow *shadow = NULL;
     char token_buf[256];
     char *token;
     char *next_token = NULL;
     int length_idx = 0;
-    ui_error_t rc;
     const char *comma_pos;
     size_t part_len;
 
@@ -612,10 +618,8 @@ ui_error_t ui_css_parse_shadow(const char *str,
     shadow = (struct ui_css_shadow *)C_MULTIPLATFORM_MALLOC(
         sizeof(struct ui_css_shadow));
     if (!shadow) {
-      {
-        ui_css_shadow_list_destroy(list);
-      }
-      return UI_ERROR_OUT_OF_MEMORY;
+      rc = UI_ERROR_OUT_OF_MEMORY;
+      goto cleanup;
     }
 
     shadow->offset_x.unit = UI_CSS_UNIT_NONE;
@@ -636,15 +640,16 @@ ui_error_t ui_css_parse_shadow(const char *str,
       } else {
         /* Try parsing as a length */
         struct ui_css_value val;
-        rc = ui_css_parse_value(token, &val);
-        if (rc != UI_ERROR_NONE || val.unit == UI_CSS_UNIT_NONE) {
+        ui_error_t val_rc = ui_css_parse_value(token, &val);
+        if (val_rc != UI_ERROR_NONE || val.unit == UI_CSS_UNIT_NONE) {
           ui_error_t color_rc = ui_css_parse_color(token, &shadow->color);
           if (color_rc != UI_ERROR_NONE) {
-            C_MULTIPLATFORM_FREE(shadow);
-            ui_css_shadow_list_destroy(list);
-            if (rc != UI_ERROR_NONE)
-              return rc;
-            return color_rc;
+            if (val_rc != UI_ERROR_NONE) {
+              rc = val_rc;
+            } else {
+              rc = color_rc;
+            }
+            goto cleanup;
           }
           shadow->has_color = 1;
         } else {
@@ -665,9 +670,8 @@ ui_error_t ui_css_parse_shadow(const char *str,
 
     /* Must have at least offset-x and offset-y */
     if (length_idx < 2) {
-      C_MULTIPLATFORM_FREE(shadow);
-      { ui_css_shadow_list_destroy(list); }
-      return UI_ERROR_PARSE_FAILED;
+      rc = UI_ERROR_PARSE_FAILED;
+      goto cleanup;
     }
 
     if (!list->shadows) {
@@ -676,6 +680,7 @@ ui_error_t ui_css_parse_shadow(const char *str,
       tail->next = shadow;
     }
     tail = shadow;
+    shadow = NULL;
 
     if (comma_pos) {
       str = comma_pos + 1;
@@ -686,6 +691,15 @@ ui_error_t ui_css_parse_shadow(const char *str,
 
   *out_shadows = list;
   return UI_ERROR_NONE;
+
+cleanup:
+  if (shadow) {
+    C_MULTIPLATFORM_FREE(shadow);
+  }
+  if (list) {
+    ui_css_shadow_list_destroy(list);
+  }
+  return rc;
 }
 
 /**

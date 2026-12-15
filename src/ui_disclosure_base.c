@@ -7,6 +7,7 @@
 #include "ui_internal_mem.h"
 #include "ui_css_parser.h"
 #include <stddef.h>
+#include <string.h>
 /* clang-format on */
 
 #if defined(_MSC_VER)
@@ -14,6 +15,7 @@
 #endif
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock failure selector for disclosure tests. */
 int g_disclosure_mock_fail = 0;
 
 /**
@@ -26,7 +28,6 @@ static ui_error_t
 mock_disclosure_set_default_style(struct ui_component *component,
                                   struct ui_css_stylesheet *stylesheet) {
   if (g_disclosure_mock_fail == 1) {
-    ui_css_stylesheet_destroy(stylesheet);
     return UI_ERROR_UNKNOWN;
   }
   return (ui_component_set_default_style)(component, stylesheet);
@@ -105,8 +106,8 @@ static ui_error_t update_dom_state(struct ui_disclosure_base *disclosure) {
  */
 ui_error_t
 ui_disclosure_base_create(struct ui_disclosure_base **out_disclosure) {
-  struct ui_disclosure_base *disclosure;
-  ui_error_t rc;
+  struct ui_disclosure_base *disclosure = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
   struct ui_dom_node *root_node = NULL;
   struct ui_css_stylesheet *default_style = NULL;
 
@@ -120,12 +121,7 @@ ui_disclosure_base_create(struct ui_disclosure_base **out_disclosure) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
 
-  disclosure->component = NULL;
-  disclosure->gesture_recognizer = NULL;
-  disclosure->is_expanded = 0;
-  disclosure->disabled = 0;
-  disclosure->on_toggle = NULL;
-  disclosure->user_data = NULL;
+  memset(disclosure, 0, sizeof(*disclosure));
 
   rc = ui_component_create(&disclosure->component);
   if (rc != UI_ERROR_NONE) {
@@ -169,6 +165,7 @@ ui_disclosure_base_create(struct ui_disclosure_base **out_disclosure) {
   if (rc != UI_ERROR_NONE) {
     goto cleanup;
   }
+  default_style = NULL;
 
   disclosure->component->shadow_root = root_node;
   root_node = NULL; /* Owned by component now */
@@ -177,14 +174,20 @@ ui_disclosure_base_create(struct ui_disclosure_base **out_disclosure) {
   return UI_ERROR_NONE;
 
 cleanup:
+  if (default_style) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_css_stylesheet_destroy(default_style));
+  }
   if (root_node) {
-    ui_dom_node_destroy(root_node);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
   }
   if (disclosure->gesture_recognizer) {
-    ui_gesture_recognizer_destroy(disclosure->gesture_recognizer);
+    rc = ui_error_coalesce_destroy(
+        rc, ui_gesture_recognizer_destroy(disclosure->gesture_recognizer));
   }
   if (disclosure->component) {
-    ui_component_destroy(disclosure->component);
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_component_destroy(disclosure->component));
   }
   C_MULTIPLATFORM_FREE(disclosure);
   return rc;
@@ -196,15 +199,23 @@ cleanup:
  * @return Return value.
  */
 ui_error_t ui_disclosure_base_destroy(struct ui_disclosure_base *disclosure) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!disclosure) {
     return UI_ERROR_NONE;
   }
 
-  ui_gesture_recognizer_destroy(disclosure->gesture_recognizer);
-  ui_component_destroy(disclosure->component);
+  if (disclosure->gesture_recognizer) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_gesture_recognizer_destroy(disclosure->gesture_recognizer));
+  }
+  if (disclosure->component) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_component_destroy(disclosure->component));
+  }
 
   C_MULTIPLATFORM_FREE(disclosure);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**

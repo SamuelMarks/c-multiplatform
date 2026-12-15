@@ -69,8 +69,6 @@ TEST test_md3_hover_card(void) {
   g_md3_overlay_menus_mock_fail = 8;
   ASSERT_EQ(UI_ERROR_UNKNOWN, md3_hover_card_destroy(hc));
   g_md3_overlay_menus_mock_fail = 0;
-
-  ASSERT_EQ(UI_ERROR_NONE, md3_hover_card_destroy(hc));
 #endif
 
   ui_engine_destroy(engine);
@@ -117,8 +115,6 @@ TEST test_md3_popover(void) {
   g_md3_overlay_menus_mock_fail = 12;
   ASSERT_EQ(UI_ERROR_UNKNOWN, md3_popover_destroy(pop));
   g_md3_overlay_menus_mock_fail = 0;
-
-  ASSERT_EQ(UI_ERROR_NONE, md3_popover_destroy(pop));
 #endif
 
   ui_engine_destroy(engine);
@@ -167,8 +163,6 @@ TEST test_md3_banner(void) {
   g_md3_overlay_menus_mock_fail = 15;
   ASSERT_EQ(UI_ERROR_UNKNOWN, md3_banner_destroy(banner));
   g_md3_overlay_menus_mock_fail = 0;
-
-  ASSERT_EQ(UI_ERROR_NONE, md3_banner_destroy(banner));
 #endif
 
   ui_engine_destroy(engine);
@@ -225,8 +219,6 @@ TEST test_md3_inline_alert(void) {
   g_md3_overlay_menus_mock_fail = 20;
   ASSERT_EQ(UI_ERROR_UNKNOWN, md3_inline_alert_destroy(alert));
   g_md3_overlay_menus_mock_fail = 0;
-
-  ASSERT_EQ(UI_ERROR_NONE, md3_inline_alert_destroy(alert));
 #endif
 
   ui_engine_destroy(engine);
@@ -248,6 +240,8 @@ TEST test_md3_menubar(void) {
   ASSERT_EQ(UI_ERROR_NONE, md3_menubar_append_item(mb, &comp));
   md3_menubar_append_item(mb, &comp);
   ASSERT_EQ(UI_ERROR_NONE, md3_menubar_destroy(mb));
+  ASSERT_EQ(UI_ERROR_NONE, ui_dom_node_destroy(comp.shadow_root));
+  comp.shadow_root = NULL;
 
 #ifdef UI_TEST_MOCK_ALLOC
   g_malloc_fail_countdown = 0;
@@ -272,8 +266,6 @@ TEST test_md3_menubar(void) {
   g_md3_overlay_menus_mock_fail = 23;
   ASSERT_EQ(UI_ERROR_UNKNOWN, md3_menubar_destroy(mb));
   g_md3_overlay_menus_mock_fail = 0;
-
-  ASSERT_EQ(UI_ERROR_NONE, md3_menubar_destroy(mb));
 #endif
 
   ui_engine_destroy(engine);
@@ -314,8 +306,6 @@ TEST test_md3_context_menu(void) {
   g_md3_overlay_menus_mock_fail = 27;
   ASSERT_EQ(UI_ERROR_UNKNOWN, md3_context_menu_destroy(cm));
   g_md3_overlay_menus_mock_fail = 0;
-
-  ASSERT_EQ(UI_ERROR_NONE, md3_context_menu_destroy(cm));
 #endif
 
   ui_engine_destroy(engine);
@@ -368,8 +358,6 @@ TEST test_md3_action_sheet(void) {
   g_md3_overlay_menus_mock_fail = 29;
   ASSERT_EQ(UI_ERROR_UNKNOWN, md3_action_sheet_destroy(as));
   g_md3_overlay_menus_mock_fail = 0;
-
-  ASSERT_EQ(UI_ERROR_NONE, md3_action_sheet_destroy(as));
 #endif
 
   ui_engine_destroy(engine);
@@ -489,8 +477,6 @@ TEST test_md3_color_picker(void) {
   g_md3_overlay_menus_mock_fail = 32;
   ASSERT_EQ(UI_ERROR_UNKNOWN, md3_color_picker_destroy(cp));
   g_md3_overlay_menus_mock_fail = 0;
-
-  ASSERT_EQ(UI_ERROR_NONE, md3_color_picker_destroy(cp));
 #endif
 
   ui_engine_destroy(engine);

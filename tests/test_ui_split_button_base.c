@@ -275,11 +275,19 @@ static int test_ui_split_button_base_mock_failures(void) {
 
   /* 8. Partial split button destruction */
   {
-    /* Case A: trigger_button is NULL */
+    struct ui_component *child_comp = NULL;
+
+    /* Case A: trigger_button detached and destroyed beforehand */
     rc = ui_split_button_base_create(&btn);
     assert(rc == UI_ERROR_NONE);
     assert(btn != NULL);
-    ui_button_base_destroy(btn->trigger_button);
+    rc = ui_button_base_get_component(btn->trigger_button, &child_comp);
+    assert(rc == UI_ERROR_NONE);
+    rc = ui_dom_node_remove_child(btn->component->shadow_root,
+                                  child_comp->shadow_root);
+    assert(rc == UI_ERROR_NONE);
+    rc = ui_button_base_destroy(btn->trigger_button);
+    assert(rc == UI_ERROR_NONE);
     btn->trigger_button = NULL;
     rc = ui_split_button_base_destroy(btn);
     assert(rc == UI_ERROR_NONE);
@@ -288,30 +296,47 @@ static int test_ui_split_button_base_mock_failures(void) {
     rc = ui_split_button_base_create(&btn);
     assert(rc == UI_ERROR_NONE);
     assert(btn != NULL);
-    btn->component->shadow_root = NULL;
-    ui_component_destroy(btn->component);
+    rc = ui_button_base_get_component(btn->trigger_button, &child_comp);
+    assert(rc == UI_ERROR_NONE);
+    rc = ui_dom_node_remove_child(btn->component->shadow_root,
+                                  child_comp->shadow_root);
+    assert(rc == UI_ERROR_NONE);
+    rc = ui_button_base_get_component(btn->main_button, &child_comp);
+    assert(rc == UI_ERROR_NONE);
+    rc = ui_dom_node_remove_child(btn->component->shadow_root,
+                                  child_comp->shadow_root);
+    assert(rc == UI_ERROR_NONE);
+    rc = ui_component_destroy(btn->component);
+    assert(rc == UI_ERROR_NONE);
     btn->component = NULL;
     rc = ui_split_button_base_destroy(btn);
     assert(rc == UI_ERROR_NONE);
 
-    /* Case C: main_button is NULL */
+    /* Case C: main_button detached and destroyed beforehand */
     rc = ui_split_button_base_create(&btn);
     assert(rc == UI_ERROR_NONE);
     assert(btn != NULL);
-    ui_button_base_destroy(btn->main_button);
+    rc = ui_button_base_get_component(btn->main_button, &child_comp);
+    assert(rc == UI_ERROR_NONE);
+    rc = ui_dom_node_remove_child(btn->component->shadow_root,
+                                  child_comp->shadow_root);
+    assert(rc == UI_ERROR_NONE);
+    rc = ui_button_base_destroy(btn->main_button);
+    assert(rc == UI_ERROR_NONE);
     btn->main_button = NULL;
     rc = ui_split_button_base_destroy(btn);
     assert(rc == UI_ERROR_NONE);
   }
 
-  /* 9. get_component returns NULL tmp_comp during destroy */
+  /* 9. get_component fails during destroy -> links severed safely & error
+   * coalesced */
   {
     /* 9a. trigger_button get_comp fails during normal destroy */
     rc = ui_split_button_base_create(&btn);
     assert(rc == UI_ERROR_NONE);
     g_split_button_mock_get_comp_fail = 1;
     rc = ui_split_button_base_destroy(btn);
-    assert(rc == UI_ERROR_NONE);
+    assert(rc == UI_ERROR_UNKNOWN);
     g_split_button_mock_get_comp_fail = 0;
 
     /* 9b. main_button get_comp fails during normal destroy */
@@ -319,7 +344,7 @@ static int test_ui_split_button_base_mock_failures(void) {
     assert(rc == UI_ERROR_NONE);
     g_split_button_mock_get_comp_fail = 2;
     rc = ui_split_button_base_destroy(btn);
-    assert(rc == UI_ERROR_NONE);
+    assert(rc == UI_ERROR_UNKNOWN);
     g_split_button_mock_get_comp_fail = 0;
   }
   return 0;

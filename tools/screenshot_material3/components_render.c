@@ -13,6 +13,16 @@
 #include <string.h>
 /* clang-format on */
 
+/**
+ * @brief Joins a directory and filename into a destination path buffer.
+ *
+ * @param dest Destination path buffer.
+ * @param dest_sz Capacity of dest in bytes.
+ * @param dir Directory path string.
+ * @param filename File name string.
+ * @return UI_ERROR_NONE on success, or an error code on invalid arguments or
+ * overflow.
+ */
 static ui_error_t make_path(char *dest, size_t dest_sz, const char *dir,
                             const char *filename) {
   int written;
@@ -36,15 +46,28 @@ static ui_error_t make_path(char *dest, size_t dest_sz, const char *dir,
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Evaluates an expression returning ui_error_t and jumps to cleanup on
+ * failure.
+ */
 #define CHECK_RC(expr)                                                         \
   do {                                                                         \
     rc = (expr);                                                               \
     if (rc != UI_ERROR_NONE) {                                                 \
-      if (c) {                                                                 \
-        canvas_destroy(c);                                                     \
-        c = NULL;                                                              \
-      }                                                                        \
-      return rc;                                                               \
+      goto cleanup;                                                            \
+    }                                                                          \
+  } while (0)
+
+/**
+ * @brief Destroys the active canvas, immediately nulls the pointer to prevent
+ * double-free, and jumps to cleanup on failure.
+ */
+#define DESTROY_CANVAS(canvas_ptr)                                             \
+  do {                                                                         \
+    rc = canvas_destroy(canvas_ptr);                                           \
+    (canvas_ptr) = NULL;                                                       \
+    if (rc != UI_ERROR_NONE) {                                                 \
+      goto cleanup;                                                            \
     }                                                                          \
   } while (0)
 
@@ -52,6 +75,17 @@ static ui_error_t make_path(char *dest, size_t dest_sz, const char *dir,
 /* Buttons                                                                   */
 /* ========================================================================= */
 
+/**
+ * @brief Draws a Material 3 elevated button onto the canvas.
+ * @param c Target canvas.
+ * @param x Left coordinate.
+ * @param y Top coordinate.
+ * @param w Button width.
+ * @param h Button height.
+ * @param text Label string.
+ * @param s Active Material 3 color scheme.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 static ui_error_t draw_btn_elevated(struct canvas *c, float x, float y, float w,
                                     float h, const char *text,
                                     const struct md3_color_scheme *s) {
@@ -66,6 +100,17 @@ static ui_error_t draw_btn_elevated(struct canvas *c, float x, float y, float w,
                             s->primary);
 }
 
+/**
+ * @brief Draws a Material 3 filled button onto the canvas.
+ * @param c Target canvas.
+ * @param x Left coordinate.
+ * @param y Top coordinate.
+ * @param w Button width.
+ * @param h Button height.
+ * @param text Label string.
+ * @param s Active Material 3 color scheme.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 static ui_error_t draw_btn_filled(struct canvas *c, float x, float y, float w,
                                   float h, const char *text,
                                   const struct md3_color_scheme *s) {
@@ -77,6 +122,17 @@ static ui_error_t draw_btn_filled(struct canvas *c, float x, float y, float w,
                             s->on_primary);
 }
 
+/**
+ * @brief Draws a Material 3 filled tonal button onto the canvas.
+ * @param c Target canvas.
+ * @param x Left coordinate.
+ * @param y Top coordinate.
+ * @param w Button width.
+ * @param h Button height.
+ * @param text Label string.
+ * @param s Active Material 3 color scheme.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 static ui_error_t draw_btn_filled_tonal(struct canvas *c, float x, float y,
                                         float w, float h, const char *text,
                                         const struct md3_color_scheme *s) {
@@ -88,6 +144,17 @@ static ui_error_t draw_btn_filled_tonal(struct canvas *c, float x, float y,
                             s->on_secondary_container);
 }
 
+/**
+ * @brief Draws a Material 3 outlined button onto the canvas.
+ * @param c Target canvas.
+ * @param x Left coordinate.
+ * @param y Top coordinate.
+ * @param w Button width.
+ * @param h Button height.
+ * @param text Label string.
+ * @param s Active Material 3 color scheme.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 static ui_error_t draw_btn_outlined(struct canvas *c, float x, float y, float w,
                                     float h, const char *text,
                                     const struct md3_color_scheme *s) {
@@ -99,6 +166,17 @@ static ui_error_t draw_btn_outlined(struct canvas *c, float x, float y, float w,
                             s->primary);
 }
 
+/**
+ * @brief Draws a Material 3 text button onto the canvas.
+ * @param c Target canvas.
+ * @param x Left coordinate.
+ * @param y Top coordinate.
+ * @param w Button width.
+ * @param h Button height.
+ * @param text Label string.
+ * @param s Active Material 3 color scheme.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 static ui_error_t draw_btn_text(struct canvas *c, float x, float y, float w,
                                 float h, const char *text,
                                 const struct md3_color_scheme *s) {
@@ -121,8 +199,7 @@ ui_error_t render_all_buttons(const struct md3_color_scheme *s,
   CHECK_RC(
       make_path(path, sizeof(path), opts->output_dir, "button_elevated.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 2. button_filled.png */
   CHECK_RC(canvas_create(220, 100, &c));
@@ -131,8 +208,7 @@ ui_error_t render_all_buttons(const struct md3_color_scheme *s,
   CHECK_RC(
       make_path(path, sizeof(path), opts->output_dir, "button_filled.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 3. button_filled_tonal.png */
   CHECK_RC(canvas_create(220, 100, &c));
@@ -142,8 +218,7 @@ ui_error_t render_all_buttons(const struct md3_color_scheme *s,
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir,
                      "button_filled_tonal.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 4. button_outlined.png */
   CHECK_RC(canvas_create(220, 100, &c));
@@ -152,8 +227,7 @@ ui_error_t render_all_buttons(const struct md3_color_scheme *s,
   CHECK_RC(
       make_path(path, sizeof(path), opts->output_dir, "button_outlined.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 5. button_text.png */
   CHECK_RC(canvas_create(220, 100, &c));
@@ -161,8 +235,7 @@ ui_error_t render_all_buttons(const struct md3_color_scheme *s,
   CHECK_RC(draw_btn_text(c, 30.0f, 30.0f, 160.0f, 40.0f, "Text Button", s));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "button_text.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 6. button_icon.png */
   CHECK_RC(canvas_create(320, 100, &c));
@@ -183,8 +256,7 @@ ui_error_t render_all_buttons(const struct md3_color_scheme *s,
       draw_icon(c, 230.0f, 50.0f, ICON_HEART, 20.0f, s->on_surface_variant));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "button_icon.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 7. button_split.png */
   CHECK_RC(canvas_create(260, 100, &c));
@@ -196,8 +268,7 @@ ui_error_t render_all_buttons(const struct md3_color_scheme *s,
   CHECK_RC(draw_icon(c, 157.0f, 50.0f, ICON_ARROW_DOWN, 16.0f, s->on_primary));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "button_split.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 8. button_segmented.png */
   CHECK_RC(canvas_create(340, 100, &c));
@@ -221,8 +292,7 @@ ui_error_t render_all_buttons(const struct md3_color_scheme *s,
   CHECK_RC(
       make_path(path, sizeof(path), opts->output_dir, "button_segmented.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 9. fab.png */
   CHECK_RC(canvas_create(360, 120, &c));
@@ -247,8 +317,7 @@ ui_error_t render_all_buttons(const struct md3_color_scheme *s,
       draw_icon(c, 214.0f, 60.0f, ICON_ADD, 36.0f, s->on_primary_container));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "fab.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 10. fab_extended.png */
   CHECK_RC(canvas_create(260, 100, &c));
@@ -262,8 +331,7 @@ ui_error_t render_all_buttons(const struct md3_color_scheme *s,
       draw_text(c, 80.0f, 42.0f, "Compose", 1.25f, s->on_primary_container));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "fab_extended.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 11. fab_menu.png */
   CHECK_RC(canvas_create(180, 240, &c));
@@ -288,8 +356,7 @@ ui_error_t render_all_buttons(const struct md3_color_scheme *s,
       draw_icon(c, 110.0f, 173.0f, ICON_CLOSE, 24.0f, s->on_primary_container));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "fab_menu.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 12. button_group.png */
   CHECK_RC(canvas_create(340, 100, &c));
@@ -300,8 +367,7 @@ ui_error_t render_all_buttons(const struct md3_color_scheme *s,
   CHECK_RC(draw_btn_outlined(c, 220.0f, 30.0f, 90.0f, 40.0f, "Action 3", s));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "button_group.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 13. buttons_all.png (Composite) */
   CHECK_RC(canvas_create(700, 220, &c));
@@ -350,10 +416,13 @@ ui_error_t render_all_buttons(const struct md3_color_scheme *s,
 
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "buttons_all.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
-  return UI_ERROR_NONE;
+cleanup:
+  if (c) {
+    rc = ui_error_coalesce_destroy(rc, canvas_destroy(c));
+  }
+  return rc;
 }
 
 /* ========================================================================= */
@@ -441,8 +510,7 @@ ui_error_t render_all_pickers(const struct md3_color_scheme *s,
 
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "datepicker.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 2. date_range_picker.png */
   CHECK_RC(canvas_create(360, 480, &c));
@@ -504,8 +572,7 @@ ui_error_t render_all_pickers(const struct md3_color_scheme *s,
   CHECK_RC(
       make_path(path, sizeof(path), opts->output_dir, "date_range_picker.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 3. timepicker.png */
   CHECK_RC(canvas_create(340, 440, &c));
@@ -580,10 +647,13 @@ ui_error_t render_all_pickers(const struct md3_color_scheme *s,
 
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "timepicker.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
-  return UI_ERROR_NONE;
+cleanup:
+  if (c) {
+    rc = ui_error_coalesce_destroy(rc, canvas_destroy(c));
+  }
+  return rc;
 }
 
 /* ========================================================================= */
@@ -616,8 +686,7 @@ ui_error_t render_all_selection_controls(const struct md3_color_scheme *s,
   CHECK_RC(draw_text(c, 65.0f, 108.0f, "Indeterminate", 1.0f, s->on_surface));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "checkbox.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 2. radio_button.png */
   CHECK_RC(canvas_create(280, 110, &c));
@@ -632,8 +701,7 @@ ui_error_t render_all_selection_controls(const struct md3_color_scheme *s,
       draw_text(c, 65.0f, 68.0f, "Unselected option", 1.0f, s->on_surface));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "radio_button.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 3. switch.png */
   CHECK_RC(canvas_create(280, 120, &c));
@@ -652,8 +720,7 @@ ui_error_t render_all_selection_controls(const struct md3_color_scheme *s,
   CHECK_RC(draw_text(c, 100.0f, 75.0f, "Disabled OFF", 1.0f, s->on_surface));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "switch.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 4. slider.png */
   CHECK_RC(canvas_create(340, 140, &c));
@@ -684,8 +751,7 @@ ui_error_t render_all_selection_controls(const struct md3_color_scheme *s,
 
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "slider.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 5. range_slider.png */
   CHECK_RC(canvas_create(340, 100, &c));
@@ -701,8 +767,7 @@ ui_error_t render_all_selection_controls(const struct md3_color_scheme *s,
   CHECK_RC(draw_rounded_rect(c, 228.0f, 28.0f, 4.0f, 44.0f, 2.0f, s->primary));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "range_slider.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 6. pin_input.png */
   CHECK_RC(canvas_create(360, 100, &c));
@@ -725,8 +790,7 @@ ui_error_t render_all_selection_controls(const struct md3_color_scheme *s,
   }
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "pin_input.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 7. rating.png */
   CHECK_RC(canvas_create(260, 80, &c));
@@ -739,8 +803,7 @@ ui_error_t render_all_selection_controls(const struct md3_color_scheme *s,
   }
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "rating.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 8. spin_button.png */
   CHECK_RC(canvas_create(240, 100, &c));
@@ -757,8 +820,7 @@ ui_error_t render_all_selection_controls(const struct md3_color_scheme *s,
                      s->on_surface_variant));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "spin_button.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 9. autocomplete.png */
   CHECK_RC(canvas_create(320, 220, &c));
@@ -786,8 +848,7 @@ ui_error_t render_all_selection_controls(const struct md3_color_scheme *s,
       draw_text(c, 35.0f, 162.0f, "United Arab Emirates", 1.0f, s->on_surface));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "autocomplete.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 10. select.png */
   CHECK_RC(canvas_create(280, 100, &c));
@@ -800,8 +861,7 @@ ui_error_t render_all_selection_controls(const struct md3_color_scheme *s,
                      s->on_surface_variant));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "select.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 11. text_field.png */
   CHECK_RC(canvas_create(340, 180, &c));
@@ -821,10 +881,13 @@ ui_error_t render_all_selection_controls(const struct md3_color_scheme *s,
       draw_text(c, 35.0f, 122.0f, "Supporting value", 1.0f, s->on_surface));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "text_field.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
-  return UI_ERROR_NONE;
+cleanup:
+  if (c) {
+    rc = ui_error_coalesce_destroy(rc, canvas_destroy(c));
+  }
+  return rc;
 }
 
 /* ========================================================================= */
@@ -859,8 +922,7 @@ ui_error_t render_all_containment_and_cards(const struct md3_color_scheme *s,
   CHECK_RC(
       make_path(path, sizeof(path), opts->output_dir, "card_elevated.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 2. card_filled.png */
   CHECK_RC(canvas_create(320, 180, &c));
@@ -874,8 +936,7 @@ ui_error_t render_all_containment_and_cards(const struct md3_color_scheme *s,
   CHECK_RC(draw_btn_filled(c, 180.0f, 110.0f, 100.0f, 36.0f, "Explore", s));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "card_filled.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 3. card_outlined.png */
   CHECK_RC(canvas_create(320, 180, &c));
@@ -889,8 +950,7 @@ ui_error_t render_all_containment_and_cards(const struct md3_color_scheme *s,
   CHECK_RC(
       make_path(path, sizeof(path), opts->output_dir, "card_outlined.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 4. chips.png */
   CHECK_RC(canvas_create(440, 100, &c));
@@ -923,8 +983,7 @@ ui_error_t render_all_containment_and_cards(const struct md3_color_scheme *s,
 
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "chips.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 5. badge.png */
   CHECK_RC(canvas_create(220, 100, &c));
@@ -939,8 +998,7 @@ ui_error_t render_all_containment_and_cards(const struct md3_color_scheme *s,
   CHECK_RC(draw_text_centered(c, 159.0f, 33.0f, "9+", 0.7f, s->on_error));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "badge.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 6. avatar.png */
   CHECK_RC(canvas_create(340, 100, &c));
@@ -964,8 +1022,7 @@ ui_error_t render_all_containment_and_cards(const struct md3_color_scheme *s,
   CHECK_RC(draw_text_centered(c, 291.0f, 44.0f, "+4", 0.8f, s->on_surface));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "avatar.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 7. divider.png */
   CHECK_RC(canvas_create(320, 100, &c));
@@ -978,8 +1035,7 @@ ui_error_t render_all_containment_and_cards(const struct md3_color_scheme *s,
   CHECK_RC(draw_line(c, 60.0f, 75.0f, 300.0f, 75.0f, 1.0f, s->outline_variant));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "divider.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 8. list.png */
   CHECK_RC(canvas_create(340, 220, &c));
@@ -1018,8 +1074,7 @@ ui_error_t render_all_containment_and_cards(const struct md3_color_scheme *s,
                      s->on_surface_variant));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "list.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 9. accordion.png */
   CHECK_RC(canvas_create(340, 160, &c));
@@ -1046,8 +1101,7 @@ ui_error_t render_all_containment_and_cards(const struct md3_color_scheme *s,
                      s->on_surface_variant));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "accordion.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 10. carousel.png */
   CHECK_RC(canvas_create(440, 160, &c));
@@ -1071,8 +1125,7 @@ ui_error_t render_all_containment_and_cards(const struct md3_color_scheme *s,
                              s->tertiary_container));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "carousel.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 11. empty_state.png */
   CHECK_RC(canvas_create(320, 240, &c));
@@ -1088,8 +1141,7 @@ ui_error_t render_all_containment_and_cards(const struct md3_color_scheme *s,
   CHECK_RC(draw_btn_filled(c, 110.0f, 180.0f, 100.0f, 36.0f, "Clear", s));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "empty_state.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 12. skeleton.png */
   CHECK_RC(canvas_create(320, 160, &c));
@@ -1106,8 +1158,7 @@ ui_error_t render_all_containment_and_cards(const struct md3_color_scheme *s,
                              s->surface_container_highest));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "skeleton.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 13. aspect_ratio.png */
   CHECK_RC(canvas_create(320, 200, &c));
@@ -1119,10 +1170,13 @@ ui_error_t render_all_containment_and_cards(const struct md3_color_scheme *s,
                               s->on_surface_variant));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "aspect_ratio.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
-  return UI_ERROR_NONE;
+cleanup:
+  if (c) {
+    rc = ui_error_coalesce_destroy(rc, canvas_destroy(c));
+  }
+  return rc;
 }
 
 /* ========================================================================= */
@@ -1168,8 +1222,7 @@ ui_error_t render_all_navigation(const struct md3_color_scheme *s,
   CHECK_RC(
       make_path(path, sizeof(path), opts->output_dir, "navigation_bar.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 2. navigation_rail.png */
   CHECK_RC(canvas_create(110, 360, &c));
@@ -1203,8 +1256,7 @@ ui_error_t render_all_navigation(const struct md3_color_scheme *s,
   CHECK_RC(
       make_path(path, sizeof(path), opts->output_dir, "navigation_rail.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 3. navigation_drawer.png */
   CHECK_RC(canvas_create(280, 360, &c));
@@ -1242,8 +1294,7 @@ ui_error_t render_all_navigation(const struct md3_color_scheme *s,
   CHECK_RC(
       make_path(path, sizeof(path), opts->output_dir, "navigation_drawer.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 4. top_app_bar.png */
   CHECK_RC(canvas_create(440, 90, &c));
@@ -1260,8 +1311,7 @@ ui_error_t render_all_navigation(const struct md3_color_scheme *s,
                      s->on_surface_variant));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "top_app_bar.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 5. bottom_app_bar.png */
   CHECK_RC(canvas_create(440, 100, &c));
@@ -1282,8 +1332,7 @@ ui_error_t render_all_navigation(const struct md3_color_scheme *s,
   CHECK_RC(
       make_path(path, sizeof(path), opts->output_dir, "bottom_app_bar.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 6. tabs.png */
   CHECK_RC(canvas_create(400, 100, &c));
@@ -1301,8 +1350,7 @@ ui_error_t render_all_navigation(const struct md3_color_scheme *s,
                               s->on_surface_variant));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "tabs.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 7. breadcrumbs.png */
   CHECK_RC(canvas_create(380, 80, &c));
@@ -1316,8 +1364,7 @@ ui_error_t render_all_navigation(const struct md3_color_scheme *s,
   CHECK_RC(draw_text(c, 290.0f, 32.0f, "Button", 1.0f, s->on_surface));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "breadcrumbs.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 8. stepper.png */
   CHECK_RC(canvas_create(380, 100, &c));
@@ -1341,8 +1388,7 @@ ui_error_t render_all_navigation(const struct md3_color_scheme *s,
                               s->on_surface_variant));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "stepper.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 9. page_indicator.png */
   CHECK_RC(canvas_create(240, 60, &c));
@@ -1355,10 +1401,13 @@ ui_error_t render_all_navigation(const struct md3_color_scheme *s,
   CHECK_RC(
       make_path(path, sizeof(path), opts->output_dir, "page_indicator.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
-  return UI_ERROR_NONE;
+cleanup:
+  if (c) {
+    rc = ui_error_coalesce_destroy(rc, canvas_destroy(c));
+  }
+  return rc;
 }
 
 /* ========================================================================= */
@@ -1394,8 +1443,7 @@ ui_error_t render_all_overlays_and_dialogs(const struct md3_color_scheme *s,
   CHECK_RC(draw_btn_filled(c, 220.0f, 185.0f, 80.0f, 36.0f, "Confirm", s));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "dialog.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 2. bottom_sheet.png */
   CHECK_RC(canvas_create(340, 220, &c));
@@ -1417,8 +1465,7 @@ ui_error_t render_all_overlays_and_dialogs(const struct md3_color_scheme *s,
                      s->on_surface));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "bottom_sheet.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 3. snackbar.png */
   CHECK_RC(canvas_create(360, 90, &c));
@@ -1431,8 +1478,7 @@ ui_error_t render_all_overlays_and_dialogs(const struct md3_color_scheme *s,
   CHECK_RC(draw_text(c, 275.0f, 36.0f, "Undo", 0.95f, s->inverse_primary));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "snackbar.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 4. banner.png */
   CHECK_RC(canvas_create(360, 110, &c));
@@ -1448,8 +1494,7 @@ ui_error_t render_all_overlays_and_dialogs(const struct md3_color_scheme *s,
   CHECK_RC(draw_text(c, 260.0f, 70.0f, "Manage", 0.9f, s->primary));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "banner.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 5. inline_alert.png */
   CHECK_RC(canvas_create(360, 80, &c));
@@ -1462,8 +1507,7 @@ ui_error_t render_all_overlays_and_dialogs(const struct md3_color_scheme *s,
                      0.95f, s->on_error_container));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "inline_alert.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 6. tooltip.png */
   CHECK_RC(canvas_create(220, 80, &c));
@@ -1475,8 +1519,7 @@ ui_error_t render_all_overlays_and_dialogs(const struct md3_color_scheme *s,
                               s->inverse_on_surface));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "tooltip.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 7. menu.png */
   CHECK_RC(canvas_create(240, 180, &c));
@@ -1500,8 +1543,7 @@ ui_error_t render_all_overlays_and_dialogs(const struct md3_color_scheme *s,
   CHECK_RC(draw_text(c, 175.0f, 117.0f, "Del", 0.75f, s->outline));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "menu.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 8. color_picker.png */
   CHECK_RC(canvas_create(280, 220, &c));
@@ -1520,8 +1562,7 @@ ui_error_t render_all_overlays_and_dialogs(const struct md3_color_scheme *s,
   CHECK_RC(draw_text(c, 35.0f, 162.0f, "HEX: #6750A4", 1.0f, s->on_surface));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "color_picker.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 9. command_palette.png */
   CHECK_RC(canvas_create(360, 220, &c));
@@ -1554,10 +1595,13 @@ ui_error_t render_all_overlays_and_dialogs(const struct md3_color_scheme *s,
   CHECK_RC(
       make_path(path, sizeof(path), opts->output_dir, "command_palette.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
-  return UI_ERROR_NONE;
+cleanup:
+  if (c) {
+    rc = ui_error_coalesce_destroy(rc, canvas_destroy(c));
+  }
+  return rc;
 }
 
 /* ========================================================================= */
@@ -1621,8 +1665,7 @@ ui_error_t render_all_data_and_hierarchy(const struct md3_color_scheme *s,
   CHECK_RC(draw_text(c, 320.0f, 162.0f, "$18.50", 0.95f, s->on_surface));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "table.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 2. paginator.png */
   CHECK_RC(canvas_create(380, 80, &c));
@@ -1637,8 +1680,7 @@ ui_error_t render_all_data_and_hierarchy(const struct md3_color_scheme *s,
   CHECK_RC(draw_icon(c, 345.0f, 40.0f, ICON_ARROW_RIGHT, 16.0f, s->on_surface));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "paginator.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 3. tree.png */
   CHECK_RC(canvas_create(300, 180, &c));
@@ -1662,8 +1704,7 @@ ui_error_t render_all_data_and_hierarchy(const struct md3_color_scheme *s,
       draw_text(c, 125.0f, 155.0f, "md3_card.c", 0.9f, s->on_surface_variant));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "tree.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 4. transfer_list.png */
   CHECK_RC(canvas_create(380, 180, &c));
@@ -1691,10 +1732,13 @@ ui_error_t render_all_data_and_hierarchy(const struct md3_color_scheme *s,
   CHECK_RC(
       make_path(path, sizeof(path), opts->output_dir, "transfer_list.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
-  return UI_ERROR_NONE;
+cleanup:
+  if (c) {
+    rc = ui_error_coalesce_destroy(rc, canvas_destroy(c));
+  }
+  return rc;
 }
 
 /* ========================================================================= */
@@ -1727,8 +1771,7 @@ ui_error_t render_all_media_and_workspace(const struct md3_color_scheme *s,
       draw_text(c, 275.0f, 120.0f, "10:15", 0.7f, s->on_primary_container));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "chat_bubble.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 2. timeline.png */
   CHECK_RC(canvas_create(320, 200, &c));
@@ -1754,8 +1797,7 @@ ui_error_t render_all_media_and_workspace(const struct md3_color_scheme *s,
       draw_text(c, 65.0f, 168.0f, "October 1", 0.8f, s->on_surface_variant));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "timeline.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 3. file_uploader.png */
   CHECK_RC(canvas_create(340, 180, &c));
@@ -1770,8 +1812,7 @@ ui_error_t render_all_media_and_workspace(const struct md3_color_scheme *s,
   CHECK_RC(
       make_path(path, sizeof(path), opts->output_dir, "file_uploader.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 4. rich_text_editor.png */
   CHECK_RC(canvas_create(380, 180, &c));
@@ -1798,8 +1839,7 @@ ui_error_t render_all_media_and_workspace(const struct md3_color_scheme *s,
   CHECK_RC(
       make_path(path, sizeof(path), opts->output_dir, "rich_text_editor.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 5. video_player.png */
   CHECK_RC(canvas_create(360, 220, &c));
@@ -1824,8 +1864,7 @@ ui_error_t render_all_media_and_workspace(const struct md3_color_scheme *s,
                      UI_COLOR_ARGB(255, 255, 255, 255)));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "video_player.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 6. dockable_layout.png */
   CHECK_RC(canvas_create(380, 220, &c));
@@ -1856,10 +1895,13 @@ ui_error_t render_all_media_and_workspace(const struct md3_color_scheme *s,
   CHECK_RC(
       make_path(path, sizeof(path), opts->output_dir, "dockable_layout.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
-  return UI_ERROR_NONE;
+cleanup:
+  if (c) {
+    rc = ui_error_coalesce_destroy(rc, canvas_destroy(c));
+  }
+  return rc;
 }
 
 /* ========================================================================= */
@@ -1884,8 +1926,7 @@ ui_error_t render_all_progress_and_shapes(const struct md3_color_scheme *s,
   CHECK_RC(
       make_path(path, sizeof(path), opts->output_dir, "progress_linear.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 2. progress_circular.png */
   CHECK_RC(canvas_create(140, 140, &c));
@@ -1902,8 +1943,7 @@ ui_error_t render_all_progress_and_shapes(const struct md3_color_scheme *s,
   CHECK_RC(
       make_path(path, sizeof(path), opts->output_dir, "progress_circular.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 3. loading_indicator.png */
   CHECK_RC(canvas_create(160, 80, &c));
@@ -1917,8 +1957,7 @@ ui_error_t render_all_progress_and_shapes(const struct md3_color_scheme *s,
   CHECK_RC(
       make_path(path, sizeof(path), opts->output_dir, "loading_indicator.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
   /* 4. shape_morph.png (Expressive shapes) */
   CHECK_RC(canvas_create(440, 140, &c));
@@ -1942,10 +1981,13 @@ ui_error_t render_all_progress_and_shapes(const struct md3_color_scheme *s,
                              s->surface_container_highest));
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir, "shape_morph.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
-  return UI_ERROR_NONE;
+cleanup:
+  if (c) {
+    rc = ui_error_coalesce_destroy(rc, canvas_destroy(c));
+  }
+  return rc;
 }
 
 /* ========================================================================= */
@@ -2101,8 +2143,11 @@ ui_error_t render_catalog_overview(const struct md3_color_scheme *s,
   CHECK_RC(make_path(path, sizeof(path), opts->output_dir,
                      "material3_catalog_overview.png"));
   CHECK_RC(save_canvas_png(c, path));
-  CHECK_RC(canvas_destroy(c));
-  c = NULL;
+  DESTROY_CANVAS(c);
 
-  return UI_ERROR_NONE;
+cleanup:
+  if (c) {
+    rc = ui_error_coalesce_destroy(rc, canvas_destroy(c));
+  }
+  return rc;
 }

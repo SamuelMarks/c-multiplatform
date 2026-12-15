@@ -12,194 +12,274 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock failure selector for md3_containment tests. */
 int g_md3_containment_mock_fail = 0;
 
+/** @brief Mock wrapper for ui_accordion_base_create. */
 static ui_error_t mock_accordion_base_create(struct ui_accordion_base **out) {
   if (g_md3_containment_mock_fail == 1)
     return UI_ERROR_UNKNOWN;
-  return ui_accordion_base_create(out);
+  return (ui_accordion_base_create)(out);
 }
+/** @brief Mock wrapper for ui_accordion_base_destroy. */
 static ui_error_t mock_accordion_base_destroy(struct ui_accordion_base *b) {
-  if (g_md3_containment_mock_fail == 2)
+  if (g_md3_containment_mock_fail == 2) {
+    (ui_accordion_base_destroy)(b);
     return UI_ERROR_UNKNOWN;
-  return ui_accordion_base_destroy(b);
+  }
+  return (ui_accordion_base_destroy)(b);
 }
+/** @brief Mock wrapper for ui_disclosure_base_create. */
 static ui_error_t mock_disclosure_base_create(struct ui_disclosure_base **out) {
   if (g_md3_containment_mock_fail == 3)
     return UI_ERROR_UNKNOWN;
-  return ui_disclosure_base_create(out);
+  return (ui_disclosure_base_create)(out);
 }
+/** @brief Mock wrapper for ui_disclosure_base_destroy. */
 static ui_error_t mock_disclosure_base_destroy(struct ui_disclosure_base *b) {
-  if (g_md3_containment_mock_fail == 4)
+  if (g_md3_containment_mock_fail == 4) {
+    (ui_disclosure_base_destroy)(b);
     return UI_ERROR_UNKNOWN;
-  return ui_disclosure_base_destroy(b);
+  }
+  return (ui_disclosure_base_destroy)(b);
 }
+/** @brief Mock wrapper for ui_accordion_base_add_disclosure. */
 static ui_error_t
 mock_accordion_base_add_disclosure(struct ui_accordion_base *a,
                                    struct ui_disclosure_base *d) {
   if (g_md3_containment_mock_fail == 5)
     return UI_ERROR_UNKNOWN;
-  return ui_accordion_base_add_disclosure(a, d);
+  return (ui_accordion_base_add_disclosure)(a, d);
 }
+/** @brief Mock wrapper for ui_disclosure_base_set_expanded. */
 static ui_error_t
 mock_disclosure_base_set_expanded(struct ui_disclosure_base *d, int e) {
   if (g_md3_containment_mock_fail == 6)
     return UI_ERROR_UNKNOWN;
-  return ui_disclosure_base_set_expanded(d, e);
+  return (ui_disclosure_base_set_expanded)(d, e);
 }
+/** @brief Mock wrapper for ui_grid_list_base_create. */
 static ui_error_t mock_grid_list_base_create(struct ui_grid_list_base **out,
                                              int c) {
   if (g_md3_containment_mock_fail == 7)
     return UI_ERROR_UNKNOWN;
-  return ui_grid_list_base_create(out, c);
+  return (ui_grid_list_base_create)(out, c);
 }
+/** @brief Mock wrapper for ui_grid_list_base_destroy. */
 static ui_error_t mock_grid_list_base_destroy(struct ui_grid_list_base *b) {
-  if (g_md3_containment_mock_fail == 8)
+  if (g_md3_containment_mock_fail == 8) {
+    (ui_grid_list_base_destroy)(b);
     return UI_ERROR_UNKNOWN;
-  return ui_grid_list_base_destroy(b);
+  }
+  return (ui_grid_list_base_destroy)(b);
 }
+/** @brief Mock wrapper for ui_grid_list_base_add_item. */
 static ui_error_t mock_grid_list_base_add_item(struct ui_grid_list_base *b,
                                                int r, int c) {
   if (g_md3_containment_mock_fail == 9)
     return UI_ERROR_UNKNOWN;
-  return ui_grid_list_base_add_item(b, r, c);
+  return (ui_grid_list_base_add_item)(b, r, c);
 }
+/** @brief Mock wrapper for ui_surface_base_create. */
 static ui_error_t mock_surface_base_create(struct ui_surface_base **out) {
   if (g_md3_containment_mock_fail == 10)
     return UI_ERROR_UNKNOWN;
-  return ui_surface_base_create(out);
+  return (ui_surface_base_create)(out);
 }
+/** @brief Mock wrapper for ui_avatar_base_create. */
 static ui_error_t mock_avatar_base_create(struct ui_avatar_base **out) {
   if (g_md3_containment_mock_fail == 11)
     return UI_ERROR_UNKNOWN;
-  return ui_avatar_base_create(out);
+  return (ui_avatar_base_create)(out);
 }
+/** @brief Mock wrapper for ui_avatar_base_destroy. */
 static ui_error_t mock_avatar_base_destroy(struct ui_avatar_base *b) {
-  if (g_md3_containment_mock_fail == 12)
+  if (g_md3_containment_mock_fail == 12) {
+    (ui_avatar_base_destroy)(b);
     return UI_ERROR_UNKNOWN;
-  return ui_avatar_base_destroy(b);
+  }
+  return (ui_avatar_base_destroy)(b);
 }
+/** @brief Mock wrapper for ui_avatar_base_set_name. */
 static ui_error_t mock_avatar_base_set_name(struct ui_avatar_base *b,
                                             const char *n) {
   if (g_md3_containment_mock_fail == 13)
     return UI_ERROR_UNKNOWN;
-  return ui_avatar_base_set_name(b, n);
+  return (ui_avatar_base_set_name)(b, n);
 }
+/** @brief Mock wrapper for ui_avatar_base_get_initials. */
 static ui_error_t mock_avatar_base_get_initials(const struct ui_avatar_base *b,
                                                 const char **i) {
   if (g_md3_containment_mock_fail == 32)
     return UI_ERROR_UNKNOWN;
-  return ui_avatar_base_get_initials(b, i);
+  return (ui_avatar_base_get_initials)(b, i);
 }
+/** @brief Mock wrapper for ui_avatar_base_set_image_url. */
 static ui_error_t mock_avatar_base_set_image_url(struct ui_avatar_base *b,
                                                  const char *u) {
   if (g_md3_containment_mock_fail == 14)
     return UI_ERROR_UNKNOWN;
-  return ui_avatar_base_set_image_url(b, u);
+  return (ui_avatar_base_set_image_url)(b, u);
 }
+/** @brief Mock wrapper for ui_avatar_group_base_create. */
 static ui_error_t
 mock_avatar_group_base_create(struct ui_avatar_group_base **out) {
   if (g_md3_containment_mock_fail == 15)
     return UI_ERROR_UNKNOWN;
-  return ui_avatar_group_base_create(out);
+  return (ui_avatar_group_base_create)(out);
 }
+/** @brief Mock wrapper for ui_avatar_group_base_destroy. */
 static ui_error_t
 mock_avatar_group_base_destroy(struct ui_avatar_group_base *b) {
-  if (g_md3_containment_mock_fail == 16)
+  if (g_md3_containment_mock_fail == 16) {
+    (ui_avatar_group_base_destroy)(b);
     return UI_ERROR_UNKNOWN;
-  return ui_avatar_group_base_destroy(b);
+  }
+  return (ui_avatar_group_base_destroy)(b);
 }
+/** @brief Mock wrapper for ui_avatar_group_base_append_avatar. */
 static ui_error_t
 mock_avatar_group_base_append_avatar(struct ui_avatar_group_base *g,
                                      struct ui_avatar_base *a) {
   if (g_md3_containment_mock_fail == 17)
     return UI_ERROR_UNKNOWN;
-  return ui_avatar_group_base_append_avatar(g, a);
+  return (ui_avatar_group_base_append_avatar)(g, a);
 }
+/** @brief Mock wrapper for ui_swipe_action_base_update. */
 static ui_error_t mock_swipe_action_base_update(struct ui_swipe_action_base *b,
                                                 float d) {
   if (g_md3_containment_mock_fail == 18)
     return UI_ERROR_UNKNOWN;
-  return ui_swipe_action_base_update(b, d);
+  return (ui_swipe_action_base_update)(b, d);
 }
+/** @brief Mock wrapper for ui_swipe_action_base_commit. */
 static ui_error_t
 mock_swipe_action_base_commit(struct ui_swipe_action_base *b) {
   if (g_md3_containment_mock_fail == 19)
     return UI_ERROR_UNKNOWN;
-  return ui_swipe_action_base_commit(b);
+  return (ui_swipe_action_base_commit)(b);
 }
+/** @brief Mock wrapper for ui_skeleton_base_create. */
 static ui_error_t mock_skeleton_base_create(struct ui_skeleton_base **out) {
   if (g_md3_containment_mock_fail == 20)
     return UI_ERROR_UNKNOWN;
-  return ui_skeleton_base_create(out);
+  return (ui_skeleton_base_create)(out);
 }
+/** @brief Mock wrapper for ui_skeleton_base_destroy. */
 static ui_error_t mock_skeleton_base_destroy(struct ui_skeleton_base *b) {
-  if (g_md3_containment_mock_fail == 21)
+  if (g_md3_containment_mock_fail == 21) {
+    (ui_skeleton_base_destroy)(b);
     return UI_ERROR_UNKNOWN;
-  return ui_skeleton_base_destroy(b);
+  }
+  return (ui_skeleton_base_destroy)(b);
 }
+/** @brief Mock wrapper for ui_skeleton_base_set_dimensions. */
 static ui_error_t mock_skeleton_base_set_dimensions(struct ui_skeleton_base *b,
                                                     int w, int h) {
   if (g_md3_containment_mock_fail == 22)
     return UI_ERROR_UNKNOWN;
-  return ui_skeleton_base_set_dimensions(b, w, h);
+  return (ui_skeleton_base_set_dimensions)(b, w, h);
 }
+/** @brief Mock wrapper for ui_empty_state_base_create. */
 static ui_error_t
 mock_empty_state_base_create(struct ui_empty_state_base **out) {
   if (g_md3_containment_mock_fail == 23)
     return UI_ERROR_UNKNOWN;
-  return ui_empty_state_base_create(out);
+  return (ui_empty_state_base_create)(out);
 }
+/** @brief Mock wrapper for ui_empty_state_base_set_title. */
 static ui_error_t mock_empty_state_base_set_title(struct ui_empty_state_base *b,
                                                   const char *t) {
   if (g_md3_containment_mock_fail == 24)
     return UI_ERROR_UNKNOWN;
-  return ui_empty_state_base_set_title(b, t);
+  return (ui_empty_state_base_set_title)(b, t);
 }
+/** @brief Mock wrapper for ui_empty_state_base_set_description. */
 static ui_error_t
 mock_empty_state_base_set_description(struct ui_empty_state_base *b,
                                       const char *d) {
   if (g_md3_containment_mock_fail == 25)
     return UI_ERROR_UNKNOWN;
-  return ui_empty_state_base_set_description(b, d);
+  return (ui_empty_state_base_set_description)(b, d);
 }
+/** @brief Mock wrapper for ui_masonry_layout_base_create. */
 static ui_error_t
 mock_masonry_layout_base_create(struct ui_masonry_layout_base **out) {
   if (g_md3_containment_mock_fail == 26)
     return UI_ERROR_UNKNOWN;
-  return ui_masonry_layout_base_create(out);
+  return (ui_masonry_layout_base_create)(out);
 }
+/** @brief Mock wrapper for ui_masonry_layout_base_destroy. */
 static ui_error_t
 mock_masonry_layout_base_destroy(struct ui_masonry_layout_base *b) {
-  if (g_md3_containment_mock_fail == 27)
+  if (g_md3_containment_mock_fail == 27) {
+    (ui_masonry_layout_base_destroy)(b);
     return UI_ERROR_UNKNOWN;
-  return ui_masonry_layout_base_destroy(b);
+  }
+  return (ui_masonry_layout_base_destroy)(b);
 }
+/** @brief Mock wrapper for ui_masonry_layout_base_reflow. */
 static ui_error_t
 mock_masonry_layout_base_reflow(struct ui_masonry_layout_base *b) {
   if (g_md3_containment_mock_fail == 28)
     return UI_ERROR_UNKNOWN;
-  return ui_masonry_layout_base_reflow(b);
+  return (ui_masonry_layout_base_reflow)(b);
 }
+/** @brief Mock wrapper for ui_aspect_ratio_base_create. */
 static ui_error_t
 mock_aspect_ratio_base_create(struct ui_aspect_ratio_base **out) {
   if (g_md3_containment_mock_fail == 29)
     return UI_ERROR_UNKNOWN;
-  return ui_aspect_ratio_base_create(out);
+  return (ui_aspect_ratio_base_create)(out);
 }
+/** @brief Mock wrapper for ui_aspect_ratio_base_destroy. */
 static ui_error_t
 mock_aspect_ratio_base_destroy(struct ui_aspect_ratio_base *b) {
-  if (g_md3_containment_mock_fail == 30)
+  if (g_md3_containment_mock_fail == 30) {
+    (ui_aspect_ratio_base_destroy)(b);
     return UI_ERROR_UNKNOWN;
-  return ui_aspect_ratio_base_destroy(b);
+  }
+  return (ui_aspect_ratio_base_destroy)(b);
 }
+/** @brief Mock wrapper for ui_aspect_ratio_base_set_ratio. */
 static ui_error_t
 mock_aspect_ratio_base_set_ratio(struct ui_aspect_ratio_base *b, float r) {
   if (g_md3_containment_mock_fail == 31)
     return UI_ERROR_UNKNOWN;
-  return ui_aspect_ratio_base_set_ratio(b, r);
+  return (ui_aspect_ratio_base_set_ratio)(b, r);
+}
+/** @brief Mock wrapper for ui_surface_base_set_elevation. */
+static ui_error_t
+mock_surface_base_set_elevation(struct ui_surface_base *b,
+                                enum ui_elevation_level level) {
+  if (g_md3_containment_mock_fail == 33)
+    return UI_ERROR_UNKNOWN;
+  return (ui_surface_base_set_elevation)(b, level);
+}
+/** @brief Mock wrapper for ui_avatar_group_base_set_max_avatars. */
+static ui_error_t
+mock_avatar_group_base_set_max_avatars(struct ui_avatar_group_base *g,
+                                       unsigned int max_avatars) {
+  if (g_md3_containment_mock_fail == 34)
+    return UI_ERROR_UNKNOWN;
+  return (ui_avatar_group_base_set_max_avatars)(g, max_avatars);
+}
+/** @brief Mock wrapper for ui_swipe_action_base_init. */
+static ui_error_t mock_swipe_action_base_init(struct ui_swipe_action_base *b,
+                                              struct ui_component *comp) {
+  if (g_md3_containment_mock_fail == 35)
+    return UI_ERROR_UNKNOWN;
+  return (ui_swipe_action_base_init)(b, comp);
+}
+/** @brief Mock wrapper for ui_skeleton_base_set_shape. */
+static ui_error_t mock_skeleton_base_set_shape(struct ui_skeleton_base *b,
+                                               enum ui_skeleton_shape shape) {
+  if (g_md3_containment_mock_fail == 36)
+    return UI_ERROR_UNKNOWN;
+  return (ui_skeleton_base_set_shape)(b, shape);
 }
 
+/** @cond */
 #undef ui_accordion_base_create
 #define ui_accordion_base_create mock_accordion_base_create
 #undef ui_accordion_base_destroy
@@ -265,6 +345,16 @@ mock_aspect_ratio_base_set_ratio(struct ui_aspect_ratio_base *b, float r) {
 #define ui_aspect_ratio_base_destroy mock_aspect_ratio_base_destroy
 #undef ui_aspect_ratio_base_set_ratio
 #define ui_aspect_ratio_base_set_ratio mock_aspect_ratio_base_set_ratio
+#undef ui_surface_base_set_elevation
+#define ui_surface_base_set_elevation mock_surface_base_set_elevation
+#undef ui_avatar_group_base_set_max_avatars
+#define ui_avatar_group_base_set_max_avatars                                   \
+  mock_avatar_group_base_set_max_avatars
+#undef ui_swipe_action_base_init
+#define ui_swipe_action_base_init mock_swipe_action_base_init
+#undef ui_skeleton_base_set_shape
+#define ui_skeleton_base_set_shape mock_skeleton_base_set_shape
+/** @endcond */
 #endif
 
 /* ========================================================================= */
@@ -303,13 +393,16 @@ ui_error_t md3_accordion_create(struct ui_engine *engine,
 
 /** @brief md3_accordion_destroy function. */
 ui_error_t md3_accordion_destroy(struct md3_accordion *accordion) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!accordion) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_accordion_base_destroy(accordion->base);
+  if (accordion->base) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_accordion_base_destroy(accordion->base));
+  }
   C_MULTIPLATFORM_FREE(accordion);
   return rc;
 }
@@ -359,13 +452,15 @@ ui_error_t md3_expansion_panel_create(struct ui_engine *engine,
 
 /** @brief md3_expansion_panel_destroy function. */
 ui_error_t md3_expansion_panel_destroy(struct md3_expansion_panel *panel) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!panel) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_disclosure_base_destroy(panel->base);
+  if (panel->base) {
+    rc = ui_error_coalesce_destroy(rc, ui_disclosure_base_destroy(panel->base));
+  }
   C_MULTIPLATFORM_FREE(panel);
   return rc;
 }
@@ -373,7 +468,7 @@ ui_error_t md3_expansion_panel_destroy(struct md3_expansion_panel *panel) {
 /** @brief md3_accordion_add_panel function. */
 ui_error_t md3_accordion_add_panel(struct md3_accordion *accordion,
                                    struct md3_expansion_panel *panel) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!accordion || !panel || !panel->base) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -384,12 +479,12 @@ ui_error_t md3_accordion_add_panel(struct md3_accordion *accordion,
     return UI_ERROR_OUT_OF_MEMORY;
   }
 
-  accordion->panels[accordion->panel_count++] = panel;
-
   rc = ui_accordion_base_add_disclosure(accordion->base, panel->base);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+
+  accordion->panels[accordion->panel_count++] = panel;
 
   return UI_ERROR_NONE;
 }
@@ -397,19 +492,21 @@ ui_error_t md3_accordion_add_panel(struct md3_accordion *accordion,
 /** @brief md3_expansion_panel_set_expanded function. */
 ui_error_t md3_expansion_panel_set_expanded(struct md3_expansion_panel *panel,
                                             int is_expanded) {
-  ui_error_t rc;
+  int normalized = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!panel || !panel->base) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  panel->is_expanded = is_expanded ? 1 : 0;
-  panel->elevation = panel->is_expanded ? 1.0f : 0.0f;
-
-  rc = ui_disclosure_base_set_expanded(panel->base, panel->is_expanded);
+  normalized = is_expanded ? 1 : 0;
+  rc = ui_disclosure_base_set_expanded(panel->base, normalized);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+
+  panel->is_expanded = normalized;
+  panel->elevation = normalized ? 1.0f : 0.0f;
 
   return UI_ERROR_NONE;
 }
@@ -480,13 +577,16 @@ ui_error_t md3_grid_list_create(struct ui_engine *engine, int columns,
 
 /** @brief md3_grid_list_destroy function. */
 ui_error_t md3_grid_list_destroy(struct md3_grid_list *grid_list) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!grid_list) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_grid_list_base_destroy(grid_list->base);
+  if (grid_list->base) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_grid_list_base_destroy(grid_list->base));
+  }
   C_MULTIPLATFORM_FREE(grid_list);
   return rc;
 }
@@ -494,8 +594,8 @@ ui_error_t md3_grid_list_destroy(struct md3_grid_list *grid_list) {
 /** @brief md3_grid_list_add_tile function. */
 ui_error_t md3_grid_list_add_tile(struct md3_grid_list *grid_list, int rowspan,
                                   int colspan, const char *title) {
-  size_t idx;
-  ui_error_t rc;
+  size_t idx = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!grid_list || rowspan <= 0 || colspan <= 0) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -504,6 +604,11 @@ ui_error_t md3_grid_list_add_tile(struct md3_grid_list *grid_list, int rowspan,
   if (grid_list->tile_count >=
       sizeof(grid_list->tiles) / sizeof(grid_list->tiles[0])) {
     return UI_ERROR_OUT_OF_MEMORY;
+  }
+
+  rc = ui_grid_list_base_add_item(grid_list->base, rowspan, colspan);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
 
   idx = grid_list->tile_count;
@@ -523,11 +628,6 @@ ui_error_t md3_grid_list_add_tile(struct md3_grid_list *grid_list, int rowspan,
   }
   grid_list->tile_count++;
 
-  rc = ui_grid_list_base_add_item(grid_list->base, rowspan, colspan);
-  if (rc != UI_ERROR_NONE) {
-    return rc;
-  }
-
   return UI_ERROR_NONE;
 }
 
@@ -539,8 +639,8 @@ ui_error_t md3_grid_list_add_tile(struct md3_grid_list *grid_list, int rowspan,
 ui_error_t md3_surface_create(struct ui_engine *engine,
                               enum md3_surface_role role, int elevation_level,
                               struct md3_surface **out_surface) {
-  struct md3_surface *surf;
-  ui_error_t rc;
+  struct md3_surface *surf = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_surface || elevation_level < 0 || elevation_level > 5) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -555,8 +655,7 @@ ui_error_t md3_surface_create(struct ui_engine *engine,
 
   rc = ui_surface_base_create(&surf->base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(surf);
-    return rc;
+    goto cleanup;
   }
 
   surf->role = role;
@@ -564,30 +663,53 @@ ui_error_t md3_surface_create(struct ui_engine *engine,
   surf->corner_radius = 12.0f;
   surf->has_outline = 0;
 
+  rc = ui_surface_base_set_elevation(surf->base,
+                                     (enum ui_elevation_level)elevation_level);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
   *out_surface = surf;
-  return ui_surface_base_set_elevation(
-      surf->base, (enum ui_elevation_level)elevation_level);
+  surf = NULL;
+
+cleanup:
+  if (surf) {
+    md3_surface_destroy(surf);
+  }
+  return rc;
 }
 
 /** @brief md3_surface_destroy function. */
 ui_error_t md3_surface_destroy(struct md3_surface *surface) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!surface) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
+  if (surface->base) {
+    rc = ui_error_coalesce_destroy(rc, ui_surface_base_destroy(surface->base));
+  }
   C_MULTIPLATFORM_FREE(surface);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md3_surface_set_elevation function. */
 ui_error_t md3_surface_set_elevation(struct md3_surface *surface,
                                      int elevation_level) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!surface || elevation_level < 0 || elevation_level > 5) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  rc = ui_surface_base_set_elevation(surface->base,
+                                     (enum ui_elevation_level)elevation_level);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+
   surface->elevation_level = elevation_level;
-  return ui_surface_base_set_elevation(
-      surface->base, (enum ui_elevation_level)elevation_level);
+  return UI_ERROR_NONE;
 }
 
 /* ========================================================================= */
@@ -628,13 +750,15 @@ ui_error_t md3_avatar_create(struct ui_engine *engine, enum ui_avatar_type type,
 
 /** @brief md3_avatar_destroy function. */
 ui_error_t md3_avatar_destroy(struct md3_avatar *avatar) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!avatar) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_avatar_base_destroy(avatar->base);
+  if (avatar->base) {
+    rc = ui_error_coalesce_destroy(rc, ui_avatar_base_destroy(avatar->base));
+  }
   C_MULTIPLATFORM_FREE(avatar);
   return rc;
 }
@@ -642,18 +766,11 @@ ui_error_t md3_avatar_destroy(struct md3_avatar *avatar) {
 /** @brief md3_avatar_set_name function. */
 ui_error_t md3_avatar_set_name(struct md3_avatar *avatar, const char *name) {
   const char *inits = NULL;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!avatar || !name) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-
-#if defined(_MSC_VER)
-  strncpy_s(avatar->name, sizeof(avatar->name), name, _TRUNCATE);
-#else
-  strncpy(avatar->name, name, sizeof(avatar->name) - 1);
-  avatar->name[sizeof(avatar->name) - 1] = '\0';
-#endif
 
   rc = ui_avatar_base_set_name(avatar->base, name);
   if (rc != UI_ERROR_NONE) {
@@ -664,9 +781,13 @@ ui_error_t md3_avatar_set_name(struct md3_avatar *avatar, const char *name) {
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+
 #if defined(_MSC_VER)
+  strncpy_s(avatar->name, sizeof(avatar->name), name, _TRUNCATE);
   strncpy_s(avatar->initials, sizeof(avatar->initials), inits, _TRUNCATE);
 #else
+  strncpy(avatar->name, name, sizeof(avatar->name) - 1);
+  avatar->name[sizeof(avatar->name) - 1] = '\0';
   strncpy(avatar->initials, inits, sizeof(avatar->initials) - 1);
   avatar->initials[sizeof(avatar->initials) - 1] = 0;
 #endif
@@ -676,10 +797,15 @@ ui_error_t md3_avatar_set_name(struct md3_avatar *avatar, const char *name) {
 /** @brief md3_avatar_set_image_url function. */
 ui_error_t md3_avatar_set_image_url(struct md3_avatar *avatar,
                                     const char *image_url) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!avatar || !image_url) {
     return UI_ERROR_INVALID_ARGUMENT;
+  }
+
+  rc = ui_avatar_base_set_image_url(avatar->base, image_url);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
 
 #if defined(_MSC_VER)
@@ -690,19 +816,14 @@ ui_error_t md3_avatar_set_image_url(struct md3_avatar *avatar,
 #endif
   avatar->type = UI_AVATAR_TYPE_IMAGE;
 
-  rc = ui_avatar_base_set_image_url(avatar->base, image_url);
-  if (rc != UI_ERROR_NONE) {
-    return rc;
-  }
-
   return UI_ERROR_NONE;
 }
 
 /** @brief md3_avatar_group_create function. */
 ui_error_t md3_avatar_group_create(struct ui_engine *engine, int max_visible,
                                    struct md3_avatar_group **out_group) {
-  struct md3_avatar_group *grp;
-  ui_error_t rc;
+  struct md3_avatar_group *grp = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_group || max_visible < 0) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -717,27 +838,40 @@ ui_error_t md3_avatar_group_create(struct ui_engine *engine, int max_visible,
 
   rc = ui_avatar_group_base_create(&grp->base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(grp);
-    return rc;
+    goto cleanup;
   }
 
   grp->max_visible = max_visible;
   grp->avatar_count = 0;
 
+  rc = ui_avatar_group_base_set_max_avatars(grp->base,
+                                            (unsigned int)max_visible);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
   *out_group = grp;
-  return ui_avatar_group_base_set_max_avatars(grp->base,
-                                              (unsigned int)max_visible);
+  grp = NULL;
+
+cleanup:
+  if (grp) {
+    md3_avatar_group_destroy(grp);
+  }
+  return rc;
 }
 
 /** @brief md3_avatar_group_destroy function. */
 ui_error_t md3_avatar_group_destroy(struct md3_avatar_group *group) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!group) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_avatar_group_base_destroy(group->base);
+  if (group->base) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_avatar_group_base_destroy(group->base));
+  }
   C_MULTIPLATFORM_FREE(group);
   return rc;
 }
@@ -745,7 +879,7 @@ ui_error_t md3_avatar_group_destroy(struct md3_avatar_group *group) {
 /** @brief md3_avatar_group_append function. */
 ui_error_t md3_avatar_group_append(struct md3_avatar_group *group,
                                    struct md3_avatar *avatar) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!group || !avatar || !avatar->base) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -756,12 +890,12 @@ ui_error_t md3_avatar_group_append(struct md3_avatar_group *group,
     return UI_ERROR_OUT_OF_MEMORY;
   }
 
-  group->avatars[group->avatar_count++] = avatar;
-
   rc = ui_avatar_group_base_append_avatar(group->base, avatar->base);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+
+  group->avatars[group->avatar_count++] = avatar;
 
   return UI_ERROR_NONE;
 }
@@ -773,7 +907,8 @@ ui_error_t md3_avatar_group_append(struct md3_avatar_group *group,
 /** @brief md3_swipe_action_create function. */
 ui_error_t md3_swipe_action_create(struct ui_engine *engine,
                                    struct md3_swipe_action **out_action) {
-  struct md3_swipe_action *act;
+  struct md3_swipe_action *act = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_action) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -789,8 +924,19 @@ ui_error_t md3_swipe_action_create(struct ui_engine *engine,
   act->threshold_ratio = 0.40f;
   act->is_dismissed = 0;
 
+  rc = ui_swipe_action_base_init(&act->base, (struct ui_component *)0x1234);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
   *out_action = act;
-  return ui_swipe_action_base_init(&act->base, (struct ui_component *)0x1234);
+  act = NULL;
+
+cleanup:
+  if (act) {
+    md3_swipe_action_destroy(act);
+  }
+  return rc;
 }
 
 /** @brief md3_swipe_action_destroy function. */
@@ -848,9 +994,9 @@ ui_error_t md3_swipe_action_commit(struct md3_swipe_action *action) {
 ui_error_t md3_skeleton_create(struct ui_engine *engine,
                                enum md3_skeleton_variant variant,
                                struct md3_skeleton **out_skeleton) {
-  struct md3_skeleton *skel;
-  ui_error_t rc;
-  enum ui_skeleton_shape shape;
+  struct md3_skeleton *skel = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
+  enum ui_skeleton_shape shape = UI_SKELETON_SHAPE_RECTANGLE;
 
   if (!engine || !out_skeleton) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -865,8 +1011,7 @@ ui_error_t md3_skeleton_create(struct ui_engine *engine,
 
   rc = ui_skeleton_base_create(&skel->base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(skel);
-    return rc;
+    goto cleanup;
   }
 
   skel->variant = variant;
@@ -880,19 +1025,33 @@ ui_error_t md3_skeleton_create(struct ui_engine *engine,
               ? UI_SKELETON_SHAPE_ROUNDED_RECTANGLE
               : UI_SKELETON_SHAPE_RECTANGLE;
 
+  rc = ui_skeleton_base_set_shape(skel->base, shape);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
   *out_skeleton = skel;
-  return ui_skeleton_base_set_shape(skel->base, shape);
+  skel = NULL;
+
+cleanup:
+  if (skel) {
+    md3_skeleton_destroy(skel);
+  }
+  return rc;
 }
 
 /** @brief md3_skeleton_destroy function. */
 ui_error_t md3_skeleton_destroy(struct md3_skeleton *skeleton) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!skeleton) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_skeleton_base_destroy(skeleton->base);
+  if (skeleton->base) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_skeleton_base_destroy(skeleton->base));
+  }
   C_MULTIPLATFORM_FREE(skeleton);
   return rc;
 }
@@ -900,19 +1059,19 @@ ui_error_t md3_skeleton_destroy(struct md3_skeleton *skeleton) {
 /** @brief md3_skeleton_set_size function. */
 ui_error_t md3_skeleton_set_size(struct md3_skeleton *skeleton, float width,
                                  float height) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!skeleton || width <= 0.0f || height <= 0.0f) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  skeleton->width = width;
-  skeleton->height = height;
-
   rc = ui_skeleton_base_set_dimensions(skeleton->base, (int)width, (int)height);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+
+  skeleton->width = width;
+  skeleton->height = height;
 
   return UI_ERROR_NONE;
 }
@@ -954,21 +1113,39 @@ ui_error_t md3_empty_state_create(struct ui_engine *engine,
 
 /** @brief md3_empty_state_destroy function. */
 ui_error_t md3_empty_state_destroy(struct md3_empty_state *empty_state) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!empty_state) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
+  if (empty_state->base) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_empty_state_base_destroy(empty_state->base));
+  }
   C_MULTIPLATFORM_FREE(empty_state);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md3_empty_state_set_content function. */
 ui_error_t md3_empty_state_set_content(struct md3_empty_state *empty_state,
                                        const char *title,
                                        const char *description) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!empty_state || !title) {
     return UI_ERROR_INVALID_ARGUMENT;
+  }
+
+  rc = ui_empty_state_base_set_title(empty_state->base, title);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+
+  if (description) {
+    rc = ui_empty_state_base_set_description(empty_state->base, description);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
+    }
   }
 
 #if defined(_MSC_VER)
@@ -990,18 +1167,6 @@ ui_error_t md3_empty_state_set_content(struct md3_empty_state *empty_state,
     empty_state->description[0] = '\0';
   }
 #endif
-
-  rc = ui_empty_state_base_set_title(empty_state->base, title);
-  if (rc != UI_ERROR_NONE) {
-    return rc;
-  }
-
-  if (description) {
-    rc = ui_empty_state_base_set_description(empty_state->base, description);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
-  }
 
   return UI_ERROR_NONE;
 }
@@ -1042,13 +1207,16 @@ ui_error_t md3_masonry_layout_create(struct ui_engine *engine, int columns,
 
 /** @brief md3_masonry_layout_destroy function. */
 ui_error_t md3_masonry_layout_destroy(struct md3_masonry_layout *masonry) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!masonry) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_masonry_layout_base_destroy(masonry->base);
+  if (masonry->base) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_masonry_layout_base_destroy(masonry->base));
+  }
   C_MULTIPLATFORM_FREE(masonry);
   return rc;
 }
@@ -1076,8 +1244,8 @@ ui_error_t md3_masonry_layout_reflow(struct md3_masonry_layout *masonry) {
 /** @brief md3_aspect_ratio_create function. */
 ui_error_t md3_aspect_ratio_create(struct ui_engine *engine, float ratio,
                                    struct md3_aspect_ratio **out_aspect_ratio) {
-  struct md3_aspect_ratio *ar;
-  ui_error_t rc;
+  struct md3_aspect_ratio *ar = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_aspect_ratio || ratio <= 0.0f) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -1092,24 +1260,37 @@ ui_error_t md3_aspect_ratio_create(struct ui_engine *engine, float ratio,
 
   rc = ui_aspect_ratio_base_create(&ar->base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(ar);
-    return rc;
+    goto cleanup;
   }
 
   ar->ratio = ratio;
+  rc = ui_aspect_ratio_base_set_ratio(ar->base, ratio);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
   *out_aspect_ratio = ar;
-  return ui_aspect_ratio_base_set_ratio(ar->base, ratio);
+  ar = NULL;
+
+cleanup:
+  if (ar) {
+    md3_aspect_ratio_destroy(ar);
+  }
+  return rc;
 }
 
 /** @brief md3_aspect_ratio_destroy function. */
 ui_error_t md3_aspect_ratio_destroy(struct md3_aspect_ratio *aspect_ratio) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!aspect_ratio) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_aspect_ratio_base_destroy(aspect_ratio->base);
+  if (aspect_ratio->base) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_aspect_ratio_base_destroy(aspect_ratio->base));
+  }
   C_MULTIPLATFORM_FREE(aspect_ratio);
   return rc;
 }
@@ -1117,17 +1298,17 @@ ui_error_t md3_aspect_ratio_destroy(struct md3_aspect_ratio *aspect_ratio) {
 /** @brief md3_aspect_ratio_set_ratio function. */
 ui_error_t md3_aspect_ratio_set_ratio(struct md3_aspect_ratio *aspect_ratio,
                                       float ratio) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!aspect_ratio || !aspect_ratio->base || ratio <= 0.0f) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  aspect_ratio->ratio = ratio;
   rc = ui_aspect_ratio_base_set_ratio(aspect_ratio->base, ratio);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
 
+  aspect_ratio->ratio = ratio;
   return UI_ERROR_NONE;
 }

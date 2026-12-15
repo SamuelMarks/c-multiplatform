@@ -10,11 +10,20 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force ui_pull_to_refresh_base_create failure. */
 int g_cupertino_refresh_mock_create_fail = 0;
+/** @brief Mock flag to force ui_pull_to_refresh_base_destroy failure. */
 int g_cupertino_refresh_mock_destroy_fail = 0;
+/** @brief Mock flag to force ui_pull_to_refresh_base_set_on_refresh failure. */
 int g_cupertino_refresh_mock_set_cb_fail = 0;
+/** @brief Mock flag to force ui_pull_to_refresh_base_complete failure. */
 int g_cupertino_refresh_mock_complete_fail = 0;
 
+/**
+ * @brief Mock wrapper for ui_pull_to_refresh_base_create.
+ * @param out_base Output pull-to-refresh base pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t
 mock_ptr_base_create(struct ui_pull_to_refresh_base **out_base) {
   if (g_cupertino_refresh_mock_create_fail) {
@@ -27,6 +36,11 @@ mock_ptr_base_create(struct ui_pull_to_refresh_base **out_base) {
 #define ui_pull_to_refresh_base_create mock_ptr_base_create
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_pull_to_refresh_base_destroy.
+ * @param base Pull-to-refresh base pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t mock_ptr_base_destroy(struct ui_pull_to_refresh_base *base) {
   if (g_cupertino_refresh_mock_destroy_fail) {
     (ui_pull_to_refresh_base_destroy)(base);
@@ -39,6 +53,13 @@ static ui_error_t mock_ptr_base_destroy(struct ui_pull_to_refresh_base *base) {
 #define ui_pull_to_refresh_base_destroy mock_ptr_base_destroy
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_pull_to_refresh_base_set_on_refresh.
+ * @param base Pull-to-refresh base pointer.
+ * @param cb Refresh callback.
+ * @param user_data Callback user data.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t
 mock_ptr_base_set_on_refresh(struct ui_pull_to_refresh_base *base,
                              ui_pull_to_refresh_on_refresh_t cb,
@@ -53,6 +74,11 @@ mock_ptr_base_set_on_refresh(struct ui_pull_to_refresh_base *base,
 #define ui_pull_to_refresh_base_set_on_refresh mock_ptr_base_set_on_refresh
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_pull_to_refresh_base_complete.
+ * @param base Pull-to-refresh base pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t mock_ptr_base_complete(struct ui_pull_to_refresh_base *base) {
   if (g_cupertino_refresh_mock_complete_fail) {
     return UI_ERROR_UNKNOWN;
@@ -70,8 +96,8 @@ ui_error_t
 cupertino_refresh_create(struct ui_engine *engine,
                          const struct cupertino_refresh_descriptor *desc,
                          struct cupertino_refresh **out_refresh) {
-  struct cupertino_refresh *refresh;
-  ui_error_t rc;
+  struct cupertino_refresh *refresh = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !desc || !out_refresh) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -94,46 +120,43 @@ cupertino_refresh_create(struct ui_engine *engine,
 
   rc = ui_pull_to_refresh_base_create(&refresh->base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(refresh);
-    return rc;
+    goto cleanup;
   }
 
   if (desc->on_refresh) {
     rc = ui_pull_to_refresh_base_set_on_refresh(refresh->base, desc->on_refresh,
                                                 desc->user_data);
     if (rc != UI_ERROR_NONE) {
-      ui_error_t destroy_rc;
-      destroy_rc = ui_pull_to_refresh_base_destroy(refresh->base);
-      if (destroy_rc != UI_ERROR_NONE) {
-        /* Keep original error */
-      }
-      C_MULTIPLATFORM_FREE(refresh);
-      return rc;
+      goto cleanup;
     }
   }
 
   *out_refresh = refresh;
-  return UI_ERROR_NONE;
+  refresh = NULL;
+
+cleanup:
+  if (refresh) {
+    rc = ui_error_coalesce_destroy(rc, cupertino_refresh_destroy(refresh));
+  }
+  return rc;
 }
 
 /** @brief cupertino_refresh_destroy function. */
 ui_error_t cupertino_refresh_destroy(struct cupertino_refresh *refresh) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!refresh) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (refresh->base) {
-    rc = ui_pull_to_refresh_base_destroy(refresh->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(
+        rc, ui_pull_to_refresh_base_destroy(refresh->base));
     refresh->base = NULL;
   }
 
   C_MULTIPLATFORM_FREE(refresh);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief cupertino_refresh_handle_pull function. */

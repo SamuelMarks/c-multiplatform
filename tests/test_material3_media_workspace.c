@@ -938,8 +938,6 @@ TEST test_md3_media_workspace_mock_failures(void) {
   rc = md3_icon_destroy(icon);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_md3_media_workspace_mock_fail = 0;
-  rc = md3_icon_destroy(icon);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* Mock 3: icon set glyph fails */
   rc = md3_icon_create(dummy_engine, &icon);
@@ -970,12 +968,13 @@ TEST test_md3_media_workspace_mock_failures(void) {
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
 
   /* Mock 7: chat bubble arena destroy fails */
+  g_md3_media_workspace_mock_fail = 0;
+  rc = md3_chat_bubble_create(dummy_engine, MD3_CHAT_INCOMING, &bubble);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
   g_md3_media_workspace_mock_fail = 7;
   rc = md3_chat_bubble_destroy(bubble);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_md3_media_workspace_mock_fail = 0;
-  rc = md3_chat_bubble_destroy(bubble);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* Mock 8: timeline base create fails */
   g_md3_media_workspace_mock_fail = 8;
@@ -990,8 +989,6 @@ TEST test_md3_media_workspace_mock_failures(void) {
   rc = md3_timeline_destroy(tl);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_md3_media_workspace_mock_fail = 0;
-  rc = md3_timeline_destroy(tl);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* Mock 10: timeline add node fails */
   rc = md3_timeline_create(dummy_engine, MD3_TIMELINE_VERTICAL, &tl);
@@ -1016,8 +1013,6 @@ TEST test_md3_media_workspace_mock_failures(void) {
   rc = md3_file_uploader_destroy(uploader);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_md3_media_workspace_mock_fail = 0;
-  rc = md3_file_uploader_destroy(uploader);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* Mock 13: video player init fails */
   g_md3_media_workspace_mock_fail = 13;
@@ -1037,8 +1032,6 @@ TEST test_md3_media_workspace_mock_failures(void) {
   rc = md3_rich_text_editor_destroy(rte);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_md3_media_workspace_mock_fail = 0;
-  rc = md3_rich_text_editor_destroy(rte);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* Mock 16: section index base create fails */
   g_md3_media_workspace_mock_fail = 16;
@@ -1053,8 +1046,6 @@ TEST test_md3_media_workspace_mock_failures(void) {
   rc = md3_section_index_destroy(si);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_md3_media_workspace_mock_fail = 0;
-  rc = md3_section_index_destroy(si);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* Mock 18: section index set sections fails */
   rc = md3_section_index_create(dummy_engine, &si);
@@ -1085,8 +1076,6 @@ TEST test_md3_media_workspace_mock_failures(void) {
   rc = md3_dockable_layout_destroy(layout);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_md3_media_workspace_mock_fail = 0;
-  rc = md3_dockable_layout_destroy(layout);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
 
 #endif
   PASS();

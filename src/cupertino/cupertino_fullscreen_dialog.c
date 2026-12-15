@@ -12,9 +12,17 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force cupertino_spring_get_preset failure. */
 int g_cupertino_dialog_mock_spring_preset_fail = 0;
+/** @brief Mock flag to force cupertino_spring_evaluate failure. */
 int g_cupertino_dialog_mock_spring_eval_fail = 0;
 
+/**
+ * @brief Mock wrapper for cupertino_spring_get_preset.
+ * @param preset Spring preset identifier.
+ * @param config Output spring configuration.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t
 mock_cupertino_spring_get_preset(enum cupertino_spring_preset preset,
                                  struct cupertino_spring_config *config) {
@@ -28,6 +36,14 @@ mock_cupertino_spring_get_preset(enum cupertino_spring_preset preset,
 #define cupertino_spring_get_preset mock_cupertino_spring_get_preset
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for cupertino_spring_evaluate.
+ * @param config Spring configuration.
+ * @param time_seconds Elapsed time in seconds.
+ * @param position Output position.
+ * @param velocity Output velocity.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t
 mock_cupertino_spring_evaluate(const struct cupertino_spring_config *config,
                                float time_seconds, float *position,
@@ -71,7 +87,14 @@ static ui_error_t cupertino_fullscreen_dialog_update_parent_transform(
 }
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force parent transform update failure. */
 int g_cupertino_dialog_mock_update_transform_fail = 0;
+
+/**
+ * @brief Mock wrapper for cupertino_fullscreen_dialog_update_parent_transform.
+ * @param dialog Fullscreen dialog instance.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t
 mock_update_parent_transform(struct cupertino_fullscreen_dialog *dialog) {
   if (g_cupertino_dialog_mock_update_transform_fail) {
@@ -91,8 +114,8 @@ ui_error_t cupertino_fullscreen_dialog_create(
     struct ui_engine *engine,
     const struct cupertino_fullscreen_dialog_descriptor *desc,
     struct cupertino_fullscreen_dialog **out_dialog) {
-  struct cupertino_fullscreen_dialog *dialog;
-  ui_error_t rc;
+  struct cupertino_fullscreen_dialog *dialog = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !desc || !out_dialog) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -154,18 +177,22 @@ ui_error_t cupertino_fullscreen_dialog_create(
   rc = cupertino_spring_get_preset(CUPERTINO_SPRING_PRESET_SNAPPY,
                                    &dialog->spring_cfg);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(dialog);
-    return rc;
+    goto cleanup;
   }
 
   rc = cupertino_fullscreen_dialog_update_parent_transform(dialog);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(dialog);
-    return rc;
+    goto cleanup;
   }
 
   *out_dialog = dialog;
-  return UI_ERROR_NONE;
+  dialog = NULL;
+
+cleanup:
+  if (dialog) {
+    C_MULTIPLATFORM_FREE(dialog);
+  }
+  return rc;
 }
 
 /** @brief cupertino_fullscreen_dialog_destroy function. */
@@ -182,23 +209,23 @@ ui_error_t cupertino_fullscreen_dialog_destroy(
 /** @brief cupertino_fullscreen_dialog_present function. */
 ui_error_t cupertino_fullscreen_dialog_present(
     struct cupertino_fullscreen_dialog *dialog) {
+  struct cupertino_spring_config new_cfg;
   ui_error_t rc;
 
   if (!dialog) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  dialog->state = CUPERTINO_DIALOG_STATE_PRESENTING;
-  dialog->drag_offset_y = 0.0f;
-  dialog->touch_velocity_y = 0.0f;
-  dialog->anim_elapsed_s = 0.0f;
-
-  rc = cupertino_spring_get_preset(CUPERTINO_SPRING_PRESET_SNAPPY,
-                                   &dialog->spring_cfg);
+  rc = cupertino_spring_get_preset(CUPERTINO_SPRING_PRESET_SNAPPY, &new_cfg);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
 
+  dialog->state = CUPERTINO_DIALOG_STATE_PRESENTING;
+  dialog->drag_offset_y = 0.0f;
+  dialog->touch_velocity_y = 0.0f;
+  dialog->anim_elapsed_s = 0.0f;
+  dialog->spring_cfg = new_cfg;
   dialog->spring_cfg.initial_position = dialog->current_progress;
   dialog->spring_cfg.target_position = 1.0f;
   dialog->spring_cfg.initial_velocity = 0.0f;
@@ -209,22 +236,23 @@ ui_error_t cupertino_fullscreen_dialog_present(
 /** @brief cupertino_fullscreen_dialog_dismiss function. */
 ui_error_t cupertino_fullscreen_dialog_dismiss(
     struct cupertino_fullscreen_dialog *dialog) {
+  struct cupertino_spring_config new_cfg;
   ui_error_t rc;
 
   if (!dialog) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  dialog->state = CUPERTINO_DIALOG_STATE_DISMISSING;
-  dialog->anim_elapsed_s = 0.0f;
-  dialog->dismiss_invoked_count++;
-
   rc = cupertino_spring_get_preset(CUPERTINO_SPRING_PRESET_SHEET_DISMISS,
-                                   &dialog->spring_cfg);
+                                   &new_cfg);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
 
+  dialog->state = CUPERTINO_DIALOG_STATE_DISMISSING;
+  dialog->anim_elapsed_s = 0.0f;
+  dialog->dismiss_invoked_count++;
+  dialog->spring_cfg = new_cfg;
   dialog->spring_cfg.initial_position = dialog->current_progress;
   dialog->spring_cfg.target_position = 0.0f;
   dialog->spring_cfg.initial_velocity =
@@ -237,6 +265,10 @@ ui_error_t cupertino_fullscreen_dialog_dismiss(
 ui_error_t
 cupertino_fullscreen_dialog_tick(struct cupertino_fullscreen_dialog *dialog,
                                  float delta_sec, int *out_is_settled) {
+  enum cupertino_dialog_transition_state prev_state;
+  float prev_elapsed;
+  float prev_progress;
+  float new_elapsed;
   ui_error_t rc;
   int settled;
   float pos, vel;
@@ -248,15 +280,19 @@ cupertino_fullscreen_dialog_tick(struct cupertino_fullscreen_dialog *dialog,
   settled = 0;
   pos = 0.0f;
   vel = 0.0f;
+  prev_state = dialog->state;
+  prev_elapsed = dialog->anim_elapsed_s;
+  prev_progress = dialog->current_progress;
 
   if (dialog->state == CUPERTINO_DIALOG_STATE_PRESENTING) {
-    dialog->anim_elapsed_s += delta_sec;
-    rc = cupertino_spring_evaluate(&dialog->spring_cfg, dialog->anim_elapsed_s,
-                                   &pos, &vel);
+    new_elapsed = dialog->anim_elapsed_s + delta_sec;
+    rc =
+        cupertino_spring_evaluate(&dialog->spring_cfg, new_elapsed, &pos, &vel);
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
 
+    dialog->anim_elapsed_s = new_elapsed;
     dialog->current_progress = pos;
     if (dialog->anim_elapsed_s >= 0.5f ||
         (dialog->anim_elapsed_s > 0.1f && pos >= 0.999f)) {
@@ -265,13 +301,14 @@ cupertino_fullscreen_dialog_tick(struct cupertino_fullscreen_dialog *dialog,
       settled = 1;
     }
   } else if (dialog->state == CUPERTINO_DIALOG_STATE_DISMISSING) {
-    dialog->anim_elapsed_s += delta_sec;
-    rc = cupertino_spring_evaluate(&dialog->spring_cfg, dialog->anim_elapsed_s,
-                                   &pos, &vel);
+    new_elapsed = dialog->anim_elapsed_s + delta_sec;
+    rc =
+        cupertino_spring_evaluate(&dialog->spring_cfg, new_elapsed, &pos, &vel);
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
 
+    dialog->anim_elapsed_s = new_elapsed;
     dialog->current_progress = pos;
     if (dialog->anim_elapsed_s >= 0.5f ||
         (dialog->anim_elapsed_s > 0.1f && pos <= 0.001f)) {
@@ -285,6 +322,9 @@ cupertino_fullscreen_dialog_tick(struct cupertino_fullscreen_dialog *dialog,
 
   rc = cupertino_fullscreen_dialog_update_parent_transform(dialog);
   if (rc != UI_ERROR_NONE) {
+    dialog->state = prev_state;
+    dialog->anim_elapsed_s = prev_elapsed;
+    dialog->current_progress = prev_progress;
     return rc;
   }
 
@@ -312,6 +352,8 @@ ui_error_t cupertino_fullscreen_dialog_drag_start(
 /** @brief cupertino_fullscreen_dialog_drag_update function. */
 ui_error_t cupertino_fullscreen_dialog_drag_update(
     struct cupertino_fullscreen_dialog *dialog, float delta_y) {
+  float prev_offset;
+  float prev_progress;
   float p;
   ui_error_t rc;
 
@@ -328,6 +370,9 @@ ui_error_t cupertino_fullscreen_dialog_drag_update(
     delta_y = 0.0f;
   }
 
+  prev_offset = dialog->drag_offset_y;
+  prev_progress = dialog->current_progress;
+
   dialog->drag_offset_y = delta_y;
   p = 1.0f - (delta_y / dialog->screen_height);
   if (p < 0.0f) {
@@ -337,6 +382,8 @@ ui_error_t cupertino_fullscreen_dialog_drag_update(
 
   rc = cupertino_fullscreen_dialog_update_parent_transform(dialog);
   if (rc != UI_ERROR_NONE) {
+    dialog->drag_offset_y = prev_offset;
+    dialog->current_progress = prev_progress;
     return rc;
   }
 
@@ -347,6 +394,7 @@ ui_error_t cupertino_fullscreen_dialog_drag_update(
 ui_error_t
 cupertino_fullscreen_dialog_drag_end(struct cupertino_fullscreen_dialog *dialog,
                                      float velocity_y, int *out_will_dismiss) {
+  float prev_velocity;
   float norm_dist;
   int will_dismiss;
   ui_error_t rc;
@@ -359,6 +407,7 @@ cupertino_fullscreen_dialog_drag_end(struct cupertino_fullscreen_dialog *dialog,
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  prev_velocity = dialog->touch_velocity_y;
   dialog->touch_velocity_y = velocity_y;
   norm_dist = dialog->drag_offset_y / dialog->screen_height;
 
@@ -371,11 +420,13 @@ cupertino_fullscreen_dialog_drag_end(struct cupertino_fullscreen_dialog *dialog,
   if (will_dismiss) {
     rc = cupertino_fullscreen_dialog_dismiss(dialog);
     if (rc != UI_ERROR_NONE) {
+      dialog->touch_velocity_y = prev_velocity;
       return rc;
     }
   } else {
     rc = cupertino_fullscreen_dialog_present(dialog);
     if (rc != UI_ERROR_NONE) {
+      dialog->touch_velocity_y = prev_velocity;
       return rc;
     }
   }
@@ -448,8 +499,21 @@ ui_error_t cupertino_fullscreen_dialog_set_views(
 }
 
 #ifdef UI_TEST_MOCK_ALLOC
+/**
+ * @brief Test helper exposing
+ * cupertino_fullscreen_dialog_update_parent_transform.
+ * @param dialog Fullscreen dialog instance.
+ * @return UI_ERROR_NONE on success.
+ */
 ui_error_t test_cupertino_fullscreen_dialog_update_parent_transform(
     struct cupertino_fullscreen_dialog *dialog);
+
+/**
+ * @brief Test helper exposing
+ * cupertino_fullscreen_dialog_update_parent_transform.
+ * @param dialog Fullscreen dialog instance.
+ * @return UI_ERROR_NONE on success.
+ */
 ui_error_t test_cupertino_fullscreen_dialog_update_parent_transform(
     struct cupertino_fullscreen_dialog *dialog) {
   return (cupertino_fullscreen_dialog_update_parent_transform)(dialog);

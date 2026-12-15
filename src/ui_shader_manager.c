@@ -49,8 +49,20 @@
 int g_mock_shader_fail = 0;
 /** @brief Internal mock fail flag for program. */
 int g_mock_program_fail = 0;
+/** @brief Countdown to fail the N-th mock GL call (-1 = disabled). */
+int g_mock_gl_fail_countdown = -1;
 /** @brief Internal mock ID counter. */
 static unsigned int mock_id_counter = 1;
+
+/**
+ * @def UI_SHOULD_FAIL_MOCK_GL
+ * @brief Checks and decrements the mock GL call failure countdown.
+ */
+#define UI_SHOULD_FAIL_MOCK_GL()                                               \
+  (g_mock_gl_fail_countdown < 0                                                \
+       ? 0                                                                     \
+       : (g_mock_gl_fail_countdown == 0 ? (g_mock_gl_fail_countdown = -1, 1)   \
+                                        : (g_mock_gl_fail_countdown--, 0)))
 
 /**
  * @brief Mocks glCreateShader.
@@ -61,6 +73,9 @@ static unsigned int mock_glCreateShader_impl(int type) {
   int unused_type;
   unused_type = type;
   type = unused_type;
+  if (UI_SHOULD_FAIL_MOCK_GL()) {
+    return 0;
+  }
   return mock_id_counter++;
 }
 
@@ -86,6 +101,9 @@ static ui_error_t mock_glShaderSource(unsigned int shader, int count,
   string = unused_string;
   unused_length = length;
   length = unused_length;
+  if (UI_SHOULD_FAIL_MOCK_GL()) {
+    return UI_ERROR_UNKNOWN;
+  }
   return UI_ERROR_NONE;
 }
 
@@ -98,6 +116,9 @@ static ui_error_t mock_glCompileShader(unsigned int shader) {
   unsigned int unused_shader;
   unused_shader = shader;
   shader = unused_shader;
+  if (UI_SHOULD_FAIL_MOCK_GL()) {
+    return UI_ERROR_UNKNOWN;
+  }
   return UI_ERROR_NONE;
 }
 
@@ -113,6 +134,9 @@ static ui_error_t mock_glGetShaderiv(unsigned int shader, int pname,
   int unused_pname;
   unused_pname = pname;
   pname = unused_pname;
+  if (UI_SHOULD_FAIL_MOCK_GL()) {
+    return UI_ERROR_UNKNOWN;
+  }
   *params = (g_mock_shader_fail == (int)shader) ? 0 : 1;
   return UI_ERROR_NONE;
 }
@@ -122,6 +146,9 @@ static ui_error_t mock_glGetShaderiv(unsigned int shader, int pname,
  * @return The mocked program ID.
  */
 static unsigned int mock_glCreateProgram_impl(void) {
+  if (UI_SHOULD_FAIL_MOCK_GL()) {
+    return 0;
+  }
   return mock_id_counter++;
 }
 
@@ -139,6 +166,9 @@ static ui_error_t mock_glAttachShader(unsigned int program,
   program = unused_prog;
   unused_shdr = shader;
   shader = unused_shdr;
+  if (UI_SHOULD_FAIL_MOCK_GL()) {
+    return UI_ERROR_UNKNOWN;
+  }
   return UI_ERROR_NONE;
 }
 
@@ -151,6 +181,9 @@ static ui_error_t mock_glLinkProgram(unsigned int program) {
   unsigned int unused_prog;
   unused_prog = program;
   program = unused_prog;
+  if (UI_SHOULD_FAIL_MOCK_GL()) {
+    return UI_ERROR_UNKNOWN;
+  }
   return UI_ERROR_NONE;
 }
 
@@ -169,6 +202,9 @@ static ui_error_t mock_glGetProgramiv(unsigned int program, int pname,
   program = unused_prog;
   unused_pname = pname;
   pname = unused_pname;
+  if (UI_SHOULD_FAIL_MOCK_GL()) {
+    return UI_ERROR_UNKNOWN;
+  }
   *params = g_mock_program_fail ? 0 : 1;
   return UI_ERROR_NONE;
 }
@@ -178,7 +214,7 @@ static ui_error_t mock_glGetProgramiv(unsigned int program, int pname,
  * @param shader The shader ID.
  * @return UI_ERROR_NONE.
  */
-static ui_error_t mock_glDeleteShader(unsigned int shader) {
+static ui_error_t mock_gl_shader_destroy(unsigned int shader) {
   unsigned int unused_shader;
   unused_shader = shader;
   shader = unused_shader;
@@ -190,7 +226,7 @@ static ui_error_t mock_glDeleteShader(unsigned int shader) {
  * @param program The program ID.
  * @return UI_ERROR_NONE.
  */
-static ui_error_t mock_glDeleteProgram(unsigned int program) {
+static ui_error_t mock_gl_program_destroy(unsigned int program) {
   unsigned int unused_prog;
   unused_prog = program;
   program = unused_prog;
@@ -290,30 +326,163 @@ static ui_error_t mock_glUniform1f(int location, float v0) {
 #define UI_GL_ATTACH_SHADER mock_glAttachShader
 #define UI_GL_LINK_PROGRAM mock_glLinkProgram
 #define UI_GL_GET_PROGRAMIV mock_glGetProgramiv
-#define UI_GL_DELETE_SHADER mock_glDeleteShader
-#define UI_GL_DELETE_PROGRAM mock_glDeleteProgram
+#define UI_GL_DELETE_SHADER mock_gl_shader_destroy
+#define UI_GL_DELETE_PROGRAM mock_gl_program_destroy
 #define UI_GL_GET_UNIFORM_LOCATION mock_glGetUniformLocation_impl
 #define UI_GL_UNIFORM_MATRIX4FV mock_glUniformMatrix4fv
 #define UI_GL_UNIFORM4F mock_glUniform4f
 #define UI_GL_UNIFORM1F mock_glUniform1f
 /** @endcond */
 #else
-/* Assume standard GLES2 headers are available (e.g. Linux, Emscripten) */
+/* Standard GLES2 wrappers returning ui_error_t for uniform error checking */
+/**
+ * @brief Wraps glShaderSource.
+ * @param shader Shader handle.
+ * @param count String count.
+ * @param string Source string array.
+ * @param length Length array.
+ * @return UI_ERROR_NONE.
+ */
+static ui_error_t gles_shader_source(unsigned int shader, int count,
+                                     const char **string, const int *length) {
+  glShaderSource(shader, count, string, length);
+  return UI_ERROR_NONE;
+}
+
+/**
+ * @brief Wraps glCompileShader.
+ * @param shader Shader handle.
+ * @return UI_ERROR_NONE.
+ */
+static ui_error_t gles_compile_shader(unsigned int shader) {
+  glCompileShader(shader);
+  return UI_ERROR_NONE;
+}
+
+/**
+ * @brief Wraps glGetShaderiv.
+ * @param shader Shader handle.
+ * @param pname Parameter enum.
+ * @param params Output integer.
+ * @return UI_ERROR_NONE.
+ */
+static ui_error_t gles_get_shaderiv(unsigned int shader, int pname,
+                                    int *params) {
+  glGetShaderiv(shader, (GLenum)pname, params);
+  return UI_ERROR_NONE;
+}
+
+/**
+ * @brief Wraps glAttachShader.
+ * @param program Program handle.
+ * @param shader Shader handle.
+ * @return UI_ERROR_NONE.
+ */
+static ui_error_t gles_attach_shader(unsigned int program,
+                                     unsigned int shader) {
+  glAttachShader(program, shader);
+  return UI_ERROR_NONE;
+}
+
+/**
+ * @brief Wraps glLinkProgram.
+ * @param program Program handle.
+ * @return UI_ERROR_NONE.
+ */
+static ui_error_t gles_link_program(unsigned int program) {
+  glLinkProgram(program);
+  return UI_ERROR_NONE;
+}
+
+/**
+ * @brief Wraps glGetProgramiv.
+ * @param program Program handle.
+ * @param pname Parameter enum.
+ * @param params Output integer.
+ * @return UI_ERROR_NONE.
+ */
+static ui_error_t gles_get_programiv(unsigned int program, int pname,
+                                     int *params) {
+  glGetProgramiv(program, (GLenum)pname, params);
+  return UI_ERROR_NONE;
+}
+
+/**
+ * @brief Wraps glDeleteShader.
+ * @param shader Shader handle.
+ * @return UI_ERROR_NONE.
+ */
+static ui_error_t gles_shader_destroy(unsigned int shader) {
+  glDeleteShader(shader);
+  return UI_ERROR_NONE;
+}
+
+/**
+ * @brief Wraps glDeleteProgram.
+ * @param program Program handle.
+ * @return UI_ERROR_NONE.
+ */
+static ui_error_t gles_program_destroy(unsigned int program) {
+  glDeleteProgram(program);
+  return UI_ERROR_NONE;
+}
+
+/**
+ * @brief Wraps glUniformMatrix4fv.
+ * @param location Uniform location.
+ * @param count Matrix count.
+ * @param transpose Transpose flag.
+ * @param value Matrix float pointer.
+ * @return UI_ERROR_NONE.
+ */
+static ui_error_t gles_uniform_matrix4fv(int location, int count,
+                                         unsigned char transpose,
+                                         const float *value) {
+  glUniformMatrix4fv(location, count, transpose, value);
+  return UI_ERROR_NONE;
+}
+
+/**
+ * @brief Wraps glUniform4f.
+ * @param location Uniform location.
+ * @param v0 First component.
+ * @param v1 Second component.
+ * @param v2 Third component.
+ * @param v3 Fourth component.
+ * @return UI_ERROR_NONE.
+ */
+static ui_error_t gles_uniform4f(int location, float v0, float v1, float v2,
+                                 float v3) {
+  glUniform4f(location, v0, v1, v2, v3);
+  return UI_ERROR_NONE;
+}
+
+/**
+ * @brief Wraps glUniform1f.
+ * @param location Uniform location.
+ * @param v0 Float value.
+ * @return UI_ERROR_NONE.
+ */
+static ui_error_t gles_uniform1f(int location, float v0) {
+  glUniform1f(location, v0);
+  return UI_ERROR_NONE;
+}
+
 /** @cond */
 #define UI_GL_CREATE_SHADER glCreateShader
-#define UI_GL_SHADER_SOURCE glShaderSource
-#define UI_GL_COMPILE_SHADER glCompileShader
-#define UI_GL_GET_SHADERIV glGetShaderiv
+#define UI_GL_SHADER_SOURCE gles_shader_source
+#define UI_GL_COMPILE_SHADER gles_compile_shader
+#define UI_GL_GET_SHADERIV gles_get_shaderiv
 #define UI_GL_CREATE_PROGRAM glCreateProgram
-#define UI_GL_ATTACH_SHADER glAttachShader
-#define UI_GL_LINK_PROGRAM glLinkProgram
-#define UI_GL_GET_PROGRAMIV glGetProgramiv
-#define UI_GL_DELETE_SHADER glDeleteShader
-#define UI_GL_DELETE_PROGRAM glDeleteProgram
+#define UI_GL_ATTACH_SHADER gles_attach_shader
+#define UI_GL_LINK_PROGRAM gles_link_program
+#define UI_GL_GET_PROGRAMIV gles_get_programiv
+#define UI_GL_DELETE_SHADER gles_shader_destroy
+#define UI_GL_DELETE_PROGRAM gles_program_destroy
 #define UI_GL_GET_UNIFORM_LOCATION glGetUniformLocation
-#define UI_GL_UNIFORM_MATRIX4FV glUniformMatrix4fv
-#define UI_GL_UNIFORM4F glUniform4f
-#define UI_GL_UNIFORM1F glUniform1f
+#define UI_GL_UNIFORM_MATRIX4FV gles_uniform_matrix4fv
+#define UI_GL_UNIFORM4F gles_uniform4f
+#define UI_GL_UNIFORM1F gles_uniform1f
 /** @endcond */
 #endif
 
@@ -369,6 +538,7 @@ ui_error_t ui_shader_manager_create(struct ui_shader_manager **out_manager) {
 ui_error_t ui_shader_manager_destroy(struct ui_shader_manager *manager) {
   struct ui_shader_entry *current;
   struct ui_shader_entry *next;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!manager) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -377,13 +547,14 @@ ui_error_t ui_shader_manager_destroy(struct ui_shader_manager *manager) {
   current = manager->head;
   while (current) {
     next = current->next;
-    UI_GL_DELETE_PROGRAM(current->program_id);
+    rc = ui_error_coalesce_destroy(rc,
+                                   UI_GL_DELETE_PROGRAM(current->program_id));
     C_MULTIPLATFORM_FREE(current);
     current = next;
   }
 
   C_MULTIPLATFORM_FREE(manager);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**
@@ -400,12 +571,13 @@ ui_error_t ui_shader_manager_get_program(struct ui_shader_manager *manager,
                                          const char *vertex_source,
                                          const char *fragment_source,
                                          unsigned int *out_program_id) {
-  struct ui_shader_entry *current;
-  struct ui_shader_entry *new_entry;
-  unsigned int vertex_shader;
-  unsigned int fragment_shader;
-  unsigned int program_id;
-  int success;
+  struct ui_shader_entry *current = NULL;
+  struct ui_shader_entry *new_entry = NULL;
+  unsigned int vertex_shader = 0;
+  unsigned int fragment_shader = 0;
+  unsigned int program_id = 0;
+  int success = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!manager || !name || !vertex_source || !fragment_source ||
       !out_program_id) {
@@ -424,46 +596,86 @@ ui_error_t ui_shader_manager_get_program(struct ui_shader_manager *manager,
 
   /* Compile vertex shader */
   vertex_shader = UI_GL_CREATE_SHADER(GL_VERTEX_SHADER);
-  UI_GL_SHADER_SOURCE(vertex_shader, 1, &vertex_source, NULL);
-  UI_GL_COMPILE_SHADER(vertex_shader);
-  UI_GL_GET_SHADERIV(vertex_shader, GL_COMPILE_STATUS, &success);
+  if (vertex_shader == 0) {
+    rc = UI_ERROR_UNKNOWN;
+    goto cleanup;
+  }
+  rc = UI_GL_SHADER_SOURCE(vertex_shader, 1, &vertex_source, NULL);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+  rc = UI_GL_COMPILE_SHADER(vertex_shader);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+  success = 0;
+  rc = UI_GL_GET_SHADERIV(vertex_shader, GL_COMPILE_STATUS, &success);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
   if (!success) {
-    UI_GL_DELETE_SHADER(vertex_shader);
-    return UI_ERROR_UNKNOWN;
+    rc = UI_ERROR_UNKNOWN;
+    goto cleanup;
   }
 
   /* Compile fragment shader */
   fragment_shader = UI_GL_CREATE_SHADER(GL_FRAGMENT_SHADER);
-  UI_GL_SHADER_SOURCE(fragment_shader, 1, &fragment_source, NULL);
-  UI_GL_COMPILE_SHADER(fragment_shader);
-  UI_GL_GET_SHADERIV(fragment_shader, GL_COMPILE_STATUS, &success);
+  if (fragment_shader == 0) {
+    rc = UI_ERROR_UNKNOWN;
+    goto cleanup;
+  }
+  rc = UI_GL_SHADER_SOURCE(fragment_shader, 1, &fragment_source, NULL);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+  rc = UI_GL_COMPILE_SHADER(fragment_shader);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+  success = 0;
+  rc = UI_GL_GET_SHADERIV(fragment_shader, GL_COMPILE_STATUS, &success);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
   if (!success) {
-    UI_GL_DELETE_SHADER(vertex_shader);
-    UI_GL_DELETE_SHADER(fragment_shader);
-    return UI_ERROR_UNKNOWN;
+    rc = UI_ERROR_UNKNOWN;
+    goto cleanup;
   }
 
   /* Link program */
   program_id = UI_GL_CREATE_PROGRAM();
-  UI_GL_ATTACH_SHADER(program_id, vertex_shader);
-  UI_GL_ATTACH_SHADER(program_id, fragment_shader);
-  UI_GL_LINK_PROGRAM(program_id);
-  UI_GL_GET_PROGRAMIV(program_id, GL_LINK_STATUS, &success);
-
-  UI_GL_DELETE_SHADER(vertex_shader);
-  UI_GL_DELETE_SHADER(fragment_shader);
-
+  if (program_id == 0) {
+    rc = UI_ERROR_UNKNOWN;
+    goto cleanup;
+  }
+  rc = UI_GL_ATTACH_SHADER(program_id, vertex_shader);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+  rc = UI_GL_ATTACH_SHADER(program_id, fragment_shader);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+  rc = UI_GL_LINK_PROGRAM(program_id);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+  success = 0;
+  rc = UI_GL_GET_PROGRAMIV(program_id, GL_LINK_STATUS, &success);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
   if (!success) {
-    UI_GL_DELETE_PROGRAM(program_id);
-    return UI_ERROR_UNKNOWN;
+    rc = UI_ERROR_UNKNOWN;
+    goto cleanup;
   }
 
   /* Cache the compiled program */
   new_entry = (struct ui_shader_entry *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_shader_entry));
   if (!new_entry) {
-    UI_GL_DELETE_PROGRAM(program_id);
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
   UI_STRNCPY(new_entry->name, sizeof(new_entry->name), name,
@@ -475,7 +687,19 @@ ui_error_t ui_shader_manager_get_program(struct ui_shader_manager *manager,
   manager->head = new_entry;
 
   *out_program_id = program_id;
-  return UI_ERROR_NONE;
+  program_id = 0;
+
+cleanup:
+  if (vertex_shader != 0) {
+    rc = ui_error_coalesce_destroy(rc, UI_GL_DELETE_SHADER(vertex_shader));
+  }
+  if (fragment_shader != 0) {
+    rc = ui_error_coalesce_destroy(rc, UI_GL_DELETE_SHADER(fragment_shader));
+  }
+  if (program_id != 0) {
+    rc = ui_error_coalesce_destroy(rc, UI_GL_DELETE_PROGRAM(program_id));
+  }
+  return rc;
 }
 
 /**
@@ -494,7 +718,7 @@ ui_error_t ui_shader_manager_set_uniform_matrix(
     return UI_ERROR_INVALID_ARGUMENT;
   loc = UI_GL_GET_UNIFORM_LOCATION(program_id, uniform_name);
   if (loc >= 0) {
-    UI_GL_UNIFORM_MATRIX4FV(loc, 1, 0, matrix4x4); /* GL_FALSE = 0 */
+    return UI_GL_UNIFORM_MATRIX4FV(loc, 1, 0, matrix4x4); /* GL_FALSE = 0 */
   }
   return UI_ERROR_NONE;
 }
@@ -518,7 +742,7 @@ ui_error_t ui_shader_manager_set_uniform_color(
     return UI_ERROR_INVALID_ARGUMENT;
   loc = UI_GL_GET_UNIFORM_LOCATION(program_id, uniform_name);
   if (loc >= 0) {
-    UI_GL_UNIFORM4F(loc, r, g, b, a);
+    return UI_GL_UNIFORM4F(loc, r, g, b, a);
   }
   return UI_ERROR_NONE;
 }
@@ -540,7 +764,7 @@ ui_shader_manager_set_uniform_float(struct ui_shader_manager *manager,
     return UI_ERROR_INVALID_ARGUMENT;
   loc = UI_GL_GET_UNIFORM_LOCATION(program_id, uniform_name);
   if (loc >= 0) {
-    UI_GL_UNIFORM1F(loc, value);
+    return UI_GL_UNIFORM1F(loc, value);
   }
   return UI_ERROR_NONE;
 }

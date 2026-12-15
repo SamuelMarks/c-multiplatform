@@ -12,14 +12,21 @@
 #include "ui_focus_manager.h"
 #include "ui_dom_node.h"
 #include <stdio.h>
+#include <string.h>
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Fault-injection selector for popover unit tests. */
 int g_popover_mock_fail = 0;
+/** @brief Fault-injection countdown for backdrop destruction. */
 int g_popover_backdrop_destroy_mock_fail = 0;
+/** @brief Fault-injection countdown for component destruction. */
 int g_popover_component_destroy_mock_fail = 0;
+/** @brief Fault-injection countdown for DOM node destruction. */
 int g_popover_dom_node_destroy_mock_fail = 0;
+/** @brief Fault-injection countdown for remove_child. */
 int g_popover_remove_child_mock_fail = 0;
+/** @brief Fault-injection countdown for overlay unmounting. */
 int g_popover_unmount_mock_fail = 0;
 
 /**
@@ -28,12 +35,12 @@ int g_popover_unmount_mock_fail = 0;
  * @return Error code.
  */
 static ui_error_t mock_popover_component_destroy(struct ui_component *comp) {
+  ui_error_t rc = (ui_component_destroy)(comp);
   if (g_popover_component_destroy_mock_fail > 0) {
     g_popover_component_destroy_mock_fail--;
-    (ui_component_destroy)(comp);
     return UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(comp);
+  return rc;
 }
 #undef ui_component_destroy
 /** @cond */
@@ -46,12 +53,12 @@ static ui_error_t mock_popover_component_destroy(struct ui_component *comp) {
  * @return Error code.
  */
 static ui_error_t mock_popover_backdrop_destroy(struct ui_backdrop *backdrop) {
+  ui_error_t rc = (ui_backdrop_destroy)(backdrop);
   if (g_popover_backdrop_destroy_mock_fail > 0) {
     g_popover_backdrop_destroy_mock_fail--;
-    (ui_backdrop_destroy)(backdrop);
     return UI_ERROR_UNKNOWN;
   }
-  return (ui_backdrop_destroy)(backdrop);
+  return rc;
 }
 #undef ui_backdrop_destroy
 /** @cond */
@@ -64,12 +71,12 @@ static ui_error_t mock_popover_backdrop_destroy(struct ui_backdrop *backdrop) {
  * @return Error code.
  */
 static ui_error_t mock_popover_dom_node_destroy(struct ui_dom_node *node) {
+  ui_error_t rc = (ui_dom_node_destroy)(node);
   if (g_popover_dom_node_destroy_mock_fail > 0) {
     g_popover_dom_node_destroy_mock_fail--;
-    (ui_dom_node_destroy)(node);
     return UI_ERROR_UNKNOWN;
   }
-  return (ui_dom_node_destroy)(node);
+  return rc;
 }
 #undef ui_dom_node_destroy
 /** @cond */
@@ -255,12 +262,12 @@ mock_popover_focus_manager_pop_trap(struct ui_focus_manager *mgr) {
 static ui_error_t
 mock_popover_overlay_director_unmount(struct ui_overlay_director *director,
                                       struct ui_overlay *overlay) {
+  ui_error_t rc = (ui_overlay_director_unmount)(director, overlay);
   if (g_popover_unmount_mock_fail > 0) {
     g_popover_unmount_mock_fail--;
-    (ui_overlay_director_unmount)(director, overlay);
     return UI_ERROR_UNKNOWN;
   }
-  return (ui_overlay_director_unmount)(director, overlay);
+  return rc;
 }
 #undef ui_overlay_director_unmount
 /** @cond */
@@ -276,12 +283,12 @@ mock_popover_overlay_director_unmount(struct ui_overlay_director *director,
 static ui_error_t
 mock_popover_dom_node_remove_child(struct ui_dom_node *parent,
                                    struct ui_dom_node *child) {
+  ui_error_t rc = (ui_dom_node_remove_child)(parent, child);
   if (g_popover_remove_child_mock_fail > 0) {
     g_popover_remove_child_mock_fail--;
-    (ui_dom_node_remove_child)(parent, child);
     return UI_ERROR_UNKNOWN;
   }
-  return (ui_dom_node_remove_child)(parent, child);
+  return rc;
 }
 #undef ui_dom_node_remove_child
 /** @cond */
@@ -315,53 +322,6 @@ struct ui_popover_base {
 };
 
 /**
- * @brief Creates a new popover base widget.
- * @param[out] out_popover Pointer to store the created widget.
- * @return UI_ERROR_NONE on success.
- */
-ui_error_t ui_popover_base_create(struct ui_popover_base **out_popover) {
-  struct ui_popover_base *popover;
-  ui_error_t rc;
-
-  if (!out_popover)
-    return UI_ERROR_INVALID_ARGUMENT;
-
-  popover = (struct ui_popover_base *)C_MULTIPLATFORM_MALLOC(
-      sizeof(struct ui_popover_base));
-  if (!popover)
-    return UI_ERROR_OUT_OF_MEMORY;
-
-  popover->is_open = 0;
-  popover->active_overlay = NULL;
-  popover->active_focus_mgr = NULL;
-  popover->active_director = NULL;
-  popover->current_x = 0.0f;
-  popover->current_y = 0.0f;
-  popover->current_width = 0.0f;
-  popover->current_height = 0.0f;
-
-  rc = ui_component_create(&popover->overlay_component);
-  if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(popover);
-    return rc;
-  }
-
-  rc = ui_backdrop_create(&popover->backdrop);
-  if (rc != UI_ERROR_NONE) {
-    ui_error_t rc_cleanup = ui_component_destroy(popover->overlay_component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      C_MULTIPLATFORM_FREE(popover);
-      return rc_cleanup;
-    }
-    C_MULTIPLATFORM_FREE(popover);
-    return rc;
-  }
-
-  *out_popover = popover;
-  return UI_ERROR_NONE;
-}
-
-/**
  * @brief Internal rollback helper to detach content node before destroying
  * temporary root.
  * @param[in,out] root Temporary overlay root node.
@@ -374,38 +334,107 @@ static ui_error_t detach_content_for_destroy(struct ui_dom_node *root,
 }
 
 /**
+ * @brief Internal teardown helper to unmount an active popover overlay.
+ * @param[in,out] director Active overlay director.
+ * @param[in,out] overlay Active overlay handle.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t
+popover_unmount_overlay_destroy(struct ui_overlay_director *director,
+                                struct ui_overlay *overlay) {
+  return ui_overlay_director_unmount(director, overlay);
+}
+
+/**
+ * @brief Internal teardown helper to pop a focus trap on popover close.
+ * @param[in,out] mgr Focus manager.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t popover_pop_trap_destroy(struct ui_focus_manager *mgr) {
+  return ui_focus_manager_pop_trap(mgr);
+}
+
+/**
+ * @brief Internal teardown helper to close an open popover during destroy.
+ * @param[in,out] popover Popover instance.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t popover_close_on_destroy(struct ui_popover_base *popover) {
+  return ui_popover_base_close(popover);
+}
+
+/**
+ * @brief Creates a new popover base widget.
+ * @param[out] out_popover Pointer to store the created widget.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+ui_error_t ui_popover_base_create(struct ui_popover_base **out_popover) {
+  struct ui_popover_base *popover = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
+
+  if (!out_popover) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+
+  popover = (struct ui_popover_base *)C_MULTIPLATFORM_MALLOC(
+      sizeof(struct ui_popover_base));
+  if (!popover) {
+    return UI_ERROR_OUT_OF_MEMORY;
+  }
+  memset(popover, 0, sizeof(*popover));
+
+  rc = ui_component_create(&popover->overlay_component);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
+  rc = ui_backdrop_create(&popover->backdrop);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
+  *out_popover = popover;
+  popover = NULL;
+
+cleanup:
+  if (popover) {
+    rc = ui_error_coalesce_destroy(rc, ui_popover_base_destroy(popover));
+  }
+  return rc;
+}
+
+/**
  * @brief Destroys a popover base widget.
  * @param[in,out] popover The widget to destroy.
- * @return UI_ERROR_NONE on success.
+ * @return UI_ERROR_NONE on success, or the first teardown error code.
  */
 ui_error_t ui_popover_base_destroy(struct ui_popover_base *popover) {
-  ui_error_t first_rc = UI_ERROR_NONE;
-  ui_error_t rc_cleanup = UI_ERROR_NONE;
+  ui_error_t rc = UI_ERROR_NONE;
 
-  if (!popover)
+  if (!popover) {
     return UI_ERROR_NONE;
+  }
+
+  popover->open_signal = NULL;
+  popover->animating_signal = NULL;
 
   if (popover->is_open) {
-    rc_cleanup = ui_popover_base_close(popover);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      first_rc = rc_cleanup;
-      goto destroy_backdrop;
-    }
+    rc = ui_error_coalesce_destroy(rc, popover_close_on_destroy(popover));
   }
 
-destroy_backdrop:
-  rc_cleanup = ui_backdrop_destroy(popover->backdrop);
-  if (rc_cleanup != UI_ERROR_NONE && first_rc == UI_ERROR_NONE) {
-    first_rc = rc_cleanup;
+  if (popover->backdrop) {
+    rc = ui_error_coalesce_destroy(rc, ui_backdrop_destroy(popover->backdrop));
+    popover->backdrop = NULL;
   }
 
-  rc_cleanup = ui_component_destroy(popover->overlay_component);
-  if (rc_cleanup != UI_ERROR_NONE && first_rc == UI_ERROR_NONE) {
-    first_rc = rc_cleanup;
+  if (popover->overlay_component) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_component_destroy(popover->overlay_component));
+    popover->overlay_component = NULL;
   }
 
   C_MULTIPLATFORM_FREE(popover);
-  return (first_rc != UI_ERROR_NONE) ? first_rc : rc_cleanup;
+  return rc;
 }
 
 /**
@@ -419,7 +448,7 @@ destroy_backdrop:
  * @param[in] anchor_config Configuration for anchoring the popover.
  * @param[in] viewport_width Width of the viewport.
  * @param[in] viewport_height Height of the viewport.
- * @return UI_ERROR_NONE on success.
+ * @return UI_ERROR_NONE on success, or an error code.
  */
 ui_error_t ui_popover_base_open(struct ui_popover_base *popover,
                                 struct ui_dom_node *content,
@@ -428,13 +457,14 @@ ui_error_t ui_popover_base_open(struct ui_popover_base *popover,
                                 const struct ui_layout_node *trigger_layout,
                                 const struct ui_anchor_config *anchor_config,
                                 float viewport_width, float viewport_height) {
-
-  float x = 0.0f, y = 0.0f;
-  ui_error_t rc;
-  ui_error_t rc_cleanup;
+  float x = 0.0f;
+  float y = 0.0f;
+  ui_error_t rc = UI_ERROR_NONE;
   struct ui_layout_node overlay_layout;
   char style_buf[256];
   struct ui_dom_node *root_node = NULL;
+  int content_attached = 0;
+  int mounted = 0;
 
   if (!popover || !content || !director || !trigger_layout || !anchor_config) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -447,8 +477,7 @@ ui_error_t ui_popover_base_open(struct ui_popover_base *popover,
     }
   }
 
-  overlay_layout.x = 0;
-  overlay_layout.y = 0;
+  memset(&overlay_layout, 0, sizeof(overlay_layout));
   overlay_layout.width = 200.0f;
   overlay_layout.height = 150.0f;
 
@@ -459,33 +488,24 @@ ui_error_t ui_popover_base_open(struct ui_popover_base *popover,
     return rc;
   }
 
-  /* Cache coordinates for backdrop click-outside hit testing */
   popover->current_x = x;
   popover->current_y = y;
   popover->current_width = overlay_layout.width;
   popover->current_height = overlay_layout.height;
 
   rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &root_node);
-  if (rc != UI_ERROR_NONE)
-    return rc;
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
 
-  /* Standard W3C mapping for popovers / dialogs */
   rc = ui_dom_node_set_attribute(root_node, "role", "dialog");
   if (rc != UI_ERROR_NONE) {
-    rc_cleanup = ui_dom_node_destroy(root_node);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      return rc_cleanup;
-    }
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_dom_node_set_attribute(root_node, "aria-modal", "true");
   if (rc != UI_ERROR_NONE) {
-    rc_cleanup = ui_dom_node_destroy(root_node);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      return rc_cleanup;
-    }
-    return rc;
+    goto cleanup;
   }
 
 #if defined(_MSC_VER)
@@ -497,74 +517,60 @@ ui_error_t ui_popover_base_open(struct ui_popover_base *popover,
 #endif
   rc = ui_dom_node_set_attribute(root_node, "style", style_buf);
   if (rc != UI_ERROR_NONE) {
-    rc_cleanup = ui_dom_node_destroy(root_node);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      return rc_cleanup;
-    }
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_dom_node_append_child(root_node, content);
   if (rc != UI_ERROR_NONE) {
-    rc_cleanup = ui_dom_node_destroy(root_node);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      return rc_cleanup;
-    }
-    return rc;
+    goto cleanup;
   }
+  content_attached = 1;
 
   popover->overlay_component->shadow_root = root_node;
 
   rc = ui_overlay_director_mount_component(director, popover->overlay_component,
                                            10000, &popover->active_overlay);
   if (rc != UI_ERROR_NONE) {
-    rc_cleanup = ui_dom_node_remove_child(root_node, content);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      popover->overlay_component->shadow_root = NULL;
-      ui_dom_node_destroy(root_node);
-      return rc_cleanup;
-    }
-    popover->overlay_component->shadow_root = NULL;
-    rc_cleanup = ui_dom_node_destroy(root_node);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      return rc_cleanup;
-    }
-    return rc;
+    goto cleanup;
   }
+  mounted = 1;
 
   if (focus_mgr) {
     rc = ui_focus_manager_push_trap(focus_mgr, root_node);
     if (rc != UI_ERROR_NONE) {
-      rc_cleanup =
-          ui_overlay_director_unmount(director, popover->active_overlay);
-      if (rc_cleanup != UI_ERROR_NONE) {
-        popover->active_overlay = NULL;
-        detach_content_for_destroy(root_node, content);
-        popover->overlay_component->shadow_root = NULL;
-        ui_dom_node_destroy(root_node);
-        return rc_cleanup;
-      }
-      popover->active_overlay = NULL;
-      rc_cleanup = ui_dom_node_remove_child(root_node, content);
-      if (rc_cleanup != UI_ERROR_NONE) {
-        popover->overlay_component->shadow_root = NULL;
-        ui_dom_node_destroy(root_node);
-        return rc_cleanup;
-      }
-      popover->overlay_component->shadow_root = NULL;
-      rc_cleanup = ui_dom_node_destroy(root_node);
-      if (rc_cleanup != UI_ERROR_NONE) {
-        return rc_cleanup;
-      }
-      return rc;
+      goto cleanup;
     }
     popover->active_focus_mgr = focus_mgr;
   }
 
   popover->active_director = director;
   popover->is_open = 1;
+  root_node = NULL;
+  content_attached = 0;
+  mounted = 0;
 
-  return UI_ERROR_NONE;
+cleanup:
+  if (mounted) {
+    rc = ui_error_coalesce_destroy(
+        rc, popover_unmount_overlay_destroy(director, popover->active_overlay));
+    popover->active_overlay = NULL;
+  }
+  if (content_attached && root_node) {
+    ui_error_t rm_rc = detach_content_for_destroy(root_node, content);
+    if (rm_rc != UI_ERROR_NONE) {
+      rc = ui_error_coalesce_destroy(rc, rm_rc);
+      content->parent = NULL;
+      content->previous_sibling = NULL;
+      content->next_sibling = NULL;
+      root_node->first_child = NULL;
+      root_node->last_child = NULL;
+    }
+  }
+  if (root_node) {
+    popover->overlay_component->shadow_root = NULL;
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
+  }
+  return rc;
 }
 
 /**
@@ -604,49 +610,49 @@ ui_error_t ui_popover_base_process_event(struct ui_popover_base *popover,
  * @return UI_ERROR_NONE on success.
  */
 ui_error_t ui_popover_base_close(struct ui_popover_base *popover) {
-  struct ui_dom_node *root;
-  ui_error_t first_rc = UI_ERROR_NONE;
-  ui_error_t rc_cleanup = UI_ERROR_NONE;
+  struct ui_dom_node *root = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
-  if (!popover)
+  if (!popover) {
     return UI_ERROR_INVALID_ARGUMENT;
+  }
 
-  if (!popover->is_open)
+  if (!popover->is_open) {
     return UI_ERROR_NONE;
+  }
 
   if (popover->active_focus_mgr) {
-    rc_cleanup = ui_focus_manager_pop_trap(popover->active_focus_mgr);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      first_rc = rc_cleanup;
-      goto clear_focus_mgr;
-    }
-  clear_focus_mgr:
+    rc = ui_error_coalesce_destroy(
+        rc, popover_pop_trap_destroy(popover->active_focus_mgr));
     popover->active_focus_mgr = NULL;
   }
 
-  rc_cleanup = ui_overlay_director_unmount(popover->active_director,
-                                           popover->active_overlay);
-  if (rc_cleanup != UI_ERROR_NONE && first_rc == UI_ERROR_NONE) {
-    first_rc = rc_cleanup;
-    goto unlink_content;
-  }
+  rc = ui_error_coalesce_destroy(
+      rc, popover_unmount_overlay_destroy(popover->active_director,
+                                          popover->active_overlay));
 
-unlink_content:
-  /* Unlink the content node to prevent its destruction */
-  root = popover->overlay_component->shadow_root;
+  /* Unlink the caller-owned content node to prevent its destruction */
+  root = popover->overlay_component ? popover->overlay_component->shadow_root
+                                    : NULL;
   if (root) {
-    if (root->first_child) {
-      rc_cleanup = ui_dom_node_remove_child(root, root->first_child);
-      if (rc_cleanup != UI_ERROR_NONE && first_rc == UI_ERROR_NONE) {
-        first_rc = rc_cleanup;
-        goto destroy_root;
+    while (root->first_child) {
+      struct ui_dom_node *child = root->first_child;
+      ui_error_t rm_rc = detach_content_for_destroy(root, child);
+      if (rm_rc != UI_ERROR_NONE) {
+        rc = ui_error_coalesce_destroy(rc, rm_rc);
+        while (child) {
+          struct ui_dom_node *next = child->next_sibling;
+          child->parent = NULL;
+          child->previous_sibling = NULL;
+          child->next_sibling = NULL;
+          child = next;
+        }
+        root->first_child = NULL;
+        root->last_child = NULL;
+        break;
       }
     }
-  destroy_root:
-    rc_cleanup = ui_dom_node_destroy(root);
-    if (rc_cleanup != UI_ERROR_NONE && first_rc == UI_ERROR_NONE) {
-      first_rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root));
     popover->overlay_component->shadow_root = NULL;
   }
 
@@ -654,7 +660,7 @@ unlink_content:
   popover->active_director = NULL;
   popover->is_open = 0;
 
-  return (first_rc != UI_ERROR_NONE) ? first_rc : rc_cleanup;
+  return rc;
 }
 
 /**
@@ -710,6 +716,13 @@ void ui_popover_base_test_clear_shadow_root(struct ui_popover_base *popover);
  * @param popover Target popover.
  */
 void ui_popover_base_test_clear_shadow_root(struct ui_popover_base *popover) {
-  popover->overlay_component->shadow_root = NULL;
+  struct ui_dom_node *root = popover->overlay_component->shadow_root;
+  if (root) {
+    while (root->first_child) {
+      detach_content_for_destroy(root, root->first_child);
+    }
+    ui_dom_node_destroy(root);
+    popover->overlay_component->shadow_root = NULL;
+  }
 }
 #endif

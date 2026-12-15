@@ -310,7 +310,7 @@ ui_error_t ui_svg_path_parse(struct ui_svg_path *path, const char *d_attr) {
             rc = reflect_point(&new_cmd.data.cubic_bezier.cp1, &last_cp,
                                &current_p);
             if (rc != UI_ERROR_NONE)
-              return rc;
+              goto cleanup;
           } else if (last_cmd == 's' || last_cmd == 'S') {
             struct ui_svg_point current_p;
             current_p.x = cx;
@@ -318,7 +318,7 @@ ui_error_t ui_svg_path_parse(struct ui_svg_path *path, const char *d_attr) {
             rc = reflect_point(&new_cmd.data.cubic_bezier.cp1, &last_cp,
                                &current_p);
             if (rc != UI_ERROR_NONE)
-              return rc;
+              goto cleanup;
           } else {
             new_cmd.data.cubic_bezier.cp1.x = cx;
             new_cmd.data.cubic_bezier.cp1.y = cy;
@@ -352,7 +352,7 @@ ui_error_t ui_svg_path_parse(struct ui_svg_path *path, const char *d_attr) {
             rc = reflect_point(&new_cmd.data.quadratic_bezier.cp, &last_cp,
                                &current_p);
             if (rc != UI_ERROR_NONE)
-              return rc;
+              goto cleanup;
           } else if (last_cmd == 't' || last_cmd == 'T') {
             struct ui_svg_point current_p;
             current_p.x = cx;
@@ -360,7 +360,7 @@ ui_error_t ui_svg_path_parse(struct ui_svg_path *path, const char *d_attr) {
             rc = reflect_point(&new_cmd.data.quadratic_bezier.cp, &last_cp,
                                &current_p);
             if (rc != UI_ERROR_NONE)
-              return rc;
+              goto cleanup;
           } else {
             new_cmd.data.quadratic_bezier.cp.x = cx;
             new_cmd.data.quadratic_bezier.cp.y = cy;
@@ -850,7 +850,8 @@ ui_error_t ui_svg_path_flatten(struct ui_svg_flattened_path *flattened,
 
 cleanup:
   if (rc != UI_ERROR_NONE) {
-    ui_svg_flattened_path_destroy(flattened);
+    rc =
+        ui_error_coalesce_destroy(rc, ui_svg_flattened_path_destroy(flattened));
   }
   return rc;
 }
@@ -982,13 +983,17 @@ static ui_error_t is_point_in_triangle(struct ui_svg_point p,
   return UI_ERROR_NONE;
 }
 
-/* \brief ui_error
+/**
+ * @brief Tessellates a flattened SVG path into triangle fill geometry.
+ * @param geom Output geometry receiving vertices and triangle indices.
+ * @param flattened Flattened path to tessellate.
+ * @return UI_ERROR_NONE on success, or error code on failure.
  */
-/** @brief ui_svg_tessellate_fill function. */
 ui_error_t
 ui_svg_tessellate_fill(struct ui_svg_geometry *geom,
                        const struct ui_svg_flattened_path *flattened) {
   ui_uint32 i;
+  ui_uint32 *linked = NULL;
   ui_error_t rc = UI_ERROR_NONE;
 
   if (!geom || !flattened)
@@ -996,7 +1001,6 @@ ui_svg_tessellate_fill(struct ui_svg_geometry *geom,
 
   for (i = 0; i < flattened->count; i++) {
     struct ui_svg_subpath *subpath = &flattened->subpaths[i];
-    ui_uint32 *linked = NULL;
     ui_uint32 n = subpath->count;
     ui_uint32 j, prev, curr, next;
     int ears_found;
@@ -1086,33 +1090,27 @@ ui_svg_tessellate_fill(struct ui_svg_geometry *geom,
             ui_uint32 i1, i2, i3;
             rc = append_vertex(geom, subpath->points[prev], &i1);
             if (rc != UI_ERROR_NONE) {
-              C_MULTIPLATFORM_FREE(linked);
               goto cleanup;
             }
             rc = append_vertex(geom, subpath->points[curr], &i2);
             if (rc != UI_ERROR_NONE) {
-              C_MULTIPLATFORM_FREE(linked);
               goto cleanup;
             }
             rc = append_vertex(geom, subpath->points[next], &i3);
             if (rc != UI_ERROR_NONE) {
-              C_MULTIPLATFORM_FREE(linked);
               goto cleanup;
             }
 
             rc = append_index(geom, i1);
             if (rc != UI_ERROR_NONE) {
-              C_MULTIPLATFORM_FREE(linked);
               goto cleanup;
             }
             rc = append_index(geom, i2);
             if (rc != UI_ERROR_NONE) {
-              C_MULTIPLATFORM_FREE(linked);
               goto cleanup;
             }
             rc = append_index(geom, i3);
             if (rc != UI_ERROR_NONE) {
-              C_MULTIPLATFORM_FREE(linked);
               goto cleanup;
             }
 
@@ -1129,15 +1127,26 @@ ui_svg_tessellate_fill(struct ui_svg_geometry *geom,
       } while (curr != start);
     }
     C_MULTIPLATFORM_FREE(linked);
+    linked = NULL;
   }
 
 cleanup:
+  if (linked) {
+    C_MULTIPLATFORM_FREE(linked);
+  }
+  if (rc != UI_ERROR_NONE) {
+    rc = ui_error_coalesce_destroy(rc, ui_svg_geometry_destroy(geom));
+  }
   return rc;
 }
 
-/* \brief ui_error
+/**
+ * @brief Tessellates a flattened SVG path into stroke quad geometry.
+ * @param geom Output geometry receiving vertices and triangle indices.
+ * @param flattened Flattened path to stroke.
+ * @param stroke_width Stroke width in pixels.
+ * @return UI_ERROR_NONE on success, or error code on failure.
  */
-/** @brief ui_svg_tessellate_stroke function. */
 ui_error_t
 ui_svg_tessellate_stroke(struct ui_svg_geometry *geom,
                          const struct ui_svg_flattened_path *flattened,
@@ -1215,44 +1224,117 @@ ui_svg_tessellate_stroke(struct ui_svg_geometry *geom,
   }
 
 cleanup:
+  if (rc != UI_ERROR_NONE) {
+    rc = ui_error_coalesce_destroy(rc, ui_svg_geometry_destroy(geom));
+  }
   return rc;
 }
 
 #ifdef UI_TEST_MOCK_ALLOC
+/**
+ * @brief Test wrapper for skip_whitespace_and_commas.
+ * @param ptr Pointer to current string cursor.
+ * @return UI_ERROR_NONE on success, or error code on failure.
+ */
 ui_error_t ui_test_svg_skip_ws(const char **ptr);
+/**
+ * @brief Test wrapper for parse_float.
+ * @param ptr Pointer to current string cursor.
+ * @param out_val Output float value.
+ * @return UI_ERROR_NONE on success, or error code on failure.
+ */
 ui_error_t ui_test_svg_parse_float(const char **ptr, float *out_val);
+/**
+ * @brief Test wrapper for reflect_point.
+ * @param out_p Output reflected point.
+ * @param p Control point to reflect.
+ * @param ref Reference pivot point.
+ * @return UI_ERROR_NONE on success, or error code on failure.
+ */
 ui_error_t ui_test_svg_reflect_point(struct ui_svg_point *out_p,
                                      const struct ui_svg_point *p,
                                      const struct ui_svg_point *ref);
+/**
+ * @brief Test wrapper for triangle_area.
+ * @param a First triangle vertex.
+ * @param b Second triangle vertex.
+ * @param c Third triangle vertex.
+ * @param out_area Output signed double-area value.
+ * @return UI_ERROR_NONE on success, or error code on failure.
+ */
 ui_error_t ui_test_svg_triangle_area(struct ui_svg_point a,
                                      struct ui_svg_point b,
                                      struct ui_svg_point c, float *out_area);
+/**
+ * @brief Test wrapper for is_point_in_triangle.
+ * @param p Point to test.
+ * @param a First triangle vertex.
+ * @param b Second triangle vertex.
+ * @param c Third triangle vertex.
+ * @param out_match Output 1 if inside, 0 otherwise.
+ * @return UI_ERROR_NONE on success, or error code on failure.
+ */
 ui_error_t ui_test_svg_is_point_in_triangle(struct ui_svg_point p,
                                             struct ui_svg_point a,
                                             struct ui_svg_point b,
                                             struct ui_svg_point c,
                                             int *out_match);
 
+/**
+ * @brief Test wrapper implementation for skip_whitespace_and_commas.
+ * @param ptr Pointer to current string cursor.
+ * @return UI_ERROR_NONE on success, or error code on failure.
+ */
 ui_error_t ui_test_svg_skip_ws(const char **ptr) {
   return skip_whitespace_and_commas(ptr);
 }
 
+/**
+ * @brief Test wrapper implementation for parse_float.
+ * @param ptr Pointer to current string cursor.
+ * @param out_val Output float value.
+ * @return UI_ERROR_NONE on success, or error code on failure.
+ */
 ui_error_t ui_test_svg_parse_float(const char **ptr, float *out_val) {
   return parse_float(ptr, out_val);
 }
 
+/**
+ * @brief Test wrapper implementation for reflect_point.
+ * @param out_p Output reflected point.
+ * @param p Control point to reflect.
+ * @param ref Reference pivot point.
+ * @return UI_ERROR_NONE on success, or error code on failure.
+ */
 ui_error_t ui_test_svg_reflect_point(struct ui_svg_point *out_p,
                                      const struct ui_svg_point *p,
                                      const struct ui_svg_point *ref) {
   return reflect_point(out_p, p, ref);
 }
 
+/**
+ * @brief Test wrapper implementation for triangle_area.
+ * @param a First triangle vertex.
+ * @param b Second triangle vertex.
+ * @param c Third triangle vertex.
+ * @param out_area Output signed double-area value.
+ * @return UI_ERROR_NONE on success, or error code on failure.
+ */
 ui_error_t ui_test_svg_triangle_area(struct ui_svg_point a,
                                      struct ui_svg_point b,
                                      struct ui_svg_point c, float *out_area) {
   return triangle_area(a, b, c, out_area);
 }
 
+/**
+ * @brief Test wrapper implementation for is_point_in_triangle.
+ * @param p Point to test.
+ * @param a First triangle vertex.
+ * @param b Second triangle vertex.
+ * @param c Third triangle vertex.
+ * @param out_match Output 1 if inside, 0 otherwise.
+ * @return UI_ERROR_NONE on success, or error code on failure.
+ */
 ui_error_t ui_test_svg_is_point_in_triangle(struct ui_svg_point p,
                                             struct ui_svg_point a,
                                             struct ui_svg_point b,

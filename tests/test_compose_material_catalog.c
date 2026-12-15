@@ -525,16 +525,11 @@ TEST test_sampler_top_app_bar(void) {
   ASSERT_EQ(SAMPLER_SUCCESS, rc);
   ASSERT(top_bar != NULL);
 
-  /* We can't trivially destroy top_bar by destroying root anymore. We'd have to
-   * retain the m3_bar in the out params. Since this is just a test of the
-   * create function, and the DOM node handles don't automatically free C
-   * components unless wired via a component system, we acknowledge a memory
-   * leak in this basic test for now, or we'd need to mock the component system.
-   * For now just test it doesn't crash on create. */
-  /* u_rc = ui_dom_node_destroy(top_bar); */
-  /* ASSERT_EQ(UI_ERROR_NONE, u_rc); */
+  u_rc = ui_dom_node_destroy(top_bar);
+  ASSERT_EQ(UI_ERROR_NONE, u_rc);
 
-  ui_engine_destroy(dummy_engine);
+  u_rc = ui_engine_destroy(dummy_engine);
+  ASSERT_EQ(UI_ERROR_NONE, u_rc);
   PASS();
 }
 

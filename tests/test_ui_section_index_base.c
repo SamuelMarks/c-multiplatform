@@ -365,7 +365,27 @@ void test_ui_section_index_remove_attr_err(void) {
       rc = ui_section_index_base_set_sections(mock_idx, m_secs, 2);
       assert(rc == UI_ERROR_UNKNOWN);
       g_section_index_mock_remove_child_fail = 0;
-      rc = ui_dom_node_destroy(mock_idx->item_nodes[0]);
+      rc = ui_section_index_base_destroy(mock_idx);
+      assert(rc == UI_ERROR_NONE);
+
+      /* 5. Destroy when remove_child fails (coalesces error, shadow_root frees
+       * remaining child) */
+      rc = ui_section_index_base_create(&mock_idx);
+      assert(rc == UI_ERROR_NONE);
+      rc = ui_section_index_base_set_sections(mock_idx, m_secs, 2);
+      assert(rc == UI_ERROR_NONE);
+      g_section_index_mock_remove_child_fail = 1;
+      rc = ui_section_index_base_destroy(mock_idx);
+      assert(rc == UI_ERROR_UNKNOWN);
+      g_section_index_mock_remove_child_fail = 0;
+
+      /* 6. Destroy when an item_node was already detached (!parent branch) */
+      rc = ui_section_index_base_create(&mock_idx);
+      assert(rc == UI_ERROR_NONE);
+      rc = ui_section_index_base_set_sections(mock_idx, m_secs, 2);
+      assert(rc == UI_ERROR_NONE);
+      rc = ui_dom_node_remove_child(mock_idx->component->shadow_root,
+                                    mock_idx->item_nodes[0]);
       assert(rc == UI_ERROR_NONE);
       rc = ui_section_index_base_destroy(mock_idx);
       assert(rc == UI_ERROR_NONE);

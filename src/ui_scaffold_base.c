@@ -1,6 +1,6 @@
 /**
  * @file ui_scaffold_base.c
- * @brief ui_scaffold_base.c implementation.
+ * @brief Base scaffold component implementation.
  */
 /* clang-format off */
 #include "ui_scaffold_base.h"
@@ -10,10 +10,20 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Fault-injection selector for scaffold unit tests. */
 int g_scaffold_mock_fail = 0;
+/** @brief 1-based slot index to fail during scaffold creation tests. */
 int g_scaffold_slot_fail_idx = 0;
+/** @brief Running slot creation counter for fault injection. */
 static int g_slot_counter = 0;
 
+/**
+ * @brief Mock wrapper for ui_dom_node_set_tag_name supporting fault injection.
+ *
+ * @param node DOM node.
+ * @param tag Tag name string.
+ * @return UI_ERROR_UNKNOWN when fault-injected, else real status.
+ */
 static ui_error_t mock_scaffold_set_tag_name(struct ui_dom_node *node,
                                              const char *tag) {
   if (g_scaffold_mock_fail == 1) {
@@ -31,6 +41,14 @@ static ui_error_t mock_scaffold_set_tag_name(struct ui_dom_node *node,
 #define ui_dom_node_set_tag_name mock_scaffold_set_tag_name
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_dom_node_set_attribute supporting fault injection.
+ *
+ * @param node DOM node.
+ * @param k Attribute key.
+ * @param v Attribute value.
+ * @return UI_ERROR_UNKNOWN when fault-injected, else real status.
+ */
 static ui_error_t mock_scaffold_set_attribute(struct ui_dom_node *node,
                                               const char *k, const char *v) {
   if (g_scaffold_mock_fail == 3) {
@@ -43,6 +61,13 @@ static ui_error_t mock_scaffold_set_attribute(struct ui_dom_node *node,
 #define ui_dom_node_set_attribute mock_scaffold_set_attribute
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_dom_node_append_child supporting fault injection.
+ *
+ * @param parent Parent DOM node.
+ * @param child Child DOM node.
+ * @return UI_ERROR_UNKNOWN when fault-injected, else real status.
+ */
 static ui_error_t mock_scaffold_append_child(struct ui_dom_node *parent,
                                              struct ui_dom_node *child) {
   if (g_scaffold_mock_fail == 4) {
@@ -57,15 +82,53 @@ static ui_error_t mock_scaffold_append_child(struct ui_dom_node *parent,
 #endif
 
 /**
- * @brief create_slot.
- * @param parent Parameter parent.
- * @param slot_name Parameter slot_name.
- * @param out_slot Parameter out_slot.
- * @return Return value.
+ * @brief Detaches a single child DOM node from a slot during teardown.
+ *
+ * @param parent Parent slot DOM node.
+ * @param child Child DOM node to remove.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t
+scaffold_detach_child_node_destroy(struct ui_dom_node *parent,
+                                   struct ui_dom_node *child) {
+  return ui_dom_node_remove_child(parent, child);
+}
+
+/**
+ * @brief Detaches all direct child DOM nodes from a scaffold slot so borrowed
+ * component shadow roots are never double-freed.
+ *
+ * @param slot Slot DOM node (may be NULL).
+ * @return First non-zero error encountered, or UI_ERROR_NONE.
+ */
+static ui_error_t scaffold_detach_slot_destroy(struct ui_dom_node *slot) {
+  ui_error_t rc = UI_ERROR_NONE;
+
+  if (!slot) {
+    return UI_ERROR_NONE;
+  }
+
+  while (slot->first_child) {
+    rc = ui_error_coalesce_destroy(
+        rc, scaffold_detach_child_node_destroy(slot, slot->first_child));
+  }
+
+  return rc;
+}
+
+/**
+ * @brief Creates and appends an internal slot element to the scaffold shadow
+ * root.
+ *
+ * @param parent Scaffold shadow root node.
+ * @param slot_name Value for the `data-slot` attribute.
+ * @param out_slot Output pointer receiving the created slot node on success.
+ * @return UI_ERROR_NONE on success, or an error code.
  */
 static ui_error_t create_slot(struct ui_dom_node *parent, const char *slot_name,
                               struct ui_dom_node **out_slot) {
-  ui_error_t err;
+  struct ui_dom_node *slot = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
 #ifdef UI_TEST_MOCK_ALLOC
   g_slot_counter++;
@@ -75,41 +138,73 @@ static ui_error_t create_slot(struct ui_dom_node *parent, const char *slot_name,
   }
 #endif
 
-  err = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, out_slot);
-  if (err != UI_ERROR_NONE) {
-    return err;
+  rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &slot);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
-  err = ui_dom_node_set_tag_name(*out_slot, "div");
-  if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(*out_slot);
-    return err;
+  rc = ui_dom_node_set_tag_name(slot, "div");
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
-  err = ui_dom_node_set_attribute(*out_slot, "data-slot", slot_name);
-  if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(*out_slot);
-    return err;
+  rc = ui_dom_node_set_attribute(slot, "data-slot", slot_name);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
-  err = ui_dom_node_append_child(parent, *out_slot);
-  if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(*out_slot);
-    return err;
+  rc = ui_dom_node_append_child(parent, slot);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
-  return UI_ERROR_NONE;
+  *out_slot = slot;
+  slot = NULL;
+
+cleanup:
+  if (slot && !slot->parent) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(slot));
+  }
+  return rc;
 }
 
 /**
- * @brief ui_scaffold_base_create.
- * @param out_scaffold Parameter out_scaffold.
- * @return Return value.
+ * @brief Destroys a base scaffold component after detaching borrowed slot child
+ * shadow roots.
+ *
+ * @param scaffold The scaffold component to destroy.
+ * @return UI_ERROR_NONE on success, or the first teardown error code.
+ */
+ui_error_t ui_scaffold_base_destroy(struct ui_scaffold_base *scaffold) {
+  ui_error_t rc = UI_ERROR_NONE;
+
+  if (!scaffold) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+
+  rc = ui_error_coalesce_destroy(
+      rc, scaffold_detach_slot_destroy(scaffold->slot_top_bar));
+  rc = ui_error_coalesce_destroy(
+      rc, scaffold_detach_slot_destroy(scaffold->slot_side_nav));
+  rc = ui_error_coalesce_destroy(
+      rc, scaffold_detach_slot_destroy(scaffold->slot_main_content));
+  rc = ui_error_coalesce_destroy(
+      rc, scaffold_detach_slot_destroy(scaffold->slot_bottom_bar));
+
+  rc = ui_error_coalesce_destroy(rc, ui_component_destroy(&scaffold->base));
+  return rc;
+}
+
+/**
+ * @brief Creates a new base scaffold component.
+ *
+ * @param out_scaffold Pointer to output the initialized scaffold.
+ * @return UI_ERROR_NONE on success, or an appropriate error code.
  */
 ui_error_t ui_scaffold_base_create(struct ui_scaffold_base **out_scaffold) {
-  struct ui_scaffold_base *scaffold;
-  struct ui_component *base_comp;
-  ui_error_t err;
+  struct ui_scaffold_base *scaffold = NULL;
+  struct ui_component *base_comp = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_scaffold) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -119,106 +214,125 @@ ui_error_t ui_scaffold_base_create(struct ui_scaffold_base **out_scaffold) {
   g_slot_counter = 0;
 #endif
 
-  err = ui_component_create(&base_comp);
-  if (err != UI_ERROR_NONE) {
-    return err;
+  rc = ui_component_create(&base_comp);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   scaffold = (struct ui_scaffold_base *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_scaffold_base));
   if (!scaffold) {
-    ui_component_destroy(base_comp);
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
+  memset(scaffold, 0, sizeof(*scaffold));
 
   scaffold->base = *base_comp;
   C_MULTIPLATFORM_FREE(base_comp);
+  base_comp = NULL;
 
-  err =
+  rc =
       ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &scaffold->base.shadow_root);
-  if (err != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(scaffold);
-    return err;
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
-  err = ui_dom_node_set_tag_name(scaffold->base.shadow_root, "ui-scaffold");
-  if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(scaffold->base.shadow_root);
-    C_MULTIPLATFORM_FREE(scaffold);
-    return err;
+  rc = ui_dom_node_set_tag_name(scaffold->base.shadow_root, "ui-scaffold");
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
-  /* Create slots */
-  err = create_slot(scaffold->base.shadow_root, "top-bar",
-                    &scaffold->slot_top_bar);
-  if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(scaffold->base.shadow_root);
-    C_MULTIPLATFORM_FREE(scaffold);
-    return err;
+  rc = create_slot(scaffold->base.shadow_root, "top-bar",
+                   &scaffold->slot_top_bar);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
-  err = create_slot(scaffold->base.shadow_root, "side-nav",
-                    &scaffold->slot_side_nav);
-  if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(scaffold->base.shadow_root);
-    C_MULTIPLATFORM_FREE(scaffold);
-    return err;
+  rc = create_slot(scaffold->base.shadow_root, "side-nav",
+                   &scaffold->slot_side_nav);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
-  err = create_slot(scaffold->base.shadow_root, "main-content",
-                    &scaffold->slot_main_content);
-  if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(scaffold->base.shadow_root);
-    C_MULTIPLATFORM_FREE(scaffold);
-    return err;
+  rc = create_slot(scaffold->base.shadow_root, "main-content",
+                   &scaffold->slot_main_content);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
-  err = create_slot(scaffold->base.shadow_root, "bottom-bar",
-                    &scaffold->slot_bottom_bar);
-  if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(scaffold->base.shadow_root);
-    C_MULTIPLATFORM_FREE(scaffold);
-    return err;
+  rc = create_slot(scaffold->base.shadow_root, "bottom-bar",
+                   &scaffold->slot_bottom_bar);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   *out_scaffold = scaffold;
-  return UI_ERROR_NONE;
+  scaffold = NULL;
+
+cleanup:
+  if (base_comp) {
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(base_comp));
+  }
+  if (scaffold) {
+    rc = ui_error_coalesce_destroy(rc, ui_scaffold_base_destroy(scaffold));
+  }
+  return rc;
 }
 
 /**
- * @brief ui_scaffold_base_set_top_bar.
- * @param scaffold Parameter scaffold.
- * @param top_bar Parameter top_bar.
- * @return Return value.
+ * @brief Sets the top app bar component of the scaffold, detaching any prior
+ * slot occupant first.
+ *
+ * @param scaffold The scaffold component.
+ * @param top_bar The top bar component.
+ * @return UI_ERROR_NONE on success, or an appropriate error code.
  */
 ui_error_t ui_scaffold_base_set_top_bar(struct ui_scaffold_base *scaffold,
                                         struct ui_component *top_bar) {
-  if (!scaffold || !top_bar) {
+  ui_error_t rc = UI_ERROR_NONE;
+
+  if (!scaffold || !top_bar || !scaffold->slot_top_bar ||
+      !top_bar->shadow_root) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_dom_node_append_child(scaffold->slot_top_bar, top_bar->shadow_root);
+
+  rc = ui_error_coalesce_destroy(
+      rc, scaffold_detach_slot_destroy(scaffold->slot_top_bar));
+  return ui_error_coalesce_destroy(
+      rc,
+      ui_dom_node_append_child(scaffold->slot_top_bar, top_bar->shadow_root));
 }
 
 /**
- * @brief Sets the main content component of the scaffold.
- * @param scaffold Parameter scaffold.
- * @param content Parameter content.
- * @return Return value.
+ * @brief Sets the main content component of the scaffold, detaching any prior
+ * slot occupant first.
+ *
+ * @param scaffold The scaffold component.
+ * @param content The main content component.
+ * @return UI_ERROR_NONE on success, or an appropriate error code.
  */
 ui_error_t ui_scaffold_base_set_main_content(struct ui_scaffold_base *scaffold,
                                              struct ui_component *content) {
-  if (!scaffold || !content) {
+  ui_error_t rc = UI_ERROR_NONE;
+
+  if (!scaffold || !content || !scaffold->slot_main_content ||
+      !content->shadow_root) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_dom_node_append_child(scaffold->slot_main_content,
-                                  content->shadow_root);
+
+  rc = ui_error_coalesce_destroy(
+      rc, scaffold_detach_slot_destroy(scaffold->slot_main_content));
+  return ui_error_coalesce_destroy(
+      rc, ui_dom_node_append_child(scaffold->slot_main_content,
+                                   content->shadow_root));
 }
 
 /**
- * @brief ui_scaffold_base_bind_data.
- * @param widget Parameter widget.
- * @param signal Parameter signal.
- * @return Return value.
+ * @brief Binds the data property.
+ *
+ * @param widget The widget.
+ * @param signal The signal to bind to.
+ * @return UI_ERROR_NONE on success, or an appropriate error code.
  */
 ui_error_t ui_scaffold_base_bind_data(struct ui_scaffold_base *widget,
                                       struct ui_signal *signal) {

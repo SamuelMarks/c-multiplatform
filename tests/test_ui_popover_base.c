@@ -521,13 +521,14 @@ static int test_popover_mock_failures(void) {
     return 1;
   ui_popover_base_destroy(popover);
 
-  /* 10. append_child fails, destroy fails */
+  /* 10. append_child fails, destroy fails (preserves primary INVALID_ARGUMENT)
+   */
   ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &dummy_parent);
   ui_dom_node_append_child(dummy_parent, content_node);
   ui_popover_base_create(&popover);
   g_popover_dom_node_destroy_mock_fail = 1;
   if (ui_popover_base_open(popover, content_node, director, focus_mgr, &trigger,
-                           &anchor, 800, 600) != UI_ERROR_UNKNOWN)
+                           &anchor, 800, 600) != UI_ERROR_INVALID_ARGUMENT)
     return 1;
   ui_popover_base_destroy(popover);
   ui_dom_node_destroy(dummy_parent);

@@ -6,9 +6,11 @@
 #include "ui_link_base.h"
 #include "ui_internal_mem.h"
 #include <stdio.h>
+#include <string.h>
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock failure selector for link base tests. */
 int g_link_base_mock_fail = 0;
 
 /**
@@ -70,65 +72,67 @@ static ui_error_t mock_link_dom_node_append_child(struct ui_dom_node *parent,
  * @return Return value.
  */
 ui_error_t ui_link_base_create(struct ui_link_base **out_link) {
-  struct ui_link_base *link;
-  struct ui_component *base_comp;
-  ui_error_t err;
+  struct ui_link_base *link = NULL;
+  struct ui_component *base_comp = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_link) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  err = ui_component_create(&base_comp);
-  if (err != UI_ERROR_NONE) {
-    return err;
+  rc = ui_component_create(&base_comp);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
 
   link = (struct ui_link_base *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_link_base));
   if (!link) {
-    ui_error_t rc_cleanup = ui_component_destroy(base_comp);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      return rc_cleanup;
-    }
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
+  memset(link, 0, sizeof(*link));
   link->base = *base_comp;
   C_MULTIPLATFORM_FREE(base_comp);
+  base_comp = NULL;
 
-  err = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &link->base.shadow_root);
-  if (err != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(link);
-    return err;
+  rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &link->base.shadow_root);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
-  err = ui_dom_node_set_tag_name(link->base.shadow_root, "ui-link");
-  if (err != UI_ERROR_NONE) {
-    ui_error_t rc_cleanup = ui_dom_node_destroy(link->base.shadow_root);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      C_MULTIPLATFORM_FREE(link);
-      return rc_cleanup;
-    }
-    C_MULTIPLATFORM_FREE(link);
-    return err;
+  rc = ui_dom_node_set_tag_name(link->base.shadow_root, "ui-link");
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   /* Links are focusable by default */
-  err = ui_dom_node_set_attribute(link->base.shadow_root, "tabindex", "0");
-  if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(link->base.shadow_root);
-    C_MULTIPLATFORM_FREE(link);
-    return err;
+  rc = ui_dom_node_set_attribute(link->base.shadow_root, "tabindex", "0");
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
-  err = ui_dom_node_set_attribute(link->base.shadow_root, "role", "link");
-  if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(link->base.shadow_root);
-    C_MULTIPLATFORM_FREE(link);
-    return err;
+  rc = ui_dom_node_set_attribute(link->base.shadow_root, "role", "link");
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   *out_link = link;
   return UI_ERROR_NONE;
+
+cleanup:
+  if (base_comp) {
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(base_comp));
+  }
+  if (link) {
+    if (link->base.shadow_root) {
+      rc = ui_error_coalesce_destroy(
+          rc, ui_dom_node_destroy(link->base.shadow_root));
+      link->base.shadow_root = NULL;
+    }
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(&link->base));
+  }
+  return rc;
 }
 
 /**
@@ -152,8 +156,9 @@ ui_error_t ui_link_base_set_href(struct ui_link_base *link, const char *url) {
  * @return Return value.
  */
 ui_error_t ui_link_base_set_text(struct ui_link_base *link, const char *text) {
-  struct ui_dom_node *text_node;
-  ui_error_t err;
+  struct ui_dom_node *text_node = NULL;
+  struct ui_dom_node *new_text_node = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!link || !text) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -161,21 +166,27 @@ ui_error_t ui_link_base_set_text(struct ui_link_base *link, const char *text) {
 
   /* Create or find the text node */
   if (!link->base.shadow_root->first_child) {
-    err = ui_dom_node_create(UI_DOM_NODE_TYPE_TEXT, &text_node);
-    if (err != UI_ERROR_NONE) {
-      return err;
+    rc = ui_dom_node_create(UI_DOM_NODE_TYPE_TEXT, &new_text_node);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
     }
-    err = ui_dom_node_append_child(link->base.shadow_root, text_node);
-    if (err != UI_ERROR_NONE) {
-      ui_dom_node_destroy(text_node);
-      return err;
+    rc = ui_dom_node_append_child(link->base.shadow_root, new_text_node);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
     }
-
+    text_node = new_text_node;
+    new_text_node = NULL;
   } else {
     text_node = link->base.shadow_root->first_child;
   }
 
   return ui_dom_node_set_text_content(text_node, text);
+
+cleanup:
+  if (new_text_node && !new_text_node->parent) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(new_text_node));
+  }
+  return rc;
 }
 
 /**

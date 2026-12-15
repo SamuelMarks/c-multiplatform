@@ -20,19 +20,28 @@
 
 #if defined(__APPLE__)
 
+/** @brief Dispatch table for mockable CoreAudio AudioUnit entry points. */
 struct ui_coreaudio_api {
+  /** @brief Finds the next matching AudioComponent. */
   AudioComponent (*AudioComponentFindNext)(
       AudioComponent inComponent, const AudioComponentDescription *inDesc);
+  /** @brief Instantiates an AudioComponent. */
   OSStatus (*AudioComponentInstanceNew)(AudioComponent inComponent,
                                         AudioComponentInstance *outInstance);
+  /** @brief Disposes an AudioComponent instance. */
   OSStatus (*AudioComponentInstanceDispose)(AudioComponentInstance inInstance);
+  /** @brief Initializes an AudioUnit. */
   OSStatus (*AudioUnitInitialize)(AudioUnit inUnit);
+  /** @brief Uninitializes an AudioUnit. */
   OSStatus (*AudioUnitUninitialize)(AudioUnit inUnit);
+  /** @brief Sets a property value on an AudioUnit. */
   OSStatus (*AudioUnitSetProperty)(AudioUnit inUnit, AudioUnitPropertyID inID,
                                    AudioUnitScope inScope,
                                    AudioUnitElement inElement,
                                    const void *inData, UInt32 inDataSize);
+  /** @brief Starts playback on an output AudioUnit. */
   OSStatus (*AudioOutputUnitStart)(AudioUnit inUnit);
+  /** @brief Stops playback on an output AudioUnit. */
   OSStatus (*AudioOutputUnitStop)(AudioUnit inUnit);
 };
 
@@ -64,15 +73,22 @@ ui_audio_coreaudio_set_mock_api(const struct ui_coreaudio_api *mock) {
   return UI_ERROR_NONE;
 }
 
+/** @brief CoreAudio audio sink instance state. */
 struct ui_audio_sink {
-  AudioComponentInstance audio_unit;
-  int sample_rate;
-  int frame_size;
-  /* Simple ring buffer or write context could be added here */
+  AudioComponentInstance audio_unit; /**< Output AudioUnit instance handle. */
+  int sample_rate;                   /**< Configured sample rate in Hz. */
+  int frame_size;                    /**< Bytes per interleaved audio frame. */
 };
 
 /**
  * @brief CoreAudio render callback implementation.
+ * @param inRefCon User reference pointer (audio sink instance).
+ * @param ioActionFlags Render action flags.
+ * @param inTimeStamp Audio timestamp for the render cycle.
+ * @param inBusNumber Target bus index.
+ * @param inNumberFrames Number of audio frames requested.
+ * @param ioData Audio buffer list to populate.
+ * @return noErr.
  */
 static OSStatus render_callback_impl(void *inRefCon,
                                      AudioUnitRenderActionFlags *ioActionFlags,
@@ -100,6 +116,13 @@ static OSStatus render_callback_impl(void *inRefCon,
   return noErr;
 }
 
+/**
+ * @brief Creates and initializes a CoreAudio output AudioUnit sink.
+ * @param backend Audio sink backend instance.
+ * @param config Desired audio sink configuration.
+ * @param out_sink Output pointer receiving the created sink.
+ * @return UI_ERROR_NONE on success, or an error code on failure.
+ */
 static ui_error_t ca_create_sink(struct ui_audio_sink_backend *backend,
                                  const struct ui_audio_sink_config *config,
                                  struct ui_audio_sink **out_sink) {
@@ -109,15 +132,18 @@ static ui_error_t ca_create_sink(struct ui_audio_sink_backend *backend,
   OSStatus err;
   AudioStreamBasicDescription stream_desc;
   AURenderCallbackStruct render_cb;
+  ui_error_t rc = UI_ERROR_NONE;
 
-  if (!backend || !config || !out_sink) {
+  if (!backend || !config || !out_sink || config->channels <= 0 ||
+      config->sample_rate <= 0 || config->frame_size <= 0) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   sink = (struct ui_audio_sink *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_audio_sink));
   if (!sink) {
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
   sink->audio_unit = NULL;
   sink->sample_rate = config->sample_rate;
@@ -131,14 +157,15 @@ static ui_error_t ca_create_sink(struct ui_audio_sink_backend *backend,
 
   comp = g_ca.AudioComponentFindNext(NULL, &desc);
   if (!comp) {
-    C_MULTIPLATFORM_FREE(sink);
-    return UI_ERROR_IO_FAILED;
+    rc = UI_ERROR_IO_FAILED;
+    goto cleanup;
   }
 
   err = g_ca.AudioComponentInstanceNew(comp, &sink->audio_unit);
   if (err != noErr || !sink->audio_unit) {
-    C_MULTIPLATFORM_FREE(sink);
-    return UI_ERROR_IO_FAILED;
+    sink->audio_unit = NULL;
+    rc = UI_ERROR_IO_FAILED;
+    goto cleanup;
   }
 
   memset(&stream_desc, 0, sizeof(stream_desc));
@@ -161,9 +188,8 @@ static ui_error_t ca_create_sink(struct ui_audio_sink_backend *backend,
       sink->audio_unit, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Input,
       0, &stream_desc, sizeof(stream_desc));
   if (err != noErr) {
-    g_ca.AudioComponentInstanceDispose(sink->audio_unit);
-    C_MULTIPLATFORM_FREE(sink);
-    return UI_ERROR_IO_FAILED;
+    rc = UI_ERROR_IO_FAILED;
+    goto cleanup;
   }
 
   render_cb.inputProc = render_callback_impl;
@@ -172,22 +198,35 @@ static ui_error_t ca_create_sink(struct ui_audio_sink_backend *backend,
       sink->audio_unit, kAudioUnitProperty_SetRenderCallback,
       kAudioUnitScope_Input, 0, &render_cb, sizeof(render_cb));
   if (err != noErr) {
-    g_ca.AudioComponentInstanceDispose(sink->audio_unit);
-    C_MULTIPLATFORM_FREE(sink);
-    return UI_ERROR_IO_FAILED;
+    rc = UI_ERROR_IO_FAILED;
+    goto cleanup;
   }
 
   err = g_ca.AudioUnitInitialize(sink->audio_unit);
   if (err != noErr) {
-    g_ca.AudioComponentInstanceDispose(sink->audio_unit);
-    C_MULTIPLATFORM_FREE(sink);
-    return UI_ERROR_IO_FAILED;
+    rc = UI_ERROR_IO_FAILED;
+    goto cleanup;
   }
 
   *out_sink = sink;
-  return UI_ERROR_NONE;
+  sink = NULL;
+
+cleanup:
+  if (sink) {
+    if (sink->audio_unit) {
+      g_ca.AudioComponentInstanceDispose(sink->audio_unit);
+    }
+    C_MULTIPLATFORM_FREE(sink);
+  }
+  return rc;
 }
 
+/**
+ * @brief Stops, uninitializes, and disposes a CoreAudio sink.
+ * @param backend Audio sink backend instance.
+ * @param sink Audio sink handle to destroy.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 static ui_error_t ca_destroy_sink(struct ui_audio_sink_backend *backend,
                                   struct ui_audio_sink *sink) {
   if (!backend || !sink) {
@@ -202,11 +241,20 @@ static ui_error_t ca_destroy_sink(struct ui_audio_sink_backend *backend,
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Writes interleaved audio frames to a CoreAudio sink.
+ * @param backend Audio sink backend instance.
+ * @param sink Audio sink handle.
+ * @param frames Interleaved audio sample buffer.
+ * @param num_frames Number of frames to write.
+ * @param out_frames_written Output receiving number of frames written.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 static ui_error_t ca_write_frames(struct ui_audio_sink_backend *backend,
                                   struct ui_audio_sink *sink,
                                   const void *frames, int num_frames,
                                   int *out_frames_written) {
-  if (!backend || !sink || !frames || !out_frames_written) {
+  if (!backend || !sink || !frames || !out_frames_written || num_frames < 0) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
   /* In a real implementation with a ringbuffer, we would push here. */
@@ -214,6 +262,13 @@ static ui_error_t ca_write_frames(struct ui_audio_sink_backend *backend,
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Queries current playback latency in microseconds.
+ * @param backend Audio sink backend instance.
+ * @param sink Audio sink handle.
+ * @param out_delay_us Output pointer receiving playback delay.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 static ui_error_t ca_get_delay(struct ui_audio_sink_backend *backend,
                                struct ui_audio_sink *sink,
                                ui_int64 *out_delay_us) {
@@ -224,6 +279,12 @@ static ui_error_t ca_get_delay(struct ui_audio_sink_backend *backend,
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Starts playback on a CoreAudio sink.
+ * @param backend Audio sink backend instance.
+ * @param sink Audio sink handle.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 static ui_error_t ca_start(struct ui_audio_sink_backend *backend,
                            struct ui_audio_sink *sink) {
   OSStatus err;
@@ -238,6 +299,12 @@ static ui_error_t ca_start(struct ui_audio_sink_backend *backend,
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Stops playback on a CoreAudio sink.
+ * @param backend Audio sink backend instance.
+ * @param sink Audio sink handle.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 static ui_error_t ca_stop(struct ui_audio_sink_backend *backend,
                           struct ui_audio_sink *sink) {
   OSStatus err;
@@ -252,6 +319,11 @@ static ui_error_t ca_stop(struct ui_audio_sink_backend *backend,
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Populates the CoreAudio audio sink backend vtable.
+ * @param out_backend Output pointer receiving the backend vtable.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 ui_error_t
 ui_audio_sink_coreaudio_get_backend(struct ui_audio_sink_backend *out_backend) {
   if (!out_backend) {
@@ -269,6 +341,11 @@ ui_audio_sink_coreaudio_get_backend(struct ui_audio_sink_backend *out_backend) {
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Populates the default Apple audio sink backend vtable.
+ * @param out_backend Output pointer receiving the backend vtable.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 ui_error_t
 ui_audio_sink_get_default_backend(struct ui_audio_sink_backend *out_backend) {
   return ui_audio_sink_coreaudio_get_backend(out_backend);

@@ -14,6 +14,8 @@
 #ifdef UI_TEST_MOCK_ALLOC
 /** @brief Mock failure flag for ui_spin_button_base_set_step. */
 int g_md3_spin_mock_set_step_fail = 0;
+/** @brief Mock failure selector for md3_selection_controls tests. */
+int g_md3_selection_controls_mock_fail = 0;
 
 /** @brief Mock wrapper for ui_spin_button_base_set_step. */
 static ui_error_t
@@ -28,6 +30,84 @@ mock_md3_spin_button_base_set_step(struct ui_spin_button_base *spin_button,
 /** @cond */
 #define ui_spin_button_base_set_step mock_md3_spin_button_base_set_step
 /** @endcond */
+
+/**
+ * @brief Mock wrapper for ui_select_base_get_cva.
+ * @param sel Select base instance.
+ * @param out_cva Output control value accessor pointer.
+ * @return UI_ERROR_UNKNOWN on injected failure, or ui_select_base_get_cva
+ * result.
+ */
+static ui_error_t
+mock_md3_select_base_get_cva(struct ui_select_base *sel,
+                             struct ui_control_value_accessor *out_cva) {
+  if (g_md3_selection_controls_mock_fail == 1) {
+    return UI_ERROR_UNKNOWN;
+  }
+  return (ui_select_base_get_cva)(sel, out_cva);
+}
+#undef ui_select_base_get_cva
+/** @cond */
+#define ui_select_base_get_cva mock_md3_select_base_get_cva
+/** @endcond */
+
+/**
+ * @brief Mock wrapper for ui_select_base_set_item_count.
+ * @param sel Select base instance.
+ * @param num_items Item count.
+ * @return UI_ERROR_UNKNOWN on injected failure, or
+ * ui_select_base_set_item_count result.
+ */
+static ui_error_t
+mock_md3_select_base_set_item_count(struct ui_select_base *sel, int num_items) {
+  if (g_md3_selection_controls_mock_fail == 2) {
+    return UI_ERROR_UNKNOWN;
+  }
+  return (ui_select_base_set_item_count)(sel, num_items);
+}
+#undef ui_select_base_set_item_count
+/** @cond */
+#define ui_select_base_set_item_count mock_md3_select_base_set_item_count
+/** @endcond */
+
+/**
+ * @brief Mock wrapper for ui_rating_base_set_max.
+ * @param rating Rating base instance.
+ * @param max_rating Maximum rating bound.
+ * @return UI_ERROR_UNKNOWN on injected failure, or ui_rating_base_set_max
+ * result.
+ */
+static ui_error_t mock_md3_rating_base_set_max(struct ui_rating_base *rating,
+                                               unsigned int max_rating) {
+  if (g_md3_selection_controls_mock_fail == 3) {
+    return UI_ERROR_UNKNOWN;
+  }
+  return (ui_rating_base_set_max)(rating, max_rating);
+}
+#undef ui_rating_base_set_max
+/** @cond */
+#define ui_rating_base_set_max mock_md3_rating_base_set_max
+/** @endcond */
+
+/**
+ * @brief Mock wrapper for ui_spin_button_base_set_value.
+ * @param spin_button Spin button base instance.
+ * @param value Value to set.
+ * @return UI_ERROR_UNKNOWN on injected failure, or
+ * ui_spin_button_base_set_value result.
+ */
+static ui_error_t
+mock_md3_spin_button_base_set_value(struct ui_spin_button_base *spin_button,
+                                    double value) {
+  if (g_md3_selection_controls_mock_fail == 4) {
+    return UI_ERROR_UNKNOWN;
+  }
+  return (ui_spin_button_base_set_value)(spin_button, value);
+}
+#undef ui_spin_button_base_set_value
+/** @cond */
+#define ui_spin_button_base_set_value mock_md3_spin_button_base_set_value
+/** @endcond */
 #endif
 
 /* ========================================================================= */
@@ -39,13 +119,15 @@ ui_error_t md3_autocomplete_create(struct ui_engine *engine,
                                    enum md3_text_field_variant variant,
                                    struct md3_autocomplete **out_autocomplete,
                                    struct ui_control_value_accessor *out_cva) {
-  struct md3_autocomplete *auto_c;
-  ui_error_t rc;
+  struct md3_autocomplete *auto_c = NULL;
+  struct ui_control_value_accessor cva;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_autocomplete) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  memset(&cva, 0, sizeof(cva));
   auto_c = (struct md3_autocomplete *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct md3_autocomplete));
   if (!auto_c) {
@@ -53,10 +135,9 @@ ui_error_t md3_autocomplete_create(struct ui_engine *engine,
   }
   memset(auto_c, 0, sizeof(struct md3_autocomplete));
 
-  rc = ui_autocomplete_base_create(&auto_c->base, out_cva);
+  rc = ui_autocomplete_base_create(&auto_c->base, out_cva ? &cva : NULL);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(auto_c);
-    return rc;
+    goto cleanup;
   }
 
   auto_c->variant = variant;
@@ -66,8 +147,17 @@ ui_error_t md3_autocomplete_create(struct ui_engine *engine,
   auto_c->corner_radius = (variant == MD3_TEXT_FIELD_FILLED) ? 4.0f : 8.0f;
   auto_c->expressive_spring_enabled = 1;
 
+  if (out_cva) {
+    *out_cva = cva;
+  }
   *out_autocomplete = auto_c;
   return UI_ERROR_NONE;
+
+cleanup:
+  if (auto_c) {
+    md3_autocomplete_destroy(auto_c);
+  }
+  return rc;
 }
 
 /** @brief md3_autocomplete_destroy function. */
@@ -78,7 +168,10 @@ ui_error_t md3_autocomplete_destroy(struct md3_autocomplete *autocomplete) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_autocomplete_base_destroy(autocomplete->base);
+  if (autocomplete->base) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_autocomplete_base_destroy(autocomplete->base));
+  }
 
   C_MULTIPLATFORM_FREE(autocomplete);
   return rc;
@@ -142,13 +235,15 @@ ui_error_t md3_select_create(struct ui_engine *engine,
                              enum md3_text_field_variant variant,
                              struct md3_select **out_select,
                              struct ui_control_value_accessor *out_cva) {
-  struct md3_select *sel;
-  ui_error_t rc;
+  struct md3_select *sel = NULL;
+  struct ui_control_value_accessor cva;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_select) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  memset(&cva, 0, sizeof(cva));
   sel = (struct md3_select *)C_MULTIPLATFORM_MALLOC(sizeof(struct md3_select));
   if (!sel) {
     return UI_ERROR_OUT_OF_MEMORY;
@@ -157,8 +252,7 @@ ui_error_t md3_select_create(struct ui_engine *engine,
 
   rc = ui_select_base_create(&sel->base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(sel);
-    return rc;
+    goto cleanup;
   }
 
   sel->variant = variant;
@@ -169,11 +263,22 @@ ui_error_t md3_select_create(struct ui_engine *engine,
   sel->selected_index = -1;
   sel->placeholder[0] = '\0';
 
-  *out_select = sel;
   if (out_cva) {
-    return ui_select_base_get_cva(sel->base, out_cva);
+    rc = ui_select_base_get_cva(sel->base, &cva);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
+    *out_cva = cva;
   }
+
+  *out_select = sel;
   return UI_ERROR_NONE;
+
+cleanup:
+  if (sel) {
+    md3_select_destroy(sel);
+  }
+  return rc;
 }
 
 /** @brief md3_select_destroy function. */
@@ -184,7 +289,9 @@ ui_error_t md3_select_destroy(struct md3_select *select) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_select_base_destroy(select->base);
+  if (select->base) {
+    rc = ui_error_coalesce_destroy(rc, ui_select_base_destroy(select->base));
+  }
 
   C_MULTIPLATFORM_FREE(select);
   return rc;
@@ -205,6 +312,17 @@ ui_error_t md3_select_add_option(struct md3_select *select, const char *label,
     return UI_ERROR_OUT_OF_MEMORY;
   }
 
+  rc = ui_select_base_add_option(select->base, label, value);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+
+  rc = ui_select_base_set_item_count(select->base,
+                                     (int)(select->option_count + 1));
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+
   idx = select->option_count;
 #if defined(_MSC_VER)
   strncpy_s(select->options[idx].label, sizeof(select->options[idx].label),
@@ -223,12 +341,7 @@ ui_error_t md3_select_add_option(struct md3_select *select, const char *label,
   select->options[idx].is_disabled = 0;
   select->option_count++;
 
-  rc = ui_select_base_add_option(select->base, label, value);
-  if (rc != UI_ERROR_NONE) {
-    return rc;
-  }
-
-  return ui_select_base_set_item_count(select->base, (int)select->option_count);
+  return UI_ERROR_NONE;
 }
 
 /** @brief md3_select_set_multiselect function. */
@@ -242,19 +355,28 @@ ui_error_t md3_select_set_multiselect(struct md3_select *select, int is_multi) {
 
 /** @brief md3_select_set_open function. */
 ui_error_t md3_select_set_open(struct md3_select *select, int is_open) {
+  int norm_open;
+  ui_error_t rc;
+
   if (!select) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  select->is_open = is_open ? 1 : 0;
-  select->arrow_rotation_deg = is_open ? 180.0f : 0.0f;
+  norm_open = is_open ? 1 : 0;
+  rc = ui_select_base_set_open(select->base, norm_open);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
 
-  return ui_select_base_set_open(select->base, select->is_open);
+  select->is_open = norm_open;
+  select->arrow_rotation_deg = is_open ? 180.0f : 0.0f;
+  return UI_ERROR_NONE;
 }
 
 /** @brief md3_select_set_selected_index function. */
 ui_error_t md3_select_set_selected_index(struct md3_select *select, int index) {
   size_t i;
+  ui_error_t rc;
 
   if (!select) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -264,12 +386,17 @@ ui_error_t md3_select_set_selected_index(struct md3_select *select, int index) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  rc = ui_select_base_set_selected_index(select->base, index);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+
   select->selected_index = index;
   for (i = 0; i < select->option_count; ++i) {
     select->options[i].is_selected = ((int)i == index) ? 1 : 0;
   }
 
-  return ui_select_base_set_selected_index(select->base, index);
+  return UI_ERROR_NONE;
 }
 
 /** @brief md3_select_get_selected_index function. */
@@ -290,13 +417,15 @@ ui_error_t md3_select_get_selected_index(const struct md3_select *select,
 ui_error_t md3_pin_input_create(struct ui_engine *engine, int length,
                                 struct md3_pin_input **out_pin_input,
                                 struct ui_control_value_accessor *out_cva) {
-  struct md3_pin_input *pin;
-  ui_error_t rc;
+  struct md3_pin_input *pin = NULL;
+  struct ui_control_value_accessor cva;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_pin_input || length <= 0 || length > 15) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  memset(&cva, 0, sizeof(cva));
   pin = (struct md3_pin_input *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct md3_pin_input));
   if (!pin) {
@@ -304,10 +433,9 @@ ui_error_t md3_pin_input_create(struct ui_engine *engine, int length,
   }
   memset(pin, 0, sizeof(struct md3_pin_input));
 
-  rc = ui_pin_input_base_create(&pin->base, length, out_cva);
+  rc = ui_pin_input_base_create(&pin->base, length, out_cva ? &cva : NULL);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(pin);
-    return rc;
+    goto cleanup;
   }
 
   pin->length = length;
@@ -317,8 +445,17 @@ ui_error_t md3_pin_input_create(struct ui_engine *engine, int length,
   pin->cell_height = 56.0f;
   pin->is_valid = 1;
 
+  if (out_cva) {
+    *out_cva = cva;
+  }
   *out_pin_input = pin;
   return UI_ERROR_NONE;
+
+cleanup:
+  if (pin) {
+    md3_pin_input_destroy(pin);
+  }
+  return rc;
 }
 
 /** @brief md3_pin_input_destroy function. */
@@ -329,7 +466,10 @@ ui_error_t md3_pin_input_destroy(struct md3_pin_input *pin_input) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_pin_input_base_destroy(pin_input->base);
+  if (pin_input->base) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_pin_input_base_destroy(pin_input->base));
+  }
 
   C_MULTIPLATFORM_FREE(pin_input);
   return rc;
@@ -348,8 +488,15 @@ ui_error_t md3_pin_input_set_masked(struct md3_pin_input *pin_input,
 /** @brief md3_pin_input_on_input function. */
 ui_error_t md3_pin_input_on_input(struct md3_pin_input *pin_input, int index,
                                   const char *c) {
+  ui_error_t rc;
+
   if (!pin_input || !c || index < 0 || index >= pin_input->length) {
     return UI_ERROR_INVALID_ARGUMENT;
+  }
+
+  rc = ui_pin_input_base_on_input(pin_input->base, index, c);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
 
   pin_input->values[index] = c[0];
@@ -357,14 +504,21 @@ ui_error_t md3_pin_input_on_input(struct md3_pin_input *pin_input, int index,
     pin_input->focused_index = index + 1;
   }
 
-  return ui_pin_input_base_on_input(pin_input->base, index, c);
+  return UI_ERROR_NONE;
 }
 
 /** @brief md3_pin_input_on_backspace function. */
 ui_error_t md3_pin_input_on_backspace(struct md3_pin_input *pin_input,
                                       int index) {
+  ui_error_t rc;
+
   if (!pin_input || index < 0 || index >= pin_input->length) {
     return UI_ERROR_INVALID_ARGUMENT;
+  }
+
+  rc = ui_pin_input_base_on_backspace(pin_input->base, index);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
 
   pin_input->values[index] = '\0';
@@ -372,16 +526,22 @@ ui_error_t md3_pin_input_on_backspace(struct md3_pin_input *pin_input,
     pin_input->focused_index = index - 1;
   }
 
-  return ui_pin_input_base_on_backspace(pin_input->base, index);
+  return UI_ERROR_NONE;
 }
 
 /** @brief md3_pin_input_on_paste function. */
 ui_error_t md3_pin_input_on_paste(struct md3_pin_input *pin_input,
                                   const char *pasted_text) {
   size_t len, i;
+  ui_error_t rc;
 
   if (!pin_input || !pasted_text) {
     return UI_ERROR_INVALID_ARGUMENT;
+  }
+
+  rc = ui_pin_input_base_on_paste(pin_input->base, pasted_text);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
 
   len = strlen(pasted_text);
@@ -394,7 +554,7 @@ ui_error_t md3_pin_input_on_paste(struct md3_pin_input *pin_input,
     pin_input->focused_index = pin_input->length - 1;
   }
 
-  return ui_pin_input_base_on_paste(pin_input->base, pasted_text);
+  return UI_ERROR_NONE;
 }
 
 /** @brief md3_pin_input_get_value function. */
@@ -426,13 +586,15 @@ ui_error_t md3_pin_input_get_value(const struct md3_pin_input *pin_input,
 ui_error_t md3_rating_create(struct ui_engine *engine, int max_rating,
                              struct md3_rating **out_rating,
                              struct ui_control_value_accessor *out_cva) {
-  struct md3_rating *rating;
-  ui_error_t rc;
+  struct md3_rating *rating = NULL;
+  struct ui_control_value_accessor cva;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_rating || max_rating <= 0) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  memset(&cva, 0, sizeof(cva));
   rating =
       (struct md3_rating *)C_MULTIPLATFORM_MALLOC(sizeof(struct md3_rating));
   if (!rating) {
@@ -440,10 +602,14 @@ ui_error_t md3_rating_create(struct ui_engine *engine, int max_rating,
   }
   memset(rating, 0, sizeof(struct md3_rating));
 
-  rc = ui_rating_base_create(&rating->base, out_cva);
+  rc = ui_rating_base_create(&rating->base, out_cva ? &cva : NULL);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(rating);
-    return rc;
+    goto cleanup;
+  }
+
+  rc = ui_rating_base_set_max(rating->base, (unsigned int)max_rating);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   rating->max_rating = max_rating;
@@ -452,8 +618,17 @@ ui_error_t md3_rating_create(struct ui_engine *engine, int max_rating,
   rating->is_read_only = 0;
   rating->allow_half_stars = 1;
 
+  if (out_cva) {
+    *out_cva = cva;
+  }
   *out_rating = rating;
-  return ui_rating_base_set_max(rating->base, (unsigned int)max_rating);
+  return UI_ERROR_NONE;
+
+cleanup:
+  if (rating) {
+    md3_rating_destroy(rating);
+  }
+  return rc;
 }
 
 /** @brief md3_rating_destroy function. */
@@ -464,7 +639,9 @@ ui_error_t md3_rating_destroy(struct md3_rating *rating) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_rating_base_destroy(rating->base);
+  if (rating->base) {
+    rc = ui_error_coalesce_destroy(rc, ui_rating_base_destroy(rating->base));
+  }
 
   C_MULTIPLATFORM_FREE(rating);
   return rc;
@@ -472,6 +649,8 @@ ui_error_t md3_rating_destroy(struct md3_rating *rating) {
 
 /** @brief md3_rating_set_value function. */
 ui_error_t md3_rating_set_value(struct md3_rating *rating, float value) {
+  ui_error_t rc;
+
   if (!rating) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
@@ -482,8 +661,13 @@ ui_error_t md3_rating_set_value(struct md3_rating *rating, float value) {
     value = (float)rating->max_rating;
   }
 
+  rc = ui_rating_base_set_value(rating->base, value);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+
   rating->value = value;
-  return ui_rating_base_set_value(rating->base, value);
+  return UI_ERROR_NONE;
 }
 
 /** @brief md3_rating_get_value function. */
@@ -530,13 +714,15 @@ ui_error_t md3_spin_button_create(struct ui_engine *engine, double min,
                                   double max, double step,
                                   struct md3_spin_button **out_spin_button,
                                   struct ui_control_value_accessor *out_cva) {
-  struct md3_spin_button *spin;
-  ui_error_t rc;
+  struct md3_spin_button *spin = NULL;
+  struct ui_control_value_accessor cva;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_spin_button || min > max || step <= 0.0) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  memset(&cva, 0, sizeof(cva));
   spin = (struct md3_spin_button *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct md3_spin_button));
   if (!spin) {
@@ -544,29 +730,26 @@ ui_error_t md3_spin_button_create(struct ui_engine *engine, double min,
   }
   memset(spin, 0, sizeof(struct md3_spin_button));
 
-  rc = ui_spin_button_base_create(&spin->base, out_cva);
+  rc = ui_spin_button_base_create(&spin->base, out_cva ? &cva : NULL);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(spin);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_spin_button_base_set_min(spin->base, min);
   if (rc != UI_ERROR_NONE) {
-    ui_spin_button_base_destroy(spin->base);
-    C_MULTIPLATFORM_FREE(spin);
-    return rc;
+    goto cleanup;
   }
   rc = ui_spin_button_base_set_max(spin->base, max);
   if (rc != UI_ERROR_NONE) {
-    ui_spin_button_base_destroy(spin->base);
-    C_MULTIPLATFORM_FREE(spin);
-    return rc;
+    goto cleanup;
   }
   rc = ui_spin_button_base_set_step(spin->base, step);
   if (rc != UI_ERROR_NONE) {
-    ui_spin_button_base_destroy(spin->base);
-    C_MULTIPLATFORM_FREE(spin);
-    return rc;
+    goto cleanup;
+  }
+  rc = ui_spin_button_base_set_value(spin->base, min);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   spin->min_val = min;
@@ -578,8 +761,17 @@ ui_error_t md3_spin_button_create(struct ui_engine *engine, double min,
   spin->suffix[0] = '\0';
   spin->is_horizontal = 0;
 
+  if (out_cva) {
+    *out_cva = cva;
+  }
   *out_spin_button = spin;
-  return ui_spin_button_base_set_value(spin->base, min);
+  return UI_ERROR_NONE;
+
+cleanup:
+  if (spin) {
+    md3_spin_button_destroy(spin);
+  }
+  return rc;
 }
 
 /** @brief md3_spin_button_destroy function. */
@@ -590,7 +782,10 @@ ui_error_t md3_spin_button_destroy(struct md3_spin_button *spin_button) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_spin_button_base_destroy(spin_button->base);
+  if (spin_button->base) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_spin_button_base_destroy(spin_button->base));
+  }
 
   C_MULTIPLATFORM_FREE(spin_button);
   return rc;
@@ -599,6 +794,8 @@ ui_error_t md3_spin_button_destroy(struct md3_spin_button *spin_button) {
 /** @brief md3_spin_button_set_value function. */
 ui_error_t md3_spin_button_set_value(struct md3_spin_button *spin_button,
                                      double value) {
+  ui_error_t rc;
+
   if (!spin_button) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
@@ -609,8 +806,13 @@ ui_error_t md3_spin_button_set_value(struct md3_spin_button *spin_button,
     value = spin_button->max_val;
   }
 
+  rc = ui_spin_button_base_set_value(spin_button->base, value);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+
   spin_button->current_val = value;
-  return ui_spin_button_base_set_value(spin_button->base, value);
+  return UI_ERROR_NONE;
 }
 
 /** @brief md3_spin_button_get_value function. */

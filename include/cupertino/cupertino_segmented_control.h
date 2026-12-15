@@ -33,7 +33,9 @@ struct ui_engine;
  */
 struct cupertino_segmented_control {
   struct ui_segmented_control_base *base; /**< Wrapped CDK segmented control. */
-  struct ui_control_value_accessor cva;   /**< Control Value Accessor. */
+  struct ui_segmented_button_base *
+      *segments;                        /**< Owned segment button handles. */
+  struct ui_control_value_accessor cva; /**< Control Value Accessor. */
   int selected_index;     /**< Currently selected segment index. */
   int segment_count;      /**< Number of appended segments. */
   float thumb_offset_x;   /**< Animated sliding thumb position. */

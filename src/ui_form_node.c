@@ -9,20 +9,6 @@
 #include <string.h>
 /* clang-format on */
 
-/**
- * @brief Extracts the underlying `cfc_form_control_t *` when `ctrl` is valid,
- * leaving `*out_cfc` NULL otherwise.
- * @param ctrl Candidate UI form control pointer.
- * @param out_cfc Non-NULL output receiving `cfc_form_control_t *` or NULL.
- * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
- */
-static ui_error_t
-ui_form_node_unwrap_ctrl_destroy(const ui_form_control_t *ctrl,
-                                 cfc_form_control_t **out_cfc) {
-  *out_cfc = NULL;
-  return ui_form_control_get_cfc(ctrl, out_cfc);
-}
-
 ui_error_t _ui_form_node_to_cfc(ui_form_node_t node,
                                 cfc_form_node_t *out_cfc_node) {
   ui_error_t rc;
@@ -79,13 +65,25 @@ ui_error_t _ui_form_node_bind_parent(ui_form_node_t node,
   return UI_ERROR_INVALID_ARGUMENT;
 }
 
+/**
+ * @brief Reads the validation status of a validated non-NULL
+ * `cfc_form_control_t *`.
+ * @param cfc_ctrl Non-NULL backing `cfc_form_control_t *`.
+ * @param out_status Non-NULL output receiving `cfc_form_status_e`.
+ * @return UI_ERROR_NONE.
+ */
+static ui_error_t
+ui_fn_get_ctrl_status_destroy(const cfc_form_control_t *cfc_ctrl,
+                              cfc_form_status_e *out_status) {
+  return ui_error_map_cfc(cfc_form_control_get_status(cfc_ctrl, out_status));
+}
+
 ui_error_t _ui_form_node_get_status_internal(ui_form_node_t node,
                                              enum ui_form_status *out_status,
                                              size_t depth) {
   cfc_form_control_t *cfc_ctrl = NULL;
   cfc_form_status_e cfc_st = CFC_FORM_VALID;
   ui_error_t rc;
-  cfc_error_e cfc_rc;
 
   if (!out_status) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -95,11 +93,11 @@ ui_error_t _ui_form_node_get_status_internal(ui_form_node_t node,
   }
 
   if (node.type == UI_FORM_NODE_CONTROL) {
-    rc = ui_form_node_unwrap_ctrl_destroy(node.node.control, &cfc_ctrl);
-    cfc_rc = cfc_form_control_get_status(cfc_ctrl, &cfc_st);
-    if (cfc_rc != CFC_OK) {
-      return (ui_error_t)((int)ui_error_map_cfc(cfc_rc) + ((int)rc * 0));
+    rc = ui_form_control_get_cfc(node.node.control, &cfc_ctrl);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
     }
+    ui_fn_get_ctrl_status_destroy(cfc_ctrl, &cfc_st);
     *out_status = (enum ui_form_status)cfc_st;
     return UI_ERROR_NONE;
   }

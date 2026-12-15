@@ -380,7 +380,7 @@ TEST test_toast_error_branches(void) {
   g_toast_mock_fail = 10;
   g_malloc_fail_countdown = 1; /* Causes strdup to fail in show */
   rc = ui_toast_manager_base_show(mgr, &cfg, 0.0, &tid);
-  ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
   g_malloc_fail_countdown = -1;
   g_toast_mock_fail = 0;
 
@@ -394,7 +394,7 @@ TEST test_toast_error_branches(void) {
   g_toast_mock_fail = 10;
   g_malloc_fail_countdown = 1;
   rc = ui_toast_manager_base_show(mgr, &cfg, 0.0, &tid);
-  ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
   g_malloc_fail_countdown = -1;
   g_toast_mock_fail = 0;
   cfg.message = "Err msg";
@@ -414,7 +414,7 @@ TEST test_toast_error_branches(void) {
   g_toast_mock_fail = 10;
   g_malloc_fail_countdown = 3;
   rc = ui_toast_manager_base_show(mgr, &cfg, 0.0, &tid);
-  ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
   g_malloc_fail_countdown = -1;
   g_toast_mock_fail = 0;
   cfg.region = UI_TOAST_REGION_TOP_LEFT;
@@ -425,7 +425,7 @@ TEST test_toast_error_branches(void) {
   /* 8. Mock component_destroy failure during manager destroy (line 31) */
   g_toast_mock_fail = 1;
   rc = ui_toast_manager_base_destroy(mgr);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
+  ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_toast_mock_fail = 0;
 
   /* 9. Render strdup OOM with destroy targets 1 and 2 (lines 662, 665) */
@@ -440,7 +440,7 @@ TEST test_toast_error_branches(void) {
     g_toast_mock_destroy_target = 1;
     g_malloc_fail_countdown = 11;
     rc = ui_toast_manager_base_render(m_fresh, director);
-    ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+    ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
     g_malloc_fail_countdown = -1;
     g_toast_mock_destroy_target = 0;
     g_toast_destroy_counter = 0;
@@ -448,7 +448,7 @@ TEST test_toast_error_branches(void) {
     g_toast_mock_destroy_target = 2;
     g_malloc_fail_countdown = 11;
     rc = ui_toast_manager_base_render(m_fresh, director);
-    ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+    ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
     g_malloc_fail_countdown = -1;
     g_toast_mock_destroy_target = 0;
     g_toast_destroy_counter = 0;

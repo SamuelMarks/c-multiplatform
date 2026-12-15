@@ -96,24 +96,42 @@ static void test_empty_state_base(void) {
     exit(1);
   }
 
+  err = ui_empty_state_base_destroy(NULL);
+  if (err != UI_ERROR_INVALID_ARGUMENT) {
+    fprintf(stderr, "ui_empty_state_base_destroy NULL failed\n");
+    exit(1);
+  }
+
   {
-    ui_error_t rc_cleanup = ui_component_destroy((struct ui_component *)state);
+    ui_error_t rc_cleanup = ui_empty_state_base_destroy(state);
     if (rc_cleanup != UI_ERROR_NONE) {
       assert(rc_cleanup == UI_ERROR_NONE);
     }
   }
+
+  /* Destroy with shadow_root == NULL branch */
+  {
+    struct ui_empty_state_base *no_root = NULL;
+    ui_error_t rc_cleanup;
+    err = ui_empty_state_base_create(&no_root);
+    assert(err == UI_ERROR_NONE);
+    rc_cleanup = ui_dom_node_destroy(no_root->base.shadow_root);
+    assert(rc_cleanup == UI_ERROR_NONE);
+    no_root->base.shadow_root = NULL;
+    rc_cleanup = ui_empty_state_base_destroy(no_root);
+    assert(rc_cleanup == UI_ERROR_NONE);
+  }
 }
 
 static void test_oom(void) {
-  struct ui_empty_state_base *state;
+  struct ui_empty_state_base *state = NULL;
   int i;
   ui_error_t err;
   for (i = 0; i < 5; i++) {
     g_malloc_fail_countdown = i;
     if (ui_empty_state_base_create(&state) == UI_ERROR_NONE) {
       {
-        ui_error_t rc_cleanup =
-            ui_component_destroy((struct ui_component *)state);
+        ui_error_t rc_cleanup = ui_empty_state_base_destroy(state);
         assert(rc_cleanup == UI_ERROR_NONE);
       }
     }
@@ -134,6 +152,20 @@ static void test_oom(void) {
 
     g_empty_state_mock_fail = 0;
     g_malloc_fail_countdown = -1;
+
+    err = ui_empty_state_base_create(&state);
+    assert(err == UI_ERROR_NONE);
+    g_empty_state_mock_fail = 1;
+    err = ui_empty_state_base_destroy(state);
+    assert(err == UI_ERROR_UNKNOWN);
+    g_empty_state_mock_fail = 0;
+
+    err = ui_empty_state_base_create(&state);
+    assert(err == UI_ERROR_NONE);
+    g_empty_state_mock_fail = 2;
+    err = ui_empty_state_base_destroy(state);
+    assert(err == UI_ERROR_UNKNOWN);
+    g_empty_state_mock_fail = 0;
   }
 #endif
 }

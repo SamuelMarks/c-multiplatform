@@ -60,7 +60,9 @@ static ui_error_t ui_exec_ctx_enqueue(struct ui_execution_context *ctx,
                                       ui_error_t (*ui_cb)(void *),
                                       cfc_dispatch_task_fn cfc_cb,
                                       void *user_data) {
-  size_t tail_idx;
+  size_t tail_idx = 0;
+  int pushed = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (ctx->count >= UI_EXEC_CTX_MAX_TASKS) {
     return UI_ERROR_QUEUE_FULL;
@@ -71,11 +73,25 @@ static ui_error_t ui_exec_ctx_enqueue(struct ui_execution_context *ctx,
   ctx->tasks[tail_idx].cfc_callback = cfc_cb;
   ctx->tasks[tail_idx].user_data = user_data;
   ctx->count += 1;
+  pushed = 1;
 
   if (ctx->on_dirty) {
-    return ctx->on_dirty(ctx->dirty_user_data);
+    rc = ctx->on_dirty(ctx->dirty_user_data);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
   }
-  return UI_ERROR_NONE;
+
+  pushed = 0;
+
+cleanup:
+  if (pushed) {
+    ctx->tasks[tail_idx].ui_callback = NULL;
+    ctx->tasks[tail_idx].cfc_callback = NULL;
+    ctx->tasks[tail_idx].user_data = NULL;
+    ctx->count -= 1;
+  }
+  return rc;
 }
 
 /**
@@ -108,6 +124,7 @@ ui_error_t ui_execution_context_create(struct ui_execution_context **out_ctx) {
   if (!out_ctx) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
+  *out_ctx = NULL;
 
   ctx = (struct ui_execution_context *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_execution_context));
@@ -233,6 +250,7 @@ ui_execution_context_get_current(struct ui_execution_context **out_ctx) {
   if (!out_ctx) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
+  *out_ctx = NULL;
 
   *out_ctx = g_current_context;
   return UI_ERROR_NONE;

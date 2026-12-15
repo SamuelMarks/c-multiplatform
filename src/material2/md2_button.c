@@ -30,8 +30,8 @@ static void write_uppercase(char *str) {
 ui_error_t md2_button_create(struct ui_engine *engine,
                              enum md2_button_variant variant, const char *text,
                              struct md2_button **out_button) {
-  struct md2_button *btn;
-  ui_error_t rc;
+  struct md2_button *btn = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_button) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -47,42 +47,48 @@ ui_error_t md2_button_create(struct ui_engine *engine,
 
   rc = ui_component_create(&btn->component);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(btn);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_button_base_create(&btn->base);
   if (rc != UI_ERROR_NONE) {
-    ui_component_destroy(btn->component);
-    C_MULTIPLATFORM_FREE(btn);
-    return rc;
+    goto cleanup;
   }
 
   if (text) {
     rc = md2_button_set_text(btn, text);
     if (rc != UI_ERROR_NONE) {
-      ui_button_base_destroy(btn->base);
-      ui_component_destroy(btn->component);
-      C_MULTIPLATFORM_FREE(btn);
-      return rc;
+      goto cleanup;
     }
   }
 
   *out_button = btn;
-  return UI_ERROR_NONE;
+  btn = NULL;
+
+cleanup:
+  if (btn) {
+    md2_button_destroy(btn);
+  }
+  return rc;
 }
 
 /** @brief md2_button_destroy function. */
 ui_error_t md2_button_destroy(struct md2_button *button) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!button) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  ui_button_base_destroy(button->base);
-  ui_component_destroy(button->component);
+  if (button->base) {
+    rc = ui_error_coalesce_destroy(rc, ui_button_base_destroy(button->base));
+  }
+  if (button->component) {
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(button->component));
+  }
 
   C_MULTIPLATFORM_FREE(button);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md2_button_set_text function. */

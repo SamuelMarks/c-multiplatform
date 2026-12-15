@@ -13,8 +13,8 @@
 ui_error_t md3_divider_create(struct ui_engine *engine,
                               enum ui_divider_orientation orientation,
                               int is_inset, struct md3_divider **out_divider) {
-  struct md3_divider *div;
-  ui_error_t rc;
+  struct md3_divider *div = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_divider ||
       (orientation != UI_DIVIDER_ORIENTATION_HORIZONTAL &&
@@ -34,41 +34,44 @@ ui_error_t md3_divider_create(struct ui_engine *engine,
 
   rc = ui_divider_base_create(&div->base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(div);
-    return rc;
+    goto cleanup;
   }
 
   if (orientation != UI_DIVIDER_ORIENTATION_HORIZONTAL) {
     rc = ui_divider_base_set_orientation(div->base, orientation);
     if (rc != UI_ERROR_NONE) {
-      ui_divider_base_destroy(div->base);
-      C_MULTIPLATFORM_FREE(div);
-      return rc;
+      goto cleanup;
     }
   }
 
   if (div->is_inset) {
     rc = ui_divider_base_set_inset(div->base, div->is_inset);
     if (rc != UI_ERROR_NONE) {
-      ui_divider_base_destroy(div->base);
-      C_MULTIPLATFORM_FREE(div);
-      return rc;
+      goto cleanup;
     }
   }
 
   *out_divider = div;
-  return UI_ERROR_NONE;
+  div = NULL;
+
+cleanup:
+  if (div) {
+    md3_divider_destroy(div);
+  }
+  return rc;
 }
 
 /** @brief md3_divider_destroy function. */
 ui_error_t md3_divider_destroy(struct md3_divider *divider) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!divider) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_divider_base_destroy(divider->base);
+  if (divider->base) {
+    rc = ui_error_coalesce_destroy(rc, ui_divider_base_destroy(divider->base));
+  }
   C_MULTIPLATFORM_FREE(divider);
   return rc;
 }
@@ -77,23 +80,37 @@ ui_error_t md3_divider_destroy(struct md3_divider *divider) {
 ui_error_t
 md3_divider_set_orientation(struct md3_divider *divider,
                             enum ui_divider_orientation orientation) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!divider || (orientation != UI_DIVIDER_ORIENTATION_HORIZONTAL &&
                    orientation != UI_DIVIDER_ORIENTATION_VERTICAL)) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  rc = ui_divider_base_set_orientation(divider->base, orientation);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
   divider->orientation = orientation;
-  return ui_divider_base_set_orientation(divider->base, orientation);
+  return UI_ERROR_NONE;
 }
 
 /** @brief md3_divider_set_inset function. */
 ui_error_t md3_divider_set_inset(struct md3_divider *divider, int is_inset) {
+  int normalized = 0;
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!divider) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  divider->is_inset = is_inset ? 1 : 0;
-  return ui_divider_base_set_inset(divider->base, divider->is_inset);
+  normalized = is_inset ? 1 : 0;
+  rc = ui_divider_base_set_inset(divider->base, normalized);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+  divider->is_inset = normalized;
+  return UI_ERROR_NONE;
 }
 
 /** @brief md3_divider_get_base function. */

@@ -342,8 +342,6 @@ TEST run_mock_fail_tests(void) {
   rc = ui_component_destroy(comp);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_component_mock_fail = 0;
-  rc = ui_component_destroy(comp);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* 2. Mock fail 21: internal_style destroy fails in ui_component_destroy */
   rc = ui_component_create(&comp);
@@ -355,8 +353,6 @@ TEST run_mock_fail_tests(void) {
   rc = ui_component_destroy(comp);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_component_mock_fail = 0;
-  rc = ui_component_destroy(comp);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* 3. Mock fail 22: override_style destroy fails in ui_component_destroy */
   rc = ui_component_create(&comp);
@@ -368,8 +364,6 @@ TEST run_mock_fail_tests(void) {
   rc = ui_component_destroy(comp);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_component_mock_fail = 0;
-  rc = ui_component_destroy(comp);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* 4. Mock fail 23: bound_properties destroy fails in ui_component_destroy */
   rc = ui_component_create(&comp);
@@ -381,8 +375,6 @@ TEST run_mock_fail_tests(void) {
   rc = ui_component_destroy(comp);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_component_mock_fail = 0;
-  rc = ui_component_destroy(comp);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* 5. Mock fail 24: internal_style cleanup branch in set_default_style */
   rc = ui_component_create(&comp);

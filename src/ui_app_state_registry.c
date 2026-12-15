@@ -39,18 +39,6 @@ struct ui_app_state_registry {
 static struct ui_app_state_registry *g_global_app_state = NULL;
 
 /**
- * @brief Populates a `cfc_allocator_t` vtable from a validated non-NULL arena.
- *
- * @param arena Non-NULL arena handle.
- * @param out_alloc Non-NULL output allocator vtable.
- * @return UI_ERROR_NONE.
- */
-static ui_error_t ui_reg_arena_vtable_destroy(struct ui_arena *arena,
-                                              cfc_allocator_t *out_alloc) {
-  return ui_arena_as_cfc_allocator(arena, out_alloc);
-}
-
-/**
  * @brief Unregisters a known-present key from `cfc_reg` during replacement or
  * OOM rollback.
  *
@@ -64,6 +52,18 @@ static ui_error_t ui_reg_unreg_known_destroy(cfc_state_registry_t *cfc_reg,
 }
 
 /**
+ * @brief Populates a `cfc_allocator_t` vtable from a validated non-NULL arena.
+ *
+ * @param arena Non-NULL arena handle.
+ * @param out_alloc Non-NULL output allocator vtable.
+ * @return UI_ERROR_NONE.
+ */
+static ui_error_t ui_reg_arena_vtable_destroy(struct ui_arena *arena,
+                                              cfc_allocator_t *out_alloc) {
+  return ui_arena_as_cfc_allocator(arena, out_alloc);
+}
+
+/**
  * @brief Arena/destroy cleanup releasing cfc_state_registry_t resources and any
  * auto-created heap signals.
  *
@@ -72,7 +72,7 @@ static ui_error_t ui_reg_unreg_known_destroy(cfc_state_registry_t *cfc_reg,
  */
 static ui_error_t ui_app_state_registry_cleanup_destroy(void *user_data) {
   struct ui_app_state_registry *reg = (struct ui_app_state_registry *)user_data;
-  int acc = 0;
+  ui_error_t rc = UI_ERROR_NONE;
   size_t i;
 
   if (!reg->cfc_reg) {
@@ -83,7 +83,7 @@ static ui_error_t ui_app_state_registry_cleanup_destroy(void *user_data) {
     if (reg->maps[i].owned_by_reg) {
       ui_signal_t *owned_sig = reg->maps[i].ui_sig;
       reg->maps[i].ui_sig = NULL;
-      acc += (int)ui_signal_destroy(owned_sig);
+      rc = ui_error_coalesce_destroy(rc, ui_signal_destroy(owned_sig));
     }
   }
   reg->maps_count = 0;
@@ -92,11 +92,12 @@ static ui_error_t ui_app_state_registry_cleanup_destroy(void *user_data) {
     void *buf = reg->maps;
     reg->maps = NULL;
     reg->maps_cap = 0;
-    acc += (int)cfc_alloc_free(&reg->alloc, &buf);
+    rc = ui_error_coalesce_cfc_destroy(rc, cfc_alloc_free(&reg->alloc, &buf));
   }
 
-  acc += (int)cfc_state_registry_destroy(&reg->cfc_reg);
-  return (ui_error_t)((int)UI_ERROR_NONE + (acc * 0));
+  rc = ui_error_coalesce_cfc_destroy(rc,
+                                     cfc_state_registry_destroy(&reg->cfc_reg));
+  return rc;
 }
 
 /**
@@ -198,8 +199,7 @@ ui_error_t
 ui_app_state_registry_create(struct ui_arena *arena,
                              struct ui_app_state_registry **out_registry) {
   struct ui_app_state_registry *reg = NULL;
-  ui_error_t rc;
-  cfc_error_e cfc_rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_registry) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -211,7 +211,7 @@ ui_app_state_registry_create(struct ui_arena *arena,
     rc = ui_arena_alloc(arena, sizeof(struct ui_app_state_registry),
                         sizeof(void *), &raw);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
     reg = (struct ui_app_state_registry *)raw;
     memset(reg, 0, sizeof(*reg));
@@ -221,32 +221,41 @@ ui_app_state_registry_create(struct ui_arena *arena,
     reg = (struct ui_app_state_registry *)C_MULTIPLATFORM_MALLOC(
         sizeof(struct ui_app_state_registry));
     if (!reg) {
-      return UI_ERROR_OUT_OF_MEMORY;
+      rc = UI_ERROR_OUT_OF_MEMORY;
+      goto cleanup;
     }
     memset(reg, 0, sizeof(*reg));
     reg->alloc = g_ui_cfc_allocator;
   }
 
-  cfc_rc = cfc_state_registry_create(&reg->alloc, CFC_SYNC_MULTI_THREADED,
-                                     &reg->cfc_reg);
-  if (cfc_rc != CFC_OK) {
-    if (!arena) {
-      C_MULTIPLATFORM_FREE(reg);
-    }
-    return ui_error_map_cfc(cfc_rc);
+  rc = ui_error_map_cfc(cfc_state_registry_create(
+      &reg->alloc, CFC_SYNC_MULTI_THREADED, &reg->cfc_reg));
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   if (arena) {
     rc = ui_arena_register_cleanup(arena, ui_app_state_registry_cleanup_destroy,
                                    reg);
     if (rc != UI_ERROR_NONE) {
-      return ui_error_coalesce_cfc(rc,
-                                   cfc_state_registry_destroy(&reg->cfc_reg));
+      goto cleanup;
     }
   }
 
   *out_registry = reg;
-  return UI_ERROR_NONE;
+  reg = NULL;
+
+cleanup:
+  if (reg != NULL) {
+    if (reg->cfc_reg != NULL) {
+      rc = ui_error_coalesce_cfc_destroy(
+          rc, cfc_state_registry_destroy(&reg->cfc_reg));
+    }
+    if (!arena) {
+      C_MULTIPLATFORM_FREE(reg);
+    }
+  }
+  return rc;
 }
 
 /**
@@ -356,33 +365,40 @@ ui_app_state_registry_set_value(struct ui_app_state_registry *registry,
                                 const char *key,
                                 union ui_signal_payload payload) {
   struct ui_signal *sig = NULL;
-  ui_error_t rc;
+  struct ui_signal *created_sig = NULL;
+  ui_error_t lookup_rc = UI_ERROR_NONE;
+  ui_error_t rc = UI_ERROR_NONE;
 
-  rc = ui_app_state_registry_get_signal(registry, key, &sig);
-  if (rc != UI_ERROR_NONE) {
-    ui_error_t create_rc;
-    ui_error_t reg_rc;
-    if (rc != UI_ERROR_NOT_FOUND) {
-      return rc;
+  lookup_rc = ui_app_state_registry_get_signal(registry, key, &sig);
+  if (lookup_rc != UI_ERROR_NONE) {
+    if (lookup_rc != UI_ERROR_NOT_FOUND) {
+      return lookup_rc;
     }
-    create_rc =
+    rc =
         ui_signal_create(registry->arena, payload, UI_SIGNAL_TYPE_POINTER, NULL,
-                         NULL, UI_SIGNAL_MODE_SINGLE_THREADED, &sig);
-    if (create_rc != UI_ERROR_NONE) {
-      return create_rc;
+                         NULL, UI_SIGNAL_MODE_SINGLE_THREADED, &created_sig);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
     }
-    reg_rc =
-        ui_reg_register_internal(registry, key, sig, registry->arena ? 0 : 1);
-    if (reg_rc != UI_ERROR_NONE) {
-      if (!registry->arena) {
-        return (ui_error_t)((int)reg_rc + ((int)ui_signal_destroy(sig) * 0));
-      }
-      return reg_rc;
+    rc = ui_reg_register_internal(registry, key, created_sig,
+                                  registry->arena ? 0 : 1);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
     }
-    return UI_ERROR_NONE;
+    created_sig = NULL;
+    goto cleanup;
   }
 
-  return ui_signal_set(sig, payload);
+  rc = ui_signal_set(sig, payload);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
+cleanup:
+  if (created_sig != NULL) {
+    rc = ui_error_coalesce_destroy(rc, ui_signal_destroy(created_sig));
+  }
+  return rc;
 }
 
 /**

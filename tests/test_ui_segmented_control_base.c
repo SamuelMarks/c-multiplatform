@@ -352,14 +352,14 @@ int main(void) {
     assert(rc_cleanup == UI_ERROR_NONE);
   }
   {
+    ui_error_t rc_cleanup = ui_segmented_button_base_destroy(btn2);
+    assert(rc_cleanup == UI_ERROR_NONE);
+  }
+  {
     ui_error_t rc_cleanup = ui_segmented_button_base_destroy(btn1);
     assert(rc_cleanup == UI_ERROR_NONE);
   }
   btn1 = NULL;
-  {
-    ui_error_t rc_cleanup = ui_segmented_button_base_destroy(btn2);
-    assert(rc_cleanup == UI_ERROR_NONE);
-  }
   {
     ui_error_t rc_cleanup = ui_segmented_button_base_destroy(btn3);
     assert(rc_cleanup == UI_ERROR_NONE);
@@ -375,9 +375,11 @@ int main(void) {
 
   /* Specifically test REALLOC failure */
   {
+    struct ui_segmented_button_base *extra_btns[10];
+    int extra_count = 0;
     int j;
     for (j = 0; j < 10; ++j) {
-      struct ui_segmented_button_base *btn_realloc;
+      struct ui_segmented_button_base *btn_realloc = NULL;
       if (ui_segmented_button_base_create(&btn_realloc) == UI_ERROR_NONE) {
         ui_error_t realloc_rc;
         g_malloc_fail_countdown =
@@ -386,14 +388,16 @@ int main(void) {
             ui_segmented_control_base_append_segment(control, btn_realloc);
         g_malloc_fail_countdown = -1;
         if (realloc_rc == UI_ERROR_OUT_OF_MEMORY) {
-          {
-            ui_error_t rc_cleanup =
-                ui_segmented_button_base_destroy(btn_realloc);
-            assert(rc_cleanup == UI_ERROR_NONE);
-          }
+          ui_error_t rc_cleanup = ui_segmented_button_base_destroy(btn_realloc);
+          assert(rc_cleanup == UI_ERROR_NONE);
           break; /* We hit the REALLOC failure, test complete */
         }
+        extra_btns[extra_count++] = btn_realloc;
       }
+    }
+    for (j = 0; j < extra_count; ++j) {
+      ui_error_t rc_cleanup = ui_segmented_button_base_destroy(extra_btns[j]);
+      assert(rc_cleanup == UI_ERROR_NONE);
     }
   }
 
@@ -541,12 +545,41 @@ void test_ui_segmented_coverage_branches(void) {
     assert(rc_cleanup == UI_ERROR_NONE);
   }
 
+  /* Cover loop termination when button->parent->buttons does not contain button
+   */
+  {
+    struct ui_segmented_button_base *btn_mismatch = NULL;
+    ui_error_t rc_cleanup = ui_segmented_button_base_create(&btn_mismatch);
+    assert(rc_cleanup == UI_ERROR_NONE);
+    btn_mismatch->parent = control;
+    rc_cleanup = ui_segmented_button_base_destroy(btn_mismatch);
+    assert(rc_cleanup == UI_ERROR_NONE);
+  }
+
   {
     ui_error_t rc_cleanup = ui_segmented_button_base_destroy(btn1);
     assert(rc_cleanup == UI_ERROR_NONE);
   }
   {
     ui_error_t rc_cleanup = ui_segmented_control_base_destroy(control);
+    assert(rc_cleanup == UI_ERROR_NONE);
+  }
+
+  /* Cover destroying control while child buttons are still attached */
+  {
+    struct ui_segmented_control_base *ctrl_live = NULL;
+    struct ui_segmented_button_base *btn_live = NULL;
+    ui_error_t rc_cleanup = ui_segmented_control_base_create(&ctrl_live, NULL);
+    assert(rc_cleanup == UI_ERROR_NONE);
+    rc_cleanup = ui_segmented_button_base_create(&btn_live);
+    assert(rc_cleanup == UI_ERROR_NONE);
+    rc_cleanup = ui_segmented_control_base_append_segment(ctrl_live, btn_live);
+    assert(rc_cleanup == UI_ERROR_NONE);
+    rc_cleanup = ui_segmented_control_base_destroy(ctrl_live);
+    assert(rc_cleanup == UI_ERROR_NONE);
+    assert(btn_live->parent == NULL);
+    assert(btn_live->index == -1);
+    rc_cleanup = ui_segmented_button_base_destroy(btn_live);
     assert(rc_cleanup == UI_ERROR_NONE);
   }
 }

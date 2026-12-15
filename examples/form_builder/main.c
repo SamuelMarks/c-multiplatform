@@ -37,7 +37,7 @@ int main(void) {
   char ejected_c[16384];
   char ejected_h[4096];
   int exit_code = 0;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   const char *form_schema_json =
       "{\"id\":\"survey_form\",\"type\":\"ui_card_base\","
@@ -156,31 +156,28 @@ int main(void) {
 
 cleanup:
   if (runtime_dom) {
-    rc = ui_dom_node_destroy(runtime_dom);
-    if (rc != UI_ERROR_NONE && exit_code == 0) {
-      exit_code = 1;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(runtime_dom));
+  }
+
+  if (fb) {
+    rc = ui_error_coalesce_destroy(rc, ui_form_builder_destroy(fb));
   }
 
   if (ctx) {
-    rc = ui_dynamic_context_destroy(ctx);
-    if (rc != UI_ERROR_NONE && exit_code == 0) {
-      exit_code = 1;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_dynamic_context_destroy(ctx));
   }
 
   if (app_state) {
-    rc = ui_app_state_registry_destroy(app_state);
-    if (rc != UI_ERROR_NONE && exit_code == 0) {
-      exit_code = 1;
-    }
+    rc =
+        ui_error_coalesce_destroy(rc, ui_app_state_registry_destroy(app_state));
   }
 
   if (arena) {
-    rc = ui_arena_destroy(arena);
-    if (rc != UI_ERROR_NONE && exit_code == 0) {
-      exit_code = 1;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_arena_destroy(arena));
+  }
+
+  if (rc != UI_ERROR_NONE && exit_code == 0) {
+    exit_code = 1;
   }
 
   if (exit_code == 0) {

@@ -12,6 +12,7 @@
 #include "ui_dom_node.h"
 #include "ui_component.h"
 #include <stddef.h>
+#include <string.h>
 /* clang-format on */
 #ifdef UI_TEST_MOCK_ALLOC
 
@@ -183,10 +184,11 @@ ui_error_t ui_checkbox_base_create(struct ui_checkbox_base **out_checkbox) {
 
 cleanup:
   if (root_node) {
-    ui_dom_node_destroy(root_node);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
   }
   if (checkbox->component) {
-    ui_component_destroy(checkbox->component);
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_component_destroy(checkbox->component));
   }
   C_MULTIPLATFORM_FREE(checkbox);
   return rc;
@@ -198,12 +200,16 @@ cleanup:
  * @return Return value.
  */
 ui_error_t ui_checkbox_base_destroy(struct ui_checkbox_base *checkbox) {
+  ui_error_t rc = UI_ERROR_NONE;
   if (!checkbox) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  ui_component_destroy(checkbox->component);
+  if (checkbox->component) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_component_destroy(checkbox->component));
+  }
   C_MULTIPLATFORM_FREE(checkbox);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**

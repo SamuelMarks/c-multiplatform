@@ -64,11 +64,10 @@ ui_error_t ui_css_highlight_create(enum ui_css_highlight_type type,
       rc = UI_ERROR_OUT_OF_MEMORY;
       goto cleanup;
     }
-#if defined(_MSC_VER)
-    strcpy_s(hl->custom_name, len + 1, custom_name);
-#else
-    UI_STRCPY(hl->custom_name, sizeof(hl->custom_name), custom_name);
-#endif
+    if (UI_STRCPY(hl->custom_name, len + 1, custom_name) != 0) {
+      rc = UI_ERROR_UNKNOWN;
+      goto cleanup;
+    }
   }
 
   *out_highlight = hl;
@@ -76,7 +75,9 @@ ui_error_t ui_css_highlight_create(enum ui_css_highlight_type type,
 
 cleanup:
   if (hl) {
-    /* If we get here, hl->custom_name failed to allocate. It is NULL. */
+    if (hl->custom_name) {
+      C_MULTIPLATFORM_FREE(hl->custom_name);
+    }
     C_MULTIPLATFORM_FREE(hl);
   }
   return rc;

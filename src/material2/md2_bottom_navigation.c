@@ -56,13 +56,15 @@ md2_bottom_navigation_create(struct ui_engine *engine,
 
 /** @brief md2_bottom_navigation_destroy function. */
 ui_error_t md2_bottom_navigation_destroy(struct md2_bottom_navigation *nav) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!nav) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_bottom_nav_base_destroy(nav->base);
+  if (nav->base) {
+    rc = ui_error_coalesce_destroy(rc, ui_bottom_nav_base_destroy(nav->base));
+  }
 
   C_MULTIPLATFORM_FREE(nav);
   return rc;
@@ -95,10 +97,10 @@ md2_bottom_navigation_append_item(struct md2_bottom_navigation *nav,
 ui_error_t md2_bottom_navigation_item_create(
     struct ui_engine *engine, const char *label, const char *icon,
     struct md2_bottom_navigation_item **out_item) {
-  struct md2_bottom_navigation_item *item;
-  ui_error_t rc;
-  size_t label_len;
-  size_t icon_len;
+  struct md2_bottom_navigation_item *item = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
+  size_t label_len = 0;
+  size_t icon_len = 0;
 
   if (!engine || !out_item) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -115,8 +117,8 @@ ui_error_t md2_bottom_navigation_item_create(
     label_len = strlen(label);
     item->label = (char *)C_MULTIPLATFORM_MALLOC(label_len + 1);
     if (!item->label) {
-      C_MULTIPLATFORM_FREE(item);
-      return UI_ERROR_OUT_OF_MEMORY;
+      rc = UI_ERROR_OUT_OF_MEMORY;
+      goto cleanup;
     }
 
 #if defined(_MSC_VER)
@@ -131,11 +133,8 @@ ui_error_t md2_bottom_navigation_item_create(
     icon_len = strlen(icon);
     item->icon = (char *)C_MULTIPLATFORM_MALLOC(icon_len + 1);
     if (!item->icon) {
-      if (item->label) {
-        C_MULTIPLATFORM_FREE(item->label);
-      }
-      C_MULTIPLATFORM_FREE(item);
-      return UI_ERROR_OUT_OF_MEMORY;
+      rc = UI_ERROR_OUT_OF_MEMORY;
+      goto cleanup;
     }
 
 #if defined(_MSC_VER)
@@ -148,30 +147,32 @@ ui_error_t md2_bottom_navigation_item_create(
 
   rc = ui_bottom_nav_item_base_create(&item->base);
   if (rc != UI_ERROR_NONE) {
-    if (item->label) {
-      C_MULTIPLATFORM_FREE(item->label);
-    }
-    if (item->icon) {
-      C_MULTIPLATFORM_FREE(item->icon);
-    }
-    C_MULTIPLATFORM_FREE(item);
-    return rc;
+    goto cleanup;
   }
 
   *out_item = item;
-  return UI_ERROR_NONE;
+  item = NULL;
+
+cleanup:
+  if (item) {
+    md2_bottom_navigation_item_destroy(item);
+  }
+  return rc;
 }
 
 /** @brief md2_bottom_navigation_item_destroy function. */
 ui_error_t
 md2_bottom_navigation_item_destroy(struct md2_bottom_navigation_item *item) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!item) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_bottom_nav_item_base_destroy(item->base);
+  if (item->base) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_bottom_nav_item_base_destroy(item->base));
+  }
 
   if (item->label) {
     C_MULTIPLATFORM_FREE(item->label);

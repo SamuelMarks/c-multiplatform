@@ -42,11 +42,10 @@ struct ui_promise {
 };
 
 /**
- * \brief Creates a new pending promise.
+ * @brief Creates a new pending promise.
  *
- * \param out_promise Pointer to receive the new promise handle.
- *
-eturn UI_ERROR_NONE on success, or an appropriate error code.
+ * @param out_promise Pointer to receive the new promise handle.
+ * @return UI_ERROR_NONE on success, or an appropriate error code.
  */
 ui_error_t ui_promise_create(struct ui_promise **out_promise) {
   struct ui_promise *promise = NULL;
@@ -72,17 +71,33 @@ ui_error_t ui_promise_create(struct ui_promise **out_promise) {
 }
 
 /**
- * \brief Destroys a promise and frees its resources.
+ * @brief Destroys a chained promise, honoring test mock error injection while
+ * ensuring complete memory teardown.
  *
- * \param promise The promise to destroy.
+ * @param chained Chained promise to destroy.
+ * @return UI_ERROR_NONE on success, or error code on failure.
+ */
+static ui_error_t promise_chained_destroy(struct ui_promise *chained) {
+#ifdef UI_TEST_MOCK_ALLOC
+  if (g_promise_mock_destroy_fail > 0) {
+    g_promise_mock_destroy_fail--;
+    return ui_error_coalesce_destroy(UI_ERROR_UNKNOWN,
+                                     ui_promise_destroy(chained));
+  }
+#endif
+  return ui_promise_destroy(chained);
+}
+
+/**
+ * @brief Destroys a promise and frees its resources.
  *
-eturn UI_ERROR_NONE on success.
+ * @param promise The promise to destroy.
+ * @return UI_ERROR_NONE on success, or first error encountered during teardown.
  */
 ui_error_t ui_promise_destroy(struct ui_promise *promise) {
   struct ui_promise_callback_node *current = NULL;
   struct ui_promise_callback_node *next = NULL;
   ui_error_t rc = UI_ERROR_NONE;
-  ui_error_t rc_cleanup;
 
   if (!promise) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -92,18 +107,8 @@ ui_error_t ui_promise_destroy(struct ui_promise *promise) {
   while (current) {
     next = current->next;
     if (current->chained_promise) {
-#ifdef UI_TEST_MOCK_ALLOC
-      if (g_promise_mock_destroy_fail > 0) {
-        g_promise_mock_destroy_fail--;
-        rc_cleanup = UI_ERROR_UNKNOWN;
-      } else
-#endif
-      {
-        rc_cleanup = ui_promise_destroy(current->chained_promise);
-      }
-      if (rc_cleanup != UI_ERROR_NONE && rc == UI_ERROR_NONE) {
-        rc = rc_cleanup;
-      }
+      rc = ui_error_coalesce_destroy(
+          rc, promise_chained_destroy(current->chained_promise));
     }
     C_MULTIPLATFORM_FREE(current);
     current = next;
@@ -114,22 +119,12 @@ ui_error_t ui_promise_destroy(struct ui_promise *promise) {
 }
 
 /**
- * \brief Triggers a callback node based on the promise state.
- *
- * \param node The callback node to trigger.
- * \param state The current state of the promise.
- * \param result The result value if fulfilled.
- * \param error The error discriminant if rejected.
- *
-eturn UI_ERROR_NONE on success, or an appropriate error code.
- */
-/**
- * @brief trigger_callback.
- * @param node Parameter node.
- * @param state Parameter state.
- * @param result Parameter result.
- * @param error Parameter error.
- * @return Return value.
+ * @brief Triggers a callback node based on the promise state.
+ * @param node The callback node to trigger.
+ * @param state The current state of the promise.
+ * @param result The result value if fulfilled.
+ * @param error The error discriminant if rejected.
+ * @return UI_ERROR_NONE on success, or an appropriate error code.
  */
 static ui_error_t trigger_callback(struct ui_promise_callback_node *node,
                                    enum ui_promise_state state, void *result,
@@ -193,35 +188,23 @@ static ui_error_t trigger_callback(struct ui_promise_callback_node *node,
 }
 
 /**
- * \brief Internal function to add a callback to the promise.
+ * @brief Internal function to add a callback to the promise.
  *
- * \param promise The promise.
- * \param on_resolve Callback invoked if the promise is fulfilled.
- * \param on_reject Callback invoked if the promise is rejected.
- * \param on_finally Callback invoked regardless of outcome.
- * \param user_data Opaque pointer passed to the callbacks.
- * \param out_promise Pointer to receive the chained promise.
- *
-eturn UI_ERROR_NONE on success, or an appropriate error code.
+ * @param promise The promise.
+ * @param on_resolve Callback invoked if the promise is fulfilled.
+ * @param on_reject Callback invoked if the promise is rejected.
+ * @param on_finally Callback invoked regardless of outcome.
+ * @param user_data Opaque pointer passed to the callbacks.
+ * @param out_promise Pointer to receive the chained promise.
+ * @return UI_ERROR_NONE on success, or an appropriate error code.
  */
 static ui_error_t
-/**
- * @brief add_callback.
- * @param promise Parameter promise.
- * @param on_resolve Parameter on_resolve.
- * @param on_reject Parameter on_reject.
- * @param on_finally Parameter on_finally.
- * @param user_data Parameter user_data.
- * @param out_promise Parameter out_promise.
- * @return Return value.
- */
 add_callback(struct ui_promise *promise,
              ui_error_t (*on_resolve)(void *, void *, void **),
              ui_error_t (*on_reject)(ui_error_t, void *, void **),
              ui_error_t (*on_finally)(void *), void *user_data,
              struct ui_promise **out_promise) {
   ui_error_t rc = UI_ERROR_NONE;
-  ui_error_t destroy_rc;
   struct ui_promise_callback_node *node = NULL;
   struct ui_promise *chained = NULL;
 
@@ -232,30 +215,15 @@ add_callback(struct ui_promise *promise,
   if (out_promise) {
     rc = ui_promise_create(&chained);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
-    *out_promise = chained;
   }
 
   node = (struct ui_promise_callback_node *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_promise_callback_node));
   if (!node) {
-    if (chained) {
-#ifdef UI_TEST_MOCK_ALLOC
-      if (g_promise_mock_destroy_fail > 0) {
-        g_promise_mock_destroy_fail--;
-        destroy_rc = UI_ERROR_UNKNOWN;
-      } else
-#endif
-      {
-        destroy_rc = ui_promise_destroy(chained);
-      }
-      *out_promise = NULL;
-      if (destroy_rc != UI_ERROR_NONE) {
-        return destroy_rc;
-      }
-    }
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
   node->on_resolve = on_resolve;
@@ -269,8 +237,7 @@ add_callback(struct ui_promise *promise,
     rc =
         trigger_callback(node, promise->state, promise->result, promise->error);
     if (rc != UI_ERROR_NONE) {
-      C_MULTIPLATFORM_FREE(node);
-      return rc;
+      goto cleanup;
     }
   }
 
@@ -280,21 +247,32 @@ add_callback(struct ui_promise *promise,
     promise->head = node;
   }
   promise->tail = node;
+  node = NULL;
 
-  return UI_ERROR_NONE;
+  if (out_promise) {
+    *out_promise = chained;
+  }
+  chained = NULL;
+
+cleanup:
+  if (node) {
+    C_MULTIPLATFORM_FREE(node);
+  }
+  if (chained) {
+    rc = ui_error_coalesce_destroy(rc, promise_chained_destroy(chained));
+  }
+  return rc;
 }
 
 /**
- * \brief Adds callbacks to be executed when the promise is settled.
- *        If already settled, the callback is invoked immediately.
+ * @brief Adds callbacks to be executed when the promise is settled.
  *
- * \param promise The promise.
- * \param on_resolve Callback invoked if the promise is fulfilled.
- * \param on_reject Callback invoked if the promise is rejected.
- * \param user_data Opaque pointer passed to the callbacks.
- * \param out_promise Pointer to receive the chained promise.
- *
-eturn UI_ERROR_NONE on success.
+ * @param promise The promise.
+ * @param on_resolve Callback invoked if the promise is fulfilled.
+ * @param on_reject Callback invoked if the promise is rejected.
+ * @param user_data Opaque pointer passed to the callbacks.
+ * @param out_promise Pointer to receive the chained promise.
+ * @return UI_ERROR_NONE on success.
  */
 ui_error_t ui_promise_then(struct ui_promise *promise,
                            ui_error_t (*on_resolve)(void *, void *, void **),
@@ -305,14 +283,13 @@ ui_error_t ui_promise_then(struct ui_promise *promise,
 }
 
 /**
- * \brief Adds a rejection callback to the promise.
+ * @brief Adds a rejection callback to the promise.
  *
- * \param promise The promise.
- * \param on_reject Callback invoked if the promise is rejected.
- * \param user_data Opaque pointer passed to the callback.
- * \param out_promise Pointer to receive the chained promise.
- *
-eturn UI_ERROR_NONE on success.
+ * @param promise The promise.
+ * @param on_reject Callback invoked if the promise is rejected.
+ * @param user_data Opaque pointer passed to the callback.
+ * @param out_promise Pointer to receive the chained promise.
+ * @return UI_ERROR_NONE on success.
  */
 ui_error_t ui_promise_catch(struct ui_promise *promise,
                             ui_error_t (*on_reject)(ui_error_t, void *,
@@ -322,14 +299,13 @@ ui_error_t ui_promise_catch(struct ui_promise *promise,
 }
 
 /**
- * \brief Adds a finally callback to the promise.
+ * @brief Adds a finally callback to the promise.
  *
- * \param promise The promise.
- * \param on_finally Callback invoked regardless of outcome.
- * \param user_data Opaque pointer passed to the callback.
- * \param out_promise Pointer to receive the chained promise.
- *
-eturn UI_ERROR_NONE on success.
+ * @param promise The promise.
+ * @param on_finally Callback invoked regardless of outcome.
+ * @param user_data Opaque pointer passed to the callback.
+ * @param out_promise Pointer to receive the chained promise.
+ * @return UI_ERROR_NONE on success.
  */
 ui_error_t ui_promise_finally(struct ui_promise *promise,
                               ui_error_t (*on_finally)(void *), void *user_data,
@@ -338,12 +314,11 @@ ui_error_t ui_promise_finally(struct ui_promise *promise,
 }
 
 /**
- * \brief Resolves the promise with a value, triggering on_resolve callbacks.
+ * @brief Resolves the promise with a value, triggering on_resolve callbacks.
  *
- * \param promise The promise to resolve.
- * \param result The result value (cast to void*).
- *
-eturn UI_ERROR_NONE on success.
+ * @param promise The promise to resolve.
+ * @param result The result value (cast to void*).
+ * @return UI_ERROR_NONE on success.
  */
 ui_error_t ui_promise_resolve(struct ui_promise *promise, void *result) {
   struct ui_promise_callback_node *current = NULL;
@@ -376,12 +351,11 @@ ui_error_t ui_promise_resolve(struct ui_promise *promise, void *result) {
 }
 
 /**
- * \brief Rejects the promise with an error, triggering on_reject callbacks.
+ * @brief Rejects the promise with an error, triggering on_reject callbacks.
  *
- * \param promise The promise to reject.
- * \param error The error discriminant.
- *
-eturn UI_ERROR_NONE on success.
+ * @param promise The promise to reject.
+ * @param error The error discriminant.
+ * @return UI_ERROR_NONE on success.
  */
 ui_error_t ui_promise_reject(struct ui_promise *promise, ui_error_t error) {
   struct ui_promise_callback_node *current = NULL;
@@ -413,12 +387,11 @@ ui_error_t ui_promise_reject(struct ui_promise *promise, ui_error_t error) {
 }
 
 /**
- * \brief Gets the current state of the promise.
+ * @brief Gets the current state of the promise.
  *
- * \param promise The promise.
- * \param out_state Pointer to receive the current state.
- *
-eturn UI_ERROR_NONE on success.
+ * @param promise The promise.
+ * @param out_state Pointer to receive the current state.
+ * @return UI_ERROR_NONE on success.
  */
 ui_error_t ui_promise_get_state(struct ui_promise *promise,
                                 enum ui_promise_state *out_state) {

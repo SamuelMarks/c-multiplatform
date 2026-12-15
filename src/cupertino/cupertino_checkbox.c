@@ -11,7 +11,15 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force ui_checkbox_base_get_state failure. */
 int g_cupertino_checkbox_mock_get_state_fail = 0;
+
+/**
+ * @brief Mock wrapper for ui_checkbox_base_get_state.
+ * @param base Checkbox base instance.
+ * @param out_state Output state pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t
 mock_checkbox_base_get_state(struct ui_checkbox_base *base,
                              enum ui_checkbox_state *out_state) {
@@ -111,7 +119,7 @@ ui_error_t cupertino_checkbox_destroy(struct cupertino_checkbox *cb) {
   }
 
   if (cb->base) {
-    rc = ui_checkbox_base_destroy(cb->base);
+    rc = ui_error_coalesce_destroy(rc, ui_checkbox_base_destroy(cb->base));
     cb->base = NULL;
   }
 
@@ -155,6 +163,7 @@ ui_error_t cupertino_checkbox_get_state(struct cupertino_checkbox *cb,
  * @brief Toggles checkbox state between checked and unchecked.
  */
 ui_error_t cupertino_checkbox_toggle(struct cupertino_checkbox *cb) {
+  enum ui_checkbox_state new_state = UI_CHECKBOX_STATE_UNCHECKED;
   ui_error_t rc;
 
   if (!cb) {
@@ -166,10 +175,11 @@ ui_error_t cupertino_checkbox_toggle(struct cupertino_checkbox *cb) {
     return rc;
   }
 
-  rc = ui_checkbox_base_get_state(cb->base, &cb->state);
+  rc = ui_checkbox_base_get_state(cb->base, &new_state);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+  cb->state = new_state;
   cb->stroke_progress = (cb->state == UI_CHECKBOX_STATE_CHECKED) ? 1.0f : 0.0f;
   return UI_ERROR_NONE;
 }
@@ -185,17 +195,17 @@ ui_error_t cupertino_checkbox_set_label(struct cupertino_checkbox *cb,
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  rc = ui_checkbox_base_set_label(cb->base, label);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+
 #if defined(_MSC_VER)
   strncpy_s(cb->label, sizeof(cb->label), label, sizeof(cb->label) - 1);
 #else
   strncpy(cb->label, label, sizeof(cb->label) - 1);
   cb->label[sizeof(cb->label) - 1] = '\0';
 #endif
-
-  rc = ui_checkbox_base_set_label(cb->base, label);
-  if (rc != UI_ERROR_NONE) {
-    return rc;
-  }
 
   return UI_ERROR_NONE;
 }

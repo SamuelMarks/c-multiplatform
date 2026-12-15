@@ -225,17 +225,31 @@ static int test_portal_mock_errors(void) {
   struct ui_dom_node *content2 = NULL;
   struct ui_portal *portal = NULL;
 
-  /* Scenario A: remove_child fail in set_content */
+  /* Scenario A: remove_child fail in set_content + idempotent set_content */
   ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &target);
   ui_portal_create(&portal, target);
   ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &content1);
   ui_portal_set_content(portal, content1);
+  if (ui_portal_set_content(portal, content1) != UI_ERROR_NONE)
+    return 1;
   ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &content2);
   g_portal_mock_fail = 1;
   if (ui_portal_set_content(portal, content2) == UI_ERROR_NONE)
     return 1;
   g_portal_mock_fail = 0;
   ui_dom_node_destroy(content2);
+  ui_portal_destroy(portal);
+  ui_dom_node_destroy(target);
+
+  /* Scenario A2: append_child fail in set_content */
+  ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &target);
+  ui_portal_create(&portal, target);
+  ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &content1);
+  g_portal_mock_fail = 3;
+  if (ui_portal_set_content(portal, content1) != UI_ERROR_UNKNOWN)
+    return 1;
+  g_portal_mock_fail = 0;
+  ui_dom_node_destroy(content1);
   ui_portal_destroy(portal);
   ui_dom_node_destroy(target);
 

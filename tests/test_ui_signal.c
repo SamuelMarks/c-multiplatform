@@ -345,10 +345,18 @@ TEST test_signal_batching_untracked_and_legacy_bridge(void) {
   ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* OOM inside cfc_signal_get dependent allocation during effect tracking */
-  g_malloc_fail_countdown = 1;
-  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY,
-            ui_effect_create(NULL, simple_read_effect, ctx.a, NULL, &eff));
-  g_malloc_fail_countdown = -1;
+  for (i = 0; i <= 4; ++i) {
+    eff = NULL;
+    g_malloc_fail_countdown = i;
+    rc = ui_effect_create(NULL, simple_read_effect, ctx.a, NULL, &eff);
+    g_malloc_fail_countdown = -1;
+    if (rc == UI_ERROR_NONE) {
+      ASSERT_EQ(UI_ERROR_NONE, ui_effect_destroy(eff));
+      eff = NULL;
+    } else {
+      ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
+    }
+  }
 
   rc = ui_effect_create(NULL, batch_watch_effect, &ctx, NULL, &eff);
   ASSERT_EQ(UI_ERROR_NONE, rc);
@@ -415,6 +423,10 @@ TEST test_signal_batching_untracked_and_legacy_bridge(void) {
 
   ASSERT_EQ(UI_ERROR_NONE, ui_signal_update(ctx.a, inc_update_fn));
   ASSERT_EQ(6, g_legacy_notify_count);
+
+  val.int_val = 500;
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_set(ctx.a, val));
+  ASSERT_EQ(12, g_legacy_notify_count);
 
   g_legacy_notify_fail = 1;
   val.int_val = 999;

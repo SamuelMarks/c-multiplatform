@@ -22,38 +22,38 @@ extern "C" {
  * @brief Vector icon identifiers for Material Symbols and system icons.
  */
 enum icon_type {
-  ICON_CHECK,
-  ICON_CLOSE,
-  ICON_SEARCH,
-  ICON_CALENDAR,
-  ICON_CLOCK,
-  ICON_ARROW_DOWN,
-  ICON_ARROW_UP,
-  ICON_ARROW_LEFT,
-  ICON_ARROW_RIGHT,
-  ICON_ADD,
-  ICON_EDIT,
-  ICON_MORE_VERT,
-  ICON_MENU,
-  ICON_STAR,
-  ICON_STAR_OUTLINE,
-  ICON_HEART,
-  ICON_PERSON,
-  ICON_SETTINGS,
-  ICON_HOME,
-  ICON_BELL,
-  ICON_INFO,
-  ICON_WARNING,
-  ICON_DELETE,
-  ICON_SHARE,
-  ICON_CLOUD_UPLOAD,
-  ICON_PLAY,
-  ICON_PAUSE,
-  ICON_DRAG_HANDLE,
-  ICON_FOLDER,
-  ICON_FILTER,
-  ICON_REFRESH,
-  ICON_TYPE_COUNT
+  ICON_CHECK,        /**< Checkmark icon */
+  ICON_CLOSE,        /**< Close (X) icon */
+  ICON_SEARCH,       /**< Magnifying glass search icon */
+  ICON_CALENDAR,     /**< Calendar date icon */
+  ICON_CLOCK,        /**< Clock time icon */
+  ICON_ARROW_DOWN,   /**< Downward chevron/arrow icon */
+  ICON_ARROW_UP,     /**< Upward chevron/arrow icon */
+  ICON_ARROW_LEFT,   /**< Leftward arrow icon */
+  ICON_ARROW_RIGHT,  /**< Rightward arrow icon */
+  ICON_ADD,          /**< Plus / add icon */
+  ICON_EDIT,         /**< Pencil / edit icon */
+  ICON_MORE_VERT,    /**< Vertical 3-dots overflow menu icon */
+  ICON_MENU,         /**< Hamburger menu icon */
+  ICON_STAR,         /**< Filled star icon */
+  ICON_STAR_OUTLINE, /**< Outlined star icon */
+  ICON_HEART,        /**< Heart / favorite icon */
+  ICON_PERSON,       /**< User profile / person icon */
+  ICON_SETTINGS,     /**< Gear / settings icon */
+  ICON_HOME,         /**< Home destination icon */
+  ICON_BELL,         /**< Notification bell icon */
+  ICON_INFO,         /**< Information circle icon */
+  ICON_WARNING,      /**< Warning triangle icon */
+  ICON_DELETE,       /**< Trash / delete icon */
+  ICON_SHARE,        /**< Share network icon */
+  ICON_CLOUD_UPLOAD, /**< Cloud upload icon */
+  ICON_PLAY,         /**< Media play triangle icon */
+  ICON_PAUSE,        /**< Media pause bars icon */
+  ICON_DRAG_HANDLE,  /**< Sheet drag handle pill icon */
+  ICON_FOLDER,       /**< Directory folder icon */
+  ICON_FILTER,       /**< Filter funnel lines icon */
+  ICON_REFRESH,      /**< Circular refresh arrow icon */
+  ICON_TYPE_COUNT    /**< Sentinel count of icon types */
 };
 
 /**
@@ -204,6 +204,13 @@ ui_error_t measure_text_width(const char *text, float scale, float *out_width);
  * @return UI_ERROR_NONE on success, or an error code.
  */
 ui_error_t rasterizer_load_font(const char *ttf_path);
+
+/**
+ * @brief Unloads any currently loaded TrueType font and frees its memory
+ * buffer.
+ * @return UI_ERROR_NONE on success.
+ */
+ui_error_t rasterizer_unload_font(void);
 
 /**
  * @brief Draws anti-aliased text.

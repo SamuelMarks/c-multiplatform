@@ -14,8 +14,8 @@
 ui_error_t md3_progress_create(struct ui_engine *engine,
                                enum md3_progress_type type,
                                struct md3_progress **out_progress) {
-  struct md3_progress *p;
-  ui_error_t rc;
+  struct md3_progress *p = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_progress || (unsigned)type >= MD3_PROGRESS_TYPE_COUNT) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -36,23 +36,31 @@ ui_error_t md3_progress_create(struct ui_engine *engine,
 
   rc = ui_progress_base_create(&p->base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(p);
-    return rc;
+    goto cleanup;
   }
 
   *out_progress = p;
   return UI_ERROR_NONE;
+
+cleanup:
+  if (p) {
+    md3_progress_destroy(p);
+  }
+  return rc;
 }
 
 /** @brief md3_progress_destroy function. */
 ui_error_t md3_progress_destroy(struct md3_progress *progress) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!progress) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_progress_base_destroy(progress->base);
+  if (progress->base) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_progress_base_destroy(progress->base));
+  }
   C_MULTIPLATFORM_FREE(progress);
   return rc;
 }
@@ -60,25 +68,39 @@ ui_error_t md3_progress_destroy(struct md3_progress *progress) {
 /** @brief md3_progress_set_determinate function. */
 ui_error_t md3_progress_set_determinate(struct md3_progress *progress,
                                         float value, float min, float max) {
+  ui_error_t rc;
+
   if (!progress || min >= max) {
     return UI_ERROR_INVALID_ARGUMENT;
+  }
+
+  rc = ui_progress_base_set_determinate(progress->base, value, min, max);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
 
   progress->value = value;
   progress->min = min;
   progress->max = max;
   progress->is_indeterminate = 0;
-  return ui_progress_base_set_determinate(progress->base, value, min, max);
+  return UI_ERROR_NONE;
 }
 
 /** @brief md3_progress_set_indeterminate function. */
 ui_error_t md3_progress_set_indeterminate(struct md3_progress *progress) {
+  ui_error_t rc;
+
   if (!progress) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  rc = ui_progress_base_set_indeterminate(progress->base);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+
   progress->is_indeterminate = 1;
-  return ui_progress_base_set_indeterminate(progress->base);
+  return UI_ERROR_NONE;
 }
 
 /** @brief md3_progress_get_percentage function. */

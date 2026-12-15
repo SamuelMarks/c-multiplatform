@@ -6,6 +6,7 @@
 #include "ui_skeleton_base.h"
 #include "ui_internal_mem.h"
 #include <stdlib.h>
+#include <string.h>
 /* clang-format on */
 
 /*
@@ -33,20 +34,18 @@ struct ui_skeleton_base {
  * \return UI_ERROR_NONE on success.
  */
 ui_error_t ui_skeleton_base_create(struct ui_skeleton_base **out_skeleton) {
-  struct ui_skeleton_base *skel;
-  ui_error_t rc = UI_ERROR_NONE;
+  struct ui_skeleton_base *skel = NULL;
 
   if (!out_skeleton) {
-    rc = UI_ERROR_INVALID_ARGUMENT;
-    goto cleanup;
+    return UI_ERROR_INVALID_ARGUMENT;
   }
 
   skel = (struct ui_skeleton_base *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_skeleton_base));
   if (!skel) {
-    rc = UI_ERROR_OUT_OF_MEMORY;
-    goto cleanup;
+    return UI_ERROR_OUT_OF_MEMORY;
   }
+  memset(skel, 0, sizeof(*skel));
 
   skel->shape = UI_SKELETON_SHAPE_RECTANGLE;
   skel->width = 100;
@@ -59,9 +58,7 @@ ui_error_t ui_skeleton_base_create(struct ui_skeleton_base **out_skeleton) {
   skel->config.highlight_width = 0.5f;
 
   *out_skeleton = skel;
-
-cleanup:
-  return rc;
+  return UI_ERROR_NONE;
 }
 
 /**
@@ -73,6 +70,7 @@ ui_error_t ui_skeleton_base_destroy(struct ui_skeleton_base *skeleton) {
   if (!skeleton) {
     return UI_ERROR_NONE;
   }
+  skeleton->active_signal = NULL;
   C_MULTIPLATFORM_FREE(skeleton);
   return UI_ERROR_NONE;
 }

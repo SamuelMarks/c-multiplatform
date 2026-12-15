@@ -101,16 +101,16 @@ static enum oauth2_app_error test_client_flow(void) {
     }
     rc = oauth2_safe_strcpy(new_u.id, sizeof(new_u.id), "srv_new_user");
     if (rc != OAUTH2_APP_OK) {
-      return rc;
+      return oauth2_error_coalesce_destroy(rc, oauth2_client_destroy(cli));
     }
     rc = oauth2_safe_strcpy(new_u.username, sizeof(new_u.username), "new_user");
     if (rc != OAUTH2_APP_OK) {
-      return rc;
+      return oauth2_error_coalesce_destroy(rc, oauth2_client_destroy(cli));
     }
     rc = oauth2_safe_strcpy(new_u.about_me, sizeof(new_u.about_me),
                             "Newly upserted user");
     if (rc != OAUTH2_APP_OK) {
-      return rc;
+      return oauth2_error_coalesce_destroy(rc, oauth2_client_destroy(cli));
     }
     new_u.role = OAUTH2_ROLE_USER;
     new_u.sync_status = OAUTH2_SYNC_STATUS_SYNCED;
@@ -129,7 +129,7 @@ static enum oauth2_app_error test_client_flow(void) {
     rc = oauth2_safe_strcpy(new_u.about_me, sizeof(new_u.about_me),
                             "Updated bio text");
     if (rc != OAUTH2_APP_OK) {
-      return rc;
+      return oauth2_error_coalesce_destroy(rc, oauth2_client_destroy(cli));
     }
     rc = oauth2_client_upsert_user(cli, &new_u);
     if (rc != OAUTH2_APP_OK) {

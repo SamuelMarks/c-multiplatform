@@ -11,6 +11,9 @@
 #include "c_cdd/reflect.h"
 /* clang-format on */
 
+/**
+ * @brief Runtime reflection field descriptors for `struct oauth2_user`.
+ */
 static const struct cdd_field_info g_oauth2_user_fields[] = {
     {"id",
      "id",
@@ -271,6 +274,9 @@ static const struct cdd_field_info g_oauth2_user_fields[] = {
      0,
      0}};
 
+/**
+ * @brief Runtime reflection type descriptor for `struct oauth2_user`.
+ */
 static const struct cdd_type_info g_oauth2_user_type_info = {
     "oauth2_user",
     sizeof(struct oauth2_user),
@@ -293,6 +299,12 @@ static enum oauth2_app_error oauth2_map_cdd_err_destroy(cdd_c_error_t jrc) {
     return OAUTH2_APP_ERROR_STORAGE_FAILED;
   }
   return OAUTH2_APP_ERROR_PARSE_FAILED;
+}
+
+enum oauth2_app_error
+oauth2_error_coalesce_destroy(enum oauth2_app_error primary_err,
+                              enum oauth2_app_error cleanup_err) {
+  return (primary_err != OAUTH2_APP_OK) ? primary_err : cleanup_err;
 }
 
 enum oauth2_app_error oauth2_safe_strcpy(char *dest, size_t dest_sz,

@@ -17,6 +17,7 @@
 #endif
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock failure selector for datepicker tests. */
 int g_datepicker_mock_fail = 0;
 
 /**
@@ -123,6 +124,12 @@ static void write_formatted_date(const struct ui_date *date, char *out_text,
 #endif
 }
 
+/**
+ * @brief Emits a CVA change notification if a listener is registered.
+ * @param dp Datepicker instance.
+ * @param date Selected date or NULL if cleared.
+ * @return UI_ERROR_NONE on success, or callback error.
+ */
 static ui_error_t trigger_cva_change(struct ui_datepicker_base *dp,
                                      const struct ui_date *date);
 
@@ -384,6 +391,25 @@ static ui_error_t datepicker_cva_set_disabled_state(void *component,
 }
 
 /**
+ * @brief Unhooks calendar selection callback during teardown.
+ * @param cal Calendar instance.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t
+datepicker_unhook_calendar_destroy(struct ui_calendar_base *cal) {
+  return ui_calendar_base_set_on_select(cal, NULL, NULL);
+}
+
+/**
+ * @brief Unhooks input change callback during teardown.
+ * @param inp Input instance.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t datepicker_unhook_input_destroy(struct ui_input_base *inp) {
+  return ui_input_base_set_on_change(inp, NULL, NULL);
+}
+
+/**
  * @brief ui_datepicker_base_create.
  * @param out_datepicker Parameter out_datepicker.
  * @param input Parameter input.
@@ -396,8 +422,9 @@ ui_error_t ui_datepicker_base_create(
     struct ui_datepicker_base **out_datepicker, struct ui_input_base *input,
     struct ui_popover_base *popover, struct ui_calendar_base *calendar,
     struct ui_control_value_accessor *out_cva) {
-  struct ui_datepicker_base *dp;
-  ui_error_t rc;
+  struct ui_datepicker_base *dp = NULL;
+  int calendar_hooked = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_datepicker || !input || !popover || !calendar) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -409,31 +436,21 @@ ui_error_t ui_datepicker_base_create(
     return UI_ERROR_OUT_OF_MEMORY;
   }
 
+  memset(dp, 0, sizeof(*dp));
   dp->input = input;
   dp->popover = popover;
   dp->calendar = calendar;
-  dp->cva_on_change = NULL;
-  dp->cva_on_change_user_data = NULL;
-  dp->cva_on_touched = NULL;
-  dp->cva_on_touched_user_data = NULL;
-  dp->is_disabled = 0;
-  dp->is_syncing = 0;
 
   rc = ui_calendar_base_set_on_select(calendar,
                                       ui_datepicker_on_calendar_select, dp);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(dp);
-    return rc;
+    goto cleanup;
   }
+  calendar_hooked = 1;
+
   rc = ui_input_base_set_on_change(input, ui_datepicker_on_input_change, dp);
   if (rc != UI_ERROR_NONE) {
-    ui_error_t clean_rc;
-    C_MULTIPLATFORM_FREE(dp);
-    clean_rc = ui_calendar_base_set_on_select(calendar, NULL, NULL);
-    if (clean_rc != UI_ERROR_NONE) {
-      return clean_rc;
-    }
-    return rc;
+    goto cleanup;
   }
 
   if (out_cva) {
@@ -445,6 +462,14 @@ ui_error_t ui_datepicker_base_create(
 
   *out_datepicker = dp;
   return UI_ERROR_NONE;
+
+cleanup:
+  if (calendar_hooked) {
+    rc = ui_error_coalesce_destroy(
+        rc, datepicker_unhook_calendar_destroy(calendar));
+  }
+  C_MULTIPLATFORM_FREE(dp);
+  return rc;
 }
 
 /**
@@ -453,28 +478,22 @@ ui_error_t ui_datepicker_base_create(
  * @return Return value.
  */
 ui_error_t ui_datepicker_base_destroy(struct ui_datepicker_base *datepicker) {
-  struct ui_calendar_base *cal;
-  struct ui_input_base *inp;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
   if (!datepicker) {
     return UI_ERROR_NONE;
   }
 
-  cal = datepicker->calendar;
-  inp = datepicker->input;
-  C_MULTIPLATFORM_FREE(datepicker);
-
   /* Unhook to prevent dangling pointer if input/calendar outlives datepicker */
-  if (cal) {
-    rc = ui_calendar_base_set_on_select(cal, NULL, NULL);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+  if (datepicker->calendar) {
+    rc = ui_error_coalesce_destroy(
+        rc, datepicker_unhook_calendar_destroy(datepicker->calendar));
   }
-  if (inp) {
-    return ui_input_base_set_on_change(inp, NULL, NULL);
+  if (datepicker->input) {
+    rc = ui_error_coalesce_destroy(
+        rc, datepicker_unhook_input_destroy(datepicker->input));
   }
-  return UI_ERROR_NONE;
+  C_MULTIPLATFORM_FREE(datepicker);
+  return rc;
 }
 
 /**

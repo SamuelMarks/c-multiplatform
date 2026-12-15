@@ -53,6 +53,15 @@ extern C_MULTIPLATFORM_EXPORT ui_error_t
 ui_surface_base_create(struct ui_surface_base **out_surface);
 
 /**
+ * @brief Destroys an unstyled surface base component.
+ *
+ * @param surface The surface component to destroy.
+ * @return UI_ERROR_NONE on success, or an appropriate error code.
+ */
+extern C_MULTIPLATFORM_EXPORT ui_error_t
+ui_surface_base_destroy(struct ui_surface_base *surface);
+
+/**
  * @brief Sets the elevation level of the surface.
  *
  * @param surface The surface component.

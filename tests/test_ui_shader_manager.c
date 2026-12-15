@@ -7,6 +7,7 @@
 
 extern int g_mock_shader_fail;
 extern int g_mock_program_fail;
+extern int g_mock_gl_fail_countdown;
 extern int g_malloc_fail_countdown;
 
 int main(void) {
@@ -62,6 +63,18 @@ int main(void) {
   failed |= (ui_shader_manager_get_program(manager, "test_p_fail", "v", "f",
                                            &program_id1) != UI_ERROR_UNKNOWN);
   g_mock_program_fail = 0;
+
+  /* Individual GL step failures (0..12) */
+  {
+    int gl_step;
+    for (gl_step = 0; gl_step < 13; gl_step++) {
+      g_mock_gl_fail_countdown = gl_step;
+      failed |=
+          (ui_shader_manager_get_program(manager, "test_gl_step_fail", "v", "f",
+                                         &program_id1) != UI_ERROR_UNKNOWN);
+      g_mock_gl_fail_countdown = -1;
+    }
+  }
 
   /* Cache entry OOM */
   g_malloc_fail_countdown = 0;

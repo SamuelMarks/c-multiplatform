@@ -13,6 +13,7 @@
 #include "ui_component.h"
 #include "ui_internal_mem.h"
 #include <stdlib.h>
+#include <string.h>
 /* clang-format on */
 
 /**
@@ -216,8 +217,8 @@ static ui_error_t segmented_cva_set_disabled_state(void *component,
 ui_error_t
 ui_segmented_control_base_create(struct ui_segmented_control_base **out_control,
                                  struct ui_control_value_accessor *out_cva) {
-  struct ui_segmented_control_base *control;
-  ui_error_t rc;
+  struct ui_segmented_control_base *control = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_control) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -228,36 +229,29 @@ ui_segmented_control_base_create(struct ui_segmented_control_base **out_control,
   if (!control) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
-
-  control->buttons = NULL;
-  control->button_count = 0;
-  control->button_capacity = 0;
-  control->cva_on_change = NULL;
-  control->cva_on_change_user_data = NULL;
-  control->cva_on_touched = NULL;
-  control->cva_on_touched_user_data = NULL;
-  control->is_disabled = 0;
+  memset(control, 0, sizeof(*control));
 
   rc = ui_component_create(&control->component);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(control);
-    return rc;
+    goto cleanup;
   }
 
   control->mode = UI_SEGMENTED_CONTROL_MODE_SINGLE;
 
   if (out_cva) {
+    out_cva->component = control;
     out_cva->write_value = segmented_cva_write_value;
     out_cva->register_on_change = segmented_cva_register_on_change;
     out_cva->register_on_touched = segmented_cva_register_on_touched;
     out_cva->set_disabled_state = segmented_cva_set_disabled_state;
   }
 
-  /* Real implementation would assign ARIA role radiogroup or tablist based on
-   * usage context */
-
   *out_control = control;
   return UI_ERROR_NONE;
+
+cleanup:
+  C_MULTIPLATFORM_FREE(control);
+  return rc;
 }
 
 /**
@@ -269,15 +263,34 @@ ui_segmented_control_base_create(struct ui_segmented_control_base **out_control,
 ui_error_t
 ui_segmented_control_base_destroy(struct ui_segmented_control_base *control) {
   ui_error_t rc = UI_ERROR_NONE;
+  int i;
 
   if (!control) {
     return UI_ERROR_NONE;
   }
-  if (control->component) {
-    rc = ui_component_destroy(control->component);
-  }
+
+  control->cva_on_change = NULL;
+  control->cva_on_change_user_data = NULL;
+  control->cva_on_touched = NULL;
+  control->cva_on_touched_user_data = NULL;
+
   if (control->buttons) {
+    for (i = 0; i < control->button_count; ++i) {
+      if (control->buttons[i] && control->buttons[i]->parent == control) {
+        control->buttons[i]->parent = NULL;
+        control->buttons[i]->index = -1;
+      }
+    }
     C_MULTIPLATFORM_FREE(control->buttons);
+    control->buttons = NULL;
+    control->button_count = 0;
+    control->button_capacity = 0;
+  }
+
+  if (control->component) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_component_destroy(control->component));
+    control->component = NULL;
   }
   C_MULTIPLATFORM_FREE(control);
   return rc;
@@ -379,8 +392,8 @@ ui_error_t ui_segmented_control_base_append_segment(
  */
 ui_error_t
 ui_segmented_button_base_create(struct ui_segmented_button_base **out_button) {
-  struct ui_segmented_button_base *button;
-  ui_error_t rc;
+  struct ui_segmented_button_base *button = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_button) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -391,21 +404,20 @@ ui_segmented_button_base_create(struct ui_segmented_button_base **out_button) {
   if (!button) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
+  memset(button, 0, sizeof(*button));
+  button->index = -1;
 
   rc = ui_component_create(&button->component);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(button);
-    return rc;
+    goto cleanup;
   }
-
-  button->selected = 0;
-  button->parent = NULL;
-  button->index = -1;
-
-  /* Sets initial unselected state visually and ARIA properties */
 
   *out_button = button;
   return UI_ERROR_NONE;
+
+cleanup:
+  C_MULTIPLATFORM_FREE(button);
+  return rc;
 }
 
 /**
@@ -421,8 +433,30 @@ ui_segmented_button_base_destroy(struct ui_segmented_button_base *button) {
   if (!button) {
     return UI_ERROR_NONE;
   }
+
+  if (button->parent && button->parent->buttons) {
+    struct ui_segmented_control_base *parent = button->parent;
+    int i;
+    for (i = 0; i < parent->button_count; ++i) {
+      if (parent->buttons[i] == button) {
+        int k;
+        for (k = i; k < parent->button_count - 1; ++k) {
+          parent->buttons[k] = parent->buttons[k + 1];
+          if (parent->buttons[k]) {
+            parent->buttons[k]->index = k;
+          }
+        }
+        parent->button_count--;
+        break;
+      }
+    }
+    button->parent = NULL;
+    button->index = -1;
+  }
+
   if (button->component) {
-    rc = ui_component_destroy(button->component);
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(button->component));
+    button->component = NULL;
   }
   C_MULTIPLATFORM_FREE(button);
   return rc;

@@ -8,6 +8,7 @@
 #include "ui_aria.h"
 #include "ui_component.h"
 #include <stdlib.h>
+#include <string.h>
 #include "ui_internal_mem.h"
 /* clang-format on */
 
@@ -52,8 +53,8 @@ struct ui_avatar_group_base {
  */
 ui_error_t
 ui_avatar_group_base_create(struct ui_avatar_group_base **out_group) {
-  struct ui_avatar_group_base *group;
-  ui_error_t rc;
+  struct ui_avatar_group_base *group = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_group) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -64,20 +65,19 @@ ui_avatar_group_base_create(struct ui_avatar_group_base **out_group) {
   if (!group) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
+  memset(group, 0, sizeof(*group));
 
   rc = ui_component_create(&group->component);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(group);
-    return rc;
+    goto cleanup;
   }
-
-  group->total_avatars = 0;
-  group->max_avatars = 0; /* 0 means no limit */
-
-  /* Set ARIA role="group" typically */
 
   *out_group = group;
   return UI_ERROR_NONE;
+
+cleanup:
+  C_MULTIPLATFORM_FREE(group);
+  return rc;
 }
 
 /**
@@ -90,11 +90,8 @@ ui_error_t ui_avatar_group_base_destroy(struct ui_avatar_group_base *group) {
   if (!group) {
     return UI_ERROR_NONE;
   }
-  {
-    ui_error_t rc_cleanup = ui_component_destroy(group->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+  if (group->component) {
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(group->component));
   }
   C_MULTIPLATFORM_FREE(group);
   return rc;

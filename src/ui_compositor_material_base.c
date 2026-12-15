@@ -7,6 +7,7 @@
 #include "ui_arena.h"
 #include "ui_error.h"
 #include <stddef.h>
+#include <string.h>
 /* clang-format on */
 
 /**
@@ -51,30 +52,38 @@ static ui_error_t type_equality(union ui_signal_payload a,
 ui_error_t ui_compositor_material_base_create(
     struct ui_arena *arena, const struct ui_compositor_material_config *config,
     struct ui_compositor_material_base **out_material) {
-  ui_error_t err;
-  void *ptr;
+  ui_error_t rc = UI_ERROR_NONE;
+  void *ptr = NULL;
+  struct ui_compositor_material_base *material = NULL;
   union ui_signal_payload initial_payload;
 
   if (!arena || !config || !out_material) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  err = ui_arena_alloc(arena, sizeof(struct ui_compositor_material_base), 8,
-                       &ptr);
-  if (err != UI_ERROR_NONE) {
-    return err;
+  rc = ui_arena_alloc(arena, sizeof(struct ui_compositor_material_base), 8,
+                      &ptr);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
 
-  *out_material = (struct ui_compositor_material_base *)ptr;
-  (*out_material)->arena = arena;
-  (*out_material)->type = config->initial_type;
-  (*out_material)->fallback_mode = config->fallback_mode;
-  (*out_material)->opacity = config->initial_opacity;
+  material = (struct ui_compositor_material_base *)ptr;
+  memset(material, 0, sizeof(*material));
+  material->arena = arena;
+  material->type = config->initial_type;
+  material->fallback_mode = config->fallback_mode;
+  material->opacity = config->initial_opacity;
 
   initial_payload.int_val = (ui_int32)config->initial_type;
-  return ui_signal_create(arena, initial_payload, UI_SIGNAL_TYPE_INT32,
-                          type_equality, NULL, UI_SIGNAL_MODE_SINGLE_THREADED,
-                          &(*out_material)->type_signal);
+  rc = ui_signal_create(arena, initial_payload, UI_SIGNAL_TYPE_INT32,
+                        type_equality, NULL, UI_SIGNAL_MODE_SINGLE_THREADED,
+                        &material->type_signal);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+
+  *out_material = material;
+  return UI_ERROR_NONE;
 }
 
 /**
@@ -84,11 +93,19 @@ ui_error_t ui_compositor_material_base_create(
  */
 ui_error_t ui_compositor_material_base_destroy(
     struct ui_compositor_material_base *material) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!material) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  return ui_signal_destroy(material->type_signal);
+  if (material->type_signal) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_signal_destroy(material->type_signal));
+    material->type_signal = NULL;
+  }
+
+  return rc;
 }
 
 /**

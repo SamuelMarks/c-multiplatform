@@ -12,21 +12,24 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Fault-injection flag for component destruction. */
 int g_pin_input_mock_comp_destroy_fail = 0;
+/** @brief Fault-injection flag for setting default component style. */
 int g_pin_input_mock_set_style_fail = 0;
 
 /**
- * @brief mock_pin_input_component_destroy.
+ * @brief Mock wrapper for ui_component_destroy supporting fault injection.
  * @param component Parameter component.
  * @return Return value.
  */
 static ui_error_t
 mock_pin_input_component_destroy(struct ui_component *component) {
+  ui_error_t rc = (ui_component_destroy)(component);
   if (g_pin_input_mock_comp_destroy_fail) {
     g_pin_input_mock_comp_destroy_fail = 0;
     return UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(component);
+  return rc;
 }
 #undef ui_component_destroy
 /** @cond */
@@ -209,8 +212,8 @@ static ui_error_t pin_input_cva_set_disabled_state(void *component,
 ui_error_t ui_pin_input_base_create(struct ui_pin_input_base **out_pin_input,
                                     int length,
                                     struct ui_control_value_accessor *out_cva) {
-  struct ui_pin_input_base *pin_input;
-  ui_error_t rc;
+  struct ui_pin_input_base *pin_input = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
   struct ui_dom_node *root_node = NULL;
   struct ui_css_stylesheet *default_style = NULL;
 
@@ -224,14 +227,13 @@ ui_error_t ui_pin_input_base_create(struct ui_pin_input_base **out_pin_input,
     return UI_ERROR_OUT_OF_MEMORY;
   }
 
-  memset(pin_input, 0, sizeof(struct ui_pin_input_base));
+  memset(pin_input, 0, sizeof(*pin_input));
   pin_input->length = length;
 
   pin_input->buffer = (char *)C_MULTIPLATFORM_MALLOC((size_t)length + 1);
   if (!pin_input->buffer) {
-    C_MULTIPLATFORM_FREE(pin_input->buffer);
-    C_MULTIPLATFORM_FREE(pin_input);
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
   memset(pin_input->buffer, 0, (size_t)length + 1);
 
@@ -262,14 +264,15 @@ ui_error_t ui_pin_input_base_create(struct ui_pin_input_base **out_pin_input,
 
   rc = ui_component_set_default_style(pin_input->component, default_style);
   if (rc != UI_ERROR_NONE) {
-    ui_css_stylesheet_destroy(default_style);
     goto cleanup;
   }
+  default_style = NULL;
 
   pin_input->component->shadow_root = root_node;
   root_node = NULL;
 
   if (out_cva) {
+    out_cva->component = pin_input;
     out_cva->write_value = pin_input_cva_write_value;
     out_cva->register_on_change = pin_input_cva_register_on_change;
     out_cva->register_on_touched = pin_input_cva_register_on_touched;
@@ -277,36 +280,45 @@ ui_error_t ui_pin_input_base_create(struct ui_pin_input_base **out_pin_input,
   }
 
   *out_pin_input = pin_input;
-  return UI_ERROR_NONE;
+  pin_input = NULL;
 
 cleanup:
+  if (default_style) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_css_stylesheet_destroy(default_style));
+  }
   if (root_node) {
-    ui_dom_node_destroy(root_node);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
   }
-  if (pin_input->component) {
-    ui_component_destroy(pin_input->component);
+  if (pin_input) {
+    rc = ui_error_coalesce_destroy(rc, ui_pin_input_base_destroy(pin_input));
   }
-  C_MULTIPLATFORM_FREE(pin_input->buffer);
-  C_MULTIPLATFORM_FREE(pin_input);
   return rc;
 }
 
 /**
  * @brief Destroys a PIN input base widget.
  * @param[in,out] pin_input The widget to destroy.
- * @return UI_ERROR_NONE on success.
+ * @return UI_ERROR_NONE on success, or the first teardown error code.
  */
 ui_error_t ui_pin_input_base_destroy(struct ui_pin_input_base *pin_input) {
   ui_error_t rc = UI_ERROR_NONE;
-  ui_error_t rc_cleanup;
   if (!pin_input) {
     return UI_ERROR_NONE;
   }
-  rc_cleanup = ui_component_destroy(pin_input->component);
-  if (rc_cleanup != UI_ERROR_NONE) {
-    rc = rc_cleanup;
+  pin_input->cva_on_change = NULL;
+  pin_input->cva_on_change_user_data = NULL;
+  pin_input->cva_on_touched = NULL;
+  pin_input->cva_on_touched_user_data = NULL;
+  if (pin_input->component) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_component_destroy(pin_input->component));
+    pin_input->component = NULL;
   }
-  C_MULTIPLATFORM_FREE(pin_input->buffer);
+  if (pin_input->buffer) {
+    C_MULTIPLATFORM_FREE(pin_input->buffer);
+    pin_input->buffer = NULL;
+  }
   C_MULTIPLATFORM_FREE(pin_input);
   return rc;
 }

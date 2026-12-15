@@ -142,9 +142,8 @@ ui_error_t ui_css_parse_content(const char *str,
     item = (struct ui_css_content_item *)C_MULTIPLATFORM_MALLOC(
         sizeof(struct ui_css_content_item));
     if (!item) {
-      out_content->items = head;
-      ui_css_content_destroy(out_content);
-      return UI_ERROR_OUT_OF_MEMORY;
+      rc = UI_ERROR_OUT_OF_MEMORY;
+      goto cleanup;
     }
     memset(item, 0, sizeof(struct ui_css_content_item));
 
@@ -153,7 +152,7 @@ ui_error_t ui_css_parse_content(const char *str,
       rc = parse_string(&str, item->value.string_val,
                         sizeof(item->value.string_val));
       if (rc != UI_ERROR_NONE) {
-        goto parse_failed;
+        goto cleanup;
       }
     } else if (is_matching_keyword(&str, "url(")) {
       /* Hand over to image parser */
@@ -170,11 +169,12 @@ ui_error_t ui_css_parse_content(const char *str,
         item->type = UI_CSS_CONTENT_ITEM_IMAGE;
         rc = ui_css_parse_image(url_buf, &item->value.image);
         if (rc != UI_ERROR_NONE) {
-          goto parse_failed;
+          goto cleanup;
         }
         str = end + 1;
       } else {
-        goto parse_failed;
+        rc = UI_ERROR_PARSE_FAILED;
+        goto cleanup;
       }
     } else if (is_matching_keyword(&str, "attr(")) {
       item->type = UI_CSS_CONTENT_ITEM_ATTR;
@@ -182,11 +182,12 @@ ui_error_t ui_css_parse_content(const char *str,
       rc = parse_ident(&str, item->value.attr_name,
                        sizeof(item->value.attr_name));
       if (rc != UI_ERROR_NONE) {
-        goto parse_failed;
+        goto cleanup;
       }
       trim_whitespace(&str);
       if (*str != ')') {
-        goto parse_failed;
+        rc = UI_ERROR_PARSE_FAILED;
+        goto cleanup;
       }
       str++;
     } else if (is_matching_keyword(&str, "counters(")) {
@@ -195,18 +196,19 @@ ui_error_t ui_css_parse_content(const char *str,
       rc = parse_ident(&str, item->value.counters.name,
                        sizeof(item->value.counters.name));
       if (rc != UI_ERROR_NONE) {
-        goto parse_failed;
+        goto cleanup;
       }
       trim_whitespace(&str);
       if (*str != ',') {
-        goto parse_failed;
+        rc = UI_ERROR_PARSE_FAILED;
+        goto cleanup;
       }
       str++;
       trim_whitespace(&str);
       rc = parse_string(&str, item->value.counters.separator,
                         sizeof(item->value.counters.separator));
       if (rc != UI_ERROR_NONE) {
-        goto parse_failed;
+        goto cleanup;
       }
       trim_whitespace(&str);
       if (*str == ',') {
@@ -215,14 +217,15 @@ ui_error_t ui_css_parse_content(const char *str,
         rc = parse_ident(&str, item->value.counters.style,
                          sizeof(item->value.counters.style));
         if (rc != UI_ERROR_NONE) {
-          goto parse_failed;
+          goto cleanup;
         }
       } else {
         item->value.counters.style[0] = '\0'; /* default */
       }
       trim_whitespace(&str);
       if (*str != ')') {
-        goto parse_failed;
+        rc = UI_ERROR_PARSE_FAILED;
+        goto cleanup;
       }
       str++;
     } else if (is_matching_keyword(&str, "counter(")) {
@@ -231,7 +234,7 @@ ui_error_t ui_css_parse_content(const char *str,
       rc = parse_ident(&str, item->value.counter.name,
                        sizeof(item->value.counter.name));
       if (rc != UI_ERROR_NONE) {
-        goto parse_failed;
+        goto cleanup;
       }
       trim_whitespace(&str);
       if (*str == ',') {
@@ -240,14 +243,15 @@ ui_error_t ui_css_parse_content(const char *str,
         rc = parse_ident(&str, item->value.counter.style,
                          sizeof(item->value.counter.style));
         if (rc != UI_ERROR_NONE) {
-          goto parse_failed;
+          goto cleanup;
         }
       } else {
         item->value.counter.style[0] = '\0'; /* default */
       }
       trim_whitespace(&str);
       if (*str != ')') {
-        goto parse_failed;
+        rc = UI_ERROR_PARSE_FAILED;
+        goto cleanup;
       }
       str++;
     } else if (is_matching_keyword(&str, "open-quote")) {
@@ -259,7 +263,8 @@ ui_error_t ui_css_parse_content(const char *str,
     } else if (is_matching_keyword(&str, "no-close-quote")) {
       item->type = UI_CSS_CONTENT_ITEM_NO_CLOSE_QUOTE;
     } else {
-      goto parse_failed;
+      rc = UI_ERROR_PARSE_FAILED;
+      goto cleanup;
     }
 
     if (!head)
@@ -273,13 +278,17 @@ ui_error_t ui_css_parse_content(const char *str,
   }
 
   out_content->items = head;
-  return UI_ERROR_NONE;
+  head = NULL;
 
-parse_failed:
-  C_MULTIPLATFORM_FREE(item);
-  out_content->items = head;
-  ui_css_content_destroy(out_content);
-  return rc != UI_ERROR_NONE ? rc : UI_ERROR_PARSE_FAILED;
+cleanup:
+  if (item) {
+    C_MULTIPLATFORM_FREE(item);
+  }
+  if (rc != UI_ERROR_NONE) {
+    out_content->items = head;
+    ui_css_content_destroy(out_content);
+  }
+  return rc;
 }
 
 /**

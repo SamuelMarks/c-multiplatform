@@ -454,7 +454,7 @@ TEST test_tab_bar_mock_failures(void) {
   g_cupertino_tab_bar_mock_append_fail = 1;
   g_cupertino_tab_bar_mock_item_destroy_fail = 1;
   rc = cupertino_tab_bar_add_item(tab_bar, &item_desc, &idx);
-  ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
   g_cupertino_tab_bar_mock_append_fail = 0;
   g_cupertino_tab_bar_mock_item_destroy_fail = 0;
 
@@ -499,25 +499,26 @@ TEST test_tab_bar_mock_failures(void) {
   rc = cupertino_tab_bar_destroy(tab_bar);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_cupertino_tab_bar_mock_item_destroy_fail = 0;
+  tab_bar = NULL;
 
   /* 9. Destroy with base destroy failure */
-  /* Remove items first so item destroy succeeds */
-  for (idx = 0; idx < tab_bar->item_count; idx++) {
-    if (tab_bar->items[idx].base_item) {
-      ui_bottom_nav_item_base_destroy(tab_bar->items[idx].base_item);
-      tab_bar->items[idx].base_item = NULL;
-    }
-  }
+  rc = cupertino_tab_bar_create(dummy_engine, &desc, &tab_bar);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
   g_cupertino_tab_bar_mock_base_destroy_fail = 1;
   rc = cupertino_tab_bar_destroy(tab_bar);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_cupertino_tab_bar_mock_base_destroy_fail = 0;
+  tab_bar = NULL;
 
   /* 9b. Destroy with tab_bar->base == NULL */
-  ui_bottom_nav_base_destroy(tab_bar->base);
+  rc = cupertino_tab_bar_create(dummy_engine, &desc, &tab_bar);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  rc = ui_bottom_nav_base_destroy(tab_bar->base);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
   tab_bar->base = NULL;
   rc = cupertino_tab_bar_destroy(tab_bar);
   ASSERT_EQ(UI_ERROR_NONE, rc);
+  tab_bar = NULL;
 
   /* 10. Creation with initial items failing add_item */
   desc.items = &item_desc;

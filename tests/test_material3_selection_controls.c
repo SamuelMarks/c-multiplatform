@@ -148,6 +148,15 @@ TEST test_md3_select_lifecycle(void) {
   /* Open / close */
   rc = md3_select_set_open(NULL, 1);
   ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+  {
+    struct ui_select_base *saved_base = sel->base;
+    sel->base = NULL;
+    rc = md3_select_set_open(sel, 1);
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+    rc = md3_select_set_selected_index(sel, 0);
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+    sel->base = saved_base;
+  }
   rc = md3_select_set_open(sel, 1);
   ASSERT_EQ(UI_ERROR_NONE, rc);
   ASSERT_EQ(1, sel->is_open);
@@ -289,6 +298,18 @@ TEST test_md3_pin_input_lifecycle(void) {
   ASSERT_EQ(UI_ERROR_NONE, rc);
   ASSERT_STR_EQ("987654", buf);
 
+  {
+    struct ui_pin_input_base *saved_base = pin->base;
+    pin->base = NULL;
+    rc = md3_pin_input_on_input(pin, 0, "1");
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+    rc = md3_pin_input_on_backspace(pin, 0);
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+    rc = md3_pin_input_on_paste(pin, "12");
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+    pin->base = saved_base;
+  }
+
   rc = md3_pin_input_destroy(pin);
   ASSERT_EQ(UI_ERROR_NONE, rc);
 
@@ -325,6 +346,13 @@ TEST test_md3_rating_lifecycle(void) {
   /* Value manipulation */
   rc = md3_rating_set_value(NULL, 3.5f);
   ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+  {
+    struct ui_rating_base *saved_base = rating->base;
+    rating->base = NULL;
+    rc = md3_rating_set_value(rating, 3.5f);
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+    rating->base = saved_base;
+  }
   rc = md3_rating_set_value(rating, 3.5f);
   ASSERT_EQ(UI_ERROR_NONE, rc);
 
@@ -413,6 +441,13 @@ TEST test_md3_spin_button_lifecycle(void) {
 
   rc = md3_spin_button_set_value(NULL, 25.0);
   ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+  {
+    struct ui_spin_button_base *saved_base = spin->base;
+    spin->base = NULL;
+    rc = md3_spin_button_set_value(spin, 25.0);
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+    spin->base = saved_base;
+  }
   rc = md3_spin_button_set_value(spin, 25.0);
   ASSERT_EQ(UI_ERROR_NONE, rc);
   ASSERT_EQ(25.0, spin->current_val);

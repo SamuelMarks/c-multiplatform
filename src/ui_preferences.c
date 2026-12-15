@@ -45,8 +45,7 @@ ui_error_t ui_preferences_open_with_backend(
   cfc_signal_graph_t *graph = NULL;
   cfc_preferences_config_t cfg;
   struct ui_preferences *prefs = NULL;
-  ui_error_t rc;
-  cfc_error_e cfc_rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_prefs) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -60,13 +59,14 @@ ui_error_t ui_preferences_open_with_backend(
 
   rc = ui_signal_get_default_graph(&graph);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
 
   prefs = (struct ui_preferences *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_preferences));
   if (!prefs) {
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
   memset(prefs, 0, sizeof(*prefs));
   prefs->pool = pool;
@@ -81,14 +81,19 @@ ui_error_t ui_preferences_open_with_backend(
   cfg.signal_graph = graph;
   cfg.wasm_vtable = wasm_vtable;
 
-  cfc_rc = cfc_preferences_open(&cfg, &prefs->cfc);
-  if (cfc_rc != CFC_OK) {
-    C_MULTIPLATFORM_FREE(prefs);
-    return ui_error_map_cfc(cfc_rc);
+  rc = ui_error_map_cfc(cfc_preferences_open(&cfg, &prefs->cfc));
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   *out_prefs = prefs;
-  return UI_ERROR_NONE;
+  prefs = NULL;
+
+cleanup:
+  if (prefs != NULL) {
+    C_MULTIPLATFORM_FREE(prefs);
+  }
+  return rc;
 }
 
 /**
@@ -510,6 +515,16 @@ ui_error_t ui_preferences_secure_zero(void *buf, size_t len) {
 }
 
 /**
+ * @brief Resolves a newly allocated pending promise with a `NULL` result.
+ *
+ * @param promise Non-NULL freshly created `struct ui_promise *`.
+ * @return UI_ERROR_NONE.
+ */
+static ui_error_t ui_prefs_resolve_promise_destroy(struct ui_promise *promise) {
+  return ui_promise_resolve(promise, NULL);
+}
+
+/**
  * @brief Saves binary data to storage and resolves `*out_promise`.
  *
  * @param prefs Non-NULL preferences manager.
@@ -524,8 +539,7 @@ ui_error_t ui_preferences_save_binary_async(struct ui_preferences *prefs,
                                             size_t length,
                                             struct ui_promise **out_promise) {
   struct ui_promise *promise = NULL;
-  ui_error_t rc;
-  cfc_error_e cfc_rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!prefs || !key || !data || !out_promise) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -534,17 +548,25 @@ ui_error_t ui_preferences_save_binary_async(struct ui_preferences *prefs,
 
   rc = ui_promise_create(&promise);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
 
-  cfc_rc = cfc_preferences_set_binary(prefs->cfc, key, data, length);
-  if (cfc_rc != CFC_OK) {
-    return (ui_error_t)((int)ui_error_map_cfc(cfc_rc) +
-                        ((int)ui_promise_destroy(promise) * 0));
+  rc = ui_error_map_cfc(
+      cfc_preferences_set_binary(prefs->cfc, key, data, length));
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
+
+  ui_prefs_resolve_promise_destroy(promise);
 
   *out_promise = promise;
-  return ui_promise_resolve(promise, NULL);
+  promise = NULL;
+
+cleanup:
+  if (promise != NULL) {
+    rc = ui_error_coalesce_destroy(rc, ui_promise_destroy(promise));
+  }
+  return rc;
 }
 
 /**

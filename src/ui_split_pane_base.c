@@ -7,6 +7,7 @@
 #include "ui_internal_mem.h"
 #include "ui_drag_drop.h"
 #include <stdlib.h>
+#include <string.h>
 /* clang-format on */
 
 /*
@@ -38,34 +39,26 @@ struct ui_split_pane_base {
  */
 ui_error_t
 ui_split_pane_base_create(struct ui_split_pane_base **out_split_pane) {
-  struct ui_split_pane_base *pane;
-  ui_error_t rc = UI_ERROR_NONE;
+  struct ui_split_pane_base *pane = NULL;
 
   if (!out_split_pane) {
-    rc = UI_ERROR_INVALID_ARGUMENT;
-    goto cleanup;
+    return UI_ERROR_INVALID_ARGUMENT;
   }
 
   pane = (struct ui_split_pane_base *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_split_pane_base));
   if (!pane) {
-    rc = UI_ERROR_OUT_OF_MEMORY;
-    goto cleanup;
+    return UI_ERROR_OUT_OF_MEMORY;
   }
+  memset(pane, 0, sizeof(*pane));
 
   pane->orientation = UI_SPLIT_PANE_ORIENTATION_HORIZONTAL;
   pane->position = 50;
   pane->min_position = 0;
   pane->max_position = 10000;
 
-  pane->is_dragging = 0;
-  pane->drag_start_pos = 0;
-  pane->drag_start_coord = 0;
-
   *out_split_pane = pane;
-
-cleanup:
-  return rc;
+  return UI_ERROR_NONE;
 }
 
 /**
@@ -77,6 +70,7 @@ ui_error_t ui_split_pane_base_destroy(struct ui_split_pane_base *split_pane) {
   if (!split_pane) {
     return UI_ERROR_NONE;
   }
+  split_pane->data_signal = NULL;
   C_MULTIPLATFORM_FREE(split_pane);
   return UI_ERROR_NONE;
 }

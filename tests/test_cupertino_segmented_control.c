@@ -172,6 +172,11 @@ TEST test_segmented_control_oom_mock(void) {
   ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
   ASSERT_EQ(NULL, control);
 
+  g_malloc_fail_countdown = 2;
+  rc = cupertino_segmented_control_create(dummy_engine, &control, NULL);
+  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
+  ASSERT_EQ(NULL, control);
+
   g_malloc_fail_countdown = -1;
 
   rc = cupertino_segmented_control_create(dummy_engine, &control, NULL);
@@ -199,14 +204,22 @@ TEST test_segmented_control_oom_mock(void) {
 
   g_malloc_fail_countdown = -1;
 
+  /* Add a segment and test button destroy failure during control destroy */
+  rc = cupertino_segmented_control_add_segment(control, "TabOk", &idx);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  g_cupertino_segmented_control_mock_button_destroy_fail = 1;
+  rc = cupertino_segmented_control_destroy(control);
+  ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+  g_cupertino_segmented_control_mock_button_destroy_fail = 0;
+  control = NULL;
+
   /* Test base destroy failure */
+  rc = cupertino_segmented_control_create(dummy_engine, &control, NULL);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
   g_cupertino_segmented_control_mock_base_destroy_fail = 1;
   rc = cupertino_segmented_control_destroy(control);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_cupertino_segmented_control_mock_base_destroy_fail = 0;
-
-  rc = cupertino_segmented_control_destroy(control);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
 #endif
 
   PASS();

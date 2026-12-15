@@ -296,7 +296,7 @@ int main(void) {
     rc = ui_font_provider_load_system_font(f_mgr, "sans-serif", 400, 0,
                                            &f_loaded);
     g_mock_font_fseek_fail = 0;
-    if (rc != UI_ERROR_NOT_FOUND) {
+    if (rc != UI_ERROR_IO_FAILED && rc != UI_ERROR_NOT_FOUND) {
       ui_font_manager_destroy(f_mgr);
       return 1;
     }

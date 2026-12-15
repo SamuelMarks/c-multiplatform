@@ -18,8 +18,11 @@
 #endif
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Fault-injection selector for menu unit tests. */
 int g_menu_mock_fail = 0;
+/** @brief Fault-injection countdown for set_attribute calls. */
 int g_menu_mock_attr_countdown = -1;
+/** @brief Fault-injection countdown for append_child calls. */
 int g_menu_mock_append_countdown = -1;
 
 static ui_error_t mock_menu_dom_node_set_attribute(struct ui_dom_node *node,
@@ -156,36 +159,25 @@ struct ui_menu_base {
 /**
  * @brief Creates a new menu base component.
  * @param[out] out_menu Pointer to store the created menu.
- * @return UI_ERROR_NONE on success.
+ * @return UI_ERROR_NONE on success, or an error code.
  */
 ui_error_t ui_menu_base_create(struct ui_menu_base **out_menu) {
-  struct ui_menu_base *menu;
-  ui_error_t rc;
+  struct ui_menu_base *menu = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
   struct ui_dom_node *root_node = NULL;
   struct ui_css_stylesheet *default_style = NULL;
 
-  if (!out_menu)
+  if (!out_menu) {
     return UI_ERROR_INVALID_ARGUMENT;
+  }
 
   menu = (struct ui_menu_base *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_menu_base));
-  if (!menu)
+  if (!menu) {
     return UI_ERROR_OUT_OF_MEMORY;
-
-  menu->component = NULL;
-  menu->container_node = NULL;
-  menu->overlay_handle = NULL;
-  menu->director = NULL;
-  menu->items = NULL;
-  menu->item_count = 0;
-  menu->item_capacity = 0;
+  }
+  memset(menu, 0, sizeof(*menu));
   menu->active_index = -1;
-  menu->is_open = 0;
-  menu->last_x = 0;
-  menu->last_y = 0;
-  menu->parent_menu = NULL;
-  menu->on_action = NULL;
-  menu->user_data = NULL;
 
   rc = ui_component_create(&menu->component);
   if (rc != UI_ERROR_NONE) {
@@ -218,24 +210,27 @@ ui_error_t ui_menu_base_create(struct ui_menu_base **out_menu) {
 
   rc = ui_component_set_default_style(menu->component, default_style);
   if (rc != UI_ERROR_NONE) {
-    ui_css_stylesheet_destroy(default_style);
     goto cleanup;
   }
+  default_style = NULL;
 
   menu->component->shadow_root = root_node;
   root_node = NULL; /* Owned by component */
 
   *out_menu = menu;
-  return UI_ERROR_NONE;
+  menu = NULL;
 
 cleanup:
+  if (default_style) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_css_stylesheet_destroy(default_style));
+  }
   if (root_node) {
-    ui_dom_node_destroy(root_node);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
   }
-  if (menu->component) {
-    ui_component_destroy(menu->component);
+  if (menu) {
+    rc = ui_error_coalesce_destroy(rc, ui_menu_base_destroy(menu));
   }
-  C_MULTIPLATFORM_FREE(menu);
   return rc;
 }
 
@@ -249,28 +244,66 @@ static ui_error_t menu_close_on_destroy(struct ui_menu_base *menu) {
 }
 
 /**
- * @brief Destroys a menu base component.
+ * @brief Internal teardown helper to unmount a menu overlay during close.
+ * @param[in,out] director Overlay director.
+ * @param[in,out] handle Overlay handle.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t
+menu_unmount_overlay_destroy(struct ui_overlay_director *director,
+                             struct ui_overlay *handle) {
+  return ui_overlay_director_unmount(director, handle);
+}
+
+/**
+ * @brief Destroys a menu base component, unhooking callbacks and submenu links.
  * @param[in,out] menu The menu to destroy.
- * @return UI_ERROR_NONE on success.
+ * @return UI_ERROR_NONE on success, or the first teardown error code.
  */
 ui_error_t ui_menu_base_destroy(struct ui_menu_base *menu) {
-  int i;
-  if (!menu)
-    return UI_ERROR_NONE;
+  int i = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
-  menu_close_on_destroy(menu);
+  if (!menu) {
+    return UI_ERROR_NONE;
+  }
+
+  menu->on_action = NULL;
+  menu->user_data = NULL;
+  menu->active_index_signal = NULL;
+
+  rc = ui_error_coalesce_destroy(rc, menu_close_on_destroy(menu));
+
+  if (menu->parent_menu) {
+    for (i = 0; i < menu->parent_menu->item_count; i++) {
+      if (menu->parent_menu->items[i].submenu == menu) {
+        menu->parent_menu->items[i].submenu = NULL;
+      }
+    }
+    menu->parent_menu = NULL;
+  }
 
   for (i = 0; i < menu->item_count; i++) {
-    C_MULTIPLATFORM_FREE(menu->items[i].id);
+    if (menu->items[i].submenu && menu->items[i].submenu->parent_menu == menu) {
+      menu->items[i].submenu->parent_menu = NULL;
+    }
+    if (menu->items[i].id) {
+      C_MULTIPLATFORM_FREE(menu->items[i].id);
+      menu->items[i].id = NULL;
+    }
   }
   if (menu->items) {
     C_MULTIPLATFORM_FREE(menu->items);
+    menu->items = NULL;
   }
 
-  ui_component_destroy(menu->component);
+  if (menu->component) {
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(menu->component));
+    menu->component = NULL;
+  }
 
   C_MULTIPLATFORM_FREE(menu);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**
@@ -308,65 +341,88 @@ static ui_error_t duplicate_string(const char *src, char **out_str) {
 ui_error_t ui_menu_base_add_item(struct ui_menu_base *menu, const char *item_id,
                                  struct ui_dom_node *label_node,
                                  struct ui_menu_base *submenu) {
-  ui_error_t rc;
-  struct ui_menu_item_entry *new_items;
+  ui_error_t rc = UI_ERROR_NONE;
+  struct ui_menu_item_entry *new_items = NULL;
+  char *dup_id = NULL;
 
-  if (!menu || !item_id || !label_node)
+  if (!menu || !item_id || !label_node) {
     return UI_ERROR_INVALID_ARGUMENT;
+  }
 
   if (menu->item_count >= menu->item_capacity) {
     int new_cap = menu->item_capacity == 0 ? 4 : menu->item_capacity * 2;
     new_items = (struct ui_menu_item_entry *)C_MULTIPLATFORM_REALLOC(
         menu->items, (size_t)new_cap * sizeof(struct ui_menu_item_entry));
-    if (!new_items)
+    if (!new_items) {
       return UI_ERROR_OUT_OF_MEMORY;
+    }
     menu->items = new_items;
     menu->item_capacity = new_cap;
   }
 
+  rc = duplicate_string(item_id, &dup_id);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
   rc = ui_dom_node_set_attribute(label_node, "role", "menuitem");
-  if (rc != UI_ERROR_NONE)
-    return rc;
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
   rc = ui_dom_node_set_attribute(label_node, "class", "ui-menu-item");
-  if (rc != UI_ERROR_NONE)
-    return rc;
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
   rc = ui_dom_node_set_attribute(label_node, "tabindex", "-1");
-  if (rc != UI_ERROR_NONE)
-    return rc;
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
   rc = ui_dom_node_set_attribute(label_node, "data-active", "false");
-  if (rc != UI_ERROR_NONE)
-    return rc;
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
 
   if (submenu) {
     rc = ui_dom_node_set_attribute(label_node, "aria-haspopup", "menu");
-    if (rc != UI_ERROR_NONE)
-      return rc;
-    submenu->parent_menu = menu;
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
+  }
+
+  if (menu->item_count == 0) {
+    rc = ui_dom_node_set_attribute(label_node, "data-active", "true");
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
+    rc = ui_dom_node_set_attribute(label_node, "tabindex", "0");
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
   }
 
   rc = ui_dom_node_append_child(menu->container_node, label_node);
-  if (rc != UI_ERROR_NONE)
-    return rc;
-
-  rc = duplicate_string(item_id, &menu->items[menu->item_count].id);
-  if (rc != UI_ERROR_NONE)
-    return rc;
-
-  menu->items[menu->item_count].node = label_node;
-  menu->items[menu->item_count].submenu = submenu;
-
-  if (menu->item_count == 0) {
-    menu->active_index = 0;
-    rc = ui_dom_node_set_attribute(label_node, "data-active", "true");
-    if (rc != UI_ERROR_NONE)
-      return rc;
-    rc = ui_dom_node_set_attribute(label_node, "tabindex", "0");
-    if (rc != UI_ERROR_NONE)
-      return rc;
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
+  if (submenu) {
+    submenu->parent_menu = menu;
+  }
+  if (menu->item_count == 0) {
+    menu->active_index = 0;
+  }
+
+  menu->items[menu->item_count].id = dup_id;
+  dup_id = NULL;
+  menu->items[menu->item_count].node = label_node;
+  menu->items[menu->item_count].submenu = submenu;
   menu->item_count++;
-  return UI_ERROR_NONE;
+
+cleanup:
+  if (dup_id) {
+    C_MULTIPLATFORM_FREE(dup_id);
+  }
+  return rc;
 }
 
 /**
@@ -399,12 +455,15 @@ ui_error_t ui_menu_base_open_at(struct ui_menu_base *menu,
                                 struct ui_overlay_director *director, int x,
                                 int y) {
   char style_buf[128];
+  ui_error_t rc = UI_ERROR_NONE;
 
-  if (!menu || !director)
+  if (!menu || !director) {
     return UI_ERROR_INVALID_ARGUMENT;
+  }
 
-  if (menu->is_open)
+  if (menu->is_open) {
     return UI_ERROR_NONE;
+  }
 
 #if defined(_MSC_VER)
   sprintf_s(style_buf, sizeof(style_buf), "left: %dpx; top: %dpx;", x, y);
@@ -412,61 +471,56 @@ ui_error_t ui_menu_base_open_at(struct ui_menu_base *menu,
   sprintf(style_buf, "left: %dpx; top: %dpx;", x, y);
 #endif
 
-  {
-    ui_error_t attr_rc =
-        ui_dom_node_set_attribute(menu->container_node, "style", style_buf);
-    if (attr_rc != UI_ERROR_NONE) {
-      return attr_rc;
-    }
+  rc = ui_dom_node_set_attribute(menu->container_node, "style", style_buf);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+
+  rc = ui_overlay_director_mount_component(director, menu->component, 1000,
+                                           &menu->overlay_handle);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
 
   menu->director = director;
   menu->is_open = 1;
   menu->last_x = x;
   menu->last_y = y;
-
-  return ui_overlay_director_mount_component(director, menu->component, 1000,
-                                             &menu->overlay_handle);
+  return UI_ERROR_NONE;
 }
 
 /**
  * @brief Closes the menu and all its submenus.
  * @param[in,out] menu The menu to close.
- * @return UI_ERROR_NONE on success.
+ * @return UI_ERROR_NONE on success, or the first close error code.
  */
 ui_error_t ui_menu_base_close(struct ui_menu_base *menu) {
-  int i;
-  ui_error_t first_rc = UI_ERROR_NONE;
-  ui_error_t close_rc = UI_ERROR_NONE;
-  if (!menu)
-    return UI_ERROR_INVALID_ARGUMENT;
+  int i = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
-  if (!menu->is_open)
+  if (!menu) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+
+  if (!menu->is_open) {
     return UI_ERROR_NONE;
+  }
 
   /* Recursively close submenus */
   for (i = 0; i < menu->item_count; i++) {
     if (menu->items[i].submenu) {
-      close_rc = ui_menu_base_close(menu->items[i].submenu);
-      if (close_rc != UI_ERROR_NONE && first_rc == UI_ERROR_NONE) {
-        first_rc = close_rc;
-        goto next_submenu;
-      }
-    next_submenu:;
+      rc = ui_error_coalesce_destroy(
+          rc, menu_close_on_destroy(menu->items[i].submenu));
     }
   }
 
-  close_rc = ui_overlay_director_unmount(menu->director, menu->overlay_handle);
-  if (close_rc != UI_ERROR_NONE && first_rc == UI_ERROR_NONE) {
-    first_rc = close_rc;
-    goto finish_close;
-  }
-finish_close:
+  rc = ui_error_coalesce_destroy(
+      rc, menu_unmount_overlay_destroy(menu->director, menu->overlay_handle));
   menu->overlay_handle = NULL;
 
   menu->is_open = 0;
   menu->active_index = -1;
-  return (first_rc != UI_ERROR_NONE) ? first_rc : close_rc;
+  return rc;
 }
 
 /**

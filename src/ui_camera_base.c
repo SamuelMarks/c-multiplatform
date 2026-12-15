@@ -28,6 +28,13 @@ struct ui_camera_base {
 
 #ifdef UI_TEST_MOCK_ALLOC
 int g_camera_mock_fail = 0;
+/**
+ * @brief Mock wrapper for ui_dom_node_set_attribute.
+ * @param node Target DOM node.
+ * @param k Attribute key.
+ * @param v Attribute value.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t mock_dom_node_set_attribute(struct ui_dom_node *node,
                                               const char *k, const char *v) {
   if (g_camera_mock_fail == 1) {
@@ -41,11 +48,20 @@ static ui_error_t mock_dom_node_set_attribute(struct ui_dom_node *node,
 /** @endcond */
 #endif
 
+/**
+ * @brief Stops an active camera stream during teardown.
+ * @param camera Camera instance.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t camera_stop_stream_destroy(struct ui_camera_base *camera) {
+  return ui_camera_base_stop_stream(camera);
+}
+
 /** @brief ui_camera_base_create function. */
 ui_error_t ui_camera_base_create(struct ui_camera_base **out_camera) {
-  struct ui_camera_base *camera;
+  struct ui_camera_base *camera = NULL;
   struct ui_dom_node *root_node = NULL;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_camera) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -62,8 +78,7 @@ ui_error_t ui_camera_base_create(struct ui_camera_base **out_camera) {
 
   rc = ui_component_create(&camera->component);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(camera);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &root_node);
@@ -88,30 +103,29 @@ ui_error_t ui_camera_base_create(struct ui_camera_base **out_camera) {
 
 cleanup:
   if (root_node) {
-    ui_dom_node_destroy(root_node);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
   }
-  ui_component_destroy(camera->component);
+  if (camera->component) {
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(camera->component));
+  }
   C_MULTIPLATFORM_FREE(camera);
   return rc;
 }
 
 /** @brief ui_camera_base_destroy function. */
 ui_error_t ui_camera_base_destroy(struct ui_camera_base *camera) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
   if (!camera) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
   if (camera->state == UI_CAMERA_STATE_STREAMING) {
-    rc = ui_camera_base_stop_stream(camera);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, camera_stop_stream_destroy(camera));
   }
   if (camera->component) {
-    ui_component_destroy(camera->component);
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(camera->component));
   }
   C_MULTIPLATFORM_FREE(camera);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief ui_camera_base_get_component function. */

@@ -795,6 +795,40 @@ TEST test_stepper_cfc_wizard_flow(void) {
     ASSERT_EQ(UI_ERROR_EMPTY_STACK, ui_stepper_base_prev_step(stepper));
   }
 
+  /* Cover stepper_init_wizard mock failures (6, 7) and get_current_page failure
+   * (8) */
+  {
+    struct ui_stepper_base *ws_err = NULL;
+    struct ui_dom_node *eh1 = NULL;
+    struct ui_dom_node *ec1 = NULL;
+    int mf;
+
+    for (mf = 6; mf <= 7; ++mf) {
+      ASSERT_EQ(UI_ERROR_NONE, ui_stepper_base_create(&ws_err));
+      ASSERT_EQ(UI_ERROR_NONE,
+                ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &eh1));
+      ASSERT_EQ(UI_ERROR_NONE,
+                ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &ec1));
+      g_stepper_mock_fail = mf;
+      ASSERT_EQ(UI_ERROR_UNKNOWN, ui_stepper_base_add_wizard_step(
+                                      ws_err, "m_err", eh1, ec1, grp1));
+      g_stepper_mock_fail = 0;
+      ASSERT_EQ(UI_ERROR_NONE, ui_dom_node_destroy(eh1));
+      ASSERT_EQ(UI_ERROR_NONE, ui_dom_node_destroy(ec1));
+      ASSERT_EQ(UI_ERROR_NONE, ui_stepper_base_destroy(ws_err));
+    }
+
+    ASSERT_EQ(UI_ERROR_NONE,
+              ui_stepper_base_set_mode(stepper, UI_STEPPER_MODE_LINEAR));
+    ASSERT_EQ(UI_ERROR_NONE, ui_stepper_base_reset_wizard(stepper));
+    memset(&val, 0, sizeof(val));
+    val.ptr_val = (void *)"invalid_email";
+    ASSERT_EQ(UI_ERROR_NONE, ui_form_control_set_value(c_email, val));
+    g_stepper_mock_fail = 8;
+    ASSERT_EQ(UI_ERROR_NOT_FOUND, ui_stepper_base_next_step(stepper));
+    g_stepper_mock_fail = 0;
+  }
+
   ASSERT_EQ(UI_ERROR_NONE, ui_stepper_base_destroy(stepper));
   ASSERT_EQ(UI_ERROR_NONE, ui_arena_destroy(arena));
   ASSERT_EQ(UI_ERROR_NONE, ui_signal_shutdown_default_graph());

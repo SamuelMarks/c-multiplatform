@@ -535,6 +535,58 @@ int main(void) {
     g_component_registry_mock_fail = 6;
     rc = vt->factory(&mock_inst, &mock_node);
     assert(rc == UI_ERROR_UNKNOWN);
+    g_component_registry_mock_fail = 0;
+
+    /* 8: slider get_cva dummy destroy fail */
+    rc = vt->factory(&mock_inst, &mock_node);
+    assert(rc == UI_ERROR_NONE);
+    g_component_registry_mock_fail = 8;
+    rc = vt->get_cva(mock_inst, &cva);
+    assert(rc == UI_ERROR_UNKNOWN);
+    g_component_registry_mock_fail = 0;
+    vt->destroy(mock_inst);
+
+    /* 7: button set_on_click fail + multi-button adapter unlink + shutdown */
+    {
+      void *b1 = NULL;
+      void *b2 = NULL;
+      void *b3 = NULL;
+      struct ui_dom_node *n1 = NULL;
+      struct ui_dom_node *n2 = NULL;
+      struct ui_dom_node *n3 = NULL;
+      int flg = 0;
+
+      ui_component_registry_lookup(mock_reg, "ui_button_base", &vt);
+      rc = vt->factory(&b1, &n1);
+      assert(rc == UI_ERROR_NONE);
+      g_component_registry_mock_fail = 7;
+      rc = vt->attach_event(b1, "on_click", dummy_event_cb, &flg);
+      assert(rc == UI_ERROR_UNKNOWN);
+      g_component_registry_mock_fail = 0;
+
+      rc = vt->factory(&b2, &n2);
+      assert(rc == UI_ERROR_NONE);
+      rc = vt->factory(&b3, &n3);
+      assert(rc == UI_ERROR_NONE);
+
+      rc = vt->attach_event(b1, "on_click", dummy_event_cb, &flg);
+      assert(rc == UI_ERROR_NONE);
+      rc = vt->attach_event(b2, "on_click", dummy_event_cb, &flg);
+      assert(rc == UI_ERROR_NONE);
+      rc = vt->attach_event(b3, "on_click", dummy_event_cb, &flg);
+      assert(rc == UI_ERROR_NONE);
+
+      /* Destroy b1 (tail of g_btn_event_adapters -> prev != NULL) */
+      rc = vt->destroy(b1);
+      assert(rc == UI_ERROR_NONE);
+      rc = vt->destroy(b3);
+      assert(rc == UI_ERROR_NONE);
+
+      /* Destroy b2 directly so shutdown_default frees remaining adapter */
+      ui_button_base_destroy((struct ui_button_base *)b2);
+      rc = ui_component_registry_shutdown_default();
+      assert(rc == UI_ERROR_NONE);
+    }
 
     g_component_registry_mock_fail = 0;
     ui_dom_node_destroy(mock_child);

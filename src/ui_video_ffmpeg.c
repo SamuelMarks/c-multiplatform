@@ -6,6 +6,7 @@
 /* clang-format off */
 #include "ui_video_decoder.h"
 #include "ui_error.h"
+#include "ui_internal_mem.h"
 #include "ui_types.h"
 
 #include <stddef.h>
@@ -19,16 +20,27 @@
 
 #if (defined(__linux__) && !defined(__ANDROID__)) || defined(__EMSCRIPTEN__)
 
+/** @brief Dynamically loaded FFmpeg libavcodec dispatch table. */
 struct ui_ffmpeg_api {
+  /** @brief Allocates an AVCodecContext. */
   void *(*avcodec_alloc_context3)(const void *codec);
+  /** @brief Frees an AVCodecContext and sets pointer to NULL. */
   void (*avcodec_free_context)(void **avctx);
+  /** @brief Finds a registered decoder by codec ID. */
   const void *(*avcodec_find_decoder)(int id);
+  /** @brief Initializes an AVCodecContext to use the given AVCodec. */
   int (*avcodec_open2)(void *avctx, const void *codec, void **options);
+  /** @brief Allocates an AVPacket. */
   void *(*av_packet_alloc)(void);
+  /** @brief Frees an AVPacket and sets pointer to NULL. */
   void (*av_packet_free)(void **pkt);
+  /** @brief Supplies raw packet data as input to a decoder. */
   int (*avcodec_send_packet)(void *avctx, const void *avpkt);
+  /** @brief Allocates an AVFrame. */
   void *(*av_frame_alloc)(void);
+  /** @brief Frees an AVFrame and sets pointer to NULL. */
   void (*av_frame_free)(void **frame);
+  /** @brief Returns decoded output data from a decoder. */
   int (*avcodec_receive_frame)(void *avctx, void *frame);
 };
 
@@ -36,6 +48,10 @@ static struct ui_ffmpeg_api g_ff = {0};
 static int g_ff_loaded = 0;
 static void *g_ff_handle = NULL;
 
+/**
+ * @brief Dynamically loads libavcodec symbols into the FFmpeg dispatch table.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_UNSUPPORTED if unavailable.
+ */
 ui_error_t ui_video_ffmpeg_load_api(void);
 ui_error_t ui_video_ffmpeg_load_api(void) {
   if (g_ff_loaded) {
@@ -53,6 +69,7 @@ ui_error_t ui_video_ffmpeg_load_api(void) {
     }
   }
 
+/** @brief Resolves a symbol from libavcodec or closes handle on failure. */
 #define LOAD_SYM(name)                                                         \
   do {                                                                         \
     void *sym_ptr = dlsym(g_ff_handle, #name);                                 \
@@ -82,8 +99,13 @@ ui_error_t ui_video_ffmpeg_load_api(void) {
   return UI_ERROR_NONE;
 }
 
-void ui_video_ffmpeg_set_mock_api(const struct ui_ffmpeg_api *mock);
-void ui_video_ffmpeg_set_mock_api(const struct ui_ffmpeg_api *mock) {
+/**
+ * @brief Injects a mock FFmpeg API table for unit testing.
+ * @param mock Mock API table, or NULL to clear mock state.
+ * @return UI_ERROR_NONE.
+ */
+ui_error_t ui_video_ffmpeg_set_mock_api(const struct ui_ffmpeg_api *mock);
+ui_error_t ui_video_ffmpeg_set_mock_api(const struct ui_ffmpeg_api *mock) {
   if (mock) {
     g_ff = *mock;
     g_ff_loaded = 1;
@@ -91,23 +113,32 @@ void ui_video_ffmpeg_set_mock_api(const struct ui_ffmpeg_api *mock) {
     memset(&g_ff, 0, sizeof(g_ff));
     g_ff_loaded = 0;
   }
+  return UI_ERROR_NONE;
 }
 
+/** @brief FFmpeg libavcodec video decoder state. */
 struct ui_video_decoder {
-  void *ctx;
-  void *pkt;
-  void *frame;
-  int width;
-  int height;
+  void *ctx;   /**< Opaque AVCodecContext pointer. */
+  void *pkt;   /**< Opaque AVPacket pointer. */
+  void *frame; /**< Opaque AVFrame pointer. */
+  int width;   /**< Configured frame width in pixels. */
+  int height;  /**< Configured frame height in pixels. */
 };
 
+/**
+ * @brief Creates and opens an FFmpeg libavcodec video decoder.
+ * @param backend Video decoder backend instance.
+ * @param config Desired decoder configuration.
+ * @param out_decoder Output pointer receiving the created decoder.
+ * @return UI_ERROR_NONE on success, or an error code on failure.
+ */
 static ui_error_t
 ff_create_decoder(struct ui_video_decoder_backend *backend,
                   const struct ui_video_decoder_config *config,
                   struct ui_video_decoder **out_decoder) {
   struct ui_video_decoder *dec = NULL;
   const void *codec = NULL;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!backend || !config || !out_decoder) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -118,9 +149,11 @@ ff_create_decoder(struct ui_video_decoder_backend *backend,
     return rc;
   }
 
-  dec = (struct ui_video_decoder *)malloc(sizeof(struct ui_video_decoder));
+  dec = (struct ui_video_decoder *)C_MULTIPLATFORM_MALLOC(
+      sizeof(struct ui_video_decoder));
   if (!dec) {
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
   dec->ctx = NULL;
   dec->pkt = NULL;
@@ -130,41 +163,59 @@ ff_create_decoder(struct ui_video_decoder_backend *backend,
 
   codec = g_ff.avcodec_find_decoder(config->codec_id);
   if (!codec) {
-    free(dec);
-    return UI_ERROR_UNSUPPORTED;
+    rc = UI_ERROR_UNSUPPORTED;
+    goto cleanup;
   }
 
   dec->ctx = g_ff.avcodec_alloc_context3(codec);
   if (!dec->ctx) {
-    free(dec);
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
   if (g_ff.avcodec_open2(dec->ctx, codec, NULL) < 0) {
-    g_ff.avcodec_free_context(&dec->ctx);
-    free(dec);
-    return UI_ERROR_IO_FAILED;
+    rc = UI_ERROR_IO_FAILED;
+    goto cleanup;
   }
 
   dec->pkt = g_ff.av_packet_alloc();
   if (!dec->pkt) {
-    g_ff.avcodec_free_context(&dec->ctx);
-    free(dec);
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
   dec->frame = g_ff.av_frame_alloc();
   if (!dec->frame) {
-    g_ff.av_packet_free(&dec->pkt);
-    g_ff.avcodec_free_context(&dec->ctx);
-    free(dec);
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
   *out_decoder = dec;
-  return UI_ERROR_NONE;
+  dec = NULL;
+
+cleanup:
+  if (dec) {
+    if (dec->frame) {
+      g_ff.av_frame_free(&dec->frame);
+    }
+    if (dec->pkt) {
+      g_ff.av_packet_free(&dec->pkt);
+    }
+    if (dec->ctx) {
+      g_ff.avcodec_free_context(&dec->ctx);
+    }
+    C_MULTIPLATFORM_FREE(dec);
+  }
+  return rc;
 }
 
+/**
+ * @brief Destroys an FFmpeg video decoder and frees its frame, packet, and
+ * context.
+ * @param backend Video decoder backend instance.
+ * @param decoder Decoder instance to destroy.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 static ui_error_t ff_destroy_decoder(struct ui_video_decoder_backend *backend,
                                      struct ui_video_decoder *decoder) {
   if (!backend || !decoder) {
@@ -179,10 +230,19 @@ static ui_error_t ff_destroy_decoder(struct ui_video_decoder_backend *backend,
   if (decoder->ctx) {
     g_ff.avcodec_free_context(&decoder->ctx);
   }
-  free(decoder);
+  C_MULTIPLATFORM_FREE(decoder);
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Sends a compressed video packet to libavcodec.
+ * @param backend Video decoder backend instance.
+ * @param decoder Decoder instance.
+ * @param packet_data Compressed packet buffer.
+ * @param packet_size Compressed packet byte length.
+ * @param pts Presentation timestamp in microseconds.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 static ui_error_t ff_decode_packet(struct ui_video_decoder_backend *backend,
                                    struct ui_video_decoder *decoder,
                                    const void *packet_data, size_t packet_size,
@@ -202,6 +262,13 @@ static ui_error_t ff_decode_packet(struct ui_video_decoder_backend *backend,
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Receives the next decoded frame from libavcodec if available.
+ * @param backend Video decoder backend instance.
+ * @param decoder Decoder instance.
+ * @param out_frame Output frame descriptor.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_QUEUE_EMPTY.
+ */
 static ui_error_t ff_get_frame(struct ui_video_decoder_backend *backend,
                                struct ui_video_decoder *decoder,
                                struct ui_video_frame *out_frame) {
@@ -217,6 +284,13 @@ static ui_error_t ff_get_frame(struct ui_video_decoder_backend *backend,
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Releases resources held by a decoded FFmpeg frame.
+ * @param backend Video decoder backend instance.
+ * @param decoder Decoder instance.
+ * @param frame Decoded frame to release.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 static ui_error_t ff_release_frame(struct ui_video_decoder_backend *backend,
                                    struct ui_video_decoder *decoder,
                                    struct ui_video_frame *frame) {
@@ -226,6 +300,11 @@ static ui_error_t ff_release_frame(struct ui_video_decoder_backend *backend,
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Populates the FFmpeg video decoder backend vtable.
+ * @param out_backend Output pointer receiving the backend vtable.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 ui_error_t ui_video_decoder_ffmpeg_get_backend(
     struct ui_video_decoder_backend *out_backend) {
   if (!out_backend) {
@@ -242,6 +321,11 @@ ui_error_t ui_video_decoder_ffmpeg_get_backend(
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Populates the default Linux/Emscripten video decoder backend vtable.
+ * @param out_backend Output pointer receiving the backend vtable.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 ui_error_t ui_video_decoder_get_default_backend(
     struct ui_video_decoder_backend *out_backend) {
   return ui_video_decoder_ffmpeg_get_backend(out_backend);

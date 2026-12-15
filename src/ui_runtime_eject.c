@@ -256,6 +256,10 @@ emit_declarations_recursive(struct emit_buffer *eb,
     rc = emit_printf(eb, "  struct ui_component *%s = NULL;\n", meta.comp_var);
     if (rc != UI_ERROR_NONE)
       return rc;
+    rc = emit_printf(eb, "  struct ui_control_value_accessor %s;\n",
+                     meta.cva_var);
+    if (rc != UI_ERROR_NONE)
+      return rc;
   }
 
   rc = emit_printf(eb, "  struct ui_dom_node *%s = NULL;\n", meta.dom_var);
@@ -692,6 +696,137 @@ static ui_error_t emit_body_recursive(struct emit_buffer *eb,
 }
 
 /**
+ * @brief Checks whether any ui_input_base node in the AST binds a CVA.
+ * @param node AST subtree root to inspect.
+ * @return Non-zero if at least one ui_input_base CVA binding exists.
+ */
+static int tree_has_input_cva(const struct ui_runtime_node *node) {
+  const struct ui_runtime_binding *b;
+  const struct ui_runtime_node *child;
+
+  if (strcmp(node->type, "ui_input_base") == 0) {
+    b = node->bindings;
+    while (b) {
+      if (b->type == UI_RUNTIME_BINDING_CVA) {
+        return 1;
+      }
+      b = b->next;
+    }
+  }
+
+  child = node->first_child;
+  while (child) {
+    if (tree_has_input_cva(child)) {
+      return 1;
+    }
+    child = child->next_sibling;
+  }
+  return 0;
+}
+
+/**
+ * @brief Emits post-order error rollback teardown for generated AST nodes.
+ * @param eb Output emit buffer.
+ * @param node Current AST node.
+ * @param func_name Generated function prefix for helper names.
+ * @param counter Pre-order node counter matching declaration/body IDs.
+ * @return UI_ERROR_NONE on success, or error code on buffer overflow.
+ */
+static ui_error_t emit_cleanup_recursive(struct emit_buffer *eb,
+                                         const struct ui_runtime_node *node,
+                                         const char *func_name, int *counter) {
+  struct node_meta meta;
+  const struct ui_runtime_node *child;
+  const struct ui_runtime_binding *b;
+  const char *destroy_fn = NULL;
+  int has_input_cva = 0;
+  ui_error_t rc;
+
+  (*counter)++;
+  rc = init_node_meta(&meta, *counter, node);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+
+  child = node->first_child;
+  while (child) {
+    rc = emit_cleanup_recursive(eb, child, func_name, counter);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
+    }
+    child = child->next_sibling;
+  }
+
+  if (strcmp(node->type, "ui_button_base") == 0) {
+    destroy_fn = "ui_button_base_destroy";
+  } else if (strcmp(node->type, "ui_input_base") == 0) {
+    destroy_fn = "ui_input_base_destroy";
+    b = node->bindings;
+    while (b) {
+      if (b->type == UI_RUNTIME_BINDING_CVA) {
+        has_input_cva = 1;
+        break;
+      }
+      b = b->next;
+    }
+  } else if (strcmp(node->type, "ui_card_base") == 0) {
+    destroy_fn = "ui_card_base_destroy";
+  } else if (strcmp(node->type, "ui_checkbox_base") == 0) {
+    destroy_fn = "ui_checkbox_base_destroy";
+  } else if (strcmp(node->type, "ui_label_base") == 0) {
+    destroy_fn = "ui_label_base_destroy";
+  } else if (strcmp(node->type, "ui_slider_base") == 0) {
+    destroy_fn = "ui_slider_base_destroy";
+  }
+
+  if (has_input_cva) {
+    rc = emit_printf(
+        eb,
+        "    if (%s) {\n"
+        "      rc = ui_error_coalesce_destroy(rc, %s_unbind_cva_destroy(%s));\n"
+        "    }\n",
+        meta.ctrl_var, func_name, meta.ctrl_var);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
+    }
+  }
+
+  rc = emit_printf(eb,
+                   "    if (%s && %s->parent) {\n"
+                   "      rc = ui_error_coalesce_destroy(\n"
+                   "          rc, %s_detach_node_destroy(%s->parent, %s));\n"
+                   "    }\n",
+                   meta.dom_var, meta.dom_var, func_name, meta.dom_var,
+                   meta.dom_var);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+
+  if (destroy_fn) {
+    rc = emit_printf(eb,
+                     "    if (%s) {\n"
+                     "      rc = ui_error_coalesce_destroy(rc, %s(%s));\n"
+                     "    }\n",
+                     meta.inst_var, destroy_fn, meta.inst_var);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
+    }
+  } else {
+    rc = emit_printf(
+        eb,
+        "    if (%s) {\n"
+        "      rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(%s));\n"
+        "    }\n",
+        meta.dom_var, meta.dom_var);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
+    }
+  }
+
+  return UI_ERROR_NONE;
+}
+
+/**
  * @brief Traverses an AST node tree and emits equivalent C89 source and header
  * code into memory buffers.
  *
@@ -714,6 +849,7 @@ ui_error_t ui_runtime_eject_tree_to_c_buffer(const struct ui_runtime_node *node,
   size_t i;
   int decl_counter = 0;
   int body_counter = 0;
+  int cleanup_counter = 0;
   ui_error_t rc;
 
   if (!node || !func_name || !c_buf || !h_buf || c_buf_size == 0 ||
@@ -867,6 +1003,39 @@ ui_error_t ui_runtime_eject_tree_to_c_buffer(const struct ui_runtime_node *node,
   if (rc != UI_ERROR_NONE)
     return rc;
 
+  rc = emit_printf(
+      &eb_c,
+      "/**\n"
+      " * @brief Detaches a child DOM node during generated error rollback.\n"
+      " * @param parent Parent DOM node.\n"
+      " * @param child Child DOM node to remove.\n"
+      " * @return UI_ERROR_NONE on success, or error code.\n"
+      " */\n"
+      "static ui_error_t %s_detach_node_destroy(struct ui_dom_node *parent,\n"
+      "                                         struct ui_dom_node *child) {\n"
+      "  return ui_dom_node_remove_child(parent, child);\n"
+      "}\n\n",
+      func_name);
+  if (rc != UI_ERROR_NONE)
+    return rc;
+
+  if (tree_has_input_cva(node)) {
+    rc = emit_printf(
+        &eb_c,
+        "/**\n"
+        " * @brief Unbinds a form control CVA during generated error "
+        "rollback.\n"
+        " * @param ctrl Form control to unbind.\n"
+        " * @return UI_ERROR_NONE on success, or error code.\n"
+        " */\n"
+        "static ui_error_t %s_unbind_cva_destroy(ui_form_control_t *ctrl) {\n"
+        "  return ui_form_control_bind_cfc_cva(ctrl, NULL);\n"
+        "}\n\n",
+        func_name);
+    if (rc != UI_ERROR_NONE)
+      return rc;
+  }
+
   rc = emit_printf(&eb_c, "/**\n * @brief Mounts the generated UI tree.\n");
   if (rc != UI_ERROR_NONE)
     return rc;
@@ -940,7 +1109,15 @@ ui_error_t ui_runtime_eject_tree_to_c_buffer(const struct ui_runtime_node *node,
     return rc;
 
   /* Cleanup block */
-  rc = emit_printf(&eb_c, "\ncleanup:\n  return rc;\n}\n");
+  rc = emit_printf(&eb_c, "\ncleanup:\n  if (rc != UI_ERROR_NONE) {\n");
+  if (rc != UI_ERROR_NONE)
+    return rc;
+
+  rc = emit_cleanup_recursive(&eb_c, node, func_name, &cleanup_counter);
+  if (rc != UI_ERROR_NONE)
+    return rc;
+
+  rc = emit_printf(&eb_c, "  }\n  return rc;\n}\n");
   if (rc != UI_ERROR_NONE)
     return rc;
 

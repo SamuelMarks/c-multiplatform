@@ -1670,8 +1670,6 @@ TEST test_md3_data_hierarchy_mock_failures(void) {
   rc = md3_table_destroy(table);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_md3_data_hierarchy_mock_fail = 0;
-  rc = md3_table_destroy(table);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* Mock 5: datagrid resize column fails */
   rc = md3_table_create(dummy_engine, &table);
@@ -1696,6 +1694,8 @@ TEST test_md3_data_hierarchy_mock_failures(void) {
   rc = md3_paginator_destroy(paginator);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_md3_data_hierarchy_mock_fail = 0;
+  rc = md3_paginator_create(dummy_engine, &paginator);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* Mock 8: pagination set_config fails */
   g_md3_data_hierarchy_mock_fail = 8;
@@ -1706,6 +1706,8 @@ TEST test_md3_data_hierarchy_mock_failures(void) {
   /* Mock 9: pagination get_current_page fails */
   g_md3_data_hierarchy_mock_fail = 9;
   rc = md3_paginator_get_current_page(paginator, &s_val);
+  ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+  rc = md3_paginator_set_config(paginator, 100, 10);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_md3_data_hierarchy_mock_fail = 0;
 
@@ -1760,6 +1762,8 @@ TEST test_md3_data_hierarchy_mock_failures(void) {
   rc = md3_sort_header_destroy(header);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_md3_data_hierarchy_mock_fail = 0;
+  rc = md3_sort_header_create(dummy_engine, "col", &header);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* Mock 18: sort header base toggle fails */
   g_md3_data_hierarchy_mock_fail = 18;
@@ -1782,8 +1786,6 @@ TEST test_md3_data_hierarchy_mock_failures(void) {
   rc = md3_tree_destroy(tree);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_md3_data_hierarchy_mock_fail = 0;
-  rc = md3_tree_destroy(tree);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* Tree Grid datagrid base create fails */
   g_md3_data_hierarchy_mock_fail = 3;
@@ -1798,8 +1800,6 @@ TEST test_md3_data_hierarchy_mock_failures(void) {
   rc = md3_tree_grid_destroy(tg);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_md3_data_hierarchy_mock_fail = 0;
-  rc = md3_tree_grid_destroy(tg);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* Mock 21: transfer list base init fails */
   g_md3_data_hierarchy_mock_fail = 21;

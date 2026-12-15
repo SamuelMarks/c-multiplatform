@@ -438,6 +438,9 @@ ui_error_t ui_focus_manager_navigate(struct ui_focus_manager *manager,
  */
 ui_error_t ui_focus_manager_push_trap(struct ui_focus_manager *manager,
                                       struct ui_dom_node *trap_root) {
+  struct ui_dom_node *prev_focused = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!manager || !trap_root) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
@@ -455,17 +458,17 @@ ui_error_t ui_focus_manager_push_trap(struct ui_focus_manager *manager,
     manager->traps_capacity = new_cap;
   }
 
+  prev_focused = manager->focused_node;
   manager->traps[manager->traps_count].root = trap_root;
-  manager->traps[manager->traps_count].previously_focused =
-      manager->focused_node;
+  manager->traps[manager->traps_count].previously_focused = prev_focused;
   manager->traps_count++;
 
   /* Reset focus to the trap root or its first focusable element */
-  {
-    ui_error_t rc_cleanup = ui_focus_manager_advance(manager, trap_root, 1);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      return rc_cleanup;
-    }
+  rc = ui_focus_manager_advance(manager, trap_root, 1);
+  if (rc != UI_ERROR_NONE) {
+    manager->traps_count--;
+    manager->focused_node = prev_focused;
+    return rc;
   }
 
   return UI_ERROR_NONE;

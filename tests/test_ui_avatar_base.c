@@ -68,6 +68,11 @@ static ui_error_t run_normal_tests(void) {
   if (type != UI_AVATAR_TYPE_FALLBACK_ICON)
     return UI_ERROR_UNKNOWN;
 
+  /* Setting the same icon again is a no-op */
+  rc = ui_avatar_base_set_fallback_icon(avatar, icon);
+  if (rc != UI_ERROR_NONE)
+    return rc;
+
   /* Replace icon, should destroy old one */
   rc = ui_icon_base_create(&icon);
   if (rc != UI_ERROR_NONE)

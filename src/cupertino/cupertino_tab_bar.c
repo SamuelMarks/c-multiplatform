@@ -10,13 +10,24 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force ui_bottom_nav_base_create failure. */
 int g_cupertino_tab_bar_mock_base_create_fail = 0;
+/** @brief Mock flag to force ui_bottom_nav_base_destroy failure. */
 int g_cupertino_tab_bar_mock_base_destroy_fail = 0;
+/** @brief Mock flag to force ui_bottom_nav_base_append_item failure. */
 int g_cupertino_tab_bar_mock_append_fail = 0;
+/** @brief Mock flag to force ui_bottom_nav_item_base_create failure. */
 int g_cupertino_tab_bar_mock_item_create_fail = 0;
+/** @brief Mock flag to force ui_bottom_nav_item_base_destroy failure. */
 int g_cupertino_tab_bar_mock_item_destroy_fail = 0;
+/** @brief Mock flag to force ui_bottom_nav_item_base_set_active failure. */
 int g_cupertino_tab_bar_mock_set_active_fail = 0;
 
+/**
+ * @brief Mock wrapper for ui_bottom_nav_base_create.
+ * @param out_nav Output bottom nav base pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t
 mock_ui_bottom_nav_base_create(struct ui_bottom_nav_base **out_nav) {
   if (g_cupertino_tab_bar_mock_base_create_fail) {
@@ -29,18 +40,30 @@ mock_ui_bottom_nav_base_create(struct ui_bottom_nav_base **out_nav) {
 #define ui_bottom_nav_base_create mock_ui_bottom_nav_base_create
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_bottom_nav_base_destroy.
+ * @param nav Bottom nav base pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t
 mock_ui_bottom_nav_base_destroy(struct ui_bottom_nav_base *nav) {
   if (g_cupertino_tab_bar_mock_base_destroy_fail) {
+    (ui_bottom_nav_base_destroy)(nav);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_bottom_nav_base_destroy(nav);
+  return (ui_bottom_nav_base_destroy)(nav);
 }
 #undef ui_bottom_nav_base_destroy
 /** @cond */
 #define ui_bottom_nav_base_destroy mock_ui_bottom_nav_base_destroy
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_bottom_nav_base_append_item.
+ * @param nav Bottom nav base pointer.
+ * @param item Bottom nav item base pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t
 mock_ui_bottom_nav_base_append_item(struct ui_bottom_nav_base *nav,
                                     struct ui_bottom_nav_item_base *item) {
@@ -54,6 +77,11 @@ mock_ui_bottom_nav_base_append_item(struct ui_bottom_nav_base *nav,
 #define ui_bottom_nav_base_append_item mock_ui_bottom_nav_base_append_item
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_bottom_nav_item_base_create.
+ * @param out_item Output bottom nav item base pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t
 mock_ui_bottom_nav_item_base_create(struct ui_bottom_nav_item_base **out_item) {
   if (g_cupertino_tab_bar_mock_item_create_fail) {
@@ -66,18 +94,30 @@ mock_ui_bottom_nav_item_base_create(struct ui_bottom_nav_item_base **out_item) {
 #define ui_bottom_nav_item_base_create mock_ui_bottom_nav_item_base_create
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_bottom_nav_item_base_destroy.
+ * @param item Bottom nav item base pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t
 mock_ui_bottom_nav_item_base_destroy(struct ui_bottom_nav_item_base *item) {
   if (g_cupertino_tab_bar_mock_item_destroy_fail) {
+    (ui_bottom_nav_item_base_destroy)(item);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_bottom_nav_item_base_destroy(item);
+  return (ui_bottom_nav_item_base_destroy)(item);
 }
 #undef ui_bottom_nav_item_base_destroy
 /** @cond */
 #define ui_bottom_nav_item_base_destroy mock_ui_bottom_nav_item_base_destroy
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_bottom_nav_item_base_set_active.
+ * @param item Bottom nav item base pointer.
+ * @param active Active flag.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t
 mock_ui_bottom_nav_item_base_set_active(struct ui_bottom_nav_item_base *item,
                                         int active) {
@@ -103,8 +143,8 @@ ui_error_t
 cupertino_tab_bar_create(struct ui_engine *engine,
                          const struct cupertino_tab_bar_descriptor *desc,
                          struct cupertino_tab_bar **out_tab_bar) {
-  struct cupertino_tab_bar *tab_bar;
-  ui_error_t rc;
+  struct cupertino_tab_bar *tab_bar = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
   size_t i;
 
   if (!engine || !desc || !out_tab_bar) {
@@ -131,28 +171,30 @@ cupertino_tab_bar_create(struct ui_engine *engine,
 
   rc = ui_bottom_nav_base_create(&tab_bar->base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(tab_bar);
-    *out_tab_bar = NULL;
-    return rc;
+    goto cleanup;
   }
 
   for (i = 0; i < desc->item_count; i++) {
     size_t idx;
     rc = cupertino_tab_bar_add_item(tab_bar, &desc->items[i], &idx);
     if (rc != UI_ERROR_NONE) {
-      cupertino_tab_bar_destroy(tab_bar);
-      *out_tab_bar = NULL;
-      return rc;
+      goto cleanup;
     }
   }
 
   *out_tab_bar = tab_bar;
-  return UI_ERROR_NONE;
+  tab_bar = NULL;
+
+cleanup:
+  if (tab_bar) {
+    rc = ui_error_coalesce_destroy(rc, cupertino_tab_bar_destroy(tab_bar));
+  }
+  return rc;
 }
 
 /** @brief cupertino_tab_bar_destroy function. */
 ui_error_t cupertino_tab_bar_destroy(struct cupertino_tab_bar *tab_bar) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
   size_t i;
 
   if (!tab_bar) {
@@ -161,32 +203,29 @@ ui_error_t cupertino_tab_bar_destroy(struct cupertino_tab_bar *tab_bar) {
 
   for (i = 0; i < tab_bar->item_count; i++) {
     if (tab_bar->items[i].base_item) {
-      rc = ui_bottom_nav_item_base_destroy(tab_bar->items[i].base_item);
-      if (rc != UI_ERROR_NONE) {
-        return rc;
-      }
+      rc = ui_error_coalesce_destroy(
+          rc, ui_bottom_nav_item_base_destroy(tab_bar->items[i].base_item));
       tab_bar->items[i].base_item = NULL;
     }
   }
 
   if (tab_bar->base) {
-    rc = ui_bottom_nav_base_destroy(tab_bar->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_bottom_nav_base_destroy(tab_bar->base));
     tab_bar->base = NULL;
   }
 
   C_MULTIPLATFORM_FREE(tab_bar);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief cupertino_tab_bar_add_item function. */
 ui_error_t cupertino_tab_bar_add_item(
     struct cupertino_tab_bar *tab_bar,
     const struct cupertino_tab_item_descriptor *item_desc, size_t *out_index) {
+  struct ui_bottom_nav_item_base *base_item = NULL;
   struct cupertino_tab_item *item;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
   size_t idx;
 
   if (!tab_bar || !item_desc) {
@@ -198,8 +237,27 @@ ui_error_t cupertino_tab_bar_add_item(
   }
 
   idx = tab_bar->item_count;
+
+  rc = ui_bottom_nav_item_base_create(&base_item);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+
+  rc = ui_bottom_nav_item_base_set_active(
+      base_item, (idx == tab_bar->selected_index) ? 1 : 0);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
+  rc = ui_bottom_nav_base_append_item(tab_bar->base, base_item);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
   item = &tab_bar->items[idx];
   memset(item, 0, sizeof(*item));
+  item->base_item = base_item;
+  base_item = NULL;
 
   if (item_desc->label) {
 #if defined(_MSC_VER)
@@ -232,34 +290,17 @@ ui_error_t cupertino_tab_bar_add_item(
     item->has_badge = 1;
   }
 
-  rc = ui_bottom_nav_item_base_create(&item->base_item);
-  if (rc != UI_ERROR_NONE) {
-    return rc;
-  }
-
-  rc = ui_bottom_nav_base_append_item(tab_bar->base, item->base_item);
-  if (rc != UI_ERROR_NONE) {
-    ui_error_t destroy_rc;
-    destroy_rc = ui_bottom_nav_item_base_destroy(item->base_item);
-    item->base_item = NULL;
-    return (destroy_rc != UI_ERROR_NONE) ? destroy_rc : rc;
-  }
-
-  rc = ui_bottom_nav_item_base_set_active(
-      item->base_item, (idx == tab_bar->selected_index) ? 1 : 0);
-  if (rc != UI_ERROR_NONE) {
-    ui_error_t destroy_rc;
-    destroy_rc = ui_bottom_nav_item_base_destroy(item->base_item);
-    item->base_item = NULL;
-    return (destroy_rc != UI_ERROR_NONE) ? destroy_rc : rc;
-  }
-
   tab_bar->item_count++;
   if (out_index) {
     *out_index = idx;
   }
 
-  return UI_ERROR_NONE;
+cleanup:
+  if (base_item) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_bottom_nav_item_base_destroy(base_item));
+  }
+  return rc;
 }
 
 /** @brief cupertino_tab_bar_set_selected function. */
@@ -272,8 +313,6 @@ ui_error_t cupertino_tab_bar_set_selected(struct cupertino_tab_bar *tab_bar,
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  tab_bar->selected_index = index;
-
   for (i = 0; i < tab_bar->item_count; i++) {
     if (tab_bar->items[i].base_item) {
       rc = ui_bottom_nav_item_base_set_active(tab_bar->items[i].base_item,
@@ -284,6 +323,7 @@ ui_error_t cupertino_tab_bar_set_selected(struct cupertino_tab_bar *tab_bar,
     }
   }
 
+  tab_bar->selected_index = index;
   return UI_ERROR_NONE;
 }
 

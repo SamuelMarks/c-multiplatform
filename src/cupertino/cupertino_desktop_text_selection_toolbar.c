@@ -10,8 +10,11 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock item index at which cupertino_desktop_add_item should fail. */
 int g_cupertino_desktop_text_mock_add_item_fail_at = -1;
+/** @brief Mock flag to force cupertino_desktop_recompute_bounds failure. */
 int g_cupertino_desktop_text_mock_recompute_fail = 0;
+/** @brief Mock selector for exercising internal helper validation branches. */
 int g_cupertino_desktop_text_mock_test_helpers = 0;
 #endif
 
@@ -90,8 +93,8 @@ ui_error_t cupertino_desktop_text_selection_toolbar_create(
     struct ui_engine *engine,
     const struct cupertino_desktop_text_selection_toolbar_descriptor *desc,
     struct cupertino_desktop_text_selection_toolbar **out_toolbar) {
-  struct cupertino_desktop_text_selection_toolbar *tb;
-  ui_error_t rc;
+  struct cupertino_desktop_text_selection_toolbar *tb = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !desc || !out_toolbar) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -112,42 +115,35 @@ ui_error_t cupertino_desktop_text_selection_toolbar_create(
   rc = cupertino_desktop_add_item(tb, "Cut", "Cmd+X", 0, 0,
                                   desc->can_cut ? 0 : 1);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(tb);
-    return rc;
+    goto cleanup;
   }
   rc = cupertino_desktop_add_item(tb, "Copy", "Cmd+C", 1, 0,
                                   desc->can_copy ? 0 : 1);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(tb);
-    return rc;
+    goto cleanup;
   }
   rc = cupertino_desktop_add_item(tb, "Paste", "Cmd+V", 2, 1,
                                   desc->can_paste ? 0 : 1);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(tb);
-    return rc;
+    goto cleanup;
   }
   rc = cupertino_desktop_add_item(tb, "Select All", "Cmd+A", 3, 1,
                                   desc->can_select_all ? 0 : 1);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(tb);
-    return rc;
+    goto cleanup;
   }
   rc = cupertino_desktop_add_item(tb, "Look Up", "Cmd+Ctrl+D", 4, 0, 0);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(tb);
-    return rc;
+    goto cleanup;
   }
   rc = cupertino_desktop_add_item(tb, "Share...", "", 5, 0, 0);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(tb);
-    return rc;
+    goto cleanup;
   }
 
   rc = cupertino_desktop_recompute_bounds(tb);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(tb);
-    return rc;
+    goto cleanup;
   }
 
 #ifdef UI_TEST_MOCK_ALLOC
@@ -181,7 +177,13 @@ ui_error_t cupertino_desktop_text_selection_toolbar_create(
 #endif
 
   *out_toolbar = tb;
-  return UI_ERROR_NONE;
+  tb = NULL;
+
+cleanup:
+  if (tb) {
+    C_MULTIPLATFORM_FREE(tb);
+  }
+  return rc;
 }
 
 /** @brief cupertino_desktop_text_selection_toolbar_destroy function. */

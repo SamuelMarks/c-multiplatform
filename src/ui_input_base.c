@@ -20,6 +20,7 @@
 #endif
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock failure selector for input base tests. */
 int g_input_mock_fail = 0;
 
 /**
@@ -156,11 +157,6 @@ struct ui_input_base {
  * @param[in,out] input The input base widget.
  * @return UI_ERROR_NONE on success.
  */
-/**
- * @brief update_dom_state.
- * @param input Parameter input.
- * @return Return value.
- */
 static ui_error_t update_dom_state(struct ui_input_base *input) {
 #if defined(__EMSCRIPTEN__)
   if (input->text) {
@@ -235,8 +231,8 @@ static ui_error_t update_dom_state(struct ui_input_base *input) {
  * @return UI_ERROR_NONE on success.
  */
 ui_error_t ui_input_base_create(struct ui_input_base **out_input) {
-  struct ui_input_base *input;
-  ui_error_t rc;
+  struct ui_input_base *input = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
   struct ui_dom_node *root_node = NULL;
   struct ui_css_stylesheet *default_style = NULL;
 
@@ -250,14 +246,7 @@ ui_error_t ui_input_base_create(struct ui_input_base **out_input) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
 
-  input->component = NULL;
-  input->gesture_recognizer = NULL;
-  input->text = NULL;
-  input->placeholder = NULL;
-  input->disabled = 0;
-  input->cursor_position = 0;
-  input->on_change = NULL;
-  input->user_data = NULL;
+  memset(input, 0, sizeof(*input));
 
   rc = ui_component_create(&input->component);
   if (rc != UI_ERROR_NONE) {
@@ -299,6 +288,7 @@ ui_error_t ui_input_base_create(struct ui_input_base **out_input) {
   rc = ui_component_set_default_style(input->component, default_style);
   if (rc != UI_ERROR_NONE)
     goto cleanup;
+  default_style = NULL;
 
   input->component->shadow_root = root_node;
   root_node = NULL; /* Owned by component now */
@@ -307,28 +297,26 @@ ui_error_t ui_input_base_create(struct ui_input_base **out_input) {
   return UI_ERROR_NONE;
 
 cleanup:
+  if (default_style) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_css_stylesheet_destroy(default_style));
+  }
   if (root_node) {
-    ui_dom_node_destroy(root_node);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
   }
   if (input->gesture_recognizer) {
-    ui_gesture_recognizer_destroy(input->gesture_recognizer);
+    rc = ui_error_coalesce_destroy(
+        rc, ui_gesture_recognizer_destroy(input->gesture_recognizer));
   }
   if (input->component) {
-    ui_component_destroy(input->component);
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(input->component));
   }
   C_MULTIPLATFORM_FREE(input);
   return rc;
 }
 
-/**
- * @brief Internal wrapper for CVA on-change events.
- * @param[in,out] input The input base widget.
- * @param[in] value The new string value.
- * @param[in] user_data User data for the callback.
- * @return UI_ERROR_NONE on success.
- */
 static ui_error_t input_cva_on_change_wrapper(struct ui_input_base *input,
-                                              const char *value,
+                                              const char *text,
                                               void *user_data);
 
 /**
@@ -337,22 +325,28 @@ static ui_error_t input_cva_on_change_wrapper(struct ui_input_base *input,
  * @return UI_ERROR_NONE on success.
  */
 ui_error_t ui_input_base_destroy(struct ui_input_base *input) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!input)
     return UI_ERROR_NONE;
   if (input->text)
     C_MULTIPLATFORM_FREE(input->text);
   if (input->placeholder)
     C_MULTIPLATFORM_FREE(input->placeholder);
-  if (input->on_change == input_cva_on_change_wrapper)
+  if (input->on_change == input_cva_on_change_wrapper && input->user_data) {
     C_MULTIPLATFORM_FREE(input->user_data);
+    input->user_data = NULL;
+  }
+  input->on_change = NULL;
   if (input->gesture_recognizer) {
-    ui_gesture_recognizer_destroy(input->gesture_recognizer);
+    rc = ui_error_coalesce_destroy(
+        rc, ui_gesture_recognizer_destroy(input->gesture_recognizer));
   }
   if (input->component) {
-    ui_component_destroy(input->component);
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(input->component));
   }
   C_MULTIPLATFORM_FREE(input);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**
@@ -494,6 +488,10 @@ ui_error_t ui_input_base_set_on_change(struct ui_input_base *input,
                                        void *user_data) {
   if (!input)
     return UI_ERROR_INVALID_ARGUMENT;
+  if (input->on_change == input_cva_on_change_wrapper &&
+      input->user_data != NULL && input->user_data != user_data) {
+    C_MULTIPLATFORM_FREE(input->user_data);
+  }
   input->on_change = on_change;
   input->user_data = user_data;
   return UI_ERROR_NONE;
@@ -607,12 +605,6 @@ ui_error_t ui_input_base_process_event(struct ui_input_base *input,
  * @param[in] value The payload value to write.
  * @return UI_ERROR_NONE on success.
  */
-/**
- * @brief input_cva_write_value.
- * @param component Parameter component.
- * @param value Parameter value.
- * @return Return value.
- */
 static ui_error_t input_cva_write_value(void *component,
                                         union ui_signal_payload value) {
   struct ui_input_base *input = (struct ui_input_base *)component;
@@ -663,7 +655,8 @@ static ui_error_t input_cva_register_on_change(
     void *component, ui_error_t (*callback)(union ui_signal_payload, void *),
     void *user_data) {
   struct ui_input_base *input = (struct ui_input_base *)component;
-  struct input_cva_wrapper *wrap;
+  struct input_cva_wrapper *wrap = NULL;
+
   if (!input)
     return UI_ERROR_INVALID_ARGUMENT;
   wrap = (struct input_cva_wrapper *)C_MULTIPLATFORM_MALLOC(sizeof(*wrap));
@@ -697,12 +690,6 @@ static ui_error_t input_cva_register_on_touched(void *component,
  * @param[in,out] component The input component.
  * @param[in] is_disabled The disabled state boolean.
  * @return UI_ERROR_NONE on success.
- */
-/**
- * @brief input_cva_set_disabled_state.
- * @param component Parameter component.
- * @param is_disabled Parameter is_disabled.
- * @return Return value.
  */
 static ui_error_t input_cva_set_disabled_state(void *component,
                                                ui_bool_t is_disabled) {
@@ -745,6 +732,10 @@ ui_error_t ui_input_base_get_component(struct ui_input_base *input,
 }
 
 #ifdef UI_TEST_MOCK_ALLOC
+/**
+ * @brief Exercises remaining mock branches in ui_input_base.c.
+ * @return UI_ERROR_NONE on success.
+ */
 ui_error_t run_input_base_coverage(void);
 
 /**

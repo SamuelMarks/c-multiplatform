@@ -77,85 +77,106 @@ struct app_context {
  * @return UI_ERROR_NONE on success, or an error code on failure.
  */
 static ui_error_t create_dom(struct app_context *ctx) {
-  struct ui_dom_node *app = NULL, *sidebar = NULL, *content = NULL,
-                     *box1 = NULL, *box2 = NULL;
-  ui_error_t err;
+  struct ui_dom_node *app = NULL;
+  struct ui_dom_node *sidebar = NULL;
+  struct ui_dom_node *content = NULL;
+  struct ui_dom_node *box1 = NULL;
+  struct ui_dom_node *box2 = NULL;
+  ui_error_t err = UI_ERROR_NONE;
 
   err = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &app);
   if (err != UI_ERROR_NONE) {
-    return err;
+    goto cleanup;
   }
   err = ui_dom_node_set_tag_name(app, "body");
   if (err != UI_ERROR_NONE) {
-    return err;
+    goto cleanup;
   }
   err = ui_dom_node_set_attribute(app, "id", "app");
   if (err != UI_ERROR_NONE) {
-    return err;
+    goto cleanup;
   }
 
   err = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &sidebar);
   if (err != UI_ERROR_NONE) {
-    return err;
+    goto cleanup;
   }
   err = ui_dom_node_set_attribute(sidebar, "id", "sidebar");
   if (err != UI_ERROR_NONE) {
-    return err;
+    goto cleanup;
   }
   err = ui_dom_node_append_child(app, sidebar);
   if (err != UI_ERROR_NONE) {
-    return err;
+    goto cleanup;
   }
 
   err = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &content);
   if (err != UI_ERROR_NONE) {
-    return err;
+    goto cleanup;
   }
   err = ui_dom_node_set_attribute(content, "id", "content");
   if (err != UI_ERROR_NONE) {
-    return err;
+    goto cleanup;
   }
   err = ui_dom_node_append_child(app, content);
   if (err != UI_ERROR_NONE) {
-    return err;
+    goto cleanup;
   }
 
   err = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &box1);
   if (err != UI_ERROR_NONE) {
-    return err;
+    goto cleanup;
   }
   err = ui_dom_node_set_attribute(box1, "class", "box");
   if (err != UI_ERROR_NONE) {
-    return err;
+    goto cleanup;
   }
   err = ui_dom_node_set_attribute(box1, "id", "box1");
   if (err != UI_ERROR_NONE) {
-    return err;
+    goto cleanup;
   }
   err = ui_dom_node_append_child(content, box1);
   if (err != UI_ERROR_NONE) {
-    return err;
+    goto cleanup;
   }
 
   err = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &box2);
   if (err != UI_ERROR_NONE) {
-    return err;
+    goto cleanup;
   }
   err = ui_dom_node_set_attribute(box2, "class", "box");
   if (err != UI_ERROR_NONE) {
-    return err;
+    goto cleanup;
   }
   err = ui_dom_node_set_attribute(box2, "id", "box2");
   if (err != UI_ERROR_NONE) {
-    return err;
+    goto cleanup;
   }
   err = ui_dom_node_append_child(content, box2);
   if (err != UI_ERROR_NONE) {
-    return err;
+    goto cleanup;
   }
 
   ctx->root = app;
-  return UI_ERROR_NONE;
+  app = NULL;
+
+cleanup:
+  if (box2 && !box2->parent) {
+    err = ui_error_coalesce_destroy(err, ui_dom_node_destroy(box2));
+  }
+  if (box1 && !box1->parent) {
+    err = ui_error_coalesce_destroy(err, ui_dom_node_destroy(box1));
+  }
+  if (content && !content->parent) {
+    err = ui_error_coalesce_destroy(err, ui_dom_node_destroy(content));
+  }
+  if (sidebar && !sidebar->parent) {
+    err = ui_error_coalesce_destroy(err, ui_dom_node_destroy(sidebar));
+  }
+  if (app) {
+    err = ui_error_coalesce_destroy(err, ui_dom_node_destroy(app));
+  }
+  return err;
 }
 
 /**
@@ -255,6 +276,8 @@ static ui_error_t maybe_save_screenshot(struct render_context *rctx,
   const char *shot_path = NULL;
   unsigned char *pixels = NULL;
   unsigned char *row_tmp = NULL;
+  unsigned char *top = NULL;
+  unsigned char *bot = NULL;
   int w = (int)width;
   int h = (int)height;
   int row;
@@ -271,69 +294,55 @@ static ui_error_t maybe_save_screenshot(struct render_context *rctx,
 #endif
 
   if (!shot_path) {
-#if defined(_MSC_VER)
-    if (env_val) {
-      free(env_val);
-    }
-#endif
-    return UI_ERROR_NONE;
+    goto cleanup;
   }
 
   if (!rctx || !rctx->renderer || !rctx->renderer->read_pixels || w <= 0 ||
       h <= 0) {
-#if defined(_MSC_VER)
-    if (env_val) {
-      free(env_val);
-    }
-#endif
-    return UI_ERROR_INVALID_ARGUMENT;
+    err = UI_ERROR_INVALID_ARGUMENT;
+    goto cleanup;
   }
 
   pixels = (unsigned char *)malloc((size_t)w * (size_t)h * 4);
   if (!pixels) {
-#if defined(_MSC_VER)
-    if (env_val) {
-      free(env_val);
-    }
-#endif
-    return UI_ERROR_OUT_OF_MEMORY;
+    err = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
   err = rctx->renderer->read_pixels(rctx->renderer, w, h, pixels);
   if (err != UI_ERROR_NONE) {
-    free(pixels);
-#if defined(_MSC_VER)
-    if (env_val) {
-      free(env_val);
-    }
-#endif
-    return err;
+    goto cleanup;
   }
 
   row_tmp = (unsigned char *)malloc((size_t)w * 4);
   if (row_tmp) {
     for (row = 0; row < h / 2; ++row) {
-      unsigned char *top = pixels + (size_t)row * (size_t)w * 4;
-      unsigned char *bot = pixels + (size_t)(h - 1 - row) * (size_t)w * 4;
+      top = pixels + (size_t)row * (size_t)w * 4;
+      bot = pixels + (size_t)(h - 1 - row) * (size_t)w * 4;
       memcpy(row_tmp, top, (size_t)w * 4);
       memcpy(top, bot, (size_t)w * 4);
       memcpy(bot, row_tmp, (size_t)w * 4);
     }
-    free(row_tmp);
   }
 
+  err = ui_visual_write_heatmap_to_disk(shot_path, pixels, w, h);
+  if (err != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
+cleanup:
+  if (row_tmp) {
+    free(row_tmp);
+  }
+  if (pixels) {
+    free(pixels);
+  }
 #if defined(_MSC_VER)
   if (env_val) {
     free(env_val);
   }
 #endif
-  err = ui_visual_write_heatmap_to_disk(shot_path, pixels, w, h);
-  if (err != UI_ERROR_NONE) {
-    free(pixels);
-    return err;
-  }
-  free(pixels);
-  return UI_ERROR_NONE;
+  return err;
 }
 
 /**
@@ -514,7 +523,8 @@ int example_window_main(void) {
 #endif
 #endif
   int exit_code = 0;
-  ui_error_t err;
+  ui_error_t err = UI_ERROR_NONE;
+  ui_error_t cleanup_err = UI_ERROR_NONE;
 
   memset(&app_ctx, 0, sizeof(app_ctx));
   memset(&rctx, 0, sizeof(rctx));
@@ -529,7 +539,8 @@ int example_window_main(void) {
   err = ui_engine_create(&config, &engine);
   if (err != UI_ERROR_NONE) {
     printf("Failed to create engine.\n");
-    return 1;
+    exit_code = 1;
+    goto cleanup;
   }
 
   err = create_dom(&app_ctx);
@@ -600,16 +611,16 @@ err = ui_window_backend_linux_create(&backend);
         rctx.engine = engine;
 
         if (backend->set_on_resize_callback) {
-          backend->set_on_resize_callback(backend, window, on_resize_callback,
-                                          &rctx);
+          err = backend->set_on_resize_callback(backend, window,
+                                                on_resize_callback, &rctx);
         }
 
-        err = backend->show_window(backend, window);
+        if (err == UI_ERROR_NONE) {
+          err = backend->show_window(backend, window);
+        }
         if (err != UI_ERROR_NONE) {
-          err = ui_renderer_gles2_destroy(renderer);
-          if (err != UI_ERROR_NONE && exit_code == 0) {
-            exit_code = 1;
-          }
+          cleanup_err = ui_error_coalesce_destroy(
+              cleanup_err, ui_renderer_gles2_destroy(renderer));
           renderer = NULL;
         }
       }
@@ -622,8 +633,12 @@ err = ui_window_backend_linux_create(&backend);
     g_rctx = rctx;
     g_rctx.app_ctx = &g_app_ctx;
     if (backend->set_on_resize_callback) {
-      backend->set_on_resize_callback(backend, window, on_resize_callback,
-                                      &g_rctx);
+      err = backend->set_on_resize_callback(backend, window, on_resize_callback,
+                                            &g_rctx);
+      if (err != UI_ERROR_NONE) {
+        exit_code = 1;
+        goto cleanup;
+      }
     }
     emscripten_set_main_loop(main_loop_step, 0, 1);
 #else
@@ -697,54 +712,46 @@ err = ui_window_backend_linux_create(&backend);
 
 cleanup:
   if (app_ctx.layout_tree) {
-    err = ui_layout_tree_destroy(app_ctx.layout_tree);
-    if (err != UI_ERROR_NONE && exit_code == 0) {
-      exit_code = 1;
-    }
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, ui_layout_tree_destroy(app_ctx.layout_tree));
   }
   if (app_ctx.stylesheet) {
-    err = ui_css_stylesheet_destroy(app_ctx.stylesheet);
-    if (err != UI_ERROR_NONE && exit_code == 0) {
-      exit_code = 1;
-    }
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, ui_css_stylesheet_destroy(app_ctx.stylesheet));
   }
   if (app_ctx.root) {
-    err = ui_dom_node_destroy(app_ctx.root);
-    if (err != UI_ERROR_NONE && exit_code == 0) {
-      exit_code = 1;
-    }
+    cleanup_err = ui_error_coalesce_destroy(cleanup_err,
+                                            ui_dom_node_destroy(app_ctx.root));
   }
   if (renderer) {
-    err = ui_renderer_gles2_destroy(renderer);
-    if (err != UI_ERROR_NONE && exit_code == 0) {
-      exit_code = 1;
-    }
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, ui_renderer_gles2_destroy(renderer));
   }
   if (window && backend) {
-    err = backend->destroy_window(backend, window);
-    if (err != UI_ERROR_NONE && exit_code == 0) {
-      exit_code = 1;
-    }
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, backend->destroy_window(backend, window));
   }
   if (backend) {
 #if defined(__EMSCRIPTEN__)
-    err = ui_window_backend_web_destroy(backend);
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, ui_window_backend_web_destroy(backend));
 #elif defined(_WIN32) || defined(__CYGWIN__)
-    err = ui_window_backend_win32_destroy(backend);
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, ui_window_backend_win32_destroy(backend));
 #elif defined(__APPLE__)
-  err = ui_window_backend_macos_destroy(backend);
+  cleanup_err = ui_error_coalesce_destroy(
+      cleanup_err, ui_window_backend_macos_destroy(backend));
 #elif defined(__linux__) || defined(__unix__)
-  err = ui_window_backend_linux_destroy(backend);
+  cleanup_err = ui_error_coalesce_destroy(
+      cleanup_err, ui_window_backend_linux_destroy(backend));
 #endif
-    if (err != UI_ERROR_NONE && exit_code == 0) {
-      exit_code = 1;
-    }
   }
   if (engine) {
-    err = ui_engine_destroy(engine);
-    if (err != UI_ERROR_NONE && exit_code == 0) {
-      exit_code = 1;
-    }
+    cleanup_err =
+        ui_error_coalesce_destroy(cleanup_err, ui_engine_destroy(engine));
+  }
+  if (cleanup_err != UI_ERROR_NONE && exit_code == 0) {
+    exit_code = 1;
   }
 
   return exit_code;

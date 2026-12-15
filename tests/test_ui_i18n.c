@@ -222,6 +222,11 @@ TEST test_i18n_reactive_rtl_bidi_and_css_logical(void) {
                              &loc_ui_sig));
   ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
             ui_i18n_bind_locale_signal(NULL, loc_ui_sig));
+  /* Failing ui_signal_set during bind_locale_signal leaves signal unbound */
+  g_fail_bound_loc_dest = 1;
+  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY,
+            ui_i18n_bind_locale_signal(i18n, loc_ui_sig));
+  g_fail_bound_loc_dest = 0;
   ASSERT_EQ(UI_ERROR_NONE, ui_i18n_bind_locale_signal(i18n, loc_ui_sig));
   ASSERT_EQ(UI_ERROR_NONE, ui_signal_get(loc_ui_sig, &pay));
   ASSERT_STR_EQ("en-US", (const char *)pay.ptr_val);

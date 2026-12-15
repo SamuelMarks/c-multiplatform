@@ -347,22 +347,23 @@ void test_node_graph_oom_2(void) {
   ui_arena_destroy(arena);
 }
 void test_node_graph_oom_3(void) {
-  struct ui_arena *arena;
+  struct ui_arena *arena = NULL;
   struct ui_node_graph_base *graph = NULL;
   struct ui_node_graph_camera_config config = {0};
   int i;
   for (i = 0; i < 10; ++i) {
     if (ui_arena_create(16, &arena) == UI_ERROR_NONE) {
+      ui_error_t rc_c = UI_ERROR_NONE;
+      graph = NULL;
       g_malloc_fail_countdown = i;
-      if (ui_node_graph_base_create(arena, &config, &graph) != UI_ERROR_NONE) {
-        if (graph) {
-          ui_error_t rc_cleanup = ui_node_graph_base_destroy(graph);
-          if (rc_cleanup != UI_ERROR_NONE) {
-            return;
-          }
-        }
-      }
+      rc_c = ui_node_graph_base_create(arena, &config, &graph);
       g_malloc_fail_countdown = -1;
+      if (rc_c == UI_ERROR_NONE && graph) {
+        ui_error_t rc_cleanup = ui_node_graph_base_destroy(graph);
+        assert(rc_cleanup == UI_ERROR_NONE);
+      } else {
+        assert(graph == NULL);
+      }
       {
         ui_error_t rc_cleanup = ui_arena_destroy(arena);
         if (rc_cleanup != UI_ERROR_NONE) {

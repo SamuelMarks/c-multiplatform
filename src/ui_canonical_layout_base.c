@@ -8,6 +8,7 @@
 #include "ui_arena.h"
 #include "ui_error.h"
 #include <stddef.h>
+#include <string.h>
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
@@ -80,35 +81,35 @@ ui_error_t
 ui_canonical_layout_base_create(struct ui_arena *arena,
                                 const struct ui_canonical_layout_config *config,
                                 struct ui_canonical_layout_base **out_layout) {
-  ui_error_t err;
-  void *ptr;
+  ui_error_t rc = UI_ERROR_NONE;
+  void *ptr = NULL;
+  struct ui_canonical_layout_base *layout = NULL;
   union ui_signal_payload initial_payload;
 
   if (!arena || !config || !out_layout) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  err = ui_arena_alloc(arena, sizeof(struct ui_canonical_layout_base), 8, &ptr);
-  if (err != UI_ERROR_NONE) {
-    return err;
+  rc = ui_arena_alloc(arena, sizeof(struct ui_canonical_layout_base), 8, &ptr);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
 
-  *out_layout = (struct ui_canonical_layout_base *)ptr;
-  (*out_layout)->arena = arena;
-  (*out_layout)->size_class = config->initial_size_class;
-  (*out_layout)->body = NULL;
-  (*out_layout)->leading_pane = NULL;
-  (*out_layout)->trailing_pane = NULL;
-  (*out_layout)->bottom_bar = NULL;
+  layout = (struct ui_canonical_layout_base *)ptr;
+  memset(layout, 0, sizeof(*layout));
+  layout->arena = arena;
+  layout->size_class = config->initial_size_class;
 
+  memset(&initial_payload, 0, sizeof(initial_payload));
   initial_payload.int_val = (ui_int32)config->initial_size_class;
-  err = ui_signal_create(
+  rc = ui_signal_create(
       arena, initial_payload, UI_SIGNAL_TYPE_INT32, size_class_equality, NULL,
-      UI_SIGNAL_MODE_SINGLE_THREADED, &(*out_layout)->layout_changed_signal);
-  if (err != UI_ERROR_NONE) {
-    return err;
+      UI_SIGNAL_MODE_SINGLE_THREADED, &layout->layout_changed_signal);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
 
+  *out_layout = layout;
   return UI_ERROR_NONE;
 }
 
@@ -124,11 +125,10 @@ ui_canonical_layout_base_destroy(struct ui_canonical_layout_base *layout) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  {
-    ui_error_t rc_cleanup = ui_signal_destroy(layout->layout_changed_signal);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+  if (layout->layout_changed_signal) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_signal_destroy(layout->layout_changed_signal));
+    layout->layout_changed_signal = NULL;
   }
 
   return rc;

@@ -14,6 +14,15 @@
 extern int g_mock_font_fail;
 int g_text_node_mock_fail = 0;
 
+/**
+ * @brief Mock ui_font_manager_find_font for unit tests.
+ * @param m Font manager.
+ * @param f Font family name.
+ * @param w Font weight.
+ * @param i Italic flag.
+ * @param out Output font pointer.
+ * @return Mocked error code.
+ */
 static ui_error_t mock_ui_font_manager_find_font(struct ui_font_manager *m,
                                                  const char *f, int w, int i,
                                                  struct ui_font **out) {
@@ -36,6 +45,16 @@ static ui_error_t mock_ui_font_manager_find_font(struct ui_font_manager *m,
 #define ui_font_manager_find_font mock_ui_font_manager_find_font
 /** @endcond */
 
+/**
+ * @brief Mock ui_text_layout_shape for unit tests.
+ * @param layout Text layout.
+ * @param font Font handle.
+ * @param size Font size.
+ * @param text Text string.
+ * @param max_width Maximum width.
+ * @param dir Text direction.
+ * @return Mocked error code.
+ */
 static ui_error_t mock_ui_text_layout_shape(struct ui_text_layout *layout,
                                             struct ui_font *font, float size,
                                             const char *text, float max_width,
@@ -60,6 +79,13 @@ static ui_error_t mock_ui_text_layout_shape(struct ui_text_layout *layout,
 #define ui_text_layout_shape mock_ui_text_layout_shape
 /** @endcond */
 
+/**
+ * @brief Mock ui_text_layout_get_bounds for unit tests.
+ * @param layout Text layout.
+ * @param w Output width.
+ * @param h Output height.
+ * @return Mocked error code.
+ */
 static ui_error_t mock_ui_text_layout_get_bounds(struct ui_text_layout *layout,
                                                  float *w, float *h) {
   static int calls = 0;
@@ -84,6 +110,15 @@ static ui_error_t mock_ui_text_layout_get_bounds(struct ui_text_layout *layout,
 #define ui_text_layout_get_bounds mock_ui_text_layout_get_bounds
 /** @endcond */
 
+/**
+ * @brief Mock ui_font_get_vmetrics for unit tests.
+ * @param font Font handle.
+ * @param size Font size.
+ * @param ascent Output ascent.
+ * @param descent Output descent.
+ * @param line_gap Output line gap.
+ * @return Mocked error code.
+ */
 static ui_error_t mock_ui_font_get_vmetrics(struct ui_font *font, float size,
                                             float *ascent, float *descent,
                                             float *line_gap) {
@@ -110,9 +145,10 @@ static ui_error_t mock_ui_font_get_vmetrics(struct ui_font *font, float size,
 static ui_error_t mock_text_node_dom_node_destroy(struct ui_dom_node *node) {
   if (g_text_node_mock_fail == 1 || g_text_node_mock_fail == 9 ||
       g_text_node_mock_fail == 11) {
+    (ui_dom_node_destroy)(node);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_dom_node_destroy(node);
+  return (ui_dom_node_destroy)(node);
 }
 /** @cond */
 #define ui_dom_node_destroy mock_text_node_dom_node_destroy
@@ -126,9 +162,10 @@ static ui_error_t mock_text_node_dom_node_destroy(struct ui_dom_node *node) {
 static ui_error_t mock_text_node_component_destroy(struct ui_component *comp) {
   if (g_text_node_mock_fail == 2 || g_text_node_mock_fail == 10 ||
       g_text_node_mock_fail == 12) {
+    (ui_component_destroy)(comp);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_component_destroy(comp);
+  return (ui_component_destroy)(comp);
 }
 /** @cond */
 #define ui_component_destroy mock_text_node_component_destroy
@@ -142,9 +179,10 @@ static ui_error_t mock_text_node_component_destroy(struct ui_component *comp) {
 static ui_error_t
 mock_text_node_text_layout_destroy(struct ui_text_layout *layout) {
   if (g_text_node_mock_fail == 3) {
+    (ui_text_layout_destroy)(layout);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_text_layout_destroy(layout);
+  return (ui_text_layout_destroy)(layout);
 }
 /** @cond */
 #define ui_text_layout_destroy mock_text_node_text_layout_destroy
@@ -240,9 +278,8 @@ struct ui_text_node_base {
 
 /** @brief ui_text_node_base_create function. */
 ui_error_t ui_text_node_base_create(struct ui_text_node_base **out_node) {
-  ui_error_t rc;
-  ui_error_t rc_cleanup;
-  struct ui_text_node_base *node;
+  ui_error_t rc = UI_ERROR_NONE;
+  struct ui_text_node_base *node = NULL;
   struct ui_dom_node *dom_node = NULL;
 
   if (!out_node)
@@ -272,29 +309,24 @@ ui_error_t ui_text_node_base_create(struct ui_text_node_base **out_node) {
   if (rc != UI_ERROR_NONE) {
     goto cleanup;
   }
-  node->component->shadow_root = dom_node;
 
   rc = ui_text_layout_create(&node->layout);
   if (rc != UI_ERROR_NONE) {
-    node->component->shadow_root = NULL;
     goto cleanup;
   }
+
+  node->component->shadow_root = dom_node;
+  dom_node = NULL;
 
   *out_node = node;
   return UI_ERROR_NONE;
 
 cleanup:
   if (dom_node) {
-    rc_cleanup = ui_dom_node_destroy(dom_node);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(dom_node));
   }
   if (node->component) {
-    rc_cleanup = ui_component_destroy(node->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(node->component));
   }
   C_MULTIPLATFORM_FREE(node);
   return rc;
@@ -303,15 +335,15 @@ cleanup:
 /** @brief ui_text_node_base_destroy function. */
 ui_error_t ui_text_node_base_destroy(struct ui_text_node_base *node) {
   ui_error_t rc = UI_ERROR_NONE;
-  ui_error_t rc_cleanup;
 
   if (!node)
     return UI_ERROR_NONE;
+
+  node->font_manager = NULL;
+  node->text_signal = NULL;
+
   if (node->layout) {
-    rc_cleanup = ui_text_layout_destroy(node->layout);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_text_layout_destroy(node->layout));
   }
   if (node->text)
     C_MULTIPLATFORM_FREE(node->text);
@@ -319,16 +351,11 @@ ui_error_t ui_text_node_base_destroy(struct ui_text_node_base *node) {
     C_MULTIPLATFORM_FREE(node->font_family);
   if (node->component) {
     if (node->component->shadow_root) {
-      rc_cleanup = ui_dom_node_destroy(node->component->shadow_root);
-      if (rc_cleanup != UI_ERROR_NONE) {
-        rc = rc_cleanup;
-      }
+      struct ui_dom_node *sr = node->component->shadow_root;
       node->component->shadow_root = NULL;
+      rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(sr));
     }
-    rc_cleanup = ui_component_destroy(node->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(node->component));
   }
   C_MULTIPLATFORM_FREE(node);
   return rc;
@@ -337,16 +364,20 @@ ui_error_t ui_text_node_base_destroy(struct ui_text_node_base *node) {
 /** @brief ui_text_node_base_set_text function. */
 ui_error_t ui_text_node_base_set_text(struct ui_text_node_base *node,
                                       const char *text) {
+  char *new_text = NULL;
+
   if (!node)
     return UI_ERROR_INVALID_ARGUMENT;
+  if (text) {
+    new_text = C_MULTIPLATFORM_STRDUP(text);
+    if (!new_text)
+      return UI_ERROR_OUT_OF_MEMORY;
+  }
   if (node->text) {
     C_MULTIPLATFORM_FREE(node->text);
-    node->text = NULL;
   }
-  if (!text)
-    return UI_ERROR_NONE;
-  node->text = C_MULTIPLATFORM_STRDUP(text);
-  return (node->text ? UI_ERROR_NONE : UI_ERROR_OUT_OF_MEMORY);
+  node->text = new_text;
+  return UI_ERROR_NONE;
 }
 
 /** @brief ui_text_node_base_get_text function. */
@@ -371,16 +402,20 @@ ui_text_node_base_set_font_manager(struct ui_text_node_base *node,
 /** @brief ui_text_node_base_set_font_family function. */
 ui_error_t ui_text_node_base_set_font_family(struct ui_text_node_base *node,
                                              const char *family) {
+  char *new_family = NULL;
+
   if (!node)
     return UI_ERROR_INVALID_ARGUMENT;
+  if (family) {
+    new_family = C_MULTIPLATFORM_STRDUP(family);
+    if (!new_family)
+      return UI_ERROR_OUT_OF_MEMORY;
+  }
   if (node->font_family) {
     C_MULTIPLATFORM_FREE(node->font_family);
-    node->font_family = NULL;
   }
-  if (!family)
-    return UI_ERROR_NONE;
-  node->font_family = C_MULTIPLATFORM_STRDUP(family);
-  return (node->font_family ? UI_ERROR_NONE : UI_ERROR_OUT_OF_MEMORY);
+  node->font_family = new_family;
+  return UI_ERROR_NONE;
 }
 
 /** @brief ui_text_node_base_set_font_size function. */
@@ -445,8 +480,7 @@ static ui_error_t update_dom_text(struct ui_text_node_base *node,
     }
     rc = ui_dom_node_append_child(node->component->shadow_root, text_node);
     if (rc != UI_ERROR_NONE) {
-      ui_dom_node_destroy(text_node);
-      return rc;
+      return ui_error_coalesce_destroy(rc, ui_dom_node_destroy(text_node));
     }
   }
 

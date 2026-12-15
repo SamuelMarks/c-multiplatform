@@ -1780,6 +1780,31 @@ int main(void) {
     if (sheet)
       ui_css_stylesheet_destroy(sheet);
     sheet = NULL;
+
+    /* Duplicate @property syntax and initial-value descriptors */
+    ui_css_parse_stylesheet("@property --dup { syntax: '<color>'; syntax: "
+                            "'<length>'; initial-value: red; initial-value: "
+                            "blue; }",
+                            &sheet);
+    if (sheet)
+      ui_css_stylesheet_destroy(sheet);
+    sheet = NULL;
+
+    /* OOM on @namespace prefix + string URI */
+    {
+      int ns_i;
+      for (ns_i = 0; ns_i < 20; ns_i++) {
+        g_malloc_fail_countdown = ns_i;
+        ui_css_parse_stylesheet(
+            "@namespace svg \"http://www.w3.org/2000/svg\";", &sheet);
+        g_malloc_fail_countdown = -1;
+        if (sheet) {
+          ui_css_stylesheet_destroy(sheet);
+          sheet = NULL;
+          break;
+        }
+      }
+    }
   }
   printf("All parser tests passed.\n");
   return 0;

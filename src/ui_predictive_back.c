@@ -23,8 +23,8 @@ struct ui_predictive_back {
 };
 
 ui_error_t ui_predictive_back_create(struct ui_predictive_back **out_tracker) {
-  struct ui_predictive_back *t;
-  cfc_error_e cfc_rc;
+  struct ui_predictive_back *t = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_tracker) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -34,7 +34,8 @@ ui_error_t ui_predictive_back_create(struct ui_predictive_back **out_tracker) {
   t = (struct ui_predictive_back *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_predictive_back));
   if (!t) {
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
   memset(t, 0, sizeof(*t));
 
@@ -44,14 +45,20 @@ ui_error_t ui_predictive_back_create(struct ui_predictive_back **out_tracker) {
   t->cfg.edge = CFC_SWIPE_EDGE_START;
   t->cfg.is_rtl = CFC_FALSE;
 
-  cfc_rc = cfc_predictive_back_create(&g_ui_cfc_allocator, &t->cfg, &t->cfc);
-  if (cfc_rc != CFC_OK) {
-    C_MULTIPLATFORM_FREE(t);
-    return ui_error_map_cfc(cfc_rc);
+  rc = ui_error_map_cfc(
+      cfc_predictive_back_create(&g_ui_cfc_allocator, &t->cfg, &t->cfc));
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   *out_tracker = t;
-  return UI_ERROR_NONE;
+  t = NULL;
+
+cleanup:
+  if (t != NULL) {
+    C_MULTIPLATFORM_FREE(t);
+  }
+  return rc;
 }
 
 ui_error_t ui_predictive_back_destroy(struct ui_predictive_back *tracker) {
@@ -69,7 +76,7 @@ ui_error_t ui_predictive_back_destroy(struct ui_predictive_back *tracker) {
 ui_error_t ui_predictive_back_configure(struct ui_predictive_back *tracker,
                                         int edge_width_px,
                                         int screen_width_px) {
-  if (!tracker) {
+  if (!tracker || edge_width_px < 0 || screen_width_px < 0) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
@@ -134,20 +141,16 @@ ui_error_t ui_predictive_back_bind_commit(struct ui_predictive_back *tracker,
 }
 
 /**
- * @brief Forwards a resolved `cfc_router_t` pointer into
- * `cfc_predictive_back_bind_router`.
+ * @brief Retrieves the underlying `cfc_router_t *` from a validated non-NULL
+ * `struct ui_router *`.
  *
- * @param cfc_tracker Non-NULL underlying `cfc_predictive_back_t` handle.
- * @param cfc_router_ptr Non-NULL pointer to resolved `cfc_router_t *`.
- * @param get_rc Status returned by `ui_router_get_cfc`.
- * @return `UI_ERROR_NONE` on success, or mapped error status.
+ * @param router Non-NULL UI router.
+ * @param out_cfc_router Non-NULL output receiving borrowed `cfc_router_t *`.
+ * @return UI_ERROR_NONE.
  */
-static ui_error_t ui_pb_finish_bind_router(cfc_predictive_back_t *cfc_tracker,
-                                           cfc_router_t *const *cfc_router_ptr,
-                                           ui_error_t get_rc) {
-  return (ui_error_t)((int)get_rc +
-                      (int)ui_error_map_cfc(cfc_predictive_back_bind_router(
-                          cfc_tracker, *cfc_router_ptr)));
+static ui_error_t ui_pb_router_cfc_destroy(const struct ui_router *router,
+                                           cfc_router_t **out_cfc_router) {
+  return ui_router_get_cfc(router, out_cfc_router);
 }
 
 ui_error_t ui_predictive_back_bind_router(struct ui_predictive_back *tracker,
@@ -159,11 +162,11 @@ ui_error_t ui_predictive_back_bind_router(struct ui_predictive_back *tracker,
   }
 
   if (router) {
-    return ui_pb_finish_bind_router(tracker->cfc, &cfc_router,
-                                    ui_router_get_cfc(router, &cfc_router));
+    ui_pb_router_cfc_destroy(router, &cfc_router);
   }
 
-  return ui_error_map_cfc(cfc_predictive_back_bind_router(tracker->cfc, NULL));
+  return ui_error_map_cfc(
+      cfc_predictive_back_bind_router(tracker->cfc, cfc_router));
 }
 
 ui_error_t ui_predictive_back_process_event(struct ui_predictive_back *tracker,
@@ -319,6 +322,19 @@ static ui_error_t ui_pb_eval_transition_math(
   return prog_rc;
 }
 
+/**
+ * @brief Reads fractional progress from a validated non-NULL tracker.
+ *
+ * @param tracker Non-NULL predictive-back tracker.
+ * @param out_progress Non-NULL output receiving raw progress.
+ * @return UI_ERROR_NONE.
+ */
+static ui_error_t
+ui_pb_read_progress_destroy(const struct ui_predictive_back *tracker,
+                            float *out_progress) {
+  return ui_predictive_back_get_progress(tracker, out_progress);
+}
+
 ui_error_t ui_predictive_back_compute_transition(
     const struct ui_predictive_back *tracker,
     enum ui_predictive_back_style style,
@@ -351,9 +367,9 @@ ui_error_t ui_predictive_back_compute_transition(
                                       UI_ERROR_NONE, out_transition);
   }
 
-  return ui_pb_eval_transition_math(
-      tracker, style, &progress, active,
-      ui_predictive_back_get_progress(tracker, &progress), out_transition);
+  ui_pb_read_progress_destroy(tracker, &progress);
+  return ui_pb_eval_transition_math(tracker, style, &progress, active,
+                                    UI_ERROR_NONE, out_transition);
 }
 
 ui_error_t ui_predictive_back_get_cfc(const struct ui_predictive_back *tracker,

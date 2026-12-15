@@ -45,6 +45,7 @@ static ui_error_t get_utf8_len(unsigned char c, int *out_len) {
 }
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Fault-injection selector for avatar unit tests. */
 int g_avatar_mock_fail = 0;
 /**
  * @brief mock_get_utf8_len.
@@ -145,8 +146,10 @@ static ui_error_t mock_extract_initials(const char *name, char *initials_out) {
  * @return Return value.
  */
 static ui_error_t mock_icon_base_destroy(struct ui_icon_base *icon) {
-  if (g_avatar_mock_fail == 4)
+  if (g_avatar_mock_fail == 4) {
+    (ui_icon_base_destroy)(icon);
     return UI_ERROR_UNKNOWN;
+  }
   return (ui_icon_base_destroy)(icon);
 }
 #undef ui_icon_base_destroy
@@ -160,7 +163,7 @@ static ui_error_t mock_icon_base_destroy(struct ui_icon_base *icon) {
  * @return Return value.
  */
 ui_error_t ui_avatar_base_create(struct ui_avatar_base **out_avatar) {
-  struct ui_avatar_base *avatar;
+  struct ui_avatar_base *avatar = NULL;
   ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_avatar) {
@@ -174,11 +177,7 @@ ui_error_t ui_avatar_base_create(struct ui_avatar_base **out_avatar) {
     rc = UI_ERROR_OUT_OF_MEMORY;
     goto cleanup;
   }
-
-  avatar->name = NULL;
-  avatar->image_url = NULL;
-  avatar->initials[0] = '\0';
-  avatar->fallback_icon = NULL;
+  memset(avatar, 0, sizeof(*avatar));
 
   *out_avatar = avatar;
 
@@ -199,12 +198,8 @@ ui_error_t ui_avatar_base_destroy(struct ui_avatar_base *avatar) {
   C_MULTIPLATFORM_FREE(avatar->name);
   C_MULTIPLATFORM_FREE(avatar->image_url);
   if (avatar->fallback_icon) {
-    {
-      ui_error_t rc_cleanup = ui_icon_base_destroy(avatar->fallback_icon);
-      if (rc_cleanup != UI_ERROR_NONE) {
-        rc = rc_cleanup;
-      }
-    }
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_icon_base_destroy(avatar->fallback_icon));
   }
   C_MULTIPLATFORM_FREE(avatar);
   return rc;
@@ -220,6 +215,7 @@ ui_error_t ui_avatar_base_set_name(struct ui_avatar_base *avatar,
                                    const char *name) {
   ui_error_t rc = UI_ERROR_NONE;
   char *new_name = NULL;
+  char new_initials[9];
 
   if (!avatar || !name) {
     rc = UI_ERROR_INVALID_ARGUMENT;
@@ -232,14 +228,21 @@ ui_error_t ui_avatar_base_set_name(struct ui_avatar_base *avatar,
     goto cleanup;
   }
 
-  C_MULTIPLATFORM_FREE(avatar->name);
-
-  avatar->name = new_name;
-  rc = extract_initials(avatar->name, avatar->initials);
-  if (rc != UI_ERROR_NONE)
+  memset(new_initials, 0, sizeof(new_initials));
+  rc = extract_initials(new_name, new_initials);
+  if (rc != UI_ERROR_NONE) {
     goto cleanup;
+  }
+
+  C_MULTIPLATFORM_FREE(avatar->name);
+  avatar->name = new_name;
+  new_name = NULL;
+  memcpy(avatar->initials, new_initials, sizeof(avatar->initials));
 
 cleanup:
+  if (new_name) {
+    C_MULTIPLATFORM_FREE(new_name);
+  }
   return rc;
 }
 
@@ -331,13 +334,13 @@ ui_error_t ui_avatar_base_set_fallback_icon(struct ui_avatar_base *avatar,
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  if (avatar->fallback_icon == icon) {
+    return UI_ERROR_NONE;
+  }
+
   if (avatar->fallback_icon) {
-    {
-      ui_error_t rc_cleanup = ui_icon_base_destroy(avatar->fallback_icon);
-      if (rc_cleanup != UI_ERROR_NONE) {
-        rc = rc_cleanup;
-      }
-    }
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_icon_base_destroy(avatar->fallback_icon));
   }
 
   avatar->fallback_icon = icon;

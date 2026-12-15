@@ -15,16 +15,27 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Fault-injection flag for selection model destroy. */
 int g_listbox_mock_sel_destroy_fail = 0;
+/** @brief Fault-injection flag for component destroy. */
 int g_listbox_mock_comp_destroy_fail = 0;
+/** @brief Fault-injection flag for selection model select. */
 int g_listbox_mock_sel_select_fail = 0;
+/** @brief Fault-injection flag for selection model toggle. */
 int g_listbox_mock_sel_toggle_fail = 0;
+/** @brief Fault-injection flag for selection model clear. */
 int g_listbox_mock_sel_clear_fail = 0;
+/** @brief Fault-injection flag for selection model get_selected. */
 int g_listbox_mock_sel_get_selected_fail = 0;
+/** @brief Fault-injection flag for selection model get_selected_count. */
 int g_listbox_mock_sel_count_fail = 0;
+/** @brief Fault-injection flag for selection model set_on_change. */
 int g_listbox_mock_sel_set_on_change_fail = 0;
+/** @brief Countdown fault-injection flag for dom_node_set_attribute. */
 int g_listbox_mock_set_attr_fail = 0;
+/** @brief Countdown fault-injection flag for dom_node_get_attribute. */
 int g_listbox_mock_get_attr_fail = 0;
+/** @brief Fault-injection flag for component_set_default_style. */
 int g_listbox_mock_set_style_fail = 0;
 
 /**
@@ -36,6 +47,7 @@ static ui_error_t
 mock_listbox_selection_model_destroy(struct ui_selection_model *model) {
   if (g_listbox_mock_sel_destroy_fail) {
     g_listbox_mock_sel_destroy_fail = 0;
+    (ui_selection_model_destroy)(model);
     return UI_ERROR_UNKNOWN;
   }
   return (ui_selection_model_destroy)(model);
@@ -54,6 +66,7 @@ static ui_error_t
 mock_listbox_component_destroy(struct ui_component *component) {
   if (g_listbox_mock_comp_destroy_fail) {
     g_listbox_mock_comp_destroy_fail = 0;
+    (ui_component_destroy)(component);
     return UI_ERROR_UNKNOWN;
   }
   return (ui_component_destroy)(component);
@@ -295,19 +308,14 @@ struct ui_listbox_base {
  * @param[in,out] listbox The listbox component.
  * @return UI_ERROR_NONE on success.
  */
-/**
- * @brief listbox_trigger_cva_change.
- * @param listbox Parameter listbox.
- * @return Return value.
- */
 static ui_error_t listbox_trigger_cva_change(struct ui_listbox_base *listbox) {
   union ui_signal_payload payload;
-  int count;
-  void **ids;
+  int count = 0;
+  void **ids = NULL;
   void *id = NULL;
   int is_multi = 0;
   const char *attr = NULL;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!listbox->cva_on_change)
     return UI_ERROR_NONE;
@@ -328,14 +336,14 @@ static ui_error_t listbox_trigger_cva_change(struct ui_listbox_base *listbox) {
   }
 
   if (is_multi) {
-    ids = (void **)C_MULTIPLATFORM_MALLOC((size_t)count * sizeof(void *));
+    size_t alloc_count = (count > 0) ? (size_t)count : 1;
+    ids = (void **)C_MULTIPLATFORM_MALLOC(alloc_count * sizeof(void *));
     if (!ids) {
       return UI_ERROR_OUT_OF_MEMORY;
     }
     rc = ui_selection_model_get_selected(listbox->selection_model, ids, count);
     if (rc != UI_ERROR_NONE) {
-      C_MULTIPLATFORM_FREE(ids);
-      return rc;
+      goto cleanup;
     }
     payload.ptr_val = ids;
   } else {
@@ -349,7 +357,16 @@ static ui_error_t listbox_trigger_cva_change(struct ui_listbox_base *listbox) {
       payload.int_val = -1; /* -1 represents no selection */
     }
   }
-  return listbox->cva_on_change(payload, listbox->cva_on_change_user_data);
+  rc = listbox->cva_on_change(payload, listbox->cva_on_change_user_data);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
+cleanup:
+  if (ids) {
+    C_MULTIPLATFORM_FREE(ids);
+  }
+  return rc;
 }
 
 /**
@@ -418,9 +435,13 @@ static ui_error_t listbox_cva_write_value(void *component,
   return UI_ERROR_NONE;
 }
 
-/* @brief listbox_cva_register_on_change
+/**
+ * @brief CVA interface function to register a change callback.
+ * @param component The listbox component.
+ * @param callback The callback function.
+ * @param user_data User data for the callback.
+ * @return UI_ERROR_NONE on success.
  */
-/** @brief listbox_cva_register_on_change function. */
 static ui_error_t listbox_cva_register_on_change(
     void *component,
     ui_error_t (*callback)(union ui_signal_payload new_value, void *user_data),
@@ -556,9 +577,9 @@ ui_error_t ui_listbox_base_create(struct ui_listbox_base **out_listbox,
 
   rc = ui_component_set_default_style(listbox->component, default_style);
   if (rc != UI_ERROR_NONE) {
-    ui_css_stylesheet_destroy(default_style);
     goto cleanup;
   }
+  default_style = NULL;
 
   if (out_cva) {
     out_cva->write_value = listbox_cva_write_value;
@@ -571,13 +592,20 @@ ui_error_t ui_listbox_base_create(struct ui_listbox_base **out_listbox,
   return UI_ERROR_NONE;
 
 cleanup:
-  if (root_node) {
-    ui_dom_node_destroy(root_node);
+  if (default_style) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_css_stylesheet_destroy(default_style));
   }
-  if (listbox->selection_model)
-    ui_selection_model_destroy(listbox->selection_model);
+  if (root_node) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
+  }
+  if (listbox->selection_model) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_selection_model_destroy(listbox->selection_model));
+  }
   if (listbox->component) {
-    ui_component_destroy(listbox->component);
+    rc =
+        ui_error_coalesce_destroy(rc, ui_component_destroy(listbox->component));
   }
   C_MULTIPLATFORM_FREE(listbox);
   return rc;
@@ -594,17 +622,12 @@ ui_error_t ui_listbox_base_destroy(struct ui_listbox_base *listbox) {
     return UI_ERROR_NONE;
 
   if (listbox->selection_model) {
-    ui_error_t rc_cleanup =
-        ui_selection_model_destroy(listbox->selection_model);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(
+        rc, ui_selection_model_destroy(listbox->selection_model));
   }
   if (listbox->component) {
-    ui_error_t rc_cleanup = ui_component_destroy(listbox->component);
-    if (rc_cleanup != UI_ERROR_NONE && rc == UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc =
+        ui_error_coalesce_destroy(rc, ui_component_destroy(listbox->component));
   }
   C_MULTIPLATFORM_FREE(listbox);
   return rc;

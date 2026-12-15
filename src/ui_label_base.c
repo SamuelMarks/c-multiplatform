@@ -16,6 +16,7 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock failure selector for label tests. */
 int g_label_mock_fail = 0;
 
 /**
@@ -39,7 +40,6 @@ static ui_error_t mock_label_dom_node_append_child(struct ui_dom_node *parent,
 
 /**
  * @struct ui_label_base
- * @struct ui_label_base
  * @brief Represents a label component, capable of targeting another DOM node.
  */
 struct ui_label_base {
@@ -55,8 +55,8 @@ struct ui_label_base {
  * @return UI_ERROR_NONE on success.
  */
 ui_error_t ui_label_base_create(struct ui_label_base **out_label) {
-  struct ui_label_base *lbl;
-  ui_error_t rc;
+  struct ui_label_base *lbl = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
   struct ui_dom_node *root_node = NULL;
 
   if (!out_label) {
@@ -69,9 +69,7 @@ ui_error_t ui_label_base_create(struct ui_label_base **out_label) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
 
-  lbl->component = NULL;
-  lbl->target_id = NULL;
-  lbl->target_node = NULL;
+  memset(lbl, 0, sizeof(*lbl));
 
   rc = ui_component_create(&lbl->component);
   if (rc != UI_ERROR_NONE) {
@@ -96,10 +94,10 @@ ui_error_t ui_label_base_create(struct ui_label_base **out_label) {
 
 cleanup:
   if (root_node) {
-    ui_dom_node_destroy(root_node);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
   }
   if (lbl->component) {
-    ui_component_destroy(lbl->component);
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(lbl->component));
   }
   C_MULTIPLATFORM_FREE(lbl);
   return rc;
@@ -111,6 +109,8 @@ cleanup:
  * @return UI_ERROR_NONE on success.
  */
 ui_error_t ui_label_base_destroy(struct ui_label_base *label) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!label) {
     return UI_ERROR_NONE;
   }
@@ -120,10 +120,10 @@ ui_error_t ui_label_base_destroy(struct ui_label_base *label) {
   }
 
   if (label->component) {
-    ui_component_destroy(label->component);
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(label->component));
   }
   C_MULTIPLATFORM_FREE(label);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**
@@ -135,21 +135,25 @@ ui_error_t ui_label_base_destroy(struct ui_label_base *label) {
  */
 ui_error_t ui_label_base_set_for(struct ui_label_base *label,
                                  const char *target_id) {
+  char *new_target_id = NULL;
+
   if (!label) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (label->target_id) {
-    C_MULTIPLATFORM_FREE(label->target_id);
-    label->target_id = NULL;
-  }
-
   if (target_id) {
-    label->target_id = C_MULTIPLATFORM_STRDUP(target_id);
-    if (!label->target_id) {
+    new_target_id = C_MULTIPLATFORM_STRDUP(target_id);
+    if (!new_target_id) {
       return UI_ERROR_OUT_OF_MEMORY;
     }
+  }
 
+  if (label->target_id) {
+    C_MULTIPLATFORM_FREE(label->target_id);
+  }
+  label->target_id = new_target_id;
+
+  if (target_id) {
     if (label->component && label->component->shadow_root) {
       return ui_dom_node_set_attribute(label->component->shadow_root, "for",
                                        target_id);
@@ -243,7 +247,8 @@ ui_error_t ui_label_base_bind_text(struct ui_label_base *widget,
 ui_error_t ui_label_base_set_text(struct ui_label_base *label,
                                   const char *text) {
   struct ui_dom_node *text_node = NULL;
-  ui_error_t rc;
+  struct ui_dom_node *new_text_node = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!label || !text || !label->component || !label->component->shadow_root) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -254,19 +259,23 @@ ui_error_t ui_label_base_set_text(struct ui_label_base *label,
           UI_DOM_NODE_TYPE_TEXT) {
     text_node = label->component->shadow_root->first_child;
   } else {
-    rc = ui_dom_node_create(UI_DOM_NODE_TYPE_TEXT, &text_node);
+    rc = ui_dom_node_create(UI_DOM_NODE_TYPE_TEXT, &new_text_node);
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
-    {
-      ui_error_t rc_append =
-          ui_dom_node_append_child(label->component->shadow_root, text_node);
-      if (rc_append != UI_ERROR_NONE) {
-        ui_dom_node_destroy(text_node);
-        return rc_append;
-      }
+    rc = ui_dom_node_append_child(label->component->shadow_root, new_text_node);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
     }
+    text_node = new_text_node;
+    new_text_node = NULL;
   }
 
   return ui_dom_node_set_text_content(text_node, text);
+
+cleanup:
+  if (new_text_node && !new_text_node->parent) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(new_text_node));
+  }
+  return rc;
 }

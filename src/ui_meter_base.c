@@ -1,18 +1,29 @@
 /**
  * @file ui_meter_base.c
- * @brief ui_meter_base.c implementation.
+ * @brief Base meter component implementation.
  */
 /* clang-format off */
 #include "ui_meter_base.h"
 #include "ui_internal_mem.h"
 #include <stdio.h>
+#include <string.h>
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Fault-injection selector for meter unit tests. */
 int g_meter_mock_fail = 0;
+/** @brief 1-based attribute call index to fail during meter tests. */
 int g_meter_attr_fail_idx = 0;
+/** @brief Running attribute call counter for fault injection. */
 static int g_meter_attr_counter = 0;
 
+/**
+ * @brief Mock wrapper for ui_dom_node_set_tag_name supporting fault injection.
+ *
+ * @param node DOM node.
+ * @param tag Tag name string.
+ * @return UI_ERROR_UNKNOWN when fault-injected, else real status.
+ */
 static ui_error_t mock_meter_dom_node_set_tag_name(struct ui_dom_node *node,
                                                    const char *tag) {
   if (g_meter_mock_fail == 1) {
@@ -25,6 +36,14 @@ static ui_error_t mock_meter_dom_node_set_tag_name(struct ui_dom_node *node,
 #define ui_dom_node_set_tag_name mock_meter_dom_node_set_tag_name
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_dom_node_set_attribute supporting fault injection.
+ *
+ * @param node DOM node.
+ * @param k Attribute key.
+ * @param v Attribute value.
+ * @return UI_ERROR_UNKNOWN when fault-injected, else real status.
+ */
 static ui_error_t mock_meter_dom_node_set_attribute(struct ui_dom_node *node,
                                                     const char *k,
                                                     const char *v) {
@@ -43,14 +62,29 @@ static ui_error_t mock_meter_dom_node_set_attribute(struct ui_dom_node *node,
 #endif
 
 /**
- * @brief ui_meter_base_create.
- * @param out_meter Parameter out_meter.
- * @return Return value.
+ * @brief Destroys a base meter component.
+ *
+ * @param meter The meter component to destroy.
+ * @return UI_ERROR_NONE on success, or the first teardown error code.
+ */
+ui_error_t ui_meter_base_destroy(struct ui_meter_base *meter) {
+  if (!meter) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+  meter->value_signal = NULL;
+  return ui_component_destroy(&meter->base);
+}
+
+/**
+ * @brief Creates a new base meter component.
+ *
+ * @param out_meter Pointer to output the initialized meter.
+ * @return UI_ERROR_NONE on success, or an appropriate error code.
  */
 ui_error_t ui_meter_base_create(struct ui_meter_base **out_meter) {
-  struct ui_meter_base *meter;
-  struct ui_component *base_comp;
-  ui_error_t err;
+  struct ui_meter_base *meter = NULL;
+  struct ui_component *base_comp = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_meter) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -60,20 +94,22 @@ ui_error_t ui_meter_base_create(struct ui_meter_base **out_meter) {
   g_meter_attr_counter = 0;
 #endif
 
-  err = ui_component_create(&base_comp);
-  if (err != UI_ERROR_NONE) {
-    return err;
+  rc = ui_component_create(&base_comp);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   meter = (struct ui_meter_base *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_meter_base));
   if (!meter) {
-    ui_component_destroy(base_comp);
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
+  memset(meter, 0, sizeof(*meter));
 
   meter->base = *base_comp;
   C_MULTIPLATFORM_FREE(base_comp);
+  base_comp = NULL;
 
   meter->value = 0.0f;
   meter->min_val = 0.0f;
@@ -82,59 +118,55 @@ ui_error_t ui_meter_base_create(struct ui_meter_base **out_meter) {
   meter->high_val = 1.0f;
   meter->optimum_val = 0.5f;
 
-  err = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &meter->base.shadow_root);
-  if (err != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(meter);
-    return err;
+  rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &meter->base.shadow_root);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
-  err = ui_dom_node_set_tag_name(meter->base.shadow_root, "ui-meter");
-  if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(meter->base.shadow_root);
-    C_MULTIPLATFORM_FREE(meter);
-    return err;
+  rc = ui_dom_node_set_tag_name(meter->base.shadow_root, "ui-meter");
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
-  err = ui_dom_node_set_attribute(meter->base.shadow_root, "role", "meter");
-  if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(meter->base.shadow_root);
-    C_MULTIPLATFORM_FREE(meter);
-    return err;
+  rc = ui_dom_node_set_attribute(meter->base.shadow_root, "role", "meter");
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
-  err =
-      ui_dom_node_set_attribute(meter->base.shadow_root, "aria-valuemin", "0");
-  if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(meter->base.shadow_root);
-    C_MULTIPLATFORM_FREE(meter);
-    return err;
+  rc = ui_dom_node_set_attribute(meter->base.shadow_root, "aria-valuemin", "0");
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
-  err =
-      ui_dom_node_set_attribute(meter->base.shadow_root, "aria-valuemax", "1");
-  if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(meter->base.shadow_root);
-    C_MULTIPLATFORM_FREE(meter);
-    return err;
+  rc = ui_dom_node_set_attribute(meter->base.shadow_root, "aria-valuemax", "1");
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
-  err =
-      ui_dom_node_set_attribute(meter->base.shadow_root, "aria-valuenow", "0");
-  if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(meter->base.shadow_root);
-    C_MULTIPLATFORM_FREE(meter);
-    return err;
+  rc = ui_dom_node_set_attribute(meter->base.shadow_root, "aria-valuenow", "0");
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   *out_meter = meter;
-  return UI_ERROR_NONE;
+  meter = NULL;
+
+cleanup:
+  if (base_comp) {
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(base_comp));
+  }
+  if (meter) {
+    rc = ui_error_coalesce_destroy(rc, ui_meter_base_destroy(meter));
+  }
+  return rc;
 }
 
 /**
- * @brief update_meter_attributes.
- * @param meter Parameter meter.
- * @return Return value.
+ * @brief Synchronizes meter attributes onto its shadow root DOM node.
+ *
+ * @param meter Meter component.
+ * @return UI_ERROR_NONE on success, or an error code.
  */
 static ui_error_t update_meter_attributes(struct ui_meter_base *meter) {
   char buf[32];
-  ui_error_t err;
+  ui_error_t err = UI_ERROR_NONE;
 
 #ifdef UI_TEST_MOCK_ALLOC
   g_meter_attr_counter = 0;
@@ -218,10 +250,11 @@ static ui_error_t update_meter_attributes(struct ui_meter_base *meter) {
 }
 
 /**
- * @brief ui_meter_base_set_value.
- * @param meter Parameter meter.
- * @param value Parameter value.
- * @return Return value.
+ * @brief Sets the current value of the meter.
+ *
+ * @param meter The meter component.
+ * @param value The value.
+ * @return UI_ERROR_NONE on success, or an appropriate error code.
  */
 ui_error_t ui_meter_base_set_value(struct ui_meter_base *meter, float value) {
   if (!meter) {
@@ -232,11 +265,12 @@ ui_error_t ui_meter_base_set_value(struct ui_meter_base *meter, float value) {
 }
 
 /**
- * @brief ui_meter_base_set_bounds.
- * @param meter Parameter meter.
- * @param min_val Parameter min_val.
- * @param max_val Parameter max_val.
- * @return Return value.
+ * @brief Sets the minimum and maximum boundaries of the meter.
+ *
+ * @param meter The meter component.
+ * @param min_val The minimum value.
+ * @param max_val The maximum value.
+ * @return UI_ERROR_NONE on success, or an appropriate error code.
  */
 ui_error_t ui_meter_base_set_bounds(struct ui_meter_base *meter, float min_val,
                                     float max_val) {
@@ -249,12 +283,13 @@ ui_error_t ui_meter_base_set_bounds(struct ui_meter_base *meter, float min_val,
 }
 
 /**
- * @brief ui_meter_base_set_thresholds.
- * @param meter Parameter meter.
- * @param low_val Parameter low_val.
- * @param high_val Parameter high_val.
- * @param optimum_val Parameter optimum_val.
- * @return Return value.
+ * @brief Sets the gauge thresholds for low, high, and optimum ranges.
+ *
+ * @param meter The meter component.
+ * @param low_val The low threshold.
+ * @param high_val The high threshold.
+ * @param optimum_val The optimum value.
+ * @return UI_ERROR_NONE on success, or an appropriate error code.
  */
 ui_error_t ui_meter_base_set_thresholds(struct ui_meter_base *meter,
                                         float low_val, float high_val,
@@ -269,10 +304,11 @@ ui_error_t ui_meter_base_set_thresholds(struct ui_meter_base *meter,
 }
 
 /**
- * @brief ui_meter_base_bind_value.
- * @param widget Parameter widget.
- * @param signal Parameter signal.
- * @return Return value.
+ * @brief Binds the value property.
+ *
+ * @param widget The widget.
+ * @param signal The signal to bind to.
+ * @return UI_ERROR_NONE on success, or an appropriate error code.
  */
 ui_error_t ui_meter_base_bind_value(struct ui_meter_base *widget,
                                     struct ui_signal *signal) {

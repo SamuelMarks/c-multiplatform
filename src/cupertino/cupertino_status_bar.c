@@ -10,7 +10,14 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force safe area manager get_insets failure. */
 int g_cupertino_status_bar_mock_get_insets_fail = 0;
+/**
+ * @brief Mock wrapper for ui_safe_area_manager_get_insets.
+ * @param manager Safe area manager pointer.
+ * @param out_insets Output insets pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_safe_area_manager_get_insets(struct ui_safe_area_manager *manager,
                                   struct ui_safe_area_insets *out_insets) {
@@ -182,7 +189,6 @@ ui_error_t cupertino_status_bar_set_safe_area_manager(
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  bar->manager = manager;
   if (manager) {
     rc = ui_safe_area_manager_get_insets(manager, &current_insets);
     if (rc != UI_ERROR_NONE) {
@@ -190,6 +196,7 @@ ui_error_t cupertino_status_bar_set_safe_area_manager(
     }
     bar->insets = current_insets;
   }
+  bar->manager = manager;
 
   return UI_ERROR_NONE;
 }

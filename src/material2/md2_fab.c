@@ -41,9 +41,9 @@ struct md2_fab {
 ui_error_t md2_fab_create(struct ui_engine *engine, enum md2_fab_size size,
                           const char *icon, const char *label,
                           struct md2_fab **out_fab) {
-  struct md2_fab *fab;
-  struct ui_button_base *main_button;
-  ui_error_t rc;
+  struct md2_fab *fab = NULL;
+  struct ui_button_base *main_button = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_fab) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -59,24 +59,18 @@ ui_error_t md2_fab_create(struct ui_engine *engine, enum md2_fab_size size,
 
   rc = ui_component_create(&fab->component);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(fab);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_fab_base_create(&fab->base);
   if (rc != UI_ERROR_NONE) {
-    ui_component_destroy(fab->component);
-    C_MULTIPLATFORM_FREE(fab);
-    return rc;
+    goto cleanup;
   }
 
   /* Create and configure main button */
   rc = ui_button_base_create(&main_button);
   if (rc != UI_ERROR_NONE) {
-    ui_fab_base_destroy(fab->base);
-    ui_component_destroy(fab->component);
-    C_MULTIPLATFORM_FREE(fab);
-    return rc;
+    goto cleanup;
   }
 
   /* Since icon logic implies setting text on the underlying button in some form
@@ -86,50 +80,51 @@ ui_error_t md2_fab_create(struct ui_engine *engine, enum md2_fab_size size,
   if (size == MD2_FAB_SIZE_EXTENDED && label) {
     rc = ui_button_base_set_text(main_button, label);
     if (rc != UI_ERROR_NONE) {
-      ui_button_base_destroy(main_button);
-      ui_fab_base_destroy(fab->base);
-      ui_component_destroy(fab->component);
-      C_MULTIPLATFORM_FREE(fab);
-      return rc;
+      goto cleanup;
     }
   } else if (icon) {
     rc = ui_button_base_set_text(main_button, icon);
     if (rc != UI_ERROR_NONE) {
-      ui_button_base_destroy(main_button);
-      ui_fab_base_destroy(fab->base);
-      ui_component_destroy(fab->component);
-      C_MULTIPLATFORM_FREE(fab);
-      return rc;
+      goto cleanup;
     }
   }
 
   rc = ui_fab_base_set_main_button(fab->base, main_button);
   if (rc != UI_ERROR_NONE) {
-    ui_button_base_destroy(main_button);
-    ui_fab_base_destroy(fab->base);
-    ui_component_destroy(fab->component);
-    C_MULTIPLATFORM_FREE(fab);
-    return rc;
+    goto cleanup;
   }
+  main_button = NULL;
 
   *out_fab = fab;
-  return UI_ERROR_NONE;
+  fab = NULL;
+
+cleanup:
+  if (main_button) {
+    ui_button_base_destroy(main_button);
+  }
+  if (fab) {
+    md2_fab_destroy(fab);
+  }
+  return rc;
 }
 
 /** @brief md2_fab_destroy function. */
 ui_error_t md2_fab_destroy(struct md2_fab *fab) {
-  ui_error_t rc;
-  ui_error_t rc2;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!fab) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_fab_base_destroy(fab->base);
-  rc2 = ui_component_destroy(fab->component);
+  if (fab->base) {
+    rc = ui_error_coalesce_destroy(rc, ui_fab_base_destroy(fab->base));
+  }
+  if (fab->component) {
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(fab->component));
+  }
 
   C_MULTIPLATFORM_FREE(fab);
-  return (ui_error_t)((int)rc | (int)rc2);
+  return rc;
 }
 
 /** @brief md2_fab_set_on_click function. */

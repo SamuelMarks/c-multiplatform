@@ -16,12 +16,22 @@
 
 #if defined(_WIN32)
 #include <direct.h>
+/** @brief Platform directory creation helper macro. */
 #define MKDIR_CMD(p) _mkdir(p)
 #else
+/** @brief Platform directory creation helper macro. */
 #define MKDIR_CMD(p) mkdir(p, 0755)
 #endif
 /* clang-format on */
 
+/**
+ * @brief Recursively creates parent directories for the specified path if they
+ * do not already exist.
+ *
+ * @param path Directory path to create.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT if path is
+ * NULL.
+ */
 static ui_error_t ensure_dir_exists(const char *path) {
   char temp[512];
   char *p = NULL;
@@ -54,6 +64,13 @@ static ui_error_t ensure_dir_exists(const char *path) {
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief CLI entry point for Material 3 screenshot generation.
+ *
+ * @param argc Argument count.
+ * @param argv Argument vector.
+ * @return 0 on success, or non-zero error code on failure.
+ */
 int main(int argc, char **argv) {
   struct render_options opts;
   struct md3_color_scheme scheme;
@@ -61,7 +78,9 @@ int main(int argc, char **argv) {
   const char *explicit_font = NULL;
   const char *loaded_font = NULL;
   const char *candidate_fonts[9];
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
+  ui_error_t unload_rc = UI_ERROR_NONE;
+  int exit_code = 0;
   int i;
 
   candidate_fonts[0] = "/System/Library/Fonts/Supplemental/Arial.ttf";
@@ -104,7 +123,7 @@ int main(int argc, char **argv) {
       printf(
           "  --light              Generate light mode screenshots (default)\n");
       printf("  --help, -h           Show this help\n");
-      return 0;
+      goto cleanup;
     }
   }
 
@@ -134,13 +153,15 @@ int main(int argc, char **argv) {
   if (rc != UI_ERROR_NONE) {
     fprintf(stderr, "Failed to create directory %s (rc=%d)\n", opts.output_dir,
             (int)rc);
-    return (int)rc;
+    exit_code = (int)rc;
+    goto cleanup;
   }
 
   rc = rasterizer_set_dpi_scale(opts.dpi_scale);
   if (rc != UI_ERROR_NONE) {
     fprintf(stderr, "Failed to set rasterizer DPI scale (rc=%d)\n", (int)rc);
-    return (int)rc;
+    exit_code = (int)rc;
+    goto cleanup;
   }
 
   rc = md3_color_scheme_create(seed_color, opts.is_dark,
@@ -148,60 +169,87 @@ int main(int argc, char **argv) {
   if (rc != UI_ERROR_NONE) {
     fprintf(stderr, "Failed to initialize Material 3 color scheme (rc=%d)\n",
             (int)rc);
-    return (int)rc;
+    exit_code = (int)rc;
+    goto cleanup;
   }
 
   printf("\n[1/10] Rendering Buttons...\n");
   rc = render_all_buttons(&scheme, &opts);
-  if (rc != UI_ERROR_NONE)
-    return (int)rc;
+  if (rc != UI_ERROR_NONE) {
+    exit_code = (int)rc;
+    goto cleanup;
+  }
 
   printf("[2/10] Rendering Datepickers & Timepickers...\n");
   rc = render_all_pickers(&scheme, &opts);
-  if (rc != UI_ERROR_NONE)
-    return (int)rc;
+  if (rc != UI_ERROR_NONE) {
+    exit_code = (int)rc;
+    goto cleanup;
+  }
 
   printf("[3/10] Rendering Selection Controls & Inputs...\n");
   rc = render_all_selection_controls(&scheme, &opts);
-  if (rc != UI_ERROR_NONE)
-    return (int)rc;
+  if (rc != UI_ERROR_NONE) {
+    exit_code = (int)rc;
+    goto cleanup;
+  }
 
   printf("[4/10] Rendering Containment & Cards...\n");
   rc = render_all_containment_and_cards(&scheme, &opts);
-  if (rc != UI_ERROR_NONE)
-    return (int)rc;
+  if (rc != UI_ERROR_NONE) {
+    exit_code = (int)rc;
+    goto cleanup;
+  }
 
   printf("[5/10] Rendering Navigation Architecture...\n");
   rc = render_all_navigation(&scheme, &opts);
-  if (rc != UI_ERROR_NONE)
-    return (int)rc;
+  if (rc != UI_ERROR_NONE) {
+    exit_code = (int)rc;
+    goto cleanup;
+  }
 
   printf("[6/10] Rendering Overlays, Dialogs & Menus...\n");
   rc = render_all_overlays_and_dialogs(&scheme, &opts);
-  if (rc != UI_ERROR_NONE)
-    return (int)rc;
+  if (rc != UI_ERROR_NONE) {
+    exit_code = (int)rc;
+    goto cleanup;
+  }
 
   printf("[7/10] Rendering Data Tables & Trees...\n");
   rc = render_all_data_and_hierarchy(&scheme, &opts);
-  if (rc != UI_ERROR_NONE)
-    return (int)rc;
+  if (rc != UI_ERROR_NONE) {
+    exit_code = (int)rc;
+    goto cleanup;
+  }
 
   printf("[8/10] Rendering Media & Workspace Shells...\n");
   rc = render_all_media_and_workspace(&scheme, &opts);
-  if (rc != UI_ERROR_NONE)
-    return (int)rc;
+  if (rc != UI_ERROR_NONE) {
+    exit_code = (int)rc;
+    goto cleanup;
+  }
 
   printf("[9/10] Rendering Progress & Expressive Shapes...\n");
   rc = render_all_progress_and_shapes(&scheme, &opts);
-  if (rc != UI_ERROR_NONE)
-    return (int)rc;
+  if (rc != UI_ERROR_NONE) {
+    exit_code = (int)rc;
+    goto cleanup;
+  }
 
   printf("[10/10] Rendering Catalog Hero Overview...\n");
   rc = render_catalog_overview(&scheme, &opts);
-  if (rc != UI_ERROR_NONE)
-    return (int)rc;
+  if (rc != UI_ERROR_NONE) {
+    exit_code = (int)rc;
+    goto cleanup;
+  }
 
   printf("\n[SUCCESS] All Material 3 component screenshots generated in %s\n",
          opts.output_dir);
-  return 0;
+
+cleanup:
+  unload_rc = rasterizer_unload_font();
+  if (unload_rc != UI_ERROR_NONE && exit_code == 0) {
+    exit_code = (int)unload_rc;
+  }
+  return exit_code;
 }

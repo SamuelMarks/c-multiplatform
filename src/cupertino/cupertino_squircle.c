@@ -12,7 +12,9 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Countdown for simulated path command allocation failure. */
 int g_cupertino_squircle_mock_cmd_fail_countdown = -1;
+/** @brief Mock flag to force superellipse denominator zero guard. */
 int g_cupertino_squircle_mock_denom_zero = 0;
 
 /**
@@ -62,7 +64,13 @@ static ui_error_t ensure_path_capacity(struct ui_path *path) {
 }
 
 #ifdef UI_TEST_MOCK_ALLOC
+/**
+ * @brief Test hook for testing capacity allocation logic directly.
+ * @param path Pointer to the vector path.
+ * @return Return value from ensure_path_capacity.
+ */
 ui_error_t test_hook_ensure_path_capacity(struct ui_path *path);
+
 /**
  * @brief Test hook for testing capacity allocation logic directly.
  * @param path Pointer to the vector path.
@@ -373,16 +381,18 @@ ui_error_t cupertino_squircle_generate_path(float x, float y, float width,
                                             float height, float corner_radius,
                                             float smoothness,
                                             struct ui_path *out_path) {
+  int orig_cmd_count = 0;
   float max_r;
   float p;
   float L;
   float c;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (width <= 0.0f || height <= 0.0f || corner_radius < 0.0f || !out_path) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  orig_cmd_count = out_path->cmd_count;
   max_r = (width < height ? width : height) * 0.5f;
   if (corner_radius > max_r) {
     corner_radius = max_r;
@@ -392,23 +402,23 @@ ui_error_t cupertino_squircle_generate_path(float x, float y, float width,
     /* Sharp rectangle */
     rc = cupertino_path_move_to(out_path, x, y);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
     rc = cupertino_path_line_to(out_path, x + width, y);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
     rc = cupertino_path_line_to(out_path, x + width, y + height);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
     rc = cupertino_path_line_to(out_path, x, y + height);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
     rc = cupertino_path_close(out_path);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
     return UI_ERROR_NONE;
   }
@@ -432,57 +442,57 @@ ui_error_t cupertino_squircle_generate_path(float x, float y, float width,
     /* Standard circular rounded rectangle */
     rc = cupertino_path_move_to(out_path, x + corner_radius, y);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
 
     /* Top edge to Top-Right corner */
     rc = cupertino_path_line_to(out_path, x + width - corner_radius, y);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
     rc = cupertino_path_bezier_to(out_path, x + width - corner_radius + c, y,
                                   x + width, y + corner_radius - c, x + width,
                                   y + corner_radius);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
 
     /* Right edge to Bottom-Right corner */
     rc =
         cupertino_path_line_to(out_path, x + width, y + height - corner_radius);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
     rc = cupertino_path_bezier_to(out_path, x + width,
                                   y + height - corner_radius + c,
                                   x + width - corner_radius + c, y + height,
                                   x + width - corner_radius, y + height);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
 
     /* Bottom edge to Bottom-Left corner */
     rc = cupertino_path_line_to(out_path, x + corner_radius, y + height);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
     rc = cupertino_path_bezier_to(out_path, x + corner_radius - c, y + height,
                                   x, y + height - corner_radius + c, x,
                                   y + height - corner_radius);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
 
     /* Left edge to Top-Left corner */
     rc = cupertino_path_line_to(out_path, x, y + corner_radius);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
     rc = cupertino_path_bezier_to(out_path, x, y + corner_radius - c,
                                   x + corner_radius - c, y, x + corner_radius,
                                   y);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
   } else {
     /* Continuous G2 corner curvature approximation */
@@ -496,88 +506,92 @@ ui_error_t cupertino_squircle_generate_path(float x, float y, float width,
 
     rc = cupertino_path_move_to(out_path, x + L, y);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
 
     /* Top edge to Top-Right continuous corner */
     rc = cupertino_path_line_to(out_path, x + width - L, y);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
     rc = cupertino_path_bezier_to(out_path, x + width - L + ctrl_lead, y,
                                   x + width - ctrl_trail, y + ctrl_trail * 0.4f,
                                   x + width - ctrl_trail, y + ctrl_trail);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
     rc = cupertino_path_bezier_to(out_path, x + width - ctrl_trail * 0.4f,
                                   y + ctrl_trail, x + width, y + L - ctrl_lead,
                                   x + width, y + L);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
 
     /* Right edge to Bottom-Right continuous corner */
     rc = cupertino_path_line_to(out_path, x + width, y + height - L);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
     rc = cupertino_path_bezier_to(
         out_path, x + width, y + height - L + ctrl_lead,
         x + width - ctrl_trail * 0.4f, y + height - ctrl_trail,
         x + width - ctrl_trail, y + height - ctrl_trail);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
     rc = cupertino_path_bezier_to(
         out_path, x + width - ctrl_trail, y + height - ctrl_trail * 0.4f,
         x + width - L + ctrl_lead, y + height, x + width - L, y + height);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
 
     /* Bottom edge to Bottom-Left continuous corner */
     rc = cupertino_path_line_to(out_path, x + L, y + height);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
     rc =
         cupertino_path_bezier_to(out_path, x + L - ctrl_lead, y + height,
                                  x + ctrl_trail, y + height - ctrl_trail * 0.4f,
                                  x + ctrl_trail, y + height - ctrl_trail);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
     rc = cupertino_path_bezier_to(
         out_path, x + ctrl_trail * 0.4f, y + height - ctrl_trail, x,
         y + height - L + ctrl_lead, x, y + height - L);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
 
     /* Left edge to Top-Left continuous corner */
     rc = cupertino_path_line_to(out_path, x, y + L);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
     rc = cupertino_path_bezier_to(out_path, x, y + L - ctrl_lead,
                                   x + ctrl_trail * 0.4f, y + ctrl_trail,
                                   x + ctrl_trail, y + ctrl_trail);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
     rc = cupertino_path_bezier_to(out_path, x + ctrl_trail,
                                   y + ctrl_trail * 0.4f, x + L - ctrl_lead, y,
                                   x + L, y);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
   }
 
   rc = cupertino_path_close(out_path);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
 
   return UI_ERROR_NONE;
+
+cleanup:
+  out_path->cmd_count = orig_cmd_count;
+  return rc;
 }

@@ -49,6 +49,18 @@ struct ui_runtime_router {
 };
 
 /**
+ * @brief Populates a `cfc_allocator_t` vtable from a validated non-NULL arena.
+ *
+ * @param arena Non-NULL arena handle.
+ * @param out_alloc Non-NULL output allocator vtable.
+ * @return UI_ERROR_NONE.
+ */
+static ui_error_t ui_rr_arena_vtable_destroy(struct ui_arena *arena,
+                                             cfc_allocator_t *out_alloc) {
+  return ui_arena_as_cfc_allocator(arena, out_alloc);
+}
+
+/**
  * @brief Records an exact UI error encountered inside a cfc callback.
  *
  * @param router Non-NULL runtime router.
@@ -87,17 +99,17 @@ ui_runtime_router_consume_err(struct ui_runtime_router *router,
  * @return UI_ERROR_NONE on success, or percolated DOM error.
  */
 static ui_error_t ui_runtime_router_clear_host(struct ui_dom_node *mount_host) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   while (mount_host->first_child) {
     struct ui_dom_node *child = mount_host->first_child;
-    rc = ui_dom_node_remove_child(mount_host, child);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
+    ui_error_t rm_rc = ui_dom_node_remove_child(mount_host, child);
+    if (rm_rc != UI_ERROR_NONE) {
+      return ui_error_coalesce_destroy(rc, rm_rc);
     }
-    rc = (ui_error_t)((int)rc + ((int)ui_dom_node_destroy(child) * 0));
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(child));
   }
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**
@@ -229,24 +241,45 @@ static ui_error_t ui_runtime_router_cleanup_destroy(void *user_data) {
   return ui_error_map_cfc(cfc_router_destroy(&router->cfc));
 }
 
-/**
- * @brief Creates and attaches the underlying cfc_router_t onto an allocated
- * runtime router instance.
- *
- * @param router Non-NULL allocated runtime router.
- * @param graph Non-NULL reactive signal graph.
- * @param alloc_rc Status returned by allocator initialization.
- * @param out_router Non-NULL output pointer receiving router on success.
- * @return UI_ERROR_NONE on success, or an error code.
- */
-static ui_error_t
-ui_runtime_router_finish_create(struct ui_runtime_router *router,
-                                cfc_signal_graph_t *graph, ui_error_t alloc_rc,
-                                struct ui_runtime_router **out_router) {
+ui_error_t ui_runtime_router_create(struct ui_arena *arena,
+                                    struct ui_runtime_router **out_router) {
+  cfc_signal_graph_t *graph = NULL;
+  struct ui_runtime_router *router = NULL;
   cfc_router_options_t opts;
   cfc_view_ops_t view_ops;
-  cfc_error_e cfc_rc;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
+
+  if (!out_router) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+  *out_router = NULL;
+
+  rc = ui_signal_get_default_graph(&graph);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
+  if (arena) {
+    void *raw = NULL;
+    rc = ui_arena_alloc(arena, sizeof(struct ui_runtime_router), sizeof(void *),
+                        &raw);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
+    router = (struct ui_runtime_router *)raw;
+    memset(router, 0, sizeof(*router));
+    router->arena = arena;
+    ui_rr_arena_vtable_destroy(arena, &router->alloc);
+  } else {
+    router = (struct ui_runtime_router *)C_MULTIPLATFORM_MALLOC(
+        sizeof(struct ui_runtime_router));
+    if (!router) {
+      rc = UI_ERROR_OUT_OF_MEMORY;
+      goto cleanup;
+    }
+    memset(router, 0, sizeof(*router));
+    router->alloc = g_ui_cfc_allocator;
+  }
 
   memset(&view_ops, 0, sizeof(view_ops));
   view_ops.adapter_ctx = router;
@@ -259,66 +292,32 @@ ui_runtime_router_finish_create(struct ui_runtime_router *router,
   opts.signal_graph = graph;
   opts.retention = CFC_STACK_DESTROY_ON_PUSH;
 
-  cfc_rc = cfc_router_create(&view_ops, &opts, &router->cfc);
-  if (cfc_rc != CFC_OK) {
-    if (!router->arena) {
-      C_MULTIPLATFORM_FREE(router);
-    }
-    return ui_error_map_cfc(cfc_rc);
+  rc = ui_error_map_cfc(cfc_router_create(&view_ops, &opts, &router->cfc));
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   if (router->arena) {
     rc = ui_arena_register_cleanup(router->arena,
                                    ui_runtime_router_cleanup_destroy, router);
     if (rc != UI_ERROR_NONE) {
-      return ui_error_coalesce_cfc(rc, cfc_router_destroy(&router->cfc));
+      goto cleanup;
     }
   }
 
   *out_router = router;
-  return alloc_rc;
-}
+  router = NULL;
 
-ui_error_t ui_runtime_router_create(struct ui_arena *arena,
-                                    struct ui_runtime_router **out_router) {
-  cfc_signal_graph_t *graph = NULL;
-  struct ui_runtime_router *router = NULL;
-  ui_error_t rc;
-
-  if (!out_router) {
-    return UI_ERROR_INVALID_ARGUMENT;
-  }
-  *out_router = NULL;
-
-  rc = ui_signal_get_default_graph(&graph);
-  if (rc != UI_ERROR_NONE) {
-    return rc;
-  }
-
-  if (arena) {
-    void *raw = NULL;
-    rc = ui_arena_alloc(arena, sizeof(struct ui_runtime_router), sizeof(void *),
-                        &raw);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
+cleanup:
+  if (router != NULL) {
+    if (router->cfc != NULL) {
+      rc = ui_error_coalesce_cfc_destroy(rc, cfc_router_destroy(&router->cfc));
     }
-    router = (struct ui_runtime_router *)raw;
-    memset(router, 0, sizeof(*router));
-    router->arena = arena;
-    return ui_runtime_router_finish_create(
-        router, graph, ui_arena_as_cfc_allocator(arena, &router->alloc),
-        out_router);
+    if (!router->arena) {
+      C_MULTIPLATFORM_FREE(router);
+    }
   }
-
-  router = (struct ui_runtime_router *)C_MULTIPLATFORM_MALLOC(
-      sizeof(struct ui_runtime_router));
-  if (!router) {
-    return UI_ERROR_OUT_OF_MEMORY;
-  }
-  memset(router, 0, sizeof(*router));
-  router->alloc = g_ui_cfc_allocator;
-  return ui_runtime_router_finish_create(router, graph, UI_ERROR_NONE,
-                                         out_router);
+  return rc;
 }
 
 ui_error_t ui_runtime_router_destroy(struct ui_runtime_router *router) {
@@ -338,27 +337,25 @@ ui_error_t ui_runtime_router_destroy(struct ui_runtime_router *router) {
 ui_error_t ui_runtime_router_register_route(struct ui_runtime_router *router,
                                             const char *path,
                                             struct ui_runtime_node *root_node) {
-  struct ui_runtime_route_binding *curr;
+  struct ui_runtime_route_binding *curr = NULL;
   struct ui_runtime_route_binding *binding = NULL;
   char *norm_path = NULL;
-  cfc_error_e cfc_rc;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!router || !path || !root_node) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  cfc_rc = cfc_router_normalize_uri(&router->alloc, path, CFC_FALSE, &norm_path,
-                                    NULL, NULL);
-  if (cfc_rc != CFC_OK) {
-    return ui_error_map_cfc(cfc_rc);
+  rc = ui_error_map_cfc(cfc_router_normalize_uri(
+      &router->alloc, path, CFC_FALSE, &norm_path, NULL, NULL));
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   for (curr = router->head; curr != NULL; curr = curr->next) {
     if (strcmp(curr->norm_path, norm_path) == 0) {
       curr->root_node = root_node;
-      return ui_error_map_cfc(
-          cfc_alloc_free(&router->alloc, (void **)&norm_path));
+      goto cleanup;
     }
   }
 
@@ -367,15 +364,15 @@ ui_error_t ui_runtime_router_register_route(struct ui_runtime_router *router,
     rc = ui_arena_alloc(router->arena, sizeof(struct ui_runtime_route_binding),
                         sizeof(void *), &raw);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
     binding = (struct ui_runtime_route_binding *)raw;
   } else {
     binding = (struct ui_runtime_route_binding *)C_MULTIPLATFORM_MALLOC(
         sizeof(struct ui_runtime_route_binding));
     if (!binding) {
-      C_MULTIPLATFORM_FREE(norm_path);
-      return UI_ERROR_OUT_OF_MEMORY;
+      rc = UI_ERROR_OUT_OF_MEMORY;
+      goto cleanup;
     }
   }
 
@@ -384,18 +381,25 @@ ui_error_t ui_runtime_router_register_route(struct ui_runtime_router *router,
   binding->root_node = root_node;
   binding->next = router->head;
 
-  cfc_rc = cfc_router_register(router->cfc, norm_path,
-                               ui_runtime_router_factory_bridge, binding);
-  if (cfc_rc != CFC_OK) {
-    if (!router->arena) {
-      C_MULTIPLATFORM_FREE(norm_path);
-      C_MULTIPLATFORM_FREE(binding);
-    }
-    return ui_error_map_cfc(cfc_rc);
+  rc = ui_error_map_cfc(cfc_router_register(
+      router->cfc, norm_path, ui_runtime_router_factory_bridge, binding));
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   router->head = binding;
-  return UI_ERROR_NONE;
+  binding = NULL;
+  norm_path = NULL;
+
+cleanup:
+  if (norm_path != NULL) {
+    rc = ui_error_coalesce_cfc_destroy(
+        rc, cfc_alloc_free(&router->alloc, (void **)&norm_path));
+  }
+  if (binding != NULL && !router->arena) {
+    C_MULTIPLATFORM_FREE(binding);
+  }
+  return rc;
 }
 
 ui_error_t ui_runtime_router_load_manifest(

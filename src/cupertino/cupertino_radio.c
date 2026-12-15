@@ -83,6 +83,18 @@ ui_error_t cupertino_radio_create(struct ui_engine *engine,
 }
 
 /**
+ * @brief Removes a toggle from a radio group during destruction.
+ * @param group Radio group base pointer.
+ * @param toggle Toggle base pointer.
+ * @return UI_ERROR_NONE on success or error code.
+ */
+static ui_error_t
+radio_group_remove_toggle_destroy(struct ui_radio_group_base *group,
+                                  struct ui_toggle_base *toggle) {
+  return ui_radio_group_base_remove_toggle(group, toggle);
+}
+
+/**
  * @brief Destroys a Cupertino radio and its underlying toggle primitive.
  */
 ui_error_t cupertino_radio_destroy(struct cupertino_radio *radio) {
@@ -93,15 +105,13 @@ ui_error_t cupertino_radio_destroy(struct cupertino_radio *radio) {
   }
 
   if (radio->group && radio->toggle) {
-    rc = ui_radio_group_base_remove_toggle(radio->group, radio->toggle);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(
+        rc, radio_group_remove_toggle_destroy(radio->group, radio->toggle));
     radio->group = NULL;
   }
 
   if (radio->toggle) {
-    rc = ui_toggle_base_destroy(radio->toggle);
+    rc = ui_error_coalesce_destroy(rc, ui_toggle_base_destroy(radio->toggle));
     radio->toggle = NULL;
   }
 
@@ -114,19 +124,21 @@ ui_error_t cupertino_radio_destroy(struct cupertino_radio *radio) {
  */
 ui_error_t cupertino_radio_set_checked(struct cupertino_radio *radio,
                                        int checked) {
+  int new_checked;
   ui_error_t rc;
 
   if (!radio) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  radio->is_checked = checked ? 1 : 0;
-  radio->scale = radio->is_checked ? 1.15f : 1.0f;
-
-  rc = ui_toggle_base_set_checked(radio->toggle, radio->is_checked);
+  new_checked = checked ? 1 : 0;
+  rc = ui_toggle_base_set_checked(radio->toggle, new_checked);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+
+  radio->is_checked = new_checked;
+  radio->scale = radio->is_checked ? 1.15f : 1.0f;
 
   return UI_ERROR_NONE;
 }
@@ -148,18 +160,20 @@ ui_error_t cupertino_radio_get_checked(const struct cupertino_radio *radio,
  */
 ui_error_t cupertino_radio_set_disabled(struct cupertino_radio *radio,
                                         int disabled) {
+  int new_disabled;
   ui_error_t rc;
 
   if (!radio) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  radio->is_disabled = disabled ? 1 : 0;
-  rc = ui_toggle_base_set_disabled(radio->toggle, radio->is_disabled);
+  new_disabled = disabled ? 1 : 0;
+  rc = ui_toggle_base_set_disabled(radio->toggle, new_disabled);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
 
+  radio->is_disabled = new_disabled;
   return UI_ERROR_NONE;
 }
 

@@ -246,6 +246,7 @@ TEST test_cupertino_text_form_field_row_lifecycle(void) {
   ASSERT_EQ(UI_ERROR_NONE, rc);
   ASSERT(field_row != NULL);
   ASSERT(cva != NULL);
+  ASSERT_EQ(field_row, cva->component);
   ASSERT(cva->write_value != NULL);
   ASSERT(cva->set_disabled_state != NULL);
 
@@ -436,8 +437,6 @@ TEST test_cupertino_form_coverage_branches(void) {
   rc = cupertino_form_section_destroy(section);
   ASSERT_NEQ(UI_ERROR_NONE, rc);
   g_cupertino_form_mock_card_destroy_fail = 0;
-  rc = cupertino_form_section_destroy(section);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* cupertino_form_section_destroy with NULL base */
   rc = cupertino_form_section_create(dummy_engine, CUPERTINO_FORM_SECTION_PLAIN,
@@ -483,8 +482,6 @@ TEST test_cupertino_form_coverage_branches(void) {
   rc = cupertino_form_row_destroy(row);
   ASSERT_NEQ(UI_ERROR_NONE, rc);
   g_cupertino_form_mock_field_destroy_fail = 0;
-  rc = cupertino_form_row_destroy(row);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* cupertino_form_row_destroy with NULL field */
   rc = cupertino_form_row_create(dummy_engine, &row);
@@ -579,8 +576,6 @@ TEST test_cupertino_form_coverage_branches(void) {
   rc = cupertino_text_form_field_row_destroy(field_row);
   ASSERT_NEQ(UI_ERROR_NONE, rc);
   g_cupertino_form_mock_field_destroy_fail = 0;
-  rc = cupertino_text_form_field_row_destroy(field_row);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
   rc = cupertino_text_form_field_row_create(dummy_engine, &field_row, &cva);
   ASSERT_EQ(UI_ERROR_NONE, rc);
   g_cupertino_form_mock_input_set_text_fail = 1;
@@ -642,16 +637,21 @@ TEST test_cupertino_form_coverage_branches(void) {
   ASSERT_STR_EQ("No subcomponents", field_row->placeholder);
 
   /* cupertino_text_form_field_row_destroy: input destroy failure */
-  ui_input_base_create(&field_row->input);
+  rc = ui_input_base_create(&field_row->input);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
   g_cupertino_form_mock_input_destroy_fail = 1;
   rc = cupertino_text_form_field_row_destroy(field_row);
   ASSERT_NEQ(UI_ERROR_NONE, rc);
   g_cupertino_form_mock_input_destroy_fail = 0;
 
   /* cupertino_text_form_field_row_destroy: NULL input and row */
-  ui_input_base_destroy(field_row->input);
+  rc = cupertino_text_form_field_row_create(dummy_engine, &field_row, &cva);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  rc = ui_input_base_destroy(field_row->input);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
   field_row->input = NULL;
-  cupertino_form_row_destroy(field_row->row);
+  rc = cupertino_form_row_destroy(field_row->row);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
   field_row->row = NULL;
   rc = cupertino_text_form_field_row_destroy(field_row);
   ASSERT_EQ(UI_ERROR_NONE, rc);

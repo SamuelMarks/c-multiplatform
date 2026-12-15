@@ -28,8 +28,9 @@ extern ui_error_t ui_dom_node_destroy(struct ui_dom_node *n);
  * @return Return code.
  */
 static ui_error_t mock_dom_node_destroy_component(struct ui_dom_node *n) {
-  if (g_component_mock_fail == 20)
-    return UI_ERROR_UNKNOWN;
+  if (g_component_mock_fail == 20) {
+    return ui_error_coalesce_destroy(UI_ERROR_UNKNOWN, ui_dom_node_destroy(n));
+  }
   return ui_dom_node_destroy(n);
 }
 #define ui_dom_node_destroy mock_dom_node_destroy_component
@@ -44,8 +45,10 @@ static ui_error_t
 mock_css_stylesheet_destroy_component(struct ui_css_stylesheet *s) {
   if (g_component_mock_fail == 21 || g_component_mock_fail == 22 ||
       g_component_mock_fail == 23 || g_component_mock_fail == 24 ||
-      g_component_mock_fail == 25)
-    return UI_ERROR_UNKNOWN;
+      g_component_mock_fail == 25) {
+    return ui_error_coalesce_destroy(UI_ERROR_UNKNOWN,
+                                     ui_css_stylesheet_destroy(s));
+  }
   return ui_css_stylesheet_destroy(s);
 }
 #define ui_css_stylesheet_destroy mock_css_stylesheet_destroy_component
@@ -237,41 +240,47 @@ ui_error_t ui_component_create(struct ui_component **out_component) {
  * @return Return value.
  */
 ui_error_t ui_component_destroy(struct ui_component *component) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!component) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (component->shadow_root) {
-    ui_error_t rc = ui_dom_node_destroy(component->shadow_root);
-    if (rc != UI_ERROR_NONE)
-      return rc;
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_dom_node_destroy(component->shadow_root));
+    component->shadow_root = NULL;
   }
   if (component->internal_style) {
-    ui_error_t rc = ui_css_stylesheet_destroy(component->internal_style);
-    if (rc != UI_ERROR_NONE)
-      return rc;
+    rc = ui_error_coalesce_destroy(
+        rc, ui_css_stylesheet_destroy(component->internal_style));
+    component->internal_style = NULL;
   }
   if (component->override_style) {
-    ui_error_t rc = ui_css_stylesheet_destroy(component->override_style);
-    if (rc != UI_ERROR_NONE)
-      return rc;
+    rc = ui_error_coalesce_destroy(
+        rc, ui_css_stylesheet_destroy(component->override_style));
+    component->override_style = NULL;
   }
   if (component->bound_properties) {
-    ui_error_t rc = ui_css_stylesheet_destroy(component->bound_properties);
-    if (rc != UI_ERROR_NONE)
-      return rc;
+    rc = ui_error_coalesce_destroy(
+        rc, ui_css_stylesheet_destroy(component->bound_properties));
+    component->bound_properties = NULL;
   }
   if (component->scope_id) {
     C_MULTIPLATFORM_FREE(component->scope_id);
+    component->scope_id = NULL;
   }
 
   C_MULTIPLATFORM_FREE(component);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
-/* \brief ui_error
+/**
+ * @brief Sets the default stylesheet owned by the component.
+ * @param component Target component.
+ * @param stylesheet Stylesheet transferred to component on success.
+ * @return UI_ERROR_NONE on success, or error code on failure.
  */
-/** @brief ui_component_set_default_style function. */
 ui_error_t
 ui_component_set_default_style(struct ui_component *component,
                                struct ui_css_stylesheet *stylesheet) {
@@ -280,8 +289,10 @@ ui_component_set_default_style(struct ui_component *component,
   }
 
   if (component->internal_style) {
-    ui_error_t rc_cleanup =
-        ui_css_stylesheet_destroy(component->internal_style);
+    struct ui_css_stylesheet *old_internal = component->internal_style;
+    ui_error_t rc_cleanup;
+    component->internal_style = NULL;
+    rc_cleanup = ui_css_stylesheet_destroy(old_internal);
     if (rc_cleanup != UI_ERROR_NONE) {
       return rc_cleanup;
     }
@@ -300,25 +311,27 @@ ui_component_set_default_style(struct ui_component *component,
 ui_error_t ui_component_inject_style_override(struct ui_component *component,
                                               const char *css_string) {
   struct ui_css_stylesheet *new_override = NULL;
+  struct ui_css_stylesheet *old_override = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!component || !css_string) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  {
-    ui_error_t rc = ui_css_parse_stylesheet(css_string, &new_override);
-    if (rc != UI_ERROR_NONE)
-      return rc;
+  rc = ui_css_parse_stylesheet(css_string, &new_override);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
 
-  if (component->override_style) {
-    ui_error_t rc_cleanup =
-        ui_css_stylesheet_destroy(component->override_style);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      return rc_cleanup;
+  old_override = component->override_style;
+  component->override_style = new_override;
+
+  if (old_override) {
+    rc = ui_css_stylesheet_destroy(old_override);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
     }
   }
-  component->override_style = new_override;
 
   return UI_ERROR_NONE;
 }
@@ -334,7 +347,8 @@ ui_error_t ui_component_set_property(struct ui_component *component,
                                      const char *property_name,
                                      const char *property_value) {
   struct ui_css_rule *rule = NULL;
-  ui_error_t rc;
+  int owns_rule = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!component || !property_name || !property_value) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -343,7 +357,7 @@ ui_error_t ui_component_set_property(struct ui_component *component,
   if (!component->bound_properties) {
     rc = ui_css_stylesheet_create(&component->bound_properties);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
   }
 
@@ -353,24 +367,34 @@ ui_error_t ui_component_set_property(struct ui_component *component,
   } else {
     rc = ui_css_rule_create(UI_CSS_RULE_TYPE_STYLE, &rule);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
+    owns_rule = 1;
     rc =
         ui_css_rule_append_selector(rule, UI_CSS_SELECTOR_TYPE_UNIVERSAL, NULL);
     if (rc != UI_ERROR_NONE) {
-      ui_css_rule_destroy(rule);
-      return rc;
+      goto cleanup;
     }
     rc = ui_css_stylesheet_append_rule(component->bound_properties, rule);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
+    owns_rule = 0;
   }
 
   /* Note: A robust implementation would check if the declaration already exists
      and update it. For this engine, append_declaration adds to the linked list
      which will overwrite previous declarations in the cascade. */
-  return ui_css_rule_append_declaration(rule, property_name, property_value, 0);
+  rc = ui_css_rule_append_declaration(rule, property_name, property_value, 0);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
+cleanup:
+  if (owns_rule && rule) {
+    rc = ui_error_coalesce_destroy(rc, ui_css_rule_destroy(rule));
+  }
+  return rc;
 }
 
 /**
@@ -399,7 +423,8 @@ ui_error_t ui_component_mount(struct ui_component *component,
  */
 ui_error_t ui_component_scope_styles(struct ui_component *component) {
   char scope_buf[64];
-  ui_error_t rc;
+  char *new_scope = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!component) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -416,32 +441,39 @@ ui_error_t ui_component_scope_styles(struct ui_component *component) {
   sprintf(scope_buf, "uiscope-%d", g_scope_counter);
 #endif
 
-  rc = ((component->scope_id = C_MULTIPLATFORM_STRDUP(scope_buf))
-            ? UI_ERROR_NONE
-            : UI_ERROR_OUT_OF_MEMORY);
-  if (rc != UI_ERROR_NONE) {
-    return rc;
+  new_scope = C_MULTIPLATFORM_STRDUP(scope_buf);
+  if (!new_scope) {
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
   if (component->shadow_root) {
-    rc = rewrite_classes_for_node(component->shadow_root, component->scope_id);
-    if (rc != UI_ERROR_NONE)
-      return rc;
+    rc = rewrite_classes_for_node(component->shadow_root, new_scope);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
   }
 
   if (component->internal_style) {
-    rc = rewrite_stylesheet_selectors(component->internal_style,
-                                      component->scope_id);
-    if (rc != UI_ERROR_NONE)
-      return rc;
+    rc = rewrite_stylesheet_selectors(component->internal_style, new_scope);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
   }
 
   if (component->override_style) {
-    rc = rewrite_stylesheet_selectors(component->override_style,
-                                      component->scope_id);
-    if (rc != UI_ERROR_NONE)
-      return rc;
+    rc = rewrite_stylesheet_selectors(component->override_style, new_scope);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
   }
 
-  return UI_ERROR_NONE;
+  component->scope_id = new_scope;
+  new_scope = NULL;
+
+cleanup:
+  if (new_scope) {
+    C_MULTIPLATFORM_FREE(new_scope);
+  }
+  return rc;
 }

@@ -14,8 +14,10 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock failure injection selector for MD3 pickers tests. */
 int g_md3_pickers_mock_fail = 0;
 
+/** @brief Mock wrapper for ui_datepicker_base_destroy. */
 static ui_error_t mock_datepicker_base_destroy(struct ui_datepicker_base *p) {
   if (g_md3_pickers_mock_fail == 1) {
     (ui_datepicker_base_destroy)(p);
@@ -28,6 +30,7 @@ static ui_error_t mock_datepicker_base_destroy(struct ui_datepicker_base *p) {
 #define ui_datepicker_base_destroy mock_datepicker_base_destroy
 /** @endcond */
 
+/** @brief Mock wrapper for ui_calendar_base_destroy. */
 static ui_error_t mock_calendar_base_destroy(struct ui_calendar_base *p) {
   if (g_md3_pickers_mock_fail == 2) {
     (ui_calendar_base_destroy)(p);
@@ -40,6 +43,7 @@ static ui_error_t mock_calendar_base_destroy(struct ui_calendar_base *p) {
 #define ui_calendar_base_destroy mock_calendar_base_destroy
 /** @endcond */
 
+/** @brief Mock wrapper for ui_popover_base_destroy. */
 static ui_error_t mock_popover_base_destroy(struct ui_popover_base *p) {
   if (g_md3_pickers_mock_fail == 3) {
     (ui_popover_base_destroy)(p);
@@ -52,6 +56,7 @@ static ui_error_t mock_popover_base_destroy(struct ui_popover_base *p) {
 #define ui_popover_base_destroy mock_popover_base_destroy
 /** @endcond */
 
+/** @brief Mock wrapper for ui_input_base_destroy. */
 static ui_error_t mock_input_base_destroy(struct ui_input_base *p) {
   if (g_md3_pickers_mock_fail == 4) {
     (ui_input_base_destroy)(p);
@@ -64,6 +69,7 @@ static ui_error_t mock_input_base_destroy(struct ui_input_base *p) {
 #define ui_input_base_destroy mock_input_base_destroy
 /** @endcond */
 
+/** @brief Mock wrapper for ui_component_destroy. */
 static ui_error_t mock_component_destroy(struct ui_component *p) {
   if (g_md3_pickers_mock_fail == 5) {
     (ui_component_destroy)(p);
@@ -76,6 +82,7 @@ static ui_error_t mock_component_destroy(struct ui_component *p) {
 #define ui_component_destroy mock_component_destroy
 /** @endcond */
 
+/** @brief Mock wrapper for ui_date_range_picker_base_destroy. */
 static ui_error_t
 mock_date_range_picker_base_destroy(struct ui_date_range_picker_base *p) {
   if (g_md3_pickers_mock_fail == 6) {
@@ -89,6 +96,7 @@ mock_date_range_picker_base_destroy(struct ui_date_range_picker_base *p) {
 #define ui_date_range_picker_base_destroy mock_date_range_picker_base_destroy
 /** @endcond */
 
+/** @brief Mock wrapper for ui_timepicker_base_destroy. */
 static ui_error_t mock_timepicker_base_destroy(struct ui_timepicker_base *p) {
   if (g_md3_pickers_mock_fail == 7) {
     (ui_timepicker_base_destroy)(p);
@@ -101,9 +109,11 @@ static ui_error_t mock_timepicker_base_destroy(struct ui_timepicker_base *p) {
 #define ui_timepicker_base_destroy mock_timepicker_base_destroy
 /** @endcond */
 
+/** @brief Forward declaration of ui_date_range_picker_base_select_date. */
 extern ui_error_t
 ui_date_range_picker_base_select_date(struct ui_date_range_picker_base *,
                                       const struct ui_date *);
+/** @brief Mock wrapper for ui_date_range_picker_base_select_date. */
 static ui_error_t
 mock_date_range_picker_base_select_date(struct ui_date_range_picker_base *p,
                                         const struct ui_date *d) {
@@ -117,9 +127,11 @@ mock_date_range_picker_base_select_date(struct ui_date_range_picker_base *p,
   mock_date_range_picker_base_select_date
 /** @endcond */
 
+/** @brief Forward declaration of ui_date_range_picker_base_get_range. */
 extern ui_error_t
 ui_date_range_picker_base_get_range(const struct ui_date_range_picker_base *,
                                     struct ui_date_range *);
+/** @brief Mock wrapper for ui_date_range_picker_base_get_range. */
 static ui_error_t
 mock_date_range_picker_base_get_range(const struct ui_date_range_picker_base *p,
                                       struct ui_date_range *r) {
@@ -133,9 +145,11 @@ mock_date_range_picker_base_get_range(const struct ui_date_range_picker_base *p,
   mock_date_range_picker_base_get_range
 /** @endcond */
 
+/** @brief Forward declaration of ui_date_range_picker_base_set_hover_date. */
 extern ui_error_t
 ui_date_range_picker_base_set_hover_date(struct ui_date_range_picker_base *,
                                          const struct ui_date *);
+/** @brief Mock wrapper for ui_date_range_picker_base_set_hover_date. */
 static ui_error_t
 mock_date_range_picker_base_set_hover_date(struct ui_date_range_picker_base *p,
                                            const struct ui_date *d) {
@@ -149,8 +163,10 @@ mock_date_range_picker_base_set_hover_date(struct ui_date_range_picker_base *p,
   mock_date_range_picker_base_set_hover_date
 /** @endcond */
 
+/** @brief Forward declaration of ui_date_range_picker_base_clear. */
 extern ui_error_t
 ui_date_range_picker_base_clear(struct ui_date_range_picker_base *);
+/** @brief Mock wrapper for ui_date_range_picker_base_clear. */
 static ui_error_t
 mock_date_range_picker_base_clear(struct ui_date_range_picker_base *p) {
   if (g_md3_pickers_mock_fail == 11)
@@ -201,8 +217,8 @@ struct md3_time_picker {
 /** @brief md3_date_picker_create function. */
 ui_error_t md3_date_picker_create(struct ui_engine *engine,
                                   struct md3_date_picker **out_picker) {
-  struct md3_date_picker *picker;
-  ui_error_t rc;
+  struct md3_date_picker *picker = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_picker) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -217,73 +233,66 @@ ui_error_t md3_date_picker_create(struct ui_engine *engine,
 
   rc = ui_component_create(&picker->component);
   if (rc != UI_ERROR_NONE) {
-    md3_date_picker_destroy(picker);
-    return rc;
+    goto cleanup;
   }
 
   /* Mock dependencies for datepicker_base */
   rc = ui_input_base_create(&picker->input);
   if (rc != UI_ERROR_NONE) {
-    md3_date_picker_destroy(picker);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_popover_base_create(&picker->popover);
   if (rc != UI_ERROR_NONE) {
-    md3_date_picker_destroy(picker);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_calendar_base_create(&picker->calendar, &picker->calendar_cva);
   if (rc != UI_ERROR_NONE) {
-    md3_date_picker_destroy(picker);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_datepicker_base_create(&picker->base, picker->input, picker->popover,
                                  picker->calendar, &picker->cva);
   if (rc != UI_ERROR_NONE) {
-    md3_date_picker_destroy(picker);
-    return rc;
+    goto cleanup;
   }
 
   *out_picker = picker;
   return UI_ERROR_NONE;
+
+cleanup:
+  if (picker) {
+    md3_date_picker_destroy(picker);
+  }
+  return rc;
 }
 
 /** @brief md3_date_picker_destroy function. */
 ui_error_t md3_date_picker_destroy(struct md3_date_picker *picker) {
   ui_error_t rc = UI_ERROR_NONE;
-  ui_error_t temp_rc;
 
   if (!picker) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (picker->base) {
-    temp_rc = ui_datepicker_base_destroy(picker->base);
-    if (temp_rc != UI_ERROR_NONE)
-      rc = temp_rc;
+    rc =
+        ui_error_coalesce_destroy(rc, ui_datepicker_base_destroy(picker->base));
   }
   if (picker->calendar) {
-    temp_rc = ui_calendar_base_destroy(picker->calendar);
-    if (temp_rc != UI_ERROR_NONE)
-      rc = temp_rc;
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_calendar_base_destroy(picker->calendar));
   }
   if (picker->popover) {
-    temp_rc = ui_popover_base_destroy(picker->popover);
-    if (temp_rc != UI_ERROR_NONE)
-      rc = temp_rc;
+    rc =
+        ui_error_coalesce_destroy(rc, ui_popover_base_destroy(picker->popover));
   }
   if (picker->input) {
-    temp_rc = ui_input_base_destroy(picker->input);
-    if (temp_rc != UI_ERROR_NONE)
-      rc = temp_rc;
+    rc = ui_error_coalesce_destroy(rc, ui_input_base_destroy(picker->input));
   }
   if (picker->component) {
-    temp_rc = ui_component_destroy(picker->component);
-    if (temp_rc != UI_ERROR_NONE)
-      rc = temp_rc;
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(picker->component));
   }
 
   C_MULTIPLATFORM_FREE(picker);
@@ -298,8 +307,8 @@ ui_error_t md3_date_picker_destroy(struct md3_date_picker *picker) {
 ui_error_t
 md3_date_range_picker_create(struct ui_engine *engine,
                              struct md3_date_range_picker **out_picker) {
-  struct md3_date_range_picker *picker;
-  ui_error_t rc;
+  struct md3_date_range_picker *picker = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_picker) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -315,39 +324,39 @@ md3_date_range_picker_create(struct ui_engine *engine,
   picker->is_dual_month = 1;
   rc = ui_component_create(&picker->component);
   if (rc != UI_ERROR_NONE) {
-    md3_date_range_picker_destroy(picker);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_date_range_picker_base_create(&picker->base);
   if (rc != UI_ERROR_NONE) {
-    md3_date_range_picker_destroy(picker);
-    return rc;
+    goto cleanup;
   }
 
   *out_picker = picker;
   return UI_ERROR_NONE;
+
+cleanup:
+  if (picker) {
+    md3_date_range_picker_destroy(picker);
+  }
+  return rc;
 }
 
 /** @brief md3_date_range_picker_destroy function. */
 ui_error_t md3_date_range_picker_destroy(struct md3_date_range_picker *picker) {
   ui_error_t rc = UI_ERROR_NONE;
-  ui_error_t temp_rc;
 
   if (!picker) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (picker->base) {
-    temp_rc = ui_date_range_picker_base_destroy(picker->base);
-    if (temp_rc != UI_ERROR_NONE)
-      rc = temp_rc;
+    rc = ui_error_coalesce_destroy(
+        rc, ui_date_range_picker_base_destroy(picker->base));
   }
 
   if (picker->component) {
-    temp_rc = ui_component_destroy(picker->component);
-    if (temp_rc != UI_ERROR_NONE)
-      rc = temp_rc;
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(picker->component));
   }
 
   C_MULTIPLATFORM_FREE(picker);
@@ -363,8 +372,8 @@ ui_error_t md3_time_picker_create(struct ui_engine *engine,
                                   enum md3_time_picker_mode mode,
                                   enum ui_timepicker_format format,
                                   struct md3_time_picker **out_picker) {
-  struct md3_time_picker *picker;
-  ui_error_t rc;
+  struct md3_time_picker *picker = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_picker) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -382,39 +391,39 @@ ui_error_t md3_time_picker_create(struct ui_engine *engine,
 
   rc = ui_component_create(&picker->component);
   if (rc != UI_ERROR_NONE) {
-    md3_time_picker_destroy(picker);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_timepicker_base_create(&picker->base, &picker->cva);
   if (rc != UI_ERROR_NONE) {
-    md3_time_picker_destroy(picker);
-    return rc;
+    goto cleanup;
   }
 
   *out_picker = picker;
   return UI_ERROR_NONE;
+
+cleanup:
+  if (picker) {
+    md3_time_picker_destroy(picker);
+  }
+  return rc;
 }
 
 /** @brief md3_time_picker_destroy function. */
 ui_error_t md3_time_picker_destroy(struct md3_time_picker *picker) {
   ui_error_t rc = UI_ERROR_NONE;
-  ui_error_t temp_rc;
 
   if (!picker) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (picker->base) {
-    temp_rc = ui_timepicker_base_destroy(picker->base);
-    if (temp_rc != UI_ERROR_NONE)
-      rc = temp_rc;
+    rc =
+        ui_error_coalesce_destroy(rc, ui_timepicker_base_destroy(picker->base));
   }
 
   if (picker->component) {
-    temp_rc = ui_component_destroy(picker->component);
-    if (temp_rc != UI_ERROR_NONE)
-      rc = temp_rc;
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(picker->component));
   }
 
   C_MULTIPLATFORM_FREE(picker);

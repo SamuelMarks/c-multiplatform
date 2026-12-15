@@ -509,13 +509,18 @@ void test_ui_reactor_atomic_failures(void) {
     g_mock_lock_contention = 0;
     reactor->lock = 0;
 
-    /* 5. ui_reactor_poll lock atomic_store failure */
+    /* 5. ui_reactor_poll and ui_reactor_schedule lock atomic_store failure */
     g_reactor_mock_atomic_store_fail = 1;
     rc = ui_reactor_poll(reactor, 0);
     if (rc != UI_ERROR_UNKNOWN) {
       /* fail */
     }
+    rc = ui_reactor_schedule(reactor, test_schedule_callback_success, NULL);
+    if (rc != UI_ERROR_UNKNOWN) {
+      /* fail */
+    }
     g_reactor_mock_atomic_store_fail = 0;
+    rc = ui_reactor_poll(reactor, 0);
 
     /* 6. ui_reactor_poll timeout_ms == -9999 branch */
     rc = ui_reactor_poll(reactor, -9999);

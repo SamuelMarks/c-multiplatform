@@ -68,6 +68,11 @@ static ui_error_t mock_dom_node_append_child(struct ui_dom_node *parent,
 #define ui_dom_node_append_child mock_dom_node_append_child
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_component_destroy.
+ * @param comp Component to destroy.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t mock_badge_component_destroy(struct ui_component *comp) {
   if (g_badge_mock_fail == 4) {
     (ui_component_destroy)(comp);
@@ -101,9 +106,10 @@ struct ui_badge_base {
  * @return Return value.
  */
 ui_error_t ui_badge_base_create(struct ui_badge_base **out_badge) {
-  struct ui_badge_base *badge;
+  struct ui_badge_base *badge = NULL;
   struct ui_dom_node *root_node = NULL;
-  ui_error_t rc;
+  struct ui_dom_node *text_node = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_badge) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -114,8 +120,7 @@ ui_error_t ui_badge_base_create(struct ui_badge_base **out_badge) {
   if (!badge) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
-  badge->component = NULL;
-  badge->text_signal = NULL;
+  memset(badge, 0, sizeof(*badge));
 
   rc = ui_component_create(&badge->component);
   if (rc != UI_ERROR_NONE) {
@@ -137,17 +142,13 @@ ui_error_t ui_badge_base_create(struct ui_badge_base **out_badge) {
   }
 
   /* Text content is stored in a child text node */
-  {
-    struct ui_dom_node *text_node = NULL;
-    rc = ui_dom_node_create(UI_DOM_NODE_TYPE_TEXT, &text_node);
-    if (rc != UI_ERROR_NONE) {
-      goto cleanup;
-    }
-    rc = ui_dom_node_append_child(root_node, text_node);
-    if (rc != UI_ERROR_NONE) {
-      ui_dom_node_destroy(text_node);
-      goto cleanup;
-    }
+  rc = ui_dom_node_create(UI_DOM_NODE_TYPE_TEXT, &text_node);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+  rc = ui_dom_node_append_child(root_node, text_node);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   badge->component->shadow_root = root_node;
@@ -157,11 +158,14 @@ ui_error_t ui_badge_base_create(struct ui_badge_base **out_badge) {
   return UI_ERROR_NONE;
 
 cleanup:
+  if (text_node && !text_node->parent) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(text_node));
+  }
   if (root_node) {
-    ui_dom_node_destroy(root_node);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
   }
   if (badge->component) {
-    ui_component_destroy(badge->component);
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(badge->component));
   }
   C_MULTIPLATFORM_FREE(badge);
   return rc;
@@ -174,15 +178,13 @@ cleanup:
  */
 ui_error_t ui_badge_base_destroy(struct ui_badge_base *badge) {
   ui_error_t rc = UI_ERROR_NONE;
-  if (badge) {
-    if (badge->component) {
-      ui_error_t rc_cleanup = ui_component_destroy(badge->component);
-      if (rc_cleanup != UI_ERROR_NONE) {
-        rc = rc_cleanup;
-      }
-    }
-    C_MULTIPLATFORM_FREE(badge);
+  if (!badge) {
+    return UI_ERROR_NONE;
   }
+  if (badge->component) {
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(badge->component));
+  }
+  C_MULTIPLATFORM_FREE(badge);
   return rc;
 }
 

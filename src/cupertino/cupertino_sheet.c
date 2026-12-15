@@ -10,8 +10,16 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force ui_bottom_sheet_base_destroy failure. */
 int g_cupertino_sheet_mock_base_destroy_fail = 0;
+/** @brief Mock flag to force ui_bottom_sheet_base_set_open failure. */
 int g_cupertino_sheet_mock_base_set_open_fail = 0;
+
+/**
+ * @brief Mock wrapper for ui_bottom_sheet_base_destroy.
+ * @param sheet Bottom sheet base pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t
 mock_bottom_sheet_base_destroy(struct ui_bottom_sheet_base *sheet) {
   if (g_cupertino_sheet_mock_base_destroy_fail) {
@@ -20,6 +28,13 @@ mock_bottom_sheet_base_destroy(struct ui_bottom_sheet_base *sheet) {
   }
   return (ui_bottom_sheet_base_destroy)(sheet);
 }
+
+/**
+ * @brief Mock wrapper for ui_bottom_sheet_base_set_open.
+ * @param sheet Bottom sheet base pointer.
+ * @param is_open Open flag.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t
 mock_bottom_sheet_base_set_open(struct ui_bottom_sheet_base *sheet,
                                 int is_open) {
@@ -104,7 +119,8 @@ ui_error_t cupertino_sheet_destroy(struct cupertino_sheet *sheet) {
   }
 
   if (sheet->base) {
-    rc = ui_bottom_sheet_base_destroy(sheet->base);
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_bottom_sheet_base_destroy(sheet->base));
     sheet->base = NULL;
   }
 
@@ -115,21 +131,23 @@ ui_error_t cupertino_sheet_destroy(struct cupertino_sheet *sheet) {
 /** @brief cupertino_sheet_set_open function. */
 ui_error_t cupertino_sheet_set_open(struct cupertino_sheet *sheet,
                                     int is_open) {
+  int new_open;
   ui_error_t rc;
 
   if (!sheet) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  sheet->is_open = is_open ? 1 : 0;
+  new_open = is_open ? 1 : 0;
 
   if (sheet->base) {
-    rc = ui_bottom_sheet_base_set_open(sheet->base, sheet->is_open);
+    rc = ui_bottom_sheet_base_set_open(sheet->base, new_open);
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
   }
 
+  sheet->is_open = new_open;
   return UI_ERROR_NONE;
 }
 

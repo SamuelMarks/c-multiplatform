@@ -10,11 +10,20 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force ui_toolbar_base_create failure. */
 int g_cupertino_toolbar_mock_create_fail = 0;
+/** @brief Mock flag to force ui_toolbar_base_destroy failure. */
 int g_cupertino_toolbar_mock_destroy_fail = 0;
+/** @brief Mock flag to force ui_toolbar_base_set_title failure. */
 int g_cupertino_toolbar_mock_set_title_fail = 0;
+/** @brief Mock flag to force ui_toolbar_base_set_mode failure. */
 int g_cupertino_toolbar_mock_set_mode_fail = 0;
 
+/**
+ * @brief Mock wrapper for ui_toolbar_base_create.
+ * @param out_base Output toolbar base pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t mock_toolbar_base_create(struct ui_toolbar_base **out_base) {
   if (g_cupertino_toolbar_mock_create_fail) {
     return UI_ERROR_OUT_OF_MEMORY;
@@ -26,8 +35,14 @@ static ui_error_t mock_toolbar_base_create(struct ui_toolbar_base **out_base) {
 #define ui_toolbar_base_create mock_toolbar_base_create
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_toolbar_base_destroy.
+ * @param base Toolbar base pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t mock_toolbar_base_destroy(struct ui_toolbar_base *base) {
   if (g_cupertino_toolbar_mock_destroy_fail) {
+    (ui_toolbar_base_destroy)(base);
     return UI_ERROR_UNKNOWN;
   }
   return (ui_toolbar_base_destroy)(base);
@@ -37,6 +52,12 @@ static ui_error_t mock_toolbar_base_destroy(struct ui_toolbar_base *base) {
 #define ui_toolbar_base_destroy mock_toolbar_base_destroy
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_toolbar_base_set_title.
+ * @param base Toolbar base pointer.
+ * @param title Title string.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t mock_toolbar_base_set_title(struct ui_toolbar_base *base,
                                               const char *title) {
   if (g_cupertino_toolbar_mock_set_title_fail) {
@@ -49,6 +70,12 @@ static ui_error_t mock_toolbar_base_set_title(struct ui_toolbar_base *base,
 #define ui_toolbar_base_set_title mock_toolbar_base_set_title
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_toolbar_base_set_mode.
+ * @param base Toolbar base pointer.
+ * @param mode Toolbar mode.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t mock_toolbar_base_set_mode(struct ui_toolbar_base *base,
                                              enum ui_toolbar_mode mode) {
   if (g_cupertino_toolbar_mock_set_mode_fail) {
@@ -70,8 +97,8 @@ ui_error_t
 cupertino_toolbar_create(struct ui_engine *engine,
                          const struct cupertino_toolbar_descriptor *desc,
                          struct cupertino_toolbar **out_toolbar) {
-  struct cupertino_toolbar *toolbar;
-  ui_error_t rc;
+  struct cupertino_toolbar *toolbar = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !desc || !out_toolbar) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -88,56 +115,46 @@ cupertino_toolbar_create(struct ui_engine *engine,
 
   rc = ui_toolbar_base_create(&toolbar->base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(toolbar);
-    return rc;
+    goto cleanup;
   }
 
   if (desc->title) {
     rc = ui_toolbar_base_set_title(toolbar->base, desc->title);
     if (rc != UI_ERROR_NONE) {
-      ui_error_t destroy_rc;
-      destroy_rc = ui_toolbar_base_destroy(toolbar->base);
-      if (destroy_rc != UI_ERROR_NONE) {
-        /* Keep original error */
-      }
-      C_MULTIPLATFORM_FREE(toolbar);
-      return rc;
+      goto cleanup;
     }
   }
 
   rc = ui_toolbar_base_set_mode(toolbar->base, UI_TOOLBAR_MODE_STICKY);
   if (rc != UI_ERROR_NONE) {
-    ui_error_t destroy_rc;
-    destroy_rc = ui_toolbar_base_destroy(toolbar->base);
-    if (destroy_rc != UI_ERROR_NONE) {
-      /* Keep original error */
-    }
-    C_MULTIPLATFORM_FREE(toolbar);
-    return rc;
+    goto cleanup;
   }
 
   *out_toolbar = toolbar;
-  return UI_ERROR_NONE;
+  toolbar = NULL;
+
+cleanup:
+  if (toolbar) {
+    rc = ui_error_coalesce_destroy(rc, cupertino_toolbar_destroy(toolbar));
+  }
+  return rc;
 }
 
 /** @brief cupertino_toolbar_destroy function. */
 ui_error_t cupertino_toolbar_destroy(struct cupertino_toolbar *toolbar) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!toolbar) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (toolbar->base) {
-    rc = ui_toolbar_base_destroy(toolbar->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_toolbar_base_destroy(toolbar->base));
     toolbar->base = NULL;
   }
 
   C_MULTIPLATFORM_FREE(toolbar);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief cupertino_toolbar_add_action function. */

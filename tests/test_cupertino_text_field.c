@@ -83,6 +83,7 @@ TEST test_cupertino_text_field_lifecycle(void) {
   ASSERT_EQ(UI_ERROR_NONE, rc);
   ASSERT(field != NULL);
   ASSERT(cva != NULL);
+  ASSERT_EQ(field, cva->component);
   ASSERT_EQ(0, field->is_multiline);
 
   rc = cupertino_text_field_get_text(field, NULL);
@@ -379,9 +380,6 @@ TEST test_cupertino_text_field_oom(void) {
   rc = cupertino_text_field_destroy(field);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_cupertino_text_field_mock_destroy_fail = 0;
-
-  rc = cupertino_text_field_destroy(field);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
 #endif
 
   PASS();

@@ -8,6 +8,7 @@
 #include "ui_internal_mem.h"
 #include "ui_dom_node.h"
 #include <stdio.h>
+#include <string.h>
 /* clang-format on */
 
 #if defined(_MSC_VER)
@@ -17,14 +18,15 @@
 #ifdef UI_TEST_MOCK_ALLOC
 int g_tree_base_mock_fail = 0;
 
+/** @brief Countdown flag for failing mock_tree_dom_node_append_child. */
+int g_tree_append_countdown = -1;
+
 /**
  * @brief Mock dom node append child for error injection.
  * @param parent Parent node.
  * @param child Child node.
  * @return Return value.
  */
-int g_tree_append_countdown = -1;
-
 static ui_error_t mock_tree_dom_node_append_child(struct ui_dom_node *parent,
                                                   struct ui_dom_node *child) {
   if (g_tree_base_mock_fail == 311) {
@@ -157,8 +159,8 @@ struct ui_tree_base {
 /** @brief ui_tree_base_create function. */
 ui_error_t ui_tree_base_create(struct ui_tree_base **out_tree,
                                const struct ui_tree_model *model) {
-  struct ui_tree_base *tree;
-  ui_error_t rc;
+  struct ui_tree_base *tree = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_tree || !model || !model->get_root_count || !model->get_root_node ||
       !model->get_parent || !model->get_child_count || !model->get_child ||
@@ -171,35 +173,41 @@ ui_error_t ui_tree_base_create(struct ui_tree_base **out_tree,
   if (!tree)
     return UI_ERROR_OUT_OF_MEMORY;
 
+  memset(tree, 0, sizeof(struct ui_tree_base));
   tree->model = *model;
-  tree->expanded_nodes = NULL;
-  tree->num_expanded = 0;
-  tree->expanded_cap = 0;
-  tree->active_node = NULL;
-  tree->data_signal = NULL;
 
   rc = ui_selection_model_create(&tree->selection_model);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(tree);
-    return rc;
+    goto cleanup;
   }
 
   *out_tree = tree;
   return UI_ERROR_NONE;
+
+cleanup:
+  C_MULTIPLATFORM_FREE(tree);
+  return rc;
 }
 
 /** @brief ui_tree_base_destroy function. */
 ui_error_t ui_tree_base_destroy(struct ui_tree_base *tree) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!tree)
     return UI_ERROR_NONE;
+
+  tree->active_node = NULL;
+  tree->data_signal = NULL;
+
   if (tree->selection_model) {
-    ui_selection_model_destroy(tree->selection_model);
+    rc = ui_error_coalesce_destroy(
+        rc, ui_selection_model_destroy(tree->selection_model));
   }
   if (tree->expanded_nodes) {
     C_MULTIPLATFORM_FREE(tree->expanded_nodes);
   }
   C_MULTIPLATFORM_FREE(tree);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief ui_tree_base_get_selection_model function. */
@@ -534,7 +542,7 @@ static ui_error_t render_recursive(struct ui_tree_base *tree, void *node,
   struct ui_dom_node *item = NULL;
   struct ui_dom_node *group = NULL;
   char buf[32];
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
   size_t child_count, i;
   int is_selected = 0;
 
@@ -545,12 +553,12 @@ static ui_error_t render_recursive(struct ui_tree_base *tree, void *node,
   /* Appending eagerly limits dangling resources if deeper generation fails */
   rc = ui_dom_node_append_child(parent_container, item);
   if (rc != UI_ERROR_NONE)
-    return rc;
+    goto cleanup;
 
   /* Accessibility */
   rc = ui_dom_node_set_attribute(item, "role", "treeitem");
   if (rc != UI_ERROR_NONE)
-    return rc;
+    goto cleanup;
 
 #if defined(_MSC_VER)
   sprintf_s(buf, sizeof(buf), "%lu", (unsigned long)level);
@@ -559,7 +567,7 @@ static ui_error_t render_recursive(struct ui_tree_base *tree, void *node,
 #endif
   rc = ui_dom_node_set_attribute(item, "aria-level", buf);
   if (rc != UI_ERROR_NONE)
-    return rc;
+    goto cleanup;
 
 #if defined(_MSC_VER)
   sprintf_s(buf, sizeof(buf), "%lu", (unsigned long)posinset);
@@ -568,7 +576,7 @@ static ui_error_t render_recursive(struct ui_tree_base *tree, void *node,
 #endif
   rc = ui_dom_node_set_attribute(item, "aria-posinset", buf);
   if (rc != UI_ERROR_NONE)
-    return rc;
+    goto cleanup;
 
 #if defined(_MSC_VER)
   sprintf_s(buf, sizeof(buf), "%lu", (unsigned long)setsize);
@@ -577,65 +585,74 @@ static ui_error_t render_recursive(struct ui_tree_base *tree, void *node,
 #endif
   rc = ui_dom_node_set_attribute(item, "aria-setsize", buf);
   if (rc != UI_ERROR_NONE)
-    return rc;
+    goto cleanup;
 
   if (tree->selection_model) {
     rc = ui_selection_model_is_selected(tree->selection_model, node,
                                         &is_selected);
     if (rc != UI_ERROR_NONE)
-      return rc;
+      goto cleanup;
   }
   if (is_selected) {
     rc = ui_dom_node_set_attribute(item, "aria-selected", "true");
     if (rc != UI_ERROR_NONE)
-      return rc;
+      goto cleanup;
   }
 
   rc = tree->model.render_node(node, item, tree->model.user_data);
   if (rc != UI_ERROR_NONE)
-    return rc;
+    goto cleanup;
 
   child_count = tree->model.get_child_count(node, tree->model.user_data);
   if (child_count > 0) {
     int expanded = 0;
     rc = tree_base_is_expanded_internal(tree, node, &expanded);
     if (rc != UI_ERROR_NONE)
-      return rc;
+      goto cleanup;
     rc = ui_dom_node_set_attribute(item, "aria-expanded",
                                    expanded ? "true" : "false");
     if (rc != UI_ERROR_NONE)
-      return rc;
+      goto cleanup;
 
     if (expanded) {
       rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &group);
       if (rc != UI_ERROR_NONE)
-        return rc;
+        goto cleanup;
 
       rc = ui_dom_node_append_child(item, group);
       if (rc != UI_ERROR_NONE)
-        return rc;
+        goto cleanup;
       rc = ui_dom_node_set_attribute(group, "role", "group");
       if (rc != UI_ERROR_NONE)
-        return rc;
+        goto cleanup;
 
       for (i = 0; i < child_count; i++) {
         void *child = tree->model.get_child(node, i, tree->model.user_data);
         rc =
             render_recursive(tree, child, group, level + 1, i + 1, child_count);
         if (rc != UI_ERROR_NONE)
-          return rc;
+          goto cleanup;
       }
     }
   }
 
   return UI_ERROR_NONE;
+
+cleanup:
+  if (group && !group->parent) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(group));
+  }
+  if (item && !item->parent) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(item));
+  }
+  return rc;
 }
 
 /** @brief ui_tree_base_render function. */
 ui_error_t ui_tree_base_render(struct ui_tree_base *tree,
                                struct ui_dom_node *container) {
   struct ui_dom_node *tree_root = NULL;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
   size_t root_count, i;
 
   if (!tree || !container)
@@ -647,8 +664,7 @@ ui_error_t ui_tree_base_render(struct ui_tree_base *tree,
 
   rc = ui_dom_node_set_attribute(tree_root, "role", "tree");
   if (rc != UI_ERROR_NONE) {
-    ui_dom_node_destroy(tree_root);
-    return rc;
+    goto cleanup;
   }
 
   root_count = tree->model.get_root_count(tree->model.user_data);
@@ -656,18 +672,22 @@ ui_error_t ui_tree_base_render(struct ui_tree_base *tree,
     void *root_node = tree->model.get_root_node(i, tree->model.user_data);
     rc = render_recursive(tree, root_node, tree_root, 1, i + 1, root_count);
     if (rc != UI_ERROR_NONE) {
-      ui_dom_node_destroy(tree_root);
-      return rc;
+      goto cleanup;
     }
   }
 
   rc = ui_dom_node_append_child(container, tree_root);
   if (rc != UI_ERROR_NONE) {
-    ui_dom_node_destroy(tree_root);
-    return rc;
+    goto cleanup;
   }
 
   return UI_ERROR_NONE;
+
+cleanup:
+  if (tree_root && !tree_root->parent) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(tree_root));
+  }
+  return rc;
 }
 
 /** @brief ui_tree_base_bind_data function. */
@@ -681,6 +701,14 @@ ui_error_t ui_tree_base_bind_data(struct ui_tree_base *widget,
 }
 
 #ifdef UI_TEST_MOCK_ALLOC
+/**
+ * @brief Mock get_node_index internal wrapper implementation.
+ * @param tree Tree pointer.
+ * @param parent Parent node.
+ * @param node Node identifier.
+ * @param out_index Output index pointer.
+ * @return Return value.
+ */
 static ui_error_t tree_base_get_node_index_internal(struct ui_tree_base *tree,
                                                     void *parent, void *node,
                                                     size_t *out_index) {
@@ -690,6 +718,13 @@ static ui_error_t tree_base_get_node_index_internal(struct ui_tree_base *tree,
   return get_node_index(tree, parent, node, out_index);
 }
 
+/**
+ * @brief Mock get_next_visible_node internal wrapper implementation.
+ * @param tree Tree pointer.
+ * @param node Node identifier.
+ * @param out_next Output next node pointer.
+ * @return Return value.
+ */
 static ui_error_t
 tree_base_get_next_visible_node_internal(struct ui_tree_base *tree, void *node,
                                          void **out_next) {
@@ -699,6 +734,13 @@ tree_base_get_next_visible_node_internal(struct ui_tree_base *tree, void *node,
   return get_next_visible_node(tree, node, out_next);
 }
 
+/**
+ * @brief Mock get_prev_visible_node internal wrapper implementation.
+ * @param tree Tree pointer.
+ * @param node Node identifier.
+ * @param out_prev Output prev node pointer.
+ * @return Return value.
+ */
 static ui_error_t
 tree_base_get_prev_visible_node_internal(struct ui_tree_base *tree, void *node,
                                          void **out_prev) {

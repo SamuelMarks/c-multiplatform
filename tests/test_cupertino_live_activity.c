@@ -409,12 +409,22 @@ TEST test_live_activity_mock_failures(void) {
     g_cupertino_live_activity_mock_update_palette_fail = 1;
     rc = cupertino_live_activity_set_ambient_light(activity, 50.0f, &is_night);
     ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+    rc = cupertino_live_activity_set_standby_mode(activity, 1);
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+    ASSERT_EQ(0, activity->standby_mode_enabled);
     g_cupertino_live_activity_mock_update_palette_fail = 0;
+
+    g_cupertino_live_activity_mock_apply_geometry_fail = 1;
+    rc = cupertino_live_activity_set_layout(
+        activity, CUPERTINO_LIVE_ACTIVITY_LAYOUT_EXPANDED);
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+    ASSERT_EQ(CUPERTINO_LIVE_ACTIVITY_LAYOUT_COMPACT, activity->layout);
+    g_cupertino_live_activity_mock_apply_geometry_fail = 0;
 
     /* Destroy fail branch */
     g_cupertino_live_activity_mock_card_destroy_fail = 1;
     rc = cupertino_live_activity_destroy(activity);
-    ASSERT_EQ(UI_ERROR_NONE, rc);
+    ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
     g_cupertino_live_activity_mock_card_destroy_fail = 0;
     if (g_cupertino_live_activity_last_created_card) {
       rc = ui_card_base_destroy(g_cupertino_live_activity_last_created_card);

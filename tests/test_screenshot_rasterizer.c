@@ -219,7 +219,13 @@ TEST test_rasterizer_oom_injection(void) {
      * crashing */
     ASSERT_EQ(UI_ERROR_NONE, rc);
     g_malloc_fail_countdown = -1;
+
+    rc = rasterizer_unload_font();
+    ASSERT_EQ(UI_ERROR_NONE, rc);
   }
+
+  rc = rasterizer_unload_font();
+  ASSERT_EQ(UI_ERROR_NONE, rc);
 
   rc = canvas_destroy(c);
   ASSERT_EQ(UI_ERROR_NONE, rc);

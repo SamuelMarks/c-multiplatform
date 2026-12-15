@@ -11,10 +11,20 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force search bar base init failure. */
 int g_cupertino_search_bar_mock_init_fail = 0;
+/** @brief Mock flag to force search bar base cleanup failure. */
 int g_cupertino_search_bar_mock_cleanup_fail = 0;
+/** @brief Mock flag to force search bar base set_query failure. */
 int g_cupertino_search_bar_mock_set_query_fail = 0;
 
+/**
+ * @brief Mock wrapper for ui_search_bar_base_init.
+ * @param base Search bar base struct.
+ * @param comp Core UI component.
+ * @param cva Control value accessor.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_search_bar_base_init(struct ui_search_bar_base *base,
                           struct ui_component *comp,
@@ -22,38 +32,60 @@ mock_search_bar_base_init(struct ui_search_bar_base *base,
   if (g_cupertino_search_bar_mock_init_fail) {
     return UI_ERROR_UNKNOWN;
   }
-  return ui_search_bar_base_init(base, comp, cva);
+  return (ui_search_bar_base_init)(base, comp, cva);
 }
 #undef ui_search_bar_base_init
 /** @cond */
 #define ui_search_bar_base_init mock_search_bar_base_init
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_search_bar_base_cleanup.
+ * @param base Search bar base struct.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_search_bar_base_cleanup(struct ui_search_bar_base *base) {
   if (g_cupertino_search_bar_mock_cleanup_fail) {
-    return UI_ERROR_UNKNOWN;
+    return ui_error_coalesce_destroy(UI_ERROR_UNKNOWN,
+                                     (ui_search_bar_base_cleanup)(base));
   }
-  return ui_search_bar_base_cleanup(base);
+  return (ui_search_bar_base_cleanup)(base);
 }
 #undef ui_search_bar_base_cleanup
 /** @cond */
 #define ui_search_bar_base_cleanup mock_search_bar_base_cleanup
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_search_bar_base_set_query.
+ * @param base Search bar base struct.
+ * @param query Query text.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_search_bar_base_set_query(struct ui_search_bar_base *base,
                                const char *query) {
   if (g_cupertino_search_bar_mock_set_query_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_search_bar_base_set_query(base, query);
+  return (ui_search_bar_base_set_query)(base, query);
 }
 #undef ui_search_bar_base_set_query
 /** @cond */
 #define ui_search_bar_base_set_query mock_search_bar_base_set_query
 /** @endcond */
 #endif
+
+/**
+ * @brief Helper tearing down embedded ui_search_bar_base state.
+ * @param base Search bar base struct.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t
+search_bar_base_cleanup_destroy(struct ui_search_bar_base *base) {
+  return ui_search_bar_base_cleanup(base);
+}
 
 /** @brief cupertino_search_bar_cva_write_value function. */
 static ui_error_t
@@ -93,8 +125,8 @@ ui_error_t
 cupertino_search_bar_create(struct ui_engine *engine,
                             const struct cupertino_search_bar_descriptor *desc,
                             struct cupertino_search_bar **out_search_bar) {
-  struct cupertino_search_bar *bar;
-  ui_error_t rc;
+  struct cupertino_search_bar *bar = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
   size_t i;
 
   if (!engine || !desc || !out_search_bar) {
@@ -113,21 +145,17 @@ cupertino_search_bar_create(struct ui_engine *engine,
 
   memset(bar, 0, sizeof(*bar));
 
-  bar->component = (struct ui_component *)C_MULTIPLATFORM_MALLOC(
-      sizeof(struct ui_component));
-  if (!bar->component) {
-    C_MULTIPLATFORM_FREE(bar);
-    return UI_ERROR_OUT_OF_MEMORY;
+  rc = ui_component_create(&bar->component);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
-  memset(bar->component, 0, sizeof(*bar->component));
 
   rc = ui_search_bar_base_init(&bar->base, bar->component, &bar->cva);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(bar->component);
-    C_MULTIPLATFORM_FREE(bar);
-    return rc;
+    goto cleanup;
   }
 
+  bar->cva.component = bar;
   bar->cva.write_value = cupertino_search_bar_cva_write_value;
   bar->cva.set_disabled_state = cupertino_search_bar_cva_set_disabled_state;
 
@@ -158,36 +186,45 @@ cupertino_search_bar_create(struct ui_engine *engine,
   }
 
   *out_search_bar = bar;
-  return UI_ERROR_NONE;
+  bar = NULL;
+
+cleanup:
+  if (bar) {
+    if (bar->component) {
+      rc = ui_error_coalesce_destroy(rc, ui_component_destroy(bar->component));
+    }
+    C_MULTIPLATFORM_FREE(bar);
+  }
+  return rc;
 }
 
 /** @brief cupertino_search_bar_destroy function. */
 ui_error_t
 cupertino_search_bar_destroy(struct cupertino_search_bar *search_bar) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!search_bar) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_search_bar_base_cleanup(&search_bar->base);
-  if (rc != UI_ERROR_NONE) {
-    return rc;
-  }
+  rc = ui_error_coalesce_destroy(
+      rc, search_bar_base_cleanup_destroy(&search_bar->base));
 
   if (search_bar->component) {
-    C_MULTIPLATFORM_FREE(search_bar->component);
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_component_destroy(search_bar->component));
     search_bar->component = NULL;
   }
 
   C_MULTIPLATFORM_FREE(search_bar);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief cupertino_search_bar_set_query function. */
 ui_error_t
 cupertino_search_bar_set_query(struct cupertino_search_bar *search_bar,
                                const char *query) {
+  char tmp_buf[256];
   ui_error_t rc;
 
   if (!search_bar) {
@@ -196,21 +233,21 @@ cupertino_search_bar_set_query(struct cupertino_search_bar *search_bar,
 
   if (query) {
 #if defined(_MSC_VER)
-    strncpy_s(search_bar->query_buf, sizeof(search_bar->query_buf), query,
-              sizeof(search_bar->query_buf) - 1);
+    strncpy_s(tmp_buf, sizeof(tmp_buf), query, sizeof(tmp_buf) - 1);
 #else
-    strncpy(search_bar->query_buf, query, sizeof(search_bar->query_buf) - 1);
-    search_bar->query_buf[sizeof(search_bar->query_buf) - 1] = '\0';
+    strncpy(tmp_buf, query, sizeof(tmp_buf) - 1);
+    tmp_buf[sizeof(tmp_buf) - 1] = '\0';
 #endif
   } else {
-    search_bar->query_buf[0] = '\0';
+    tmp_buf[0] = '\0';
   }
 
-  rc = ui_search_bar_base_set_query(&search_bar->base, search_bar->query_buf);
+  rc = ui_search_bar_base_set_query(&search_bar->base, tmp_buf);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
 
+  memcpy(search_bar->query_buf, tmp_buf, sizeof(search_bar->query_buf));
   return UI_ERROR_NONE;
 }
 

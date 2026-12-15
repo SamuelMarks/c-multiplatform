@@ -54,7 +54,12 @@ struct ui_adaptive_pane_scaffold_base {
   int dialog_levitation; /**< dialog_levitation field. */
 };
 
-/** @brief sampler_set_width_class_attr function. */
+/**
+ * @brief Updates the `data-width-class` DOM attribute on the root node.
+ * @param root_node Root DOM node.
+ * @param wc Window width class enumerator.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 static ui_error_t
 sampler_set_width_class_attr(struct ui_dom_node *root_node,
                              enum ui_adaptive_window_width_class wc) {
@@ -73,7 +78,11 @@ sampler_set_width_class_attr(struct ui_dom_node *root_node,
   return ui_dom_node_set_attribute(root_node, "data-width-class", str);
 }
 
-/** @brief sampler_update_pane_visibility function. */
+/**
+ * @brief Updates `data-visible` attributes on all pane slot DOM nodes.
+ * @param scaffold Adaptive pane scaffold instance.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 static ui_error_t sampler_update_pane_visibility(
     struct ui_adaptive_pane_scaffold_base *scaffold) {
   ui_error_t rc;
@@ -139,12 +148,17 @@ static ui_error_t sampler_update_pane_visibility(
   return UI_ERROR_NONE;
 }
 
-/** @brief ui_adaptive_pane_scaffold_base_create function. */
+/**
+ * @brief Creates a new adaptive pane scaffold coordinator.
+ * @param type Scaffold layout type.
+ * @param out_scaffold Output pointer receiving the created scaffold.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 ui_error_t ui_adaptive_pane_scaffold_base_create(
     enum ui_adaptive_scaffold_type type,
     struct ui_adaptive_pane_scaffold_base **out_scaffold) {
   struct ui_adaptive_pane_scaffold_base *scaffold = NULL;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (out_scaffold == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -164,28 +178,25 @@ ui_error_t ui_adaptive_pane_scaffold_base_create(
 
   rc = ui_component_create(&scaffold->component);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(scaffold);
-    return rc;
+    goto cleanup;
   }
 
   /* Root container */
   rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &scaffold->root_node);
   if (rc != UI_ERROR_NONE) {
-    ui_adaptive_pane_scaffold_base_destroy(scaffold);
-    return rc;
+    goto cleanup;
   }
+  scaffold->component->shadow_root = scaffold->root_node;
 
   rc = ui_dom_node_set_tag_name(scaffold->root_node, "div");
   if (rc != UI_ERROR_NONE) {
-    ui_adaptive_pane_scaffold_base_destroy(scaffold);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_dom_node_set_attribute(scaffold->root_node, "class",
                                  "ui-adaptive-pane-scaffold");
   if (rc != UI_ERROR_NONE) {
-    ui_adaptive_pane_scaffold_base_destroy(scaffold);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_dom_node_set_attribute(scaffold->root_node, "data-layout",
@@ -193,115 +204,133 @@ ui_error_t ui_adaptive_pane_scaffold_base_create(
                                      ? "list-detail"
                                      : "supporting-pane");
   if (rc != UI_ERROR_NONE) {
-    ui_adaptive_pane_scaffold_base_destroy(scaffold);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_dom_node_set_attribute(scaffold->root_node, "data-width-class",
                                  "expanded");
   if (rc != UI_ERROR_NONE) {
-    ui_adaptive_pane_scaffold_base_destroy(scaffold);
-    return rc;
+    goto cleanup;
   }
 
   /* Primary slot */
   rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT,
                           &scaffold->primary_slot_node);
   if (rc != UI_ERROR_NONE) {
-    ui_adaptive_pane_scaffold_base_destroy(scaffold);
-    return rc;
+    goto cleanup;
   }
   rc = ui_dom_node_set_tag_name(scaffold->primary_slot_node, "div");
   if (rc != UI_ERROR_NONE) {
-    ui_adaptive_pane_scaffold_base_destroy(scaffold);
-    return rc;
+    goto cleanup;
   }
   rc = ui_dom_node_set_attribute(scaffold->primary_slot_node, "class",
                                  "ui-adaptive-pane-slot ui-pane-primary");
   if (rc != UI_ERROR_NONE) {
-    ui_adaptive_pane_scaffold_base_destroy(scaffold);
-    return rc;
+    goto cleanup;
   }
   rc = ui_dom_node_append_child(scaffold->root_node,
                                 scaffold->primary_slot_node);
   if (rc != UI_ERROR_NONE) {
-    ui_adaptive_pane_scaffold_base_destroy(scaffold);
-    return rc;
+    goto cleanup;
   }
 
   /* Secondary slot */
   rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT,
                           &scaffold->secondary_slot_node);
   if (rc != UI_ERROR_NONE) {
-    ui_adaptive_pane_scaffold_base_destroy(scaffold);
-    return rc;
+    goto cleanup;
   }
   rc = ui_dom_node_set_tag_name(scaffold->secondary_slot_node, "div");
   if (rc != UI_ERROR_NONE) {
-    ui_adaptive_pane_scaffold_base_destroy(scaffold);
-    return rc;
+    goto cleanup;
   }
   rc = ui_dom_node_set_attribute(scaffold->secondary_slot_node, "class",
                                  "ui-adaptive-pane-slot ui-pane-secondary");
   if (rc != UI_ERROR_NONE) {
-    ui_adaptive_pane_scaffold_base_destroy(scaffold);
-    return rc;
+    goto cleanup;
   }
   rc = ui_dom_node_append_child(scaffold->root_node,
                                 scaffold->secondary_slot_node);
   if (rc != UI_ERROR_NONE) {
-    ui_adaptive_pane_scaffold_base_destroy(scaffold);
-    return rc;
+    goto cleanup;
   }
 
   /* Supporting slot */
   rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT,
                           &scaffold->supporting_slot_node);
   if (rc != UI_ERROR_NONE) {
-    ui_adaptive_pane_scaffold_base_destroy(scaffold);
-    return rc;
+    goto cleanup;
   }
   rc = ui_dom_node_set_tag_name(scaffold->supporting_slot_node, "div");
   if (rc != UI_ERROR_NONE) {
-    ui_adaptive_pane_scaffold_base_destroy(scaffold);
-    return rc;
+    goto cleanup;
   }
   rc = ui_dom_node_set_attribute(scaffold->supporting_slot_node, "class",
                                  "ui-adaptive-pane-slot ui-pane-supporting");
   if (rc != UI_ERROR_NONE) {
-    ui_adaptive_pane_scaffold_base_destroy(scaffold);
-    return rc;
+    goto cleanup;
   }
   rc = ui_dom_node_append_child(scaffold->root_node,
                                 scaffold->supporting_slot_node);
   if (rc != UI_ERROR_NONE) {
-    ui_adaptive_pane_scaffold_base_destroy(scaffold);
-    return rc;
+    goto cleanup;
   }
 
   rc = sampler_update_pane_visibility(scaffold);
   if (rc != UI_ERROR_NONE) {
-    ui_adaptive_pane_scaffold_base_destroy(scaffold);
-    return rc;
+    goto cleanup;
   }
 
-  scaffold->component->shadow_root = scaffold->root_node;
   *out_scaffold = scaffold;
   return UI_ERROR_NONE;
+
+cleanup:
+  if (scaffold) {
+    if (scaffold->supporting_slot_node &&
+        scaffold->supporting_slot_node->parent == NULL) {
+      rc = ui_error_coalesce_destroy(
+          rc, ui_dom_node_destroy(scaffold->supporting_slot_node));
+      scaffold->supporting_slot_node = NULL;
+    }
+    if (scaffold->secondary_slot_node &&
+        scaffold->secondary_slot_node->parent == NULL) {
+      rc = ui_error_coalesce_destroy(
+          rc, ui_dom_node_destroy(scaffold->secondary_slot_node));
+      scaffold->secondary_slot_node = NULL;
+    }
+    if (scaffold->primary_slot_node &&
+        scaffold->primary_slot_node->parent == NULL) {
+      rc = ui_error_coalesce_destroy(
+          rc, ui_dom_node_destroy(scaffold->primary_slot_node));
+      scaffold->primary_slot_node = NULL;
+    }
+    rc = ui_error_coalesce_destroy(
+        rc, ui_adaptive_pane_scaffold_base_destroy(scaffold));
+  }
+  return rc;
 }
 
-/** @brief ui_adaptive_pane_scaffold_base_destroy function. */
+/**
+ * @brief Destroys an adaptive pane scaffold coordinator.
+ * @param scaffold Scaffold instance to destroy.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 ui_error_t ui_adaptive_pane_scaffold_base_destroy(
     struct ui_adaptive_pane_scaffold_base *scaffold) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (scaffold == NULL) {
     return UI_ERROR_NONE;
   }
 
-  ui_component_destroy(scaffold->component);
-  scaffold->component = NULL;
+  if (scaffold->component != NULL) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_component_destroy(scaffold->component));
+    scaffold->component = NULL;
+  }
 
   C_MULTIPLATFORM_FREE(scaffold);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief ui_adaptive_pane_scaffold_base_get_component function. */

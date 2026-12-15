@@ -680,6 +680,16 @@ void dummy_test_destroy_fail(void) {
   }
 
   if (ui_renderer_gles2_create(&backend) == 0) {
+    extern int g_mock_gles2_link_status_fail;
+    g_mock_gles2_link_status_fail = 1;
+    if (backend->init(backend, NULL, NULL) == UI_ERROR_NONE) {
+      /* handled */
+    }
+    g_mock_gles2_link_status_fail = 0;
+    ui_renderer_gles2_destroy(backend);
+  }
+
+  if (ui_renderer_gles2_create(&backend) == 0) {
     unsigned int shdr = 0;
     g_mock_cgl_context_null = 1;
     if (backend->init(backend, NULL, NULL) == UI_ERROR_NONE) {

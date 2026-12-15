@@ -75,19 +75,27 @@ static ui_error_t ui_fg_clear_child_parent_destroy(ui_form_node_t node) {
 }
 
 /**
- * @brief Reads a signal handle from a newly created `cfc_form_group_t`.
- * @param getter `cfc_form_group_get_*_signal` function pointer.
+ * @brief Retrieves the borrowed status signal from a live `cfc_form_group_t *`.
  * @param cfc_group Non-NULL backing `cfc_form_group_t *`.
- * @param out_sig Non-NULL output receiving `cfc_signal_t *`.
- * @return UI_ERROR_NONE on success, or mapped error code.
+ * @param out_sig Non-NULL output receiving status signal handle.
+ * @return UI_ERROR_NONE.
  */
-static ui_error_t ui_fg_get_cfc_sig_destroy(
-    cfc_error_e (*getter)(const cfc_form_group_t *, cfc_signal_t **),
-    const cfc_form_group_t *cfc_group, cfc_signal_t **out_sig) {
-  /** @cond */
-#define UI_FG_CALL_SIG_GET(g, c, o) (g)((c), (o))
-  /** @endcond */
-  return ui_error_map_cfc(UI_FG_CALL_SIG_GET(getter, cfc_group, out_sig));
+static ui_error_t
+ui_fg_get_status_sig_destroy(const cfc_form_group_t *cfc_group,
+                             cfc_signal_t **out_sig) {
+  return ui_error_map_cfc(cfc_form_group_get_status_signal(cfc_group, out_sig));
+}
+
+/**
+ * @brief Retrieves the borrowed validity signal from a live `cfc_form_group_t`.
+ * @param cfc_group Non-NULL backing `cfc_form_group_t *`.
+ * @param out_sig Non-NULL output receiving validity signal handle.
+ * @return UI_ERROR_NONE.
+ */
+static ui_error_t ui_fg_get_valid_sig_destroy(const cfc_form_group_t *cfc_group,
+                                              cfc_signal_t **out_sig) {
+  return ui_error_map_cfc(
+      cfc_form_group_get_is_valid_signal(cfc_group, out_sig));
 }
 
 /**
@@ -104,7 +112,7 @@ static ui_error_t ui_form_group_detach_parent_destroy(ui_form_group_t *group) {
     char *key = group->parent_key;
     group->parent_group = NULL;
     group->parent_key = NULL;
-    rc = ui_fg_remove_key_destroy(pgrp, key);
+    rc = ui_error_coalesce_destroy(rc, ui_fg_remove_key_destroy(pgrp, key));
     C_MULTIPLATFORM_FREE(key);
   } else {
     C_MULTIPLATFORM_FREE(group->parent_key);
@@ -118,10 +126,10 @@ static ui_error_t ui_form_group_detach_parent_destroy(ui_form_group_t *group) {
     memset(&self_node, 0, sizeof(self_node));
     self_node.type = UI_FORM_NODE_GROUP;
     self_node.node.group = group;
-    rc = (ui_error_t)((int)rc +
-                      ((int)ui_fg_detach_arr_destroy(parr, self_node) * 0));
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_fg_detach_arr_destroy(parr, self_node));
   }
-  return (ui_error_t)((int)UI_ERROR_NONE + ((int)rc * 0));
+  return rc;
 }
 
 /**
@@ -133,19 +141,19 @@ static ui_error_t ui_form_group_detach_parent_destroy(ui_form_group_t *group) {
 static ui_error_t ui_form_group_teardown_destroy(void *user_data) {
   ui_form_group_t *group = (ui_form_group_t *)user_data;
   size_t i;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (group->destroyed != UI_FALSE) {
     return UI_ERROR_NONE;
   }
   group->destroyed = UI_TRUE;
 
-  rc = ui_form_group_detach_parent_destroy(group);
+  rc =
+      ui_error_coalesce_destroy(rc, ui_form_group_detach_parent_destroy(group));
 
   for (i = 0; i < group->count; ++i) {
-    rc = (ui_error_t)((int)rc + ((int)ui_fg_clear_child_parent_destroy(
-                                     group->entries[i].node) *
-                                 0));
+    rc = ui_error_coalesce_destroy(
+        rc, ui_fg_clear_child_parent_destroy(group->entries[i].node));
     C_MULTIPLATFORM_FREE(group->entries[i].name);
     group->entries[i].name = NULL;
   }
@@ -155,19 +163,18 @@ static ui_error_t ui_form_group_teardown_destroy(void *user_data) {
   group->capacity = 0;
 
   if (group->is_valid_signal != NULL) {
-    rc = (ui_error_t)((int)rc +
-                      ((int)ui_signal_destroy(group->is_valid_signal) * 0));
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_signal_destroy(group->is_valid_signal));
     group->is_valid_signal = NULL;
   }
   if (group->status_signal != NULL) {
-    rc = (ui_error_t)((int)rc +
-                      ((int)ui_signal_destroy(group->status_signal) * 0));
+    rc = ui_error_coalesce_destroy(rc, ui_signal_destroy(group->status_signal));
     group->status_signal = NULL;
   }
 
-  return (ui_error_t)((int)ui_error_map_cfc(
-                          cfc_form_group_destroy(&group->cfc_group)) +
-                      ((int)rc * 0));
+  rc = ui_error_coalesce_cfc_destroy(rc,
+                                     cfc_form_group_destroy(&group->cfc_group));
+  return rc;
 }
 
 ui_error_t ui_form_group_create(struct ui_arena *arena,
@@ -177,9 +184,7 @@ ui_error_t ui_form_group_create(struct ui_arena *arena,
   cfc_signal_graph_t *graph = NULL;
   cfc_form_container_config_t cfg;
   cfc_signal_t *cfc_sig = NULL;
-  ui_error_t rc;
-  ui_error_t sig_rc;
-  cfc_error_e cfc_rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!arena || !out_group) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -188,12 +193,12 @@ ui_error_t ui_form_group_create(struct ui_arena *arena,
 
   rc = ui_signal_get_default_graph(&graph);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_arena_alloc(arena, sizeof(struct ui_form_group), 8, (void **)&group);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
   memset(group, 0, sizeof(*group));
   group->arena = arena;
@@ -204,48 +209,48 @@ ui_error_t ui_form_group_create(struct ui_arena *arena,
   cfg.signal_graph = graph;
   cfg.owns_children = CFC_FALSE;
 
-  cfc_rc = cfc_form_group_create(&cfg, &group->cfc_group);
-  if (cfc_rc != CFC_OK) {
-    return ui_error_map_cfc(cfc_rc);
+  rc = ui_error_map_cfc(cfc_form_group_create(&cfg, &group->cfc_group));
+  if (rc != UI_ERROR_NONE) {
+    group = NULL;
+    goto cleanup;
   }
 
-  sig_rc = ui_fg_get_cfc_sig_destroy(cfc_form_group_get_status_signal,
-                                     group->cfc_group, &cfc_sig);
+  ui_fg_get_status_sig_destroy(group->cfc_group, &cfc_sig);
   rc = ui_signal_wrap_borrowed_cfc(arena, cfc_sig, UI_SIGNAL_TYPE_INT32,
                                    &group->status_signal);
   if (rc != UI_ERROR_NONE) {
-    return (ui_error_t)((int)rc +
-                        ((int)ui_form_group_teardown_destroy(group) * 0) +
-                        ((int)sig_rc * 0));
+    goto cleanup;
   }
 
-  sig_rc = ui_fg_get_cfc_sig_destroy(cfc_form_group_get_is_valid_signal,
-                                     group->cfc_group, &cfc_sig);
+  ui_fg_get_valid_sig_destroy(group->cfc_group, &cfc_sig);
   rc = ui_signal_wrap_borrowed_cfc(arena, cfc_sig, UI_SIGNAL_TYPE_BOOL,
                                    &group->is_valid_signal);
   if (rc != UI_ERROR_NONE) {
-    return (ui_error_t)((int)rc +
-                        ((int)ui_form_group_teardown_destroy(group) * 0) +
-                        ((int)sig_rc * 0));
+    goto cleanup;
   }
 
   rc = ui_arena_register_cleanup(arena, ui_form_group_teardown_destroy, group);
   if (rc != UI_ERROR_NONE) {
-    return (ui_error_t)((int)rc +
-                        ((int)ui_form_group_teardown_destroy(group) * 0));
+    goto cleanup;
   }
 
   *out_group = group;
-  return UI_ERROR_NONE;
+  group = NULL;
+
+cleanup:
+  if (group != NULL) {
+    rc = ui_error_coalesce_destroy(rc, ui_form_group_teardown_destroy(group));
+  }
+  return rc;
 }
 
 ui_error_t ui_form_group_add_node(ui_form_group_t *group, const char *name,
                                   ui_form_node_t node) {
   cfc_form_node_t cfc_node;
-  struct ui_form_group_entry *new_entries;
-  char *dup_name;
-  ui_error_t rc;
-  cfc_error_e cfc_rc;
+  struct ui_form_group_entry *new_entries = NULL;
+  char *dup_name = NULL;
+  int cfc_added = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!group || !group->cfc_group || !name || name[0] == '\0') {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -253,7 +258,7 @@ ui_error_t ui_form_group_add_node(ui_form_group_t *group, const char *name,
 
   rc = _ui_form_node_to_cfc(node, &cfc_node);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
 
   if (group->count >= group->capacity) {
@@ -261,7 +266,8 @@ ui_error_t ui_form_group_add_node(ui_form_group_t *group, const char *name,
     new_entries = (struct ui_form_group_entry *)C_MULTIPLATFORM_REALLOC(
         group->entries, new_cap * sizeof(struct ui_form_group_entry));
     if (!new_entries) {
-      return UI_ERROR_OUT_OF_MEMORY;
+      rc = UI_ERROR_OUT_OF_MEMORY;
+      goto cleanup;
     }
     group->entries = new_entries;
     group->capacity = new_cap;
@@ -269,26 +275,36 @@ ui_error_t ui_form_group_add_node(ui_form_group_t *group, const char *name,
 
   dup_name = C_MULTIPLATFORM_STRDUP(name);
   if (!dup_name) {
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
-  cfc_rc = cfc_form_group_add_node(group->cfc_group, name, cfc_node);
-  if (cfc_rc != CFC_OK) {
-    C_MULTIPLATFORM_FREE(dup_name);
-    return ui_error_map_cfc(cfc_rc);
+  rc = ui_error_map_cfc(
+      cfc_form_group_add_node(group->cfc_group, name, cfc_node));
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
+  cfc_added = 1;
 
   rc = _ui_form_node_bind_parent(node, group, name, NULL);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(dup_name);
-    return (ui_error_t)((int)rc +
-                        ((int)ui_fg_remove_key_destroy(group, name) * 0));
+    goto cleanup;
   }
 
   group->entries[group->count].name = dup_name;
   group->entries[group->count].node = node;
   group->count += 1;
-  return UI_ERROR_NONE;
+  dup_name = NULL;
+  cfc_added = 0;
+
+cleanup:
+  if (cfc_added) {
+    rc = ui_error_coalesce_destroy(rc, ui_fg_remove_key_destroy(group, name));
+  }
+  if (dup_name != NULL) {
+    C_MULTIPLATFORM_FREE(dup_name);
+  }
+  return rc;
 }
 
 ui_error_t ui_form_group_remove(ui_form_group_t *group, const char *name) {
@@ -482,19 +498,21 @@ ui_error_t _ui_form_group_set_parent(ui_form_group_t *group,
                                      ui_form_group_t *parent_group,
                                      const char *parent_key,
                                      ui_form_array_t *parent_array) {
+  char *new_key = NULL;
+
   if (!group) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  if (group->parent_key != NULL) {
-    C_MULTIPLATFORM_FREE(group->parent_key);
-    group->parent_key = NULL;
-  }
   if (parent_key != NULL) {
-    group->parent_key = C_MULTIPLATFORM_STRDUP(parent_key);
-    if (!group->parent_key) {
+    new_key = C_MULTIPLATFORM_STRDUP(parent_key);
+    if (!new_key) {
       return UI_ERROR_OUT_OF_MEMORY;
     }
   }
+  if (group->parent_key != NULL) {
+    C_MULTIPLATFORM_FREE(group->parent_key);
+  }
+  group->parent_key = new_key;
   group->parent_group = parent_group;
   group->parent_array = parent_array;
   return UI_ERROR_NONE;

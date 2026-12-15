@@ -230,6 +230,7 @@ ui_error_t ui_css_cursor_destroy(struct ui_css_cursor *cursor) {
       C_MULTIPLATFORM_FREE(current);
       current = next;
     }
+    cursor->images = NULL;
   }
   return UI_ERROR_NONE;
 }
@@ -248,6 +249,7 @@ ui_error_t ui_css_parse_cursor(const char *str,
   struct ui_css_cursor_image *head = NULL;
   struct ui_css_cursor_image *tail = NULL;
   size_t len;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!str || !out_cursor)
     return UI_ERROR_INVALID_ARGUMENT;
@@ -276,9 +278,8 @@ ui_error_t ui_css_parse_cursor(const char *str,
           (struct ui_css_cursor_image *)C_MULTIPLATFORM_MALLOC(
               sizeof(struct ui_css_cursor_image));
       if (!img) {
-        out_cursor->images = head;
-        return (ui_error_t)((int)UI_ERROR_OUT_OF_MEMORY +
-                            ((int)ui_css_cursor_destroy(out_cursor) * 0));
+        rc = UI_ERROR_OUT_OF_MEMORY;
+        goto cleanup;
       }
       img->has_hotspot = 0;
       img->hotspot_x = 0.0f;
@@ -402,9 +403,8 @@ ui_error_t ui_css_parse_cursor(const char *str,
       else if (strcmp(p, "zoom-out") == 0)
         out_cursor->keyword = UI_CSS_CURSOR_ZOOM_OUT;
       else {
-        out_cursor->images = head;
-        return (ui_error_t)((int)UI_ERROR_PARSE_FAILED +
-                            ((int)ui_css_cursor_destroy(out_cursor) * 0));
+        rc = UI_ERROR_PARSE_FAILED;
+        goto cleanup;
       }
     }
 
@@ -413,6 +413,11 @@ ui_error_t ui_css_parse_cursor(const char *str,
 
   out_cursor->images = head;
   return UI_ERROR_NONE;
+
+cleanup:
+  out_cursor->images = head;
+  ui_css_cursor_destroy(out_cursor);
+  return rc;
 }
 
 /**

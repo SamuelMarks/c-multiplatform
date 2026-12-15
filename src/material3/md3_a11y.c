@@ -271,13 +271,16 @@ ui_error_t md3_announcer_create(struct md3_announcer **out_announcer) {
 
 /** @brief md3_announcer_destroy function. */
 ui_error_t md3_announcer_destroy(struct md3_announcer *announcer) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!announcer) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_live_announcer_destroy(announcer->base);
+  if (announcer->base) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_live_announcer_destroy(announcer->base));
+  }
   C_MULTIPLATFORM_FREE(announcer);
   return rc;
 }
@@ -411,8 +414,8 @@ ui_error_t md3_a11y_sync_aria(struct ui_component *comp, const char *role,
 ui_error_t md3_a11y_trap_focus(struct ui_focus_trap **out_trap,
                                struct ui_focus_manager *manager,
                                struct ui_dom_node *root) {
-  struct ui_focus_trap *trap;
-  ui_error_t rc;
+  struct ui_focus_trap *trap = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_trap || !manager || !root) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -423,8 +426,19 @@ ui_error_t md3_a11y_trap_focus(struct ui_focus_trap **out_trap,
     return rc;
   }
 
+  rc = ui_focus_trap_activate(trap, manager, root);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
   *out_trap = trap;
-  return ui_focus_trap_activate(trap, manager, root);
+  trap = NULL;
+
+cleanup:
+  if (trap) {
+    ui_focus_trap_destroy(trap);
+  }
+  return rc;
 }
 
 /** @brief md3_a11y_release_focus function. */

@@ -52,6 +52,15 @@ extern C_MULTIPLATFORM_EXPORT ui_error_t
 ui_meter_base_create(struct ui_meter_base **out_meter);
 
 /**
+ * @brief Destroys a base meter component.
+ *
+ * @param meter The meter component to destroy.
+ * @return UI_ERROR_NONE on success, or an appropriate error code.
+ */
+extern C_MULTIPLATFORM_EXPORT ui_error_t
+ui_meter_base_destroy(struct ui_meter_base *meter);
+
+/**
  * @brief Sets the current value of the meter.
  *
  * @param meter The meter component.

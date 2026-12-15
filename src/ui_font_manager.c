@@ -146,6 +146,7 @@ ui_error_t ui_font_manager_load_font_memory(struct ui_font_manager *manager,
                                             struct ui_font **out_font) {
   struct ui_font *font;
   size_t i;
+  size_t alloc_size;
   int offset;
 
   if (!manager || !font_data || data_size == 0 || !out_font) {
@@ -158,11 +159,13 @@ ui_error_t ui_font_manager_load_font_memory(struct ui_font_manager *manager,
   }
   memset(font, 0, sizeof(struct ui_font));
 
-  font->data = (unsigned char *)C_MULTIPLATFORM_MALLOC(data_size);
+  alloc_size = (data_size < 64) ? 64 : data_size;
+  font->data = (unsigned char *)C_MULTIPLATFORM_MALLOC(alloc_size);
   if (!font->data) {
     C_MULTIPLATFORM_FREE(font);
     return UI_ERROR_OUT_OF_MEMORY;
   }
+  memset(font->data, 0, alloc_size);
 
   for (i = 0; i < data_size; ++i) {
     font->data[i] = font_data[i];
@@ -171,7 +174,7 @@ ui_error_t ui_font_manager_load_font_memory(struct ui_font_manager *manager,
   font->axes = NULL;
   font->axis_count = 0;
 
-  offset = stbtt_GetFontOffsetForIndex(font->data, 0);
+  offset = (data_size >= 12) ? stbtt_GetFontOffsetForIndex(font->data, 0) : -1;
   if (offset < 0 || !stbtt_InitFont(&font->info, font->data, offset)) {
     C_MULTIPLATFORM_FREE(font->data);
     C_MULTIPLATFORM_FREE(font);

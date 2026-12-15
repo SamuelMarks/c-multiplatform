@@ -54,6 +54,48 @@ oauth2_http_to_app_err(c_abstract_http_error_t hrc) {
 }
 
 /**
+ * @brief Coalesces a primary `c_abstract_http_error_t` with a secondary
+ * destructor status.
+ *
+ * @param primary_err Primary HTTP transport error status.
+ * @param cleanup_err Secondary cleanup or destructor status.
+ * @return `primary_err` if non-`C_ABSTRACT_HTTP_SUCCESS`, else `cleanup_err`.
+ */
+static c_abstract_http_error_t
+oauth2_http_error_coalesce_destroy(c_abstract_http_error_t primary_err,
+                                   c_abstract_http_error_t cleanup_err) {
+  return (primary_err != C_ABSTRACT_HTTP_SUCCESS) ? primary_err : cleanup_err;
+}
+
+/**
+ * @brief Releases an `HttpClient` transport and maps its status to
+ * `enum oauth2_app_error`.
+ *
+ * @param http Non-NULL HTTP client handle.
+ * @return `OAUTH2_APP_OK` on success, or mapped error code.
+ */
+static enum oauth2_app_error
+oauth2_http_client_destroy(struct HttpClient *http) {
+  return oauth2_http_to_app_err(http_client_free(http));
+}
+
+/**
+ * @brief Releases a `cdd-c` `JSON_Value` and maps its status to
+ * `enum oauth2_app_error`.
+ *
+ * @param val Optional `JSON_Value` pointer.
+ * @return `OAUTH2_APP_OK` on success, or `OAUTH2_APP_ERROR_MEMORY`.
+ */
+static enum oauth2_app_error oauth2_cdd_json_value_destroy(JSON_Value *val) {
+  cdd_c_error_t jrc;
+  if (!val) {
+    return OAUTH2_APP_OK;
+  }
+  jrc = cdd_json_value_free(val);
+  return (jrc == CDD_C_SUCCESS) ? OAUTH2_APP_OK : OAUTH2_APP_ERROR_MEMORY;
+}
+
+/**
  * @brief Allocates and populates a `struct HttpResponse` with a UTF-8 JSON
  * body.
  *
@@ -65,8 +107,10 @@ oauth2_http_to_app_err(c_abstract_http_error_t hrc) {
 static c_abstract_http_error_t
 oauth2_build_http_response(int status_code, const char *body_str,
                            struct HttpResponse **out_res) {
-  struct HttpResponse *res;
-  c_abstract_http_error_t hrc;
+  struct HttpResponse *res = NULL;
+  char *copy = NULL;
+  int res_inited = 0;
+  c_abstract_http_error_t hrc = C_ABSTRACT_HTTP_SUCCESS;
 
   res = (struct HttpResponse *)calloc(1u, sizeof(struct HttpResponse));
   if (!res) {
@@ -74,26 +118,38 @@ oauth2_build_http_response(int status_code, const char *body_str,
   }
   hrc = http_response_init(res);
   if (hrc != C_ABSTRACT_HTTP_SUCCESS) {
-    free(res);
-    return hrc;
+    goto cleanup;
   }
+  res_inited = 1;
   res->status_code = status_code;
 
   if (body_str) {
     size_t len = strlen(body_str);
-    char *copy = (char *)malloc(len + 1u);
+    copy = (char *)malloc(len + 1u);
     if (!copy) {
-      c_abstract_http_error_t fr = http_response_free(res);
-      free(res);
-      return (fr != C_ABSTRACT_HTTP_SUCCESS) ? fr : C_ABSTRACT_HTTP_ERR_NOMEM;
+      hrc = C_ABSTRACT_HTTP_ERR_NOMEM;
+      goto cleanup;
     }
     memcpy(copy, body_str, len + 1u);
     res->body = copy;
+    copy = NULL;
     res->body_len = len;
   }
 
   *out_res = res;
-  return C_ABSTRACT_HTTP_SUCCESS;
+  res = NULL;
+
+cleanup:
+  if (copy) {
+    free(copy);
+  }
+  if (res) {
+    if (res_inited) {
+      hrc = oauth2_http_error_coalesce_destroy(hrc, http_response_free(res));
+    }
+    free(res);
+  }
+  return hrc;
 }
 
 /**
@@ -108,9 +164,10 @@ static enum oauth2_app_error
 oauth2_serialize_server_users(const struct oauth2_client *client,
                               char **out_json) {
   JSON_Value *root_val = NULL;
+  JSON_Value *u_val = NULL;
   size_t i;
   cdd_c_error_t jrc;
-  enum oauth2_app_error rc;
+  enum oauth2_app_error rc = OAUTH2_APP_OK;
 
   jrc = cdd_json_value_init_array(&root_val);
   if (jrc != CDD_C_SUCCESS) {
@@ -118,35 +175,68 @@ oauth2_serialize_server_users(const struct oauth2_client *client,
   }
 
   for (i = 0; i < client->server_user_count; ++i) {
-    JSON_Value *u_val = NULL;
+    u_val = NULL;
     jrc = cdd_json_value_init_object(&u_val);
     if (jrc != CDD_C_SUCCESS) {
-      return (enum oauth2_app_error)((int)OAUTH2_APP_ERROR_MEMORY +
-                                     ((int)cdd_json_value_free(root_val) * 0));
+      rc = OAUTH2_APP_ERROR_MEMORY;
+      goto cleanup;
     }
     rc =
         oauth2_user_to_json_object(&client->server_users[i], u_val->object_val);
     if (rc != OAUTH2_APP_OK) {
-      cdd_c_error_t f1 = cdd_json_value_free(u_val);
-      return (enum oauth2_app_error)((int)rc + ((int)f1 * 0) +
-                                     ((int)cdd_json_value_free(root_val) * 0));
+      goto cleanup;
     }
     jrc = cdd_json_array_append_value(root_val->array_val, u_val);
     if (jrc != CDD_C_SUCCESS) {
-      cdd_c_error_t f1 = cdd_json_value_free(u_val);
-      return (enum oauth2_app_error)((int)OAUTH2_APP_ERROR_MEMORY +
-                                     ((int)f1 * 0) +
-                                     ((int)cdd_json_value_free(root_val) * 0));
+      rc = OAUTH2_APP_ERROR_MEMORY;
+      goto cleanup;
     }
+    u_val = NULL;
   }
 
   jrc = cdd_json_serialize_to_string(root_val, out_json);
   if (jrc != CDD_C_SUCCESS) {
-    return (enum oauth2_app_error)((int)OAUTH2_APP_ERROR_MEMORY +
-                                   ((int)cdd_json_value_free(root_val) * 0));
+    rc = OAUTH2_APP_ERROR_MEMORY;
+    goto cleanup;
   }
-  return (enum oauth2_app_error)((int)OAUTH2_APP_OK +
-                                 ((int)cdd_json_value_free(root_val) * 0));
+
+cleanup:
+  if (u_val) {
+    rc =
+        oauth2_error_coalesce_destroy(rc, oauth2_cdd_json_value_destroy(u_val));
+  }
+  if (root_val) {
+    rc = oauth2_error_coalesce_destroy(rc,
+                                       oauth2_cdd_json_value_destroy(root_val));
+  }
+  return rc;
+}
+
+/**
+ * @brief Parses an incoming JSON user body, distinguishing OOM from malformed
+ * JSON.
+ *
+ * @param body_copy NUL-terminated request body string.
+ * @param out_bad_json Non-NULL output flag set to 1 on malformed JSON.
+ * @param out_user Non-NULL destination user structure.
+ * @return `C_ABSTRACT_HTTP_SUCCESS` on parsed or malformed JSON, or
+ * `C_ABSTRACT_HTTP_ERR_NOMEM` on allocation failure.
+ */
+static c_abstract_http_error_t
+oauth2_parse_incoming_user(const char *body_copy, int *out_bad_json,
+                           struct oauth2_user *out_user) {
+  enum oauth2_app_error rc;
+
+  *out_bad_json = 0;
+  rc = oauth2_user_from_json(body_copy, out_user);
+  if (rc != OAUTH2_APP_OK) {
+    if (rc == OAUTH2_APP_ERROR_MEMORY) {
+      return oauth2_app_to_http_err(rc);
+    }
+    *out_bad_json = 1;
+    return C_ABSTRACT_HTTP_SUCCESS;
+  }
+  return C_ABSTRACT_HTTP_SUCCESS;
 }
 
 /**
@@ -163,9 +253,10 @@ oauth2_client_http_send(struct HttpTransportContext *transport,
                         const struct HttpRequest *req,
                         struct HttpResponse **out_res) {
   struct oauth2_client *client = (struct oauth2_client *)transport;
-  const char *body_text;
+  const char *body_text = NULL;
   char *json_out = NULL;
-  enum oauth2_app_error rc;
+  char *body_copy = NULL;
+  c_abstract_http_error_t hrc = C_ABSTRACT_HTTP_SUCCESS;
 
   if (!client || !req || !req->url || !out_res) {
     return C_ABSTRACT_HTTP_ERR_INVAL;
@@ -216,28 +307,23 @@ oauth2_client_http_send(struct HttpTransportContext *transport,
         }
       }
     }
-    rc = oauth2_user_to_json(&client->server_users[idx], &json_out);
-    if (rc != OAUTH2_APP_OK) {
-      return oauth2_app_to_http_err(rc);
+    hrc = oauth2_app_to_http_err(
+        oauth2_user_to_json(&client->server_users[idx], &json_out));
+    if (hrc != C_ABSTRACT_HTTP_SUCCESS) {
+      goto cleanup;
     }
-    {
-      c_abstract_http_error_t hrc;
-      hrc = oauth2_build_http_response(409, json_out, out_res);
-      if (hrc != C_ABSTRACT_HTTP_SUCCESS) {
-        free(json_out);
-        return hrc;
-      }
-      free(json_out);
-      return C_ABSTRACT_HTTP_SUCCESS;
+    hrc = oauth2_build_http_response(409, json_out, out_res);
+    if (hrc != C_ABSTRACT_HTTP_SUCCESS) {
+      goto cleanup;
     }
+    goto cleanup;
   }
 
   /* 4. POST / PUT / PATCH /api/v1/users[/:id] */
   if (req->method == HTTP_POST || req->method == HTTP_PUT ||
       req->method == HTTP_PATCH) {
     struct oauth2_user incoming;
-    char *body_copy = NULL;
-    c_abstract_http_error_t hrc;
+    int bad_json = 0;
 
     if (!body_text || req->body_len == 0) {
       return oauth2_build_http_response(400, "{\"error\":\"empty_body\"}",
@@ -245,39 +331,41 @@ oauth2_client_http_send(struct HttpTransportContext *transport,
     }
     body_copy = (char *)malloc(req->body_len + 1u);
     if (!body_copy) {
-      return C_ABSTRACT_HTTP_ERR_NOMEM;
+      hrc = C_ABSTRACT_HTTP_ERR_NOMEM;
+      goto cleanup;
     }
     memcpy(body_copy, body_text, req->body_len);
     body_copy[req->body_len] = '\0';
 
-    rc = oauth2_user_from_json(body_copy, &incoming);
-    if (rc != OAUTH2_APP_OK) {
-      free(body_copy);
-      if (rc == OAUTH2_APP_ERROR_MEMORY) {
-        return oauth2_app_to_http_err(rc);
-      }
-      return oauth2_build_http_response(400, "{\"error\":\"invalid_json\"}",
-                                        out_res);
+    hrc = oauth2_parse_incoming_user(body_copy, &bad_json, &incoming);
+    if (hrc != C_ABSTRACT_HTTP_SUCCESS) {
+      goto cleanup;
     }
-    free(body_copy);
-    incoming.sync_status = OAUTH2_SYNC_STATUS_SYNCED;
-    rc = oauth2_client_upsert_user(client, &incoming);
-    if (rc != OAUTH2_APP_OK) {
-      return oauth2_app_to_http_err(rc);
+    if (bad_json) {
+      hrc = oauth2_build_http_response(400, "{\"error\":\"invalid_json\"}",
+                                       out_res);
+      if (hrc != C_ABSTRACT_HTTP_SUCCESS) {
+        goto cleanup;
+      }
+      goto cleanup;
     }
 
-    rc = oauth2_user_to_json(&incoming, &json_out);
-    if (rc != OAUTH2_APP_OK) {
-      return oauth2_app_to_http_err(rc);
+    incoming.sync_status = OAUTH2_SYNC_STATUS_SYNCED;
+    hrc = oauth2_app_to_http_err(oauth2_client_upsert_user(client, &incoming));
+    if (hrc != C_ABSTRACT_HTTP_SUCCESS) {
+      goto cleanup;
+    }
+
+    hrc = oauth2_app_to_http_err(oauth2_user_to_json(&incoming, &json_out));
+    if (hrc != C_ABSTRACT_HTTP_SUCCESS) {
+      goto cleanup;
     }
     hrc = oauth2_build_http_response((req->method == HTTP_POST) ? 201 : 200,
                                      json_out, out_res);
     if (hrc != C_ABSTRACT_HTTP_SUCCESS) {
-      free(json_out);
-      return hrc;
+      goto cleanup;
     }
-    free(json_out);
-    return C_ABSTRACT_HTTP_SUCCESS;
+    goto cleanup;
   }
 
   /* 5. DELETE /api/v1/users/:id */
@@ -300,27 +388,31 @@ oauth2_client_http_send(struct HttpTransportContext *transport,
   }
 
   /* 6. GET /api/v1/users[?since=...] */
-  rc = oauth2_serialize_server_users(client, &json_out);
-  if (rc != OAUTH2_APP_OK) {
-    return oauth2_app_to_http_err(rc);
+  hrc =
+      oauth2_app_to_http_err(oauth2_serialize_server_users(client, &json_out));
+  if (hrc != C_ABSTRACT_HTTP_SUCCESS) {
+    goto cleanup;
   }
-  {
-    c_abstract_http_error_t hrc;
-    hrc = oauth2_build_http_response(200, json_out, out_res);
-    if (hrc != C_ABSTRACT_HTTP_SUCCESS) {
-      free(json_out);
-      return hrc;
-    }
+  hrc = oauth2_build_http_response(200, json_out, out_res);
+  if (hrc != C_ABSTRACT_HTTP_SUCCESS) {
+    goto cleanup;
+  }
+
+cleanup:
+  if (body_copy) {
+    free(body_copy);
+  }
+  if (json_out) {
     free(json_out);
-    return C_ABSTRACT_HTTP_SUCCESS;
   }
+  return hrc;
 }
 
 enum oauth2_app_error oauth2_client_init(const char *base_url,
                                          struct oauth2_client **out_client) {
-  struct oauth2_client *cli;
-  enum oauth2_app_error rc;
-  c_abstract_http_error_t hrc;
+  struct oauth2_client *cli = NULL;
+  int http_inited = 0;
+  enum oauth2_app_error rc = OAUTH2_APP_OK;
 
   if (out_client == NULL) {
     return OAUTH2_APP_ERROR_INVALID_PARAM;
@@ -333,11 +425,11 @@ enum oauth2_app_error oauth2_client_init(const char *base_url,
   }
 
   memset(cli, 0, sizeof(struct oauth2_client));
-  hrc = http_client_init(&cli->http);
-  if (hrc != C_ABSTRACT_HTTP_SUCCESS) {
-    free(cli);
-    return oauth2_http_to_app_err(hrc);
+  rc = oauth2_http_to_app_err(http_client_init(&cli->http));
+  if (rc != OAUTH2_APP_OK) {
+    goto cleanup;
   }
+  http_inited = 1;
   cli->http.transport = (struct HttpTransportContext *)cli;
   cli->http.send = oauth2_client_http_send;
 
@@ -345,34 +437,29 @@ enum oauth2_app_error oauth2_client_init(const char *base_url,
                           (base_url != NULL) ? base_url
                                              : "http://127.0.0.1:8080");
   if (rc != OAUTH2_APP_OK) {
-    free(cli);
-    return rc;
+    goto cleanup;
   }
 
   rc = oauth2_user_init(&cli->server_users[0]);
   if (rc != OAUTH2_APP_OK) {
-    free(cli);
-    return rc;
+    goto cleanup;
   }
   rc = oauth2_safe_strcpy(cli->server_users[0].id,
                           sizeof(cli->server_users[0].id), "srv_user_admin");
   if (rc != OAUTH2_APP_OK) {
-    free(cli);
-    return rc;
+    goto cleanup;
   }
   rc =
       oauth2_safe_strcpy(cli->server_users[0].username,
                          sizeof(cli->server_users[0].username), "online_admin");
   if (rc != OAUTH2_APP_OK) {
-    free(cli);
-    return rc;
+    goto cleanup;
   }
   rc = oauth2_safe_strcpy(
       cli->server_users[0].about_me, sizeof(cli->server_users[0].about_me),
       "Online production administrator for c-rest-framework cluster.");
   if (rc != OAUTH2_APP_OK) {
-    free(cli);
-    return rc;
+    goto cleanup;
   }
   cli->server_users[0].role = OAUTH2_ROLE_ADMIN;
   cli->server_users[0].sync_status = OAUTH2_SYNC_STATUS_SYNCED;
@@ -380,28 +467,24 @@ enum oauth2_app_error oauth2_client_init(const char *base_url,
 
   rc = oauth2_user_init(&cli->server_users[1]);
   if (rc != OAUTH2_APP_OK) {
-    free(cli);
-    return rc;
+    goto cleanup;
   }
   rc = oauth2_safe_strcpy(cli->server_users[1].id,
                           sizeof(cli->server_users[1].id), "srv_user_charlie");
   if (rc != OAUTH2_APP_OK) {
-    free(cli);
-    return rc;
+    goto cleanup;
   }
   rc = oauth2_safe_strcpy(cli->server_users[1].username,
                           sizeof(cli->server_users[1].username),
                           "online_charlie");
   if (rc != OAUTH2_APP_OK) {
-    free(cli);
-    return rc;
+    goto cleanup;
   }
   rc = oauth2_safe_strcpy(cli->server_users[1].about_me,
                           sizeof(cli->server_users[1].about_me),
                           "Cloud platform engineer maintaining microservices.");
   if (rc != OAUTH2_APP_OK) {
-    free(cli);
-    return rc;
+    goto cleanup;
   }
   cli->server_users[1].role = OAUTH2_ROLE_USER;
   cli->server_users[1].sync_status = OAUTH2_SYNC_STATUS_SYNCED;
@@ -409,16 +492,30 @@ enum oauth2_app_error oauth2_client_init(const char *base_url,
 
   cli->server_user_count = 2;
   *out_client = cli;
-  return OAUTH2_APP_OK;
+  cli = NULL;
+
+cleanup:
+  if (cli != NULL) {
+    if (http_inited) {
+      rc = oauth2_error_coalesce_destroy(
+          rc, oauth2_http_client_destroy(&cli->http));
+    }
+    free(cli);
+  }
+  return rc;
 }
 
 enum oauth2_app_error oauth2_client_destroy(struct oauth2_client *client) {
+  enum oauth2_app_error rc = OAUTH2_APP_OK;
+
   if (client == NULL) {
     return OAUTH2_APP_ERROR_INVALID_PARAM;
   }
 
+  rc = oauth2_error_coalesce_destroy(rc,
+                                     oauth2_http_client_destroy(&client->http));
   free(client);
-  return OAUTH2_APP_OK;
+  return rc;
 }
 
 enum oauth2_app_error

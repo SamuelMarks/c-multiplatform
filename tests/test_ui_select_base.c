@@ -1048,6 +1048,11 @@ static int test_cva_and_edge_cases(void) {
   }
 
   {
+    ui_error_t rc_cva =
+        cva.register_on_change(select, mock_cva_callback, &cva_change_called);
+    assert(rc_cva == UI_ERROR_NONE);
+  }
+  {
     ui_error_t rc_cleanup = ui_select_base_destroy(select);
     assert(rc_cleanup == UI_ERROR_NONE);
   }

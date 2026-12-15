@@ -46,9 +46,10 @@ int g_wheel_mock_fail = 0;
  */
 static ui_error_t mock_wheel_component_destroy(struct ui_component *comp) {
   if (g_wheel_mock_fail == 1 || g_wheel_mock_fail == 11) {
+    (ui_component_destroy)(comp);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_component_destroy(comp);
+  return (ui_component_destroy)(comp);
 }
 /** @cond */
 #define ui_component_destroy mock_wheel_component_destroy
@@ -61,9 +62,10 @@ static ui_error_t mock_wheel_component_destroy(struct ui_component *comp) {
  */
 static ui_error_t mock_wheel_dom_node_destroy(struct ui_dom_node *node) {
   if (g_wheel_mock_fail == 2 || g_wheel_mock_fail == 12) {
+    (ui_dom_node_destroy)(node);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_dom_node_destroy(node);
+  return (ui_dom_node_destroy)(node);
 }
 /** @cond */
 #define ui_dom_node_destroy mock_wheel_dom_node_destroy
@@ -77,9 +79,10 @@ static ui_error_t mock_wheel_dom_node_destroy(struct ui_dom_node *node) {
 static ui_error_t
 mock_wheel_gesture_recognizer_destroy(struct ui_gesture_recognizer *r) {
   if (g_wheel_mock_fail == 3 || g_wheel_mock_fail == 13) {
+    (ui_gesture_recognizer_destroy)(r);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_gesture_recognizer_destroy(r);
+  return (ui_gesture_recognizer_destroy)(r);
 }
 /** @cond */
 #define ui_gesture_recognizer_destroy mock_wheel_gesture_recognizer_destroy
@@ -342,9 +345,8 @@ static ui_error_t wheel_picker_cva_set_disabled_state(void *component,
 ui_error_t
 ui_wheel_picker_base_create(struct ui_wheel_picker_base **out_picker,
                             struct ui_control_value_accessor *out_cva) {
-  ui_error_t rc;
-  ui_error_t rc_cleanup;
-  struct ui_wheel_picker_base *picker;
+  ui_error_t rc = UI_ERROR_NONE;
+  struct ui_wheel_picker_base *picker = NULL;
   struct ui_dom_node *root_node = NULL;
 
   if (!out_picker) {
@@ -391,6 +393,7 @@ ui_wheel_picker_base_create(struct ui_wheel_picker_base **out_picker,
   picker->is_disabled = 0;
 
   if (out_cva) {
+    out_cva->component = picker;
     out_cva->write_value = wheel_picker_cva_write_value;
     out_cva->register_on_change = wheel_picker_cva_register_on_change;
     out_cva->register_on_touched = wheel_picker_cva_register_on_touched;
@@ -407,23 +410,18 @@ ui_wheel_picker_base_create(struct ui_wheel_picker_base **out_picker,
 
 cleanup:
   if (root_node) {
-    rc_cleanup = ui_dom_node_destroy(root_node);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
+    if (picker->component) {
+      picker->component->shadow_root = NULL;
     }
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
   }
   if (picker->gesture_recognizer) {
-    rc_cleanup = ui_gesture_recognizer_destroy(picker->gesture_recognizer);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(
+        rc, ui_gesture_recognizer_destroy(picker->gesture_recognizer));
   }
   if (picker->component) {
     picker->component->shadow_root = NULL;
-    rc_cleanup = ui_component_destroy(picker->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(picker->component));
   }
   C_MULTIPLATFORM_FREE(picker);
   return rc;
@@ -433,37 +431,38 @@ cleanup:
 ui_error_t ui_wheel_picker_base_destroy(struct ui_wheel_picker_base *picker) {
   int i;
   ui_error_t rc = UI_ERROR_NONE;
-  ui_error_t rc_cleanup;
   if (!picker) {
     return UI_ERROR_NONE;
   }
 
-  for (i = 0; i < picker->item_count; i++) {
-    C_MULTIPLATFORM_FREE(picker->items[i]);
-  }
+  picker->on_change = NULL;
+  picker->on_change_user_data = NULL;
+  picker->cva_on_change = NULL;
+  picker->cva_on_change_user_data = NULL;
+  picker->cva_on_touched = NULL;
+  picker->cva_on_touched_user_data = NULL;
+
   if (picker->items) {
+    for (i = 0; i < picker->item_count; i++) {
+      if (picker->items[i]) {
+        C_MULTIPLATFORM_FREE(picker->items[i]);
+      }
+    }
     C_MULTIPLATFORM_FREE(picker->items);
   }
 
   if (picker->gesture_recognizer) {
-    rc_cleanup = ui_gesture_recognizer_destroy(picker->gesture_recognizer);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(
+        rc, ui_gesture_recognizer_destroy(picker->gesture_recognizer));
   }
 
   if (picker->component) {
     if (picker->component->shadow_root) {
-      rc_cleanup = ui_dom_node_destroy(picker->component->shadow_root);
-      if (rc_cleanup != UI_ERROR_NONE) {
-        rc = rc_cleanup;
-      }
+      struct ui_dom_node *sr = picker->component->shadow_root;
       picker->component->shadow_root = NULL;
+      rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(sr));
     }
-    rc_cleanup = ui_component_destroy(picker->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(picker->component));
   }
   C_MULTIPLATFORM_FREE(picker);
   return rc;
@@ -472,40 +471,39 @@ ui_error_t ui_wheel_picker_base_destroy(struct ui_wheel_picker_base *picker) {
 /** @brief ui_wheel_picker_base_set_items function. */
 ui_error_t ui_wheel_picker_base_set_items(struct ui_wheel_picker_base *picker,
                                           const char *const *items, int count) {
+  char **new_items = NULL;
   int i;
   if (!picker || (!items && count > 0)) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  for (i = 0; i < picker->item_count; i++) {
-    C_MULTIPLATFORM_FREE(picker->items[i]);
-  }
-  if (picker->items) {
-    C_MULTIPLATFORM_FREE(picker->items);
-    picker->items = NULL;
-  }
-  picker->item_count = 0;
-
   if (count > 0) {
-    picker->items =
-        (char **)C_MULTIPLATFORM_MALLOC(sizeof(char *) * (size_t)count);
-    if (!picker->items) {
+    new_items = (char **)C_MULTIPLATFORM_MALLOC(sizeof(char *) * (size_t)count);
+    if (!new_items) {
       return UI_ERROR_OUT_OF_MEMORY;
     }
     for (i = 0; i < count; i++) {
-      picker->items[i] = C_MULTIPLATFORM_STRDUP(items[i]);
-      if (!picker->items[i]) {
+      new_items[i] = C_MULTIPLATFORM_STRDUP(items[i]);
+      if (!new_items[i]) {
         int j;
         for (j = 0; j < i; j++) {
-          C_MULTIPLATFORM_FREE(picker->items[j]);
+          C_MULTIPLATFORM_FREE(new_items[j]);
         }
-        C_MULTIPLATFORM_FREE(picker->items);
-        picker->items = NULL;
+        C_MULTIPLATFORM_FREE(new_items);
         return UI_ERROR_OUT_OF_MEMORY;
       }
     }
   }
 
+  if (picker->items) {
+    for (i = 0; i < picker->item_count; i++) {
+      if (picker->items[i]) {
+        C_MULTIPLATFORM_FREE(picker->items[i]);
+      }
+    }
+    C_MULTIPLATFORM_FREE(picker->items);
+  }
+  picker->items = new_items;
   picker->item_count = count;
 
   if (picker->selected_index >= count) {

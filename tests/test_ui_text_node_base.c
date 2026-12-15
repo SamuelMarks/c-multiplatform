@@ -337,7 +337,7 @@ TEST test_text_node_error_branches(void) {
   g_malloc_fail_countdown = 2; /* dom_node_create fails */
   g_text_node_mock_fail = 2;   /* component_destroy fails */
   rc = ui_text_node_base_create(&node);
-  ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
   g_malloc_fail_countdown = -1;
   g_text_node_mock_fail = 0;
 

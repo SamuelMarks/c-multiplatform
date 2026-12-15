@@ -11,13 +11,20 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force ui_list_base_destroy failure. */
 int g_cupertino_table_view_mock_list_base_destroy_fail = 0;
 
+/**
+ * @brief Mock wrapper for ui_list_base_destroy.
+ * @param list List base pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t mock_ui_list_base_destroy(struct ui_list_base *list) {
   if (g_cupertino_table_view_mock_list_base_destroy_fail) {
+    (ui_list_base_destroy)(list);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_list_base_destroy(list);
+  return (ui_list_base_destroy)(list);
 }
 #undef ui_list_base_destroy
 /** @cond */
@@ -67,21 +74,19 @@ cupertino_table_view_create(struct ui_engine *engine,
 
 /** @brief cupertino_table_view_destroy function. */
 ui_error_t cupertino_table_view_destroy(struct cupertino_table_view *table) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (table == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (table->base != NULL) {
-    rc = ui_list_base_destroy(table->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_list_base_destroy(table->base));
+    table->base = NULL;
   }
 
   C_MULTIPLATFORM_FREE(table);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief cupertino_table_view_add_section function. */

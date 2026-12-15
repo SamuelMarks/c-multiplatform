@@ -13,6 +13,7 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Fault-injection selector for Miller columns unit tests. */
 int g_miller_columns_mock_fail = 0;
 
 /**
@@ -80,62 +81,72 @@ static ui_error_t topology_equality(union ui_signal_payload a,
 ui_error_t ui_miller_columns_base_create(
     struct ui_arena *arena, const struct ui_tree_model *tree_model,
     void *model_user_data, struct ui_miller_columns_base **out_miller) {
-  ui_error_t err;
+  ui_error_t rc = UI_ERROR_NONE;
   void *ptr = NULL;
+  struct ui_miller_columns_base *miller = NULL;
   union ui_signal_payload initial_payload;
 
   if (!arena || !tree_model || !out_miller) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  err = ui_arena_alloc(arena, sizeof(struct ui_miller_columns_base), 8, &ptr);
-  if (err != UI_ERROR_NONE) {
-    return err;
+  rc = ui_arena_alloc(arena, sizeof(struct ui_miller_columns_base), 8, &ptr);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
   memset(ptr, 0, sizeof(struct ui_miller_columns_base));
 
-  *out_miller = (struct ui_miller_columns_base *)ptr;
-  (*out_miller)->arena = arena;
-  (*out_miller)->tree_model = *tree_model;
-  (*out_miller)->model_user_data = model_user_data;
-  (*out_miller)->active_column_count = 1; /* Always start with root column */
-  (*out_miller)->focused_column_index = 0;
+  miller = (struct ui_miller_columns_base *)ptr;
+  miller->arena = arena;
+  miller->tree_model = *tree_model;
+  miller->model_user_data = model_user_data;
+  miller->active_column_count = 1; /* Always start with root column */
+  miller->focused_column_index = 0;
 
   /* Initialize root column */
-  (*out_miller)->columns[0].column_index = 0;
-  (*out_miller)->columns[0].parent_node_id = NULL; /* Root */
-  (*out_miller)->columns[0].selected_child_id = NULL;
+  miller->columns[0].column_index = 0;
+  miller->columns[0].parent_node_id = NULL; /* Root */
+  miller->columns[0].selected_child_id = NULL;
 
+  memset(&initial_payload, 0, sizeof(initial_payload));
   initial_payload.int_val = 1;
-  err = ui_signal_create(
-      arena, initial_payload, UI_SIGNAL_TYPE_INT32, topology_equality, NULL,
-      UI_SIGNAL_MODE_SINGLE_THREADED, &(*out_miller)->topology_changed_signal);
-  if (err != UI_ERROR_NONE) {
-    return err;
+  rc = ui_signal_create(arena, initial_payload, UI_SIGNAL_TYPE_INT32,
+                        topology_equality, NULL, UI_SIGNAL_MODE_SINGLE_THREADED,
+                        &miller->topology_changed_signal);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
-  return UI_ERROR_NONE;
+  *out_miller = miller;
+  miller = NULL;
+
+cleanup:
+  if (miller) {
+    rc = ui_error_coalesce_destroy(rc, ui_miller_columns_base_destroy(miller));
+  }
+  return rc;
 }
 
 /**
  * @brief Destroys a Miller columns base widget.
  * @param[in,out] miller The widget to destroy.
- * @return UI_ERROR_NONE on success.
+ * @return UI_ERROR_NONE on success, or the first teardown error code.
  */
 ui_error_t
 ui_miller_columns_base_destroy(struct ui_miller_columns_base *miller) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!miller) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (miller->topology_changed_signal) {
-    ui_error_t rc_cleanup = ui_signal_destroy(miller->topology_changed_signal);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      return rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(
+        rc, ui_signal_destroy(miller->topology_changed_signal));
+    miller->topology_changed_signal = NULL;
   }
 
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**

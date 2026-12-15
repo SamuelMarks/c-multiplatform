@@ -34,9 +34,12 @@ static const char *yuv_fragment_source =
     "    gl_FragColor = vec4(r, g, b, 1.0);\n"
     "}\n";
 
-/* \brief ui_error
+/**
+ * @brief Compiles and retrieves the standard YUV-to-RGB shader program.
+ * @param manager Shader manager instance.
+ * @param out_program_id Output pointer receiving the program ID.
+ * @return UI_ERROR_NONE on success, or an error code.
  */
-/** @brief ui_video_shaders_get_yuv_program function. */
 ui_error_t ui_video_shaders_get_yuv_program(struct ui_shader_manager *manager,
                                             unsigned int *out_program_id) {
   if (!manager || !out_program_id) {

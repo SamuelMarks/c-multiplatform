@@ -36,6 +36,7 @@
 /** @brief internal */
 #define GL_DYNAMIC_DRAW 0x88E8
 #define GL_COMPILE_STATUS 0x8B81
+#define GL_LINK_STATUS 0x8B82
 #endif
 
 #ifndef GLsizeiptr
@@ -56,6 +57,7 @@ typedef void (__stdcall *PFNGLGETSHADERIVPROC) (unsigned int shader, unsigned in
 typedef unsigned int (__stdcall *PFNGLCREATEPROGRAMPROC) (void);
 typedef void (__stdcall *PFNGLATTACHSHADERPROC) (unsigned int program, unsigned int shader);
 typedef void (__stdcall *PFNGLLINKPROGRAMPROC) (unsigned int program);
+typedef void (__stdcall *PFNGLGETPROGRAMIVPROC) (unsigned int program, unsigned int pname, int *params);
 typedef void (__stdcall *PFNGLDELETESHADERPROC) (unsigned int shader);
 typedef int (__stdcall *PFNGLGETATTRIBLOCATIONPROC) (unsigned int program, const char *name);
 typedef int (__stdcall *PFNGLGETUNIFORMLOCATIONPROC) (unsigned int program, const char *name);
@@ -78,6 +80,7 @@ static PFNGLGETSHADERIVPROC glGetShaderiv;
 static PFNGLCREATEPROGRAMPROC glCreateProgram;
 static PFNGLATTACHSHADERPROC glAttachShader;
 static PFNGLLINKPROGRAMPROC glLinkProgram;
+static PFNGLGETPROGRAMIVPROC glGetProgramiv;
 static PFNGLDELETESHADERPROC glDeleteShader;
 static PFNGLGETATTRIBLOCATIONPROC glGetAttribLocation;
 static PFNGLGETUNIFORMLOCATIONPROC glGetUniformLocation;
@@ -109,6 +112,7 @@ static ui_error_t load_gl_extensions(void) {
     glCreateProgram = (PFNGLCREATEPROGRAMPROC)(size_t)wglGetProcAddress("glCreateProgram");
     glAttachShader = (PFNGLATTACHSHADERPROC)(size_t)wglGetProcAddress("glAttachShader");
     glLinkProgram = (PFNGLLINKPROGRAMPROC)(size_t)wglGetProcAddress("glLinkProgram");
+    glGetProgramiv = (PFNGLGETPROGRAMIVPROC)(size_t)wglGetProcAddress("glGetProgramiv");
     glDeleteShader = (PFNGLDELETESHADERPROC)(size_t)wglGetProcAddress("glDeleteShader");
     glGetAttribLocation = (PFNGLGETATTRIBLOCATIONPROC)(size_t)wglGetProcAddress("glGetAttribLocation");
     glGetUniformLocation = (PFNGLGETUNIFORMLOCATIONPROC)(size_t)wglGetProcAddress("glGetUniformLocation");
@@ -155,6 +159,7 @@ typedef ptrdiff_t GLintptr;
 #define GL_VERTEX_SHADER 0x8B31
 #define GL_FRAGMENT_SHADER 0x8B30
 #define GL_COMPILE_STATUS 0x8B81
+#define GL_LINK_STATUS 0x8B82
 #define GL_COLOR_BUFFER_BIT 0x00004000
 #define GL_RGBA 0x1908
 #define GL_UNSIGNED_BYTE 0x1401
@@ -173,6 +178,7 @@ extern int g_mock_gles2_destroy_fail;
 int g_mock_gles2_create_shader_fail = 0;
 int g_mock_gles2_compile_status_fail = 0;
 int g_mock_gles2_create_program_fail = 0;
+int g_mock_gles2_link_status_fail = 0;
 int g_mock_cgl_context_null = 0;
 
 #if defined(__APPLE__)
@@ -227,6 +233,20 @@ static void mock_glAttachShader(unsigned int p, unsigned int s) {
 static void mock_glLinkProgram(unsigned int p) {
   unsigned int u = p;
   p = u;
+}
+
+/** @brief mock_glGetProgramiv function. */
+static void mock_glGetProgramiv(unsigned int p, unsigned int pn, int *r) {
+  unsigned int up = p, upn = pn;
+  p = up;
+  pn = upn;
+#ifdef UI_TEST_MOCK_ALLOC
+  if (g_mock_gles2_link_status_fail) {
+    *r = 0;
+    return;
+  }
+#endif
+  *r = 1;
 }
 
 /** @brief mock_glDeleteShader function. */
@@ -432,6 +452,9 @@ static void mock_glReadPixels(int x, int y, int w, int h, unsigned int f,
 #undef glLinkProgram
 /** @brief glLinkProgram macro definition. */
 #define glLinkProgram mock_glLinkProgram
+#undef glGetProgramiv
+/** @brief glGetProgramiv macro definition. */
+#define glGetProgramiv mock_glGetProgramiv
 #undef glDeleteShader
 /** @brief glDeleteShader macro definition. */
 #define glDeleteShader mock_glDeleteShader
@@ -930,10 +953,10 @@ static ui_error_t gles2_draw_border(struct ui_renderer_backend *backend,
 static ui_error_t gles2_init(struct ui_renderer_backend *backend,
                              struct ui_window_backend *window_backend,
                              struct ui_window *window) {
-  struct gles2_renderer_data *data;
+  struct gles2_renderer_data *data = NULL;
   unsigned int vs = 0, fs = 0;
-  ui_error_t vs_rc;
-  ui_error_t fs_rc;
+  int link_status = 0;
+  ui_error_t rc = UI_ERROR_NONE;
   struct ui_window_backend *unused_wb;
   struct ui_window *unused_w;
 
@@ -947,9 +970,9 @@ static ui_error_t gles2_init(struct ui_renderer_backend *backend,
   }
 
 #if defined(_WIN32) || defined(__CYGWIN__)
-  vs_rc = load_gl_extensions();
-  if (vs_rc != UI_ERROR_NONE) {
-    return vs_rc;
+  rc = load_gl_extensions();
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
 #endif
 
@@ -973,35 +996,47 @@ static ui_error_t gles2_init(struct ui_renderer_backend *backend,
 #else
   if (1) {
 #endif
-    vs_rc = compile_shader(GL_VERTEX_SHADER, vertex_shader_source, &vs);
-    if (vs_rc != UI_ERROR_NONE) {
-      C_MULTIPLATFORM_FREE(data);
-      return vs_rc;
+    rc = compile_shader(GL_VERTEX_SHADER, vertex_shader_source, &vs);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
     }
-    fs_rc = compile_shader(GL_FRAGMENT_SHADER, fragment_shader_source, &fs);
-    if (fs_rc != UI_ERROR_NONE) {
-      glDeleteShader(vs);
-      C_MULTIPLATFORM_FREE(data);
-      return fs_rc;
+    rc = compile_shader(GL_FRAGMENT_SHADER, fragment_shader_source, &fs);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
     }
 
     data->program = glCreateProgram();
     if (!data->program) {
-      glDeleteShader(vs);
-      glDeleteShader(fs);
-      C_MULTIPLATFORM_FREE(data);
-      return UI_ERROR_UNKNOWN;
+      rc = UI_ERROR_UNKNOWN;
+      goto cleanup;
     }
     glAttachShader(data->program, vs);
     glAttachShader(data->program, fs);
     glLinkProgram(data->program);
+#if (defined(_WIN32) || defined(__CYGWIN__)) && !defined(HAS_GLES2_MOCK)
+    if (glGetProgramiv) {
+      glGetProgramiv(data->program, GL_LINK_STATUS, &link_status);
+      if (!link_status) {
+        rc = UI_ERROR_UNKNOWN;
+        goto cleanup;
+      }
+    }
+#else
+    glGetProgramiv(data->program, GL_LINK_STATUS, &link_status);
+    if (!link_status) {
+      rc = UI_ERROR_UNKNOWN;
+      goto cleanup;
+    }
+#endif
 
     data->a_position = glGetAttribLocation(data->program, "a_position");
     data->a_color = glGetAttribLocation(data->program, "a_color");
     data->u_resolution = glGetUniformLocation(data->program, "u_resolution");
 
     glDeleteShader(vs);
+    vs = 0;
     glDeleteShader(fs);
+    fs = 0;
 
     glGenBuffers(1, &data->vbo);
     glGenBuffers(1, &data->ibo);
@@ -1009,6 +1044,27 @@ static ui_error_t gles2_init(struct ui_renderer_backend *backend,
 
   backend->user_data = data;
   return UI_ERROR_NONE;
+
+cleanup:
+  if (vs) {
+    glDeleteShader(vs);
+  }
+  if (fs) {
+    glDeleteShader(fs);
+  }
+  if (data) {
+    if (data->program) {
+#if (defined(_WIN32) || defined(__CYGWIN__)) && !defined(HAS_GLES2_MOCK)
+      if (glDeleteProgram) {
+        glDeleteProgram(data->program);
+      }
+#else
+      glDeleteProgram(data->program);
+#endif
+    }
+    C_MULTIPLATFORM_FREE(data);
+  }
+  return rc;
 }
 
 /**
@@ -1036,13 +1092,25 @@ static ui_error_t gles2_destroy(struct ui_renderer_backend *backend) {
     data = (struct gles2_renderer_data *)backend->user_data;
 #if (defined(_WIN32) || defined(__CYGWIN__)) && !defined(HAS_GLES2_MOCK)
     if (data->program && glDeleteProgram) {
-#else
-    if (data->program) {
-#endif
       glDeleteProgram(data->program);
+    }
+    if (data->vbo && glDeleteBuffers) {
       glDeleteBuffers(1, &data->vbo);
+    }
+    if (data->ibo && glDeleteBuffers) {
       glDeleteBuffers(1, &data->ibo);
     }
+#else
+    if (data->program) {
+      glDeleteProgram(data->program);
+    }
+    if (data->vbo) {
+      glDeleteBuffers(1, &data->vbo);
+    }
+    if (data->ibo) {
+      glDeleteBuffers(1, &data->ibo);
+    }
+#endif
     C_MULTIPLATFORM_FREE(backend->user_data);
     backend->user_data = NULL;
   }

@@ -61,14 +61,11 @@ static ui_error_t ui_design_system_strdup(const char *src, char **out_str) {
 ui_error_t
 ui_design_system_register(const char *name,
                           const struct ui_design_system_vtable *vtable) {
-  struct ui_design_system_entry *cur;
-  struct ui_design_system_entry *entry;
-  ui_error_t rc;
+  struct ui_design_system_entry *cur = NULL;
+  struct ui_design_system_entry *entry = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
-  if (!name) {
-    return UI_ERROR_INVALID_ARGUMENT;
-  }
-  if (!vtable) {
+  if (!name || !vtable) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
@@ -86,18 +83,25 @@ ui_design_system_register(const char *name,
   if (!entry) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
+  entry->name = NULL;
+  entry->vtable = NULL;
+  entry->next = NULL;
 
   rc = ui_design_system_strdup(name, &entry->name);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(entry);
-    return rc;
+    goto cleanup;
   }
 
   entry->vtable = vtable;
   entry->next = g_design_systems_head;
   g_design_systems_head = entry;
+  entry = NULL;
 
-  return UI_ERROR_NONE;
+cleanup:
+  if (entry) {
+    C_MULTIPLATFORM_FREE(entry);
+  }
+  return rc;
 }
 
 /**
@@ -182,29 +186,32 @@ ui_design_system_get(const char *name,
  */
 ui_error_t ui_design_system_set_active(struct ui_engine *engine,
                                        const char *name) {
-  const struct ui_design_system_vtable *vtable;
-  ui_error_t rc;
+  struct ui_design_system_entry *cur = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
-  if (!engine) {
-    return UI_ERROR_INVALID_ARGUMENT;
-  }
-  if (!name) {
+  if (!engine || !name) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_design_system_get(name, &vtable);
-  if (rc != UI_ERROR_NONE) {
-    return rc;
+  cur = g_design_systems_head;
+  while (cur) {
+    if (strcmp(cur->name, name) == 0) {
+      break;
+    }
+    cur = cur->next;
+  }
+  if (!cur) {
+    return UI_ERROR_NOT_FOUND;
   }
 
-  if (vtable->init) {
-    rc = vtable->init(engine);
+  if (cur->vtable->init) {
+    rc = cur->vtable->init(engine);
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
   }
 
-  g_active_design_system_name = name;
+  g_active_design_system_name = cur->name;
   return UI_ERROR_NONE;
 }
 

@@ -30,9 +30,10 @@ int g_toast_destroy_counter = 0;
  */
 static ui_error_t mock_toast_component_destroy(struct ui_component *comp) {
   if (g_toast_mock_fail == 1) {
+    (ui_component_destroy)(comp);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_component_destroy(comp);
+  return (ui_component_destroy)(comp);
 }
 /** @cond */
 #define ui_component_destroy mock_toast_component_destroy
@@ -45,15 +46,17 @@ static ui_error_t mock_toast_component_destroy(struct ui_component *comp) {
  */
 static ui_error_t mock_toast_dom_node_destroy(struct ui_dom_node *node) {
   if (g_toast_mock_fail == 2) {
+    (ui_dom_node_destroy)(node);
     return UI_ERROR_UNKNOWN;
   }
   if (g_toast_mock_destroy_target > 0) {
     if (++g_toast_destroy_counter == g_toast_mock_destroy_target) {
       g_toast_destroy_counter = 0;
+      (ui_dom_node_destroy)(node);
       return UI_ERROR_UNKNOWN;
     }
   }
-  return ui_dom_node_destroy(node);
+  return (ui_dom_node_destroy)(node);
 }
 /** @cond */
 #define ui_dom_node_destroy mock_toast_dom_node_destroy
@@ -216,8 +219,7 @@ struct ui_toast_manager_base {
 /** @brief ui_toast_manager_base_create function. */
 ui_error_t
 ui_toast_manager_base_create(struct ui_toast_manager_base **out_manager) {
-  struct ui_toast_manager_base *manager;
-  int i;
+  struct ui_toast_manager_base *manager = NULL;
 
   if (!out_manager)
     return UI_ERROR_INVALID_ARGUMENT;
@@ -227,14 +229,8 @@ ui_toast_manager_base_create(struct ui_toast_manager_base **out_manager) {
   if (!manager)
     return UI_ERROR_OUT_OF_MEMORY;
 
+  memset(manager, 0, sizeof(struct ui_toast_manager_base));
   manager->next_id = 1;
-  manager->is_hovered = 0;
-
-  for (i = 0; i < UI_TOAST_REGION_COUNT; i++) {
-    manager->regions[i].toasts = NULL;
-    manager->regions[i].count = 0;
-    manager->regions[i].capacity = 0;
-  }
 
   *out_manager = manager;
   return UI_ERROR_NONE;
@@ -255,7 +251,8 @@ static ui_error_t toast_entry_free(struct ui_toast_entry *entry) {
     if (entry->message)
       C_MULTIPLATFORM_FREE(entry->message);
     if (entry->overlay_component) {
-      ui_component_destroy(entry->overlay_component);
+      rc = ui_error_coalesce_destroy(
+          rc, ui_component_destroy(entry->overlay_component));
     }
     C_MULTIPLATFORM_FREE(entry);
     return UI_ERROR_UNKNOWN;
@@ -264,7 +261,8 @@ static ui_error_t toast_entry_free(struct ui_toast_entry *entry) {
   if (entry->message)
     C_MULTIPLATFORM_FREE(entry->message);
   if (entry->overlay_component) {
-    rc = ui_component_destroy(entry->overlay_component);
+    rc = ui_error_coalesce_destroy(
+        rc, ui_component_destroy(entry->overlay_component));
   }
   C_MULTIPLATFORM_FREE(entry);
   return rc;
@@ -273,6 +271,7 @@ static ui_error_t toast_entry_free(struct ui_toast_entry *entry) {
 /** @brief ui_toast_manager_base_destroy function. */
 ui_error_t
 ui_toast_manager_base_destroy(struct ui_toast_manager_base *manager) {
+  ui_error_t rc = UI_ERROR_NONE;
   int i;
   size_t j;
   if (!manager)
@@ -280,14 +279,15 @@ ui_toast_manager_base_destroy(struct ui_toast_manager_base *manager) {
 
   for (i = 0; i < UI_TOAST_REGION_COUNT; i++) {
     for (j = 0; j < manager->regions[i].count; j++) {
-      toast_entry_free(manager->regions[i].toasts[j]);
+      rc = ui_error_coalesce_destroy(
+          rc, toast_entry_free(manager->regions[i].toasts[j]));
     }
     if (manager->regions[i].toasts) {
       C_MULTIPLATFORM_FREE(manager->regions[i].toasts);
     }
   }
   C_MULTIPLATFORM_FREE(manager);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief ui_toast_manager_base_show function. */
@@ -296,10 +296,9 @@ ui_error_t ui_toast_manager_base_show(struct ui_toast_manager_base *manager,
                                       double current_time_secs,
                                       ui_toast_id *out_id) {
 
-  struct ui_toast_entry *entry;
-  struct ui_toast_region_stack *stack;
-  ui_error_t rc;
-  ui_error_t rc_cleanup;
+  struct ui_toast_entry *entry = NULL;
+  struct ui_toast_region_stack *stack = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!manager || !config || !out_id ||
       config->region >= UI_TOAST_REGION_COUNT) {
@@ -311,38 +310,26 @@ ui_error_t ui_toast_manager_base_show(struct ui_toast_manager_base *manager,
   if (!entry)
     return UI_ERROR_OUT_OF_MEMORY;
 
-  entry->id = manager->next_id++;
+  memset(entry, 0, sizeof(struct ui_toast_entry));
   entry->config = *config;
   entry->anim_state = UI_TOAST_ANIM_SLIDE_IN;
   entry->show_time = current_time_secs;
-  entry->total_paused_time = 0.0;
-  entry->pause_start_time = 0.0;
   entry->is_paused = manager->is_hovered;
   if (entry->is_paused) {
     entry->pause_start_time = current_time_secs;
   }
-  entry->message = NULL;
-  entry->overlay_component = NULL;
-  entry->active_overlay = NULL;
 
   if (config->message) {
     entry->message = C_MULTIPLATFORM_STRDUP(config->message);
     if (!entry->message) {
-      rc_cleanup = toast_entry_free(entry);
-      if (rc_cleanup != UI_ERROR_NONE) {
-        return rc_cleanup;
-      }
-      return UI_ERROR_OUT_OF_MEMORY;
+      rc = UI_ERROR_OUT_OF_MEMORY;
+      goto cleanup;
     }
   }
 
   rc = ui_component_create(&entry->overlay_component);
   if (rc != UI_ERROR_NONE) {
-    rc_cleanup = toast_entry_free(entry);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      return rc_cleanup;
-    }
-    return rc;
+    goto cleanup;
   }
 
   stack = &manager->regions[config->region];
@@ -352,20 +339,22 @@ ui_error_t ui_toast_manager_base_show(struct ui_toast_manager_base *manager,
         (struct ui_toast_entry **)C_MULTIPLATFORM_REALLOC(
             stack->toasts, (size_t)new_cap * sizeof(struct ui_toast_entry *));
     if (!new_arr) {
-      rc_cleanup = toast_entry_free(entry);
-      if (rc_cleanup != UI_ERROR_NONE) {
-        return rc_cleanup;
-      }
-      return UI_ERROR_OUT_OF_MEMORY;
+      rc = UI_ERROR_OUT_OF_MEMORY;
+      goto cleanup;
     }
     stack->toasts = new_arr;
     stack->capacity = new_cap;
   }
 
+  entry->id = manager->next_id++;
   stack->toasts[stack->count++] = entry;
   *out_id = entry->id;
 
   return UI_ERROR_NONE;
+
+cleanup:
+  rc = ui_error_coalesce_destroy(rc, toast_entry_free(entry));
+  return rc;
 }
 
 /** @brief ui_toast_manager_base_dismiss function. */
@@ -401,6 +390,7 @@ ui_error_t ui_toast_manager_base_dismiss(struct ui_toast_manager_base *manager,
 /** @brief ui_toast_manager_base_tick function. */
 ui_error_t ui_toast_manager_base_tick(struct ui_toast_manager_base *manager,
                                       double current_time_secs) {
+  ui_error_t rc = UI_ERROR_NONE;
   int i;
   size_t j, k;
 
@@ -451,7 +441,7 @@ ui_error_t ui_toast_manager_base_tick(struct ui_toast_manager_base *manager,
            to just free it and let the director drop it during the next render,
            OR we pass director to tick. For now, just free it. */
 
-        toast_entry_free(entry);
+        rc = ui_error_coalesce_destroy(rc, toast_entry_free(entry));
 
         /* Shift array */
         for (k = j; k < stack->count - 1; k++) {
@@ -464,7 +454,7 @@ ui_error_t ui_toast_manager_base_tick(struct ui_toast_manager_base *manager,
     }
   }
 
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief ui_toast_manager_base_handle_event function. */
@@ -554,13 +544,130 @@ static ui_error_t get_region_style(enum ui_toast_region region,
   }
 }
 
+/**
+ * @brief Renders and mounts a single toast entry into the overlay director.
+ * @param entry Toast entry to render.
+ * @param region Region enum for positioning.
+ * @param stack_index Index within the region stack.
+ * @param director Overlay director.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t render_single_toast(struct ui_toast_entry *entry,
+                                      enum ui_toast_region region,
+                                      size_t stack_index,
+                                      struct ui_overlay_director *director) {
+  struct ui_dom_node *root_node = NULL;
+  struct ui_dom_node *text_node = NULL;
+  struct ui_dom_node *old_shadow = NULL;
+  const char *region_style = "";
+  char style_buf[512];
+  ui_error_t rc = UI_ERROR_NONE;
+
+  if (entry->active_overlay) {
+    rc = ui_overlay_director_unmount(director, entry->active_overlay);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
+    }
+    entry->active_overlay = NULL;
+  }
+
+  rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &root_node);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+
+  rc = ui_dom_node_set_attribute(root_node, "role",
+                                 entry->config.is_error ? "alert" : "status");
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
+  rc = ui_dom_node_set_attribute(root_node, "aria-live", "polite");
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
+  rc = get_region_style(region, &region_style);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
+  if ((int)region >= UI_TOAST_REGION_BOTTOM_LEFT) {
+#if defined(_MSC_VER)
+    sprintf_s(style_buf, sizeof(style_buf), "%s margin-bottom: %lupx;",
+              region_style, (unsigned long)(stack_index * 60));
+#else
+    sprintf(style_buf, "%s margin-bottom: %lupx;", region_style,
+            (unsigned long)(stack_index * 60));
+#endif
+  } else {
+#if defined(_MSC_VER)
+    sprintf_s(style_buf, sizeof(style_buf), "%s margin-top: %lupx;",
+              region_style, (unsigned long)(stack_index * 60));
+#else
+    sprintf(style_buf, "%s margin-top: %lupx;", region_style,
+            (unsigned long)(stack_index * 60));
+#endif
+  }
+
+  rc = ui_dom_node_set_attribute(root_node, "style", style_buf);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
+  if (entry->message) {
+    rc = ui_dom_node_create(UI_DOM_NODE_TYPE_TEXT, &text_node);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
+    text_node->text_content = C_MULTIPLATFORM_STRDUP(entry->message);
+    if (!text_node->text_content) {
+      rc = UI_ERROR_OUT_OF_MEMORY;
+      goto cleanup;
+    }
+    rc = ui_dom_node_append_child(root_node, text_node);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
+  }
+
+  if (entry->overlay_component->shadow_root) {
+    old_shadow = entry->overlay_component->shadow_root;
+    entry->overlay_component->shadow_root = NULL;
+    rc = ui_dom_node_destroy(old_shadow);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
+  }
+
+  entry->overlay_component->shadow_root = root_node;
+  root_node = NULL;
+
+  rc = ui_overlay_director_mount_component(director, entry->overlay_component,
+                                           10000 + (int)stack_index,
+                                           &entry->active_overlay);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
+  return UI_ERROR_NONE;
+
+cleanup:
+  if (text_node && !text_node->parent) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(text_node));
+  }
+  if (root_node) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
+  }
+  return rc;
+}
+
 /** @brief ui_toast_manager_base_render function. */
 ui_error_t ui_toast_manager_base_render(struct ui_toast_manager_base *manager,
                                         struct ui_overlay_director *director) {
   int i;
   size_t j;
   ui_error_t rc;
-  ui_error_t rc_cleanup;
 
   if (!manager || !director)
     return UI_ERROR_INVALID_ARGUMENT;
@@ -571,127 +678,9 @@ ui_error_t ui_toast_manager_base_render(struct ui_toast_manager_base *manager,
     if (stack->count == 0)
       continue;
 
-    /* Enforce singleton wrapper per region:
-       We will construct ONE container per region, append all active toasts for
-       that region into it, and mount that container. For this primitive, we'll
-       just mount the first active toast's overlay component, and append all
-       children into it. */
-
-    /* Actually, a cleaner way is just to re-render the components.
-       Since we decoupled component mapping, let's just mount them as separate
-       overlays but offset their styles. */
-
     for (j = 0; j < stack->count; j++) {
-      struct ui_toast_entry *entry = stack->toasts[j];
-      struct ui_dom_node *root_node = NULL;
-      struct ui_dom_node *text_node = NULL;
-      const char *region_style = "";
-      char style_buf[512];
-
-      if (entry->active_overlay) {
-        /* Unmount old so we can rebuild. In a full diff engine, this is
-         * optimized. */
-        rc = ui_overlay_director_unmount(director, entry->active_overlay);
-        if (rc != UI_ERROR_NONE)
-          return rc;
-        entry->active_overlay = NULL;
-      }
-
-      rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &root_node);
-      if (rc != UI_ERROR_NONE)
-        return rc;
-
-      rc = ui_dom_node_set_attribute(
-          root_node, "role", entry->config.is_error ? "alert" : "status");
-      if (rc != UI_ERROR_NONE) {
-        rc_cleanup = ui_dom_node_destroy(root_node);
-        if (rc_cleanup != UI_ERROR_NONE)
-          return rc_cleanup;
-        return rc;
-      }
-
-      rc = ui_dom_node_set_attribute(root_node, "aria-live", "polite");
-      if (rc != UI_ERROR_NONE) {
-        rc_cleanup = ui_dom_node_destroy(root_node);
-        if (rc_cleanup != UI_ERROR_NONE)
-          return rc_cleanup;
-        return rc;
-      }
-
-      rc = get_region_style((enum ui_toast_region)i, &region_style);
-      if (rc != UI_ERROR_NONE) {
-        rc_cleanup = ui_dom_node_destroy(root_node);
-        if (rc_cleanup != UI_ERROR_NONE)
-          return rc_cleanup;
-        return rc;
-      }
-
-      /* Apply stack offset. e.g. j * 60px down or up depending on region */
-      if (i >= UI_TOAST_REGION_BOTTOM_LEFT) {
-#if defined(_MSC_VER)
-        sprintf_s(style_buf, sizeof(style_buf), "%s margin-bottom: %lupx;",
-                  region_style, (unsigned long)(j * 60));
-#else
-        sprintf(style_buf, "%s margin-bottom: %lupx;", region_style,
-                (unsigned long)(j * 60));
-#endif
-      } else {
-#if defined(_MSC_VER)
-        sprintf_s(style_buf, sizeof(style_buf), "%s margin-top: %lupx;",
-                  region_style, (unsigned long)(j * 60));
-#else
-        sprintf(style_buf, "%s margin-top: %lupx;", region_style,
-                (unsigned long)(j * 60));
-#endif
-      }
-
-      rc = ui_dom_node_set_attribute(root_node, "style", style_buf);
-      if (rc != UI_ERROR_NONE) {
-        rc_cleanup = ui_dom_node_destroy(root_node);
-        if (rc_cleanup != UI_ERROR_NONE)
-          return rc_cleanup;
-        return rc;
-      }
-
-      if (entry->message) {
-        rc = ui_dom_node_create(UI_DOM_NODE_TYPE_TEXT, &text_node);
-        if (rc != UI_ERROR_NONE) {
-          rc_cleanup = ui_dom_node_destroy(root_node);
-          if (rc_cleanup != UI_ERROR_NONE)
-            return rc_cleanup;
-          return rc;
-        }
-        text_node->text_content = C_MULTIPLATFORM_STRDUP(entry->message);
-        if (!text_node->text_content) {
-          rc_cleanup = ui_dom_node_destroy(text_node);
-          if (rc_cleanup != UI_ERROR_NONE)
-            return rc_cleanup;
-          rc_cleanup = ui_dom_node_destroy(root_node);
-          if (rc_cleanup != UI_ERROR_NONE)
-            return rc_cleanup;
-          return UI_ERROR_OUT_OF_MEMORY;
-        }
-        rc = ui_dom_node_append_child(root_node, text_node);
-        if (rc != UI_ERROR_NONE) {
-          rc_cleanup = ui_dom_node_destroy(text_node);
-          if (rc_cleanup != UI_ERROR_NONE)
-            return rc_cleanup;
-          rc_cleanup = ui_dom_node_destroy(root_node);
-          if (rc_cleanup != UI_ERROR_NONE)
-            return rc_cleanup;
-          return rc;
-        }
-      }
-
-      if (entry->overlay_component->shadow_root) {
-        rc_cleanup = ui_dom_node_destroy(entry->overlay_component->shadow_root);
-        if (rc_cleanup != UI_ERROR_NONE)
-          return rc_cleanup;
-      }
-      entry->overlay_component->shadow_root = root_node;
-      rc = ui_overlay_director_mount_component(
-          director, entry->overlay_component, 10000 + (int)j,
-          &entry->active_overlay);
+      rc = render_single_toast(stack->toasts[j], (enum ui_toast_region)i, j,
+                               director);
       if (rc != UI_ERROR_NONE) {
         return rc;
       }

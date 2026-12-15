@@ -10,13 +10,24 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force ui_list_base_create failure. */
 int g_cupertino_list_section_mock_base_create_fail = 0;
+/** @brief Mock flag to force ui_list_base_set_orientation failure. */
 int g_cupertino_list_section_mock_set_orientation_fail = 0;
+/** @brief Mock flag to force ui_list_base_destroy failure. */
 int g_cupertino_list_section_mock_base_destroy_fail = 0;
+/** @brief Mock flag to force cupertino_list_tile_get_base failure. */
 int g_cupertino_list_section_mock_tile_get_base_fail = 0;
+/** @brief Mock flag to force ui_list_base_append_item failure. */
 int g_cupertino_list_section_mock_append_item_fail = 0;
+/** @brief Last created ui_list_base pointer tracked for test assertions. */
 struct ui_list_base *g_cupertino_list_section_last_created_base = NULL;
 
+/**
+ * @brief Mock wrapper for ui_list_base_create.
+ * @param out_base Output list base pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t mock_list_base_create(struct ui_list_base **out_base) {
   ui_error_t rc;
   if (g_cupertino_list_section_mock_base_create_fail) {
@@ -33,6 +44,12 @@ static ui_error_t mock_list_base_create(struct ui_list_base **out_base) {
 #define ui_list_base_create mock_list_base_create
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_list_base_set_orientation.
+ * @param list List base pointer.
+ * @param orientation List orientation.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t
 mock_list_base_set_orientation(struct ui_list_base *list,
                                enum ui_list_orientation orientation) {
@@ -46,8 +63,17 @@ mock_list_base_set_orientation(struct ui_list_base *list,
 #define ui_list_base_set_orientation mock_list_base_set_orientation
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_list_base_destroy.
+ * @param list List base pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t mock_list_base_destroy(struct ui_list_base *list) {
+  if (list == g_cupertino_list_section_last_created_base) {
+    g_cupertino_list_section_last_created_base = NULL;
+  }
   if (g_cupertino_list_section_mock_base_destroy_fail) {
+    (ui_list_base_destroy)(list);
     return UI_ERROR_UNKNOWN;
   }
   return (ui_list_base_destroy)(list);
@@ -57,6 +83,12 @@ static ui_error_t mock_list_base_destroy(struct ui_list_base *list) {
 #define ui_list_base_destroy mock_list_base_destroy
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for cupertino_list_tile_get_base.
+ * @param tile List tile pointer.
+ * @param out_base Output list item base pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t
 mock_cupertino_list_tile_get_base(struct cupertino_list_tile *tile,
                                   struct ui_list_item_base **out_base) {
@@ -70,6 +102,12 @@ mock_cupertino_list_tile_get_base(struct cupertino_list_tile *tile,
 #define cupertino_list_tile_get_base mock_cupertino_list_tile_get_base
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_list_base_append_item.
+ * @param list List base pointer.
+ * @param item List item base pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t
 mock_ui_list_base_append_item(struct ui_list_base *list,
                               struct ui_list_item_base *item) {
@@ -89,8 +127,8 @@ ui_error_t cupertino_list_section_create(
     struct ui_engine *engine,
     const struct cupertino_list_section_descriptor *desc,
     struct cupertino_list_section **out_section) {
-  struct cupertino_list_section *section;
-  ui_error_t rc;
+  struct cupertino_list_section *section = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !desc || !out_section) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -127,45 +165,41 @@ ui_error_t cupertino_list_section_create(
 
   rc = ui_list_base_create(&section->base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(section);
-    return rc;
+    goto cleanup;
   }
 
   rc =
       ui_list_base_set_orientation(section->base, UI_LIST_ORIENTATION_VERTICAL);
   if (rc != UI_ERROR_NONE) {
-    ui_error_t destroy_rc;
-    destroy_rc = ui_list_base_destroy(section->base);
-    if (destroy_rc != UI_ERROR_NONE) {
-      /* Keep original error */
-    }
-    C_MULTIPLATFORM_FREE(section);
-    return rc;
+    goto cleanup;
   }
 
   *out_section = section;
-  return UI_ERROR_NONE;
+  section = NULL;
+
+cleanup:
+  if (section) {
+    rc = ui_error_coalesce_destroy(rc, cupertino_list_section_destroy(section));
+  }
+  return rc;
 }
 
 /** @brief cupertino_list_section_destroy function. */
 ui_error_t
 cupertino_list_section_destroy(struct cupertino_list_section *section) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!section) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (section->base) {
-    rc = ui_list_base_destroy(section->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_list_base_destroy(section->base));
     section->base = NULL;
   }
 
   C_MULTIPLATFORM_FREE(section);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief cupertino_list_section_set_header function. */

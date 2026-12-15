@@ -7,6 +7,7 @@
 #include "ui_banner_base.h"
 #include "ui_internal_mem.h"
 #include <stdio.h>
+#include <string.h>
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
@@ -155,60 +156,46 @@ struct ui_banner_base {
 
 /** @brief ui_banner_base_create function. */
 ui_error_t ui_banner_base_create(struct ui_banner_base **out_banner) {
-  struct ui_banner_base *banner;
-  struct ui_component *base_comp;
-  ui_error_t err;
+  struct ui_banner_base *banner = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_banner) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  err = ui_component_create(&base_comp);
-  if (err != UI_ERROR_NONE) {
-    return err;
-  }
-
   banner = (struct ui_banner_base *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_banner_base));
   if (!banner) {
-    ui_component_destroy(base_comp);
     return UI_ERROR_OUT_OF_MEMORY;
   }
+  memset(banner, 0, sizeof(*banner));
 
-  banner->base = base_comp;
-
-  banner->is_open = 0;
-  banner->open_signal = NULL;
-  banner->animating_signal = NULL;
-
-  err =
-      ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &banner->base->shadow_root);
-  if (err != UI_ERROR_NONE) {
-    ui_component_destroy(banner->base);
-    C_MULTIPLATFORM_FREE(banner);
-    return err;
+  rc = ui_component_create(&banner->base);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
-  err = ui_dom_node_set_tag_name(banner->base->shadow_root, "ui-banner");
-  if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(banner->base->shadow_root);
-    banner->base->shadow_root = NULL;
-    ui_component_destroy(banner->base);
-    C_MULTIPLATFORM_FREE(banner);
-    return err;
+  rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &banner->base->shadow_root);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
-  err = ui_dom_node_set_attribute(banner->base->shadow_root, "role", "banner");
-  if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(banner->base->shadow_root);
-    banner->base->shadow_root = NULL;
-    ui_component_destroy(banner->base);
-    C_MULTIPLATFORM_FREE(banner);
-    return err;
+  rc = ui_dom_node_set_tag_name(banner->base->shadow_root, "ui-banner");
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
+  rc = ui_dom_node_set_attribute(banner->base->shadow_root, "role", "banner");
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   *out_banner = banner;
   return UI_ERROR_NONE;
+
+cleanup:
+  rc = ui_error_coalesce_destroy(rc, ui_banner_base_destroy(banner));
+  return rc;
 }
 
 /** @brief ui_banner_base_set_text function. */
@@ -336,12 +323,13 @@ ui_error_t ui_banner_base_get_component(struct ui_banner_base *banner,
 
 /** @brief ui_banner_base_destroy function. */
 ui_error_t ui_banner_base_destroy(struct ui_banner_base *banner) {
+  ui_error_t rc = UI_ERROR_NONE;
   if (!banner) {
     return UI_ERROR_NONE;
   }
   if (banner->base) {
-    ui_component_destroy(banner->base);
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(banner->base));
   }
   C_MULTIPLATFORM_FREE(banner);
-  return UI_ERROR_NONE;
+  return rc;
 }

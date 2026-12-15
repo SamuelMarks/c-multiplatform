@@ -12,35 +12,58 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force input base destroy failure. */
 int g_cupertino_text_field_mock_destroy_fail = 0;
+/** @brief Mock flag to force input base set_placeholder failure. */
 int g_cupertino_text_field_mock_set_placeholder_fail = 0;
+/** @brief Mock flag to force input base get_text failure. */
 int g_cupertino_text_field_mock_get_text_fail = 0;
+/** @brief Mock flag to force input base get_text NULL output. */
 int g_cupertino_text_field_mock_get_text_null = 0;
+/** @brief Mock flag to force input base set_type failure. */
 int g_cupertino_text_field_mock_set_type_fail = 0;
 
+/**
+ * @brief Mock wrapper for ui_input_base_destroy.
+ * @param input Input base pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_input_base_destroy(struct ui_input_base *input) {
   if (g_cupertino_text_field_mock_destroy_fail) {
+    (ui_input_base_destroy)(input);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_input_base_destroy(input);
+  return (ui_input_base_destroy)(input);
 }
 #undef ui_input_base_destroy
 /** @cond */
 #define ui_input_base_destroy mock_input_base_destroy
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_input_base_set_placeholder.
+ * @param input Input base pointer.
+ * @param placeholder Placeholder string.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_input_base_set_placeholder(struct ui_input_base *input,
                                                   const char *placeholder) {
   if (g_cupertino_text_field_mock_set_placeholder_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_input_base_set_placeholder(input, placeholder);
+  return (ui_input_base_set_placeholder)(input, placeholder);
 }
 #undef ui_input_base_set_placeholder
 /** @cond */
 #define ui_input_base_set_placeholder mock_input_base_set_placeholder
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_input_base_get_text.
+ * @param input Input base pointer.
+ * @param out_text Output text pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_input_base_get_text(const struct ui_input_base *input,
                                            const char **out_text) {
   if (g_cupertino_text_field_mock_get_text_fail) {
@@ -50,19 +73,25 @@ static ui_error_t mock_input_base_get_text(const struct ui_input_base *input,
     *out_text = NULL;
     return UI_ERROR_NONE;
   }
-  return ui_input_base_get_text(input, out_text);
+  return (ui_input_base_get_text)(input, out_text);
 }
 #undef ui_input_base_get_text
 /** @cond */
 #define ui_input_base_get_text mock_input_base_get_text
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_input_base_set_type.
+ * @param input Input base pointer.
+ * @param type HTML input type string.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_input_base_set_type(struct ui_input_base *input,
                                            const char *type) {
   if (g_cupertino_text_field_mock_set_type_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_input_base_set_type(input, type);
+  return (ui_input_base_set_type)(input, type);
 }
 #undef ui_input_base_set_type
 /** @cond */
@@ -151,6 +180,7 @@ cupertino_text_field_init_internal(struct ui_engine *engine, int is_multiline,
     return rc;
   }
 
+  field->cva.component = field;
   field->cva.write_value = cupertino_text_field_cva_write_value;
   field->cva.set_disabled_state = cupertino_text_field_cva_set_disabled_state;
 
@@ -185,22 +215,19 @@ cupertino_text_view_create(struct ui_engine *engine, size_t min_lines,
 
 /** @brief cupertino_text_field_destroy function. */
 ui_error_t cupertino_text_field_destroy(struct cupertino_text_field *field) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!field) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (field->input) {
-    rc = ui_input_base_destroy(field->input);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_input_base_destroy(field->input));
     field->input = NULL;
   }
 
   C_MULTIPLATFORM_FREE(field);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief cupertino_text_field_set_text function. */
@@ -228,6 +255,7 @@ cupertino_text_field_get_text(const struct cupertino_text_field *field,
 ui_error_t
 cupertino_text_field_set_placeholder(struct cupertino_text_field *field,
                                      const char *placeholder) {
+  char tmp_placeholder[128];
   ui_error_t rc;
 
   if (!field) {
@@ -235,17 +263,17 @@ cupertino_text_field_set_placeholder(struct cupertino_text_field *field,
   }
 
   if (placeholder) {
-    write_copied_string(field->placeholder, sizeof(field->placeholder),
-                        placeholder);
+    write_copied_string(tmp_placeholder, sizeof(tmp_placeholder), placeholder);
   } else {
-    field->placeholder[0] = '\0';
+    tmp_placeholder[0] = '\0';
   }
 
-  rc = ui_input_base_set_placeholder(field->input, field->placeholder);
+  rc = ui_input_base_set_placeholder(field->input, tmp_placeholder);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
 
+  memcpy(field->placeholder, tmp_placeholder, sizeof(field->placeholder));
   return UI_ERROR_NONE;
 }
 
@@ -323,11 +351,11 @@ cupertino_text_field_set_secure_text_entry(struct cupertino_text_field *field,
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  field->is_secure_text_entry = is_secure ? 1 : 0;
   rc = ui_input_base_set_type(field->input, is_secure ? "password" : "text");
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+  field->is_secure_text_entry = is_secure ? 1 : 0;
 
   return UI_ERROR_NONE;
 }

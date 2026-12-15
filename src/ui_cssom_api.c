@@ -23,7 +23,7 @@ ui_error_t ui_cssom_insert_rule(struct ui_css_stylesheet *stylesheet,
   struct ui_css_rule *prev = NULL;
   struct ui_css_rule *curr = NULL;
   size_t i = 0;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!stylesheet || !css_text)
     return UI_ERROR_INVALID_ARGUMENT;
@@ -31,13 +31,13 @@ ui_error_t ui_cssom_insert_rule(struct ui_css_stylesheet *stylesheet,
   /* Use the existing parser to parse the single rule */
   rc = ui_css_parse_stylesheet(css_text, &temp_sheet);
   if (rc != UI_ERROR_NONE)
-    return rc;
+    goto cleanup;
 
   /* Steal the first rule */
   parsed_rule = temp_sheet->rules;
   if (!parsed_rule) {
-    ui_css_stylesheet_destroy(temp_sheet);
-    return UI_ERROR_INVALID_ARGUMENT; /* No rule parsed */
+    rc = UI_ERROR_INVALID_ARGUMENT; /* No rule parsed */
+    goto cleanup;
   }
   temp_sheet->rules = parsed_rule->next; /* Detach */
   parsed_rule->next = NULL;
@@ -52,9 +52,8 @@ ui_error_t ui_cssom_insert_rule(struct ui_css_stylesheet *stylesheet,
 
   if (i < index) {
     /* Index out of bounds */
-    ui_css_rule_destroy(parsed_rule);
-    ui_css_stylesheet_destroy(temp_sheet);
-    return UI_ERROR_OUT_OF_BOUNDS;
+    rc = UI_ERROR_OUT_OF_BOUNDS;
+    goto cleanup;
   }
 
   if (prev) {
@@ -63,9 +62,16 @@ ui_error_t ui_cssom_insert_rule(struct ui_css_stylesheet *stylesheet,
     stylesheet->rules = parsed_rule;
   }
   parsed_rule->next = curr;
+  parsed_rule = NULL; /* Ownership transferred */
 
-  ui_css_stylesheet_destroy(temp_sheet);
-  return UI_ERROR_NONE;
+cleanup:
+  if (parsed_rule) {
+    ui_css_rule_destroy(parsed_rule);
+  }
+  if (temp_sheet) {
+    ui_css_stylesheet_destroy(temp_sheet);
+  }
+  return rc;
 }
 
 /**
@@ -124,16 +130,19 @@ ui_error_t ui_cssom_set_property(struct ui_css_rule *rule,
   decl = rule->declarations;
   while (decl) {
     if (strcmp(decl->property_name, property_name) == 0) {
-      C_MULTIPLATFORM_FREE(decl->property_value);
+      char *new_val = NULL;
       val_len = strlen(property_value);
-      decl->property_value = (char *)C_MULTIPLATFORM_MALLOC(val_len + 1);
-      if (!decl->property_value)
+      new_val = (char *)C_MULTIPLATFORM_MALLOC(val_len + 1);
+      if (!new_val)
         return UI_ERROR_OUT_OF_MEMORY;
+      new_val[0] = '\0';
 #if defined(_MSC_VER)
-      strcpy_s(decl->property_value, val_len + 1, property_value);
+      strcpy_s(new_val, val_len + 1, property_value);
 #else
-      UI_STRCPY(decl->property_value, val_len + 1, property_value);
+      UI_STRCPY(new_val, val_len + 1, property_value);
 #endif
+      C_MULTIPLATFORM_FREE(decl->property_value);
+      decl->property_value = new_val;
       decl->is_important = is_important;
       return UI_ERROR_NONE;
     }

@@ -414,10 +414,6 @@ TEST test_alert_mock_failures(void) {
     rc = cupertino_alert_destroy(alert);
     ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
     g_cupertino_alert_mock_base_destroy_fail = 0;
-
-    /* Normal destroy */
-    rc = cupertino_alert_destroy(alert);
-    ASSERT_EQ(UI_ERROR_NONE, rc);
   }
 #endif
 

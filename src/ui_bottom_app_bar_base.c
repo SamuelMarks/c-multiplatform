@@ -8,10 +8,17 @@
 #include "ui_internal_mem.h"
 #include "ui_css_parser.h"
 #include <stddef.h>
+#include <string.h>
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
 int g_bottom_app_bar_mock_fail = 0;
+/**
+ * @brief Mock wrapper for ui_component_set_default_style.
+ * @param comp Target component.
+ * @param style Default stylesheet.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t
 mock_component_set_default_style(struct ui_component *comp,
                                  struct ui_css_stylesheet *style) {
@@ -25,6 +32,13 @@ mock_component_set_default_style(struct ui_component *comp,
 #define ui_component_set_default_style mock_component_set_default_style
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_dom_node_set_attribute.
+ * @param node Target DOM node.
+ * @param k Attribute name.
+ * @param v Attribute value.
+ * @return UI_ERROR_NONE or simulated error.
+ */
 static ui_error_t mock_dom_node_set_attribute(struct ui_dom_node *node,
                                               const char *k, const char *v) {
   if (g_bottom_app_bar_mock_fail == 2) {
@@ -71,8 +85,8 @@ struct ui_bottom_app_bar_base {
 /** @brief ui_bottom_app_bar_base_create function. */
 ui_error_t
 ui_bottom_app_bar_base_create(struct ui_bottom_app_bar_base **out_bar) {
-  struct ui_bottom_app_bar_base *bar;
-  ui_error_t rc;
+  struct ui_bottom_app_bar_base *bar = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
   struct ui_dom_node *root_node = NULL;
   struct ui_css_stylesheet *default_style = NULL;
 
@@ -85,9 +99,7 @@ ui_bottom_app_bar_base_create(struct ui_bottom_app_bar_base **out_bar) {
   if (!bar) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
-
-  bar->component = NULL;
-  bar->fab = NULL;
+  memset(bar, 0, sizeof(*bar));
   bar->alignment = UI_BOTTOM_APP_BAR_FAB_CENTER;
 
   rc = ui_component_create(&bar->component);
@@ -119,6 +131,7 @@ ui_bottom_app_bar_base_create(struct ui_bottom_app_bar_base **out_bar) {
   if (rc != UI_ERROR_NONE) {
     goto cleanup;
   }
+  default_style = NULL;
 
   bar->component->shadow_root = root_node;
   root_node = NULL;
@@ -127,11 +140,15 @@ ui_bottom_app_bar_base_create(struct ui_bottom_app_bar_base **out_bar) {
   return UI_ERROR_NONE;
 
 cleanup:
+  if (default_style) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_css_stylesheet_destroy(default_style));
+  }
   if (root_node) {
-    ui_dom_node_destroy(root_node);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
   }
   if (bar->component) {
-    ui_component_destroy(bar->component);
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(bar->component));
   }
   C_MULTIPLATFORM_FREE(bar);
   return rc;
@@ -139,12 +156,15 @@ cleanup:
 
 /** @brief ui_bottom_app_bar_base_destroy function. */
 ui_error_t ui_bottom_app_bar_base_destroy(struct ui_bottom_app_bar_base *bar) {
+  ui_error_t rc = UI_ERROR_NONE;
   if (!bar) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  ui_component_destroy(bar->component);
+  if (bar->component) {
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(bar->component));
+  }
   C_MULTIPLATFORM_FREE(bar);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief ui_bottom_app_bar_base_get_component function. */

@@ -12,14 +12,26 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force ui_card_base_create failure. */
 int g_cupertino_live_activity_mock_card_create_fail = 0;
+/** @brief Mock flag to force ui_card_base_set_title failure. */
 int g_cupertino_live_activity_mock_card_set_title_fail = 0;
+/** @brief Mock flag to force ui_card_base_set_subtitle failure. */
 int g_cupertino_live_activity_mock_card_set_subtitle_fail = 0;
+/** @brief Mock flag to force ui_card_base_destroy failure. */
 int g_cupertino_live_activity_mock_card_destroy_fail = 0;
+/** @brief Mock flag to force geometry application failure. */
 int g_cupertino_live_activity_mock_apply_geometry_fail = 0;
+/** @brief Mock flag to force palette update failure. */
 int g_cupertino_live_activity_mock_update_palette_fail = 0;
+/** @brief Last created ui_card_base pointer tracked for test assertions. */
 struct ui_card_base *g_cupertino_live_activity_last_created_card = NULL;
 
+/**
+ * @brief Mock wrapper for ui_card_base_create.
+ * @param out_card Output card base pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t mock_card_base_create(struct ui_card_base **out_card) {
   ui_error_t rc;
   if (g_cupertino_live_activity_mock_card_create_fail) {
@@ -36,6 +48,12 @@ static ui_error_t mock_card_base_create(struct ui_card_base **out_card) {
 #define ui_card_base_create mock_card_base_create
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_card_base_set_title.
+ * @param card Card base pointer.
+ * @param title Title string.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t mock_card_base_set_title(struct ui_card_base *card,
                                            const char *title) {
   if (g_cupertino_live_activity_mock_card_set_title_fail) {
@@ -48,6 +66,12 @@ static ui_error_t mock_card_base_set_title(struct ui_card_base *card,
 #define ui_card_base_set_title mock_card_base_set_title
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_card_base_set_subtitle.
+ * @param card Card base pointer.
+ * @param subtitle Subtitle string.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t mock_card_base_set_subtitle(struct ui_card_base *card,
                                               const char *subtitle) {
   if (g_cupertino_live_activity_mock_card_set_subtitle_fail) {
@@ -60,8 +84,17 @@ static ui_error_t mock_card_base_set_subtitle(struct ui_card_base *card,
 #define ui_card_base_set_subtitle mock_card_base_set_subtitle
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_card_base_destroy.
+ * @param card Card base pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t mock_card_base_destroy(struct ui_card_base *card) {
+  if (card == g_cupertino_live_activity_last_created_card) {
+    g_cupertino_live_activity_last_created_card = NULL;
+  }
   if (g_cupertino_live_activity_mock_card_destroy_fail) {
+    (ui_card_base_destroy)(card);
     return UI_ERROR_UNKNOWN;
   }
   return (ui_card_base_destroy)(card);
@@ -157,8 +190,8 @@ ui_error_t cupertino_live_activity_create(
     struct ui_engine *engine,
     const struct cupertino_live_activity_descriptor *desc,
     struct cupertino_live_activity **out_activity) {
-  struct cupertino_live_activity *activity;
-  ui_error_t rc;
+  struct cupertino_live_activity *activity = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !desc || !out_activity) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -204,88 +237,78 @@ ui_error_t cupertino_live_activity_create(
 
   rc = ui_card_base_create(&activity->base_card);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(activity);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_card_base_set_title(activity->base_card, activity->title);
   if (rc != UI_ERROR_NONE) {
-    ui_error_t destroy_rc;
-    destroy_rc = ui_card_base_destroy(activity->base_card);
-    if (destroy_rc != UI_ERROR_NONE) {
-      /* Keep original error */
-    }
-    C_MULTIPLATFORM_FREE(activity);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_card_base_set_subtitle(activity->base_card, activity->subtitle);
   if (rc != UI_ERROR_NONE) {
-    ui_error_t destroy_rc;
-    destroy_rc = ui_card_base_destroy(activity->base_card);
-    if (destroy_rc != UI_ERROR_NONE) {
-      /* Keep original error */
-    }
-    C_MULTIPLATFORM_FREE(activity);
-    return rc;
+    goto cleanup;
   }
 
   rc = cupertino_live_activity_apply_geometry(activity);
   if (rc != UI_ERROR_NONE) {
-    ui_error_t destroy_rc;
-    destroy_rc = ui_card_base_destroy(activity->base_card);
-    if (destroy_rc != UI_ERROR_NONE) {
-      /* Keep original error */
-    }
-    C_MULTIPLATFORM_FREE(activity);
-    return rc;
+    goto cleanup;
   }
 
   rc = cupertino_live_activity_update_palette(activity);
   if (rc != UI_ERROR_NONE) {
-    ui_error_t destroy_rc;
-    destroy_rc = ui_card_base_destroy(activity->base_card);
-    if (destroy_rc != UI_ERROR_NONE) {
-      /* Keep original error */
-    }
-    C_MULTIPLATFORM_FREE(activity);
-    return rc;
+    goto cleanup;
   }
 
   *out_activity = activity;
-  return UI_ERROR_NONE;
+  activity = NULL;
+
+cleanup:
+  if (activity) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   cupertino_live_activity_destroy(activity));
+  }
+  return rc;
 }
 
 /** @brief cupertino_live_activity_destroy function. */
 ui_error_t
 cupertino_live_activity_destroy(struct cupertino_live_activity *activity) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!activity) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (activity->base_card) {
-    rc = ui_card_base_destroy(activity->base_card);
-    if (rc != UI_ERROR_NONE) {
-      /* Continue freeing instance */
-    }
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_card_base_destroy(activity->base_card));
+    activity->base_card = NULL;
   }
 
   C_MULTIPLATFORM_FREE(activity);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief cupertino_live_activity_set_layout function. */
 ui_error_t
 cupertino_live_activity_set_layout(struct cupertino_live_activity *activity,
                                    enum cupertino_live_activity_layout layout) {
+  enum cupertino_live_activity_layout prev_layout;
+  ui_error_t rc;
+
   if (!activity) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  prev_layout = activity->layout;
   activity->layout = layout;
-  return cupertino_live_activity_apply_geometry(activity);
+  rc = cupertino_live_activity_apply_geometry(activity);
+  if (rc != UI_ERROR_NONE) {
+    activity->layout = prev_layout;
+    return rc;
+  }
+  return UI_ERROR_NONE;
 }
 
 /** @brief cupertino_live_activity_tick_timer function. */
@@ -322,15 +345,18 @@ cupertino_live_activity_tick_timer(struct cupertino_live_activity *activity,
 ui_error_t cupertino_live_activity_set_ambient_light(
     struct cupertino_live_activity *activity, float ambient_lux,
     int *out_is_night_mode) {
+  float prev_lux;
   ui_error_t rc;
 
   if (!activity || ambient_lux < 0.0f || !out_is_night_mode) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  prev_lux = activity->ambient_lux;
   activity->ambient_lux = ambient_lux;
   rc = cupertino_live_activity_update_palette(activity);
   if (rc != UI_ERROR_NONE) {
+    activity->ambient_lux = prev_lux;
     return rc;
   }
 
@@ -341,12 +367,21 @@ ui_error_t cupertino_live_activity_set_ambient_light(
 /** @brief cupertino_live_activity_set_standby_mode function. */
 ui_error_t cupertino_live_activity_set_standby_mode(
     struct cupertino_live_activity *activity, int enabled) {
+  int prev_enabled;
+  ui_error_t rc;
+
   if (!activity) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  prev_enabled = activity->standby_mode_enabled;
   activity->standby_mode_enabled = enabled;
-  return cupertino_live_activity_update_palette(activity);
+  rc = cupertino_live_activity_update_palette(activity);
+  if (rc != UI_ERROR_NONE) {
+    activity->standby_mode_enabled = prev_enabled;
+    return rc;
+  }
+  return UI_ERROR_NONE;
 }
 
 /** @brief cupertino_live_activity_get_timer_string function. */
@@ -400,16 +435,37 @@ cupertino_live_activity_get_card_base(struct cupertino_live_activity *activity,
 }
 
 #ifdef UI_TEST_MOCK_ALLOC
+/**
+ * @brief Test helper exposing cupertino_live_activity_update_palette.
+ * @param activity Live activity instance.
+ * @return UI_ERROR_NONE on success.
+ */
 ui_error_t test_cupertino_live_activity_update_palette(
     struct cupertino_live_activity *activity);
+
+/**
+ * @brief Test helper exposing cupertino_live_activity_apply_geometry.
+ * @param activity Live activity instance.
+ * @return UI_ERROR_NONE on success.
+ */
 ui_error_t test_cupertino_live_activity_apply_geometry(
     struct cupertino_live_activity *activity);
 
+/**
+ * @brief Test helper exposing cupertino_live_activity_update_palette.
+ * @param activity Live activity instance.
+ * @return UI_ERROR_NONE on success.
+ */
 ui_error_t test_cupertino_live_activity_update_palette(
     struct cupertino_live_activity *activity) {
   return cupertino_live_activity_update_palette(activity);
 }
 
+/**
+ * @brief Test helper exposing cupertino_live_activity_apply_geometry.
+ * @param activity Live activity instance.
+ * @return UI_ERROR_NONE on success.
+ */
 ui_error_t test_cupertino_live_activity_apply_geometry(
     struct cupertino_live_activity *activity) {
   return cupertino_live_activity_apply_geometry(activity);

@@ -52,8 +52,8 @@ ui_error_t md3_text_field_create(struct ui_engine *engine,
                                  enum md3_text_field_variant variant,
                                  struct md3_text_field **out_field,
                                  struct ui_control_value_accessor **out_cva) {
-  struct md3_text_field *tf;
-  ui_error_t rc;
+  struct md3_text_field *tf = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_field ||
       (unsigned)variant >= (unsigned)MD3_TEXT_FIELD_VARIANT_COUNT) {
@@ -71,15 +71,12 @@ ui_error_t md3_text_field_create(struct ui_engine *engine,
 
   rc = ui_input_base_create(&tf->input);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(tf);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_form_field_base_create(&tf->field);
   if (rc != UI_ERROR_NONE) {
-    ui_input_base_destroy(tf->input);
-    C_MULTIPLATFORM_FREE(tf);
-    return rc;
+    goto cleanup;
   }
 
   tf->cva.component = tf;
@@ -94,6 +91,12 @@ ui_error_t md3_text_field_create(struct ui_engine *engine,
   *out_field = tf;
 
   return UI_ERROR_NONE;
+
+cleanup:
+  if (tf) {
+    md3_text_field_destroy(tf);
+  }
+  return rc;
 }
 
 /**
@@ -110,10 +113,11 @@ ui_error_t md3_text_field_destroy(struct md3_text_field *field) {
   }
 
   if (field->field) {
-    rc = ui_form_field_base_destroy(field->field);
+    rc =
+        ui_error_coalesce_destroy(rc, ui_form_field_base_destroy(field->field));
   }
   if (field->input) {
-    rc = ui_input_base_destroy(field->input);
+    rc = ui_error_coalesce_destroy(rc, ui_input_base_destroy(field->input));
   }
 
   C_MULTIPLATFORM_FREE(field);

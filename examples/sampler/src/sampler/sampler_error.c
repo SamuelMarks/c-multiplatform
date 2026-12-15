@@ -58,3 +58,21 @@ sampler_error_t sampler_error_to_string(sampler_error_t error,
     return SAMPLER_SUCCESS;
   }
 }
+
+sampler_error_t sampler_error_coalesce_destroy(sampler_error_t primary,
+                                               sampler_error_t cleanup_rc) {
+  return (primary != SAMPLER_SUCCESS) ? primary : cleanup_rc;
+}
+
+sampler_error_t sampler_error_coalesce_ui_destroy(sampler_error_t primary,
+                                                  ui_error_t cleanup_ui_rc,
+                                                  sampler_error_t fallback) {
+  if (primary != SAMPLER_SUCCESS) {
+    return primary;
+  }
+  if (cleanup_ui_rc == UI_ERROR_NONE) {
+    return SAMPLER_SUCCESS;
+  }
+  return (cleanup_ui_rc == UI_ERROR_OUT_OF_MEMORY) ? SAMPLER_ERROR_OUT_OF_MEMORY
+                                                   : fallback;
+}

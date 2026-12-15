@@ -16,6 +16,13 @@ int g_aria_mock_fail_idx = -1;
 int g_aria_cleanup_fail = 0;
 extern int g_malloc_fail_countdown;
 
+/**
+ * @brief Mock wrapper for ui_dom_node_get_attribute.
+ * @param node DOM node to query.
+ * @param name Attribute name.
+ * @param out_value Output pointer receiving attribute value.
+ * @return UI_ERROR_NONE on success, or error code on failure.
+ */
 static ui_error_t mock_dom_node_get_attribute(const struct ui_dom_node *node,
                                               const char *name,
                                               const char **out_value) {
@@ -39,8 +46,8 @@ static ui_error_t mock_dom_node_get_attribute(const struct ui_dom_node *node,
  */
 static ui_error_t mock_dom_node_destroy(struct ui_dom_node *node) {
   if (g_aria_cleanup_fail == 1) {
-    (ui_dom_node_destroy)(node);
-    return UI_ERROR_UNKNOWN;
+    return ui_error_coalesce_destroy(UI_ERROR_UNKNOWN,
+                                     (ui_dom_node_destroy)(node));
   }
   return (ui_dom_node_destroy)(node);
 }
@@ -96,6 +103,12 @@ ui_error_t ui_aria_role_from_string(const char *role_str,
 }
 
 #ifdef UI_TEST_MOCK_ALLOC
+/**
+ * @brief Mock wrapper for ui_aria_role_from_string.
+ * @param str Role string.
+ * @param out_role Output ARIA role.
+ * @return UI_ERROR_NONE on success, or injected error.
+ */
 static ui_error_t mock_aria_role_from_string(const char *str,
                                              enum ui_aria_role *out_role) {
   if (g_aria_mock_fail == 2)
@@ -103,9 +116,16 @@ static ui_error_t mock_aria_role_from_string(const char *str,
   return (ui_aria_role_from_string)(str, out_role);
 }
 
+/**
+ * @brief Mock wrapper for ui_aria_state_cleanup.
+ * @param state ARIA state to clean up.
+ * @return UI_ERROR_NONE on success, or injected error after cleanup.
+ */
 static ui_error_t mock_aria_state_cleanup(struct ui_aria_state *state) {
-  if (g_aria_mock_fail == 4)
-    return UI_ERROR_UNKNOWN;
+  if (g_aria_mock_fail == 4) {
+    return ui_error_coalesce_destroy(UI_ERROR_UNKNOWN,
+                                     (ui_aria_state_cleanup)(state));
+  }
   return (ui_aria_state_cleanup)(state);
 }
 #endif
@@ -117,18 +137,53 @@ static ui_error_t mock_aria_state_cleanup(struct ui_aria_state *state) {
 #define ui_aria_state_cleanup mock_aria_state_cleanup
 /** @endcond */
 #endif
-/** @brief ui_aria_state_parse function. */
+
+/**
+ * @brief Queries an optional DOM attribute without treating absence as an
+ * error.
+ * @param node DOM node to query.
+ * @param name Attribute name.
+ * @param out_val Output pointer receiving attribute value, or NULL if absent.
+ * @param out_found Output flag set to 1 if present, 0 if absent.
+ * @return UI_ERROR_NONE on success or absence, or error code on failure.
+ */
+static ui_error_t aria_get_opt_attr(const struct ui_dom_node *node,
+                                    const char *name, const char **out_val,
+                                    int *out_found) {
+  ui_error_t rc = ui_dom_node_get_attribute(node, name, out_val);
+  if (rc != UI_ERROR_NONE && rc != UI_ERROR_NOT_FOUND) {
+    return rc;
+  }
+  if (rc == UI_ERROR_NONE) {
+    *out_found = 1;
+  } else {
+    *out_val = NULL;
+    *out_found = 0;
+  }
+  return UI_ERROR_NONE;
+}
+
+/**
+ * @brief Cleans up owned ARIA state fields during error rollback.
+ * @param state ARIA state struct to clean up.
+ * @return UI_ERROR_NONE on success, or error code on failure.
+ */
+static ui_error_t aria_state_cleanup_destroy(struct ui_aria_state *state) {
+  return ui_aria_state_cleanup(state);
+}
+
+/**
+ * @brief Parses ARIA attributes and implicit semantics from a DOM node.
+ * @param node DOM node to inspect.
+ * @param out_state Output ARIA state structure.
+ * @return UI_ERROR_NONE on success, or error code on failure.
+ */
 ui_error_t ui_aria_state_parse(const struct ui_dom_node *node,
                                struct ui_aria_state *out_state) {
   const char *val = NULL;
+  int found = 0;
   ui_error_t rc = UI_ERROR_NONE;
-  ui_error_t role_rc = UI_ERROR_NONE;
-  ui_error_t type_rc = UI_ERROR_NONE;
-  ui_error_t dis_rc = UI_ERROR_NONE;
-  ui_error_t chk_rc = UI_ERROR_NONE;
-  ui_error_t cl_rc = UI_ERROR_NONE;
 #if defined(__EMSCRIPTEN__)
-  ui_error_t em_rc = UI_ERROR_NONE;
   const char *role_str = NULL;
 #endif
 
@@ -144,22 +199,19 @@ ui_error_t ui_aria_state_parse(const struct ui_dom_node *node,
   out_state->label = NULL;
   out_state->description = NULL;
 
-  if (!node) {
-    return UI_ERROR_NONE; /* Not an element, no ARIA state */
-  }
-  if (node->type != UI_DOM_NODE_TYPE_ELEMENT) {
+  if (!node || node->type != UI_DOM_NODE_TYPE_ELEMENT) {
     return UI_ERROR_NONE; /* Not an element, no ARIA state */
   }
 
   /* Parse Role */
-  rc = ui_dom_node_get_attribute(node, "role", &val);
-  if (rc != UI_ERROR_NONE && rc != UI_ERROR_NOT_FOUND) {
-    return rc;
+  rc = aria_get_opt_attr(node, "role", &val, &found);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
-  if (rc == UI_ERROR_NONE) {
-    role_rc = ui_aria_role_from_string(val, &out_state->role);
-    if (role_rc != UI_ERROR_NONE) {
-      return role_rc;
+  if (found) {
+    rc = ui_aria_role_from_string(val, &out_state->role);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
     }
   } else if (node->tag_name) {
     /* Implicit roles from tag name */
@@ -176,11 +228,12 @@ ui_error_t ui_aria_state_parse(const struct ui_dom_node *node,
       out_state->role = UI_ARIA_ROLE_HEADING;
     } else if (strcmp(node->tag_name, "input") == 0) {
       const char *type_val = NULL;
-      type_rc = ui_dom_node_get_attribute(node, "type", &type_val);
-      if (type_rc != UI_ERROR_NONE && type_rc != UI_ERROR_NOT_FOUND) {
-        return type_rc;
+      int type_found = 0;
+      rc = aria_get_opt_attr(node, "type", &type_val, &type_found);
+      if (rc != UI_ERROR_NONE) {
+        goto cleanup;
       }
-      if (type_rc == UI_ERROR_NONE) {
+      if (type_found) {
         if (strcmp(type_val, "checkbox") == 0) {
           out_state->role = UI_ARIA_ROLE_CHECKBOX;
         } else if (strcmp(type_val, "range") == 0) {
@@ -202,77 +255,79 @@ ui_error_t ui_aria_state_parse(const struct ui_dom_node *node,
   }
 
   /* Parse aria-hidden */
-  rc = ui_dom_node_get_attribute(node, "aria-hidden", &val);
-  if (rc != UI_ERROR_NONE && rc != UI_ERROR_NOT_FOUND) {
-    return rc;
+  rc = aria_get_opt_attr(node, "aria-hidden", &val, &found);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
-  if (rc == UI_ERROR_NONE) {
-    if (strcmp(val, "true") == 0)
-      out_state->is_hidden = 1;
+  if (found && strcmp(val, "true") == 0) {
+    out_state->is_hidden = 1;
   }
 
   /* Parse disabled (HTML native) or aria-disabled */
-  rc = ui_dom_node_get_attribute(node, "disabled", &val);
-  if (rc != UI_ERROR_NONE && rc != UI_ERROR_NOT_FOUND) {
-    return rc;
+  rc = aria_get_opt_attr(node, "disabled", &val, &found);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
-  if (rc == UI_ERROR_NONE) {
+  if (found) {
     out_state->is_disabled = 1;
   } else {
-    dis_rc = ui_dom_node_get_attribute(node, "aria-disabled", &val);
-    if (dis_rc != UI_ERROR_NONE && dis_rc != UI_ERROR_NOT_FOUND) {
-      return dis_rc;
+    rc = aria_get_opt_attr(node, "aria-disabled", &val, &found);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
     }
-    if (dis_rc == UI_ERROR_NONE) {
-      if (strcmp(val, "true") == 0)
-        out_state->is_disabled = 1;
+    if (found && strcmp(val, "true") == 0) {
+      out_state->is_disabled = 1;
     }
   }
 
   /* Parse aria-expanded */
-  rc = ui_dom_node_get_attribute(node, "aria-expanded", &val);
-  if (rc != UI_ERROR_NONE && rc != UI_ERROR_NOT_FOUND) {
-    return rc;
+  rc = aria_get_opt_attr(node, "aria-expanded", &val, &found);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
-  if (rc == UI_ERROR_NONE) {
-    if (strcmp(val, "true") == 0)
+  if (found) {
+    if (strcmp(val, "true") == 0) {
       out_state->is_expanded = 1;
-    else if (strcmp(val, "false") == 0)
+    } else if (strcmp(val, "false") == 0) {
       out_state->is_expanded = 0;
+    }
   }
 
   /* Parse aria-checked */
-  rc = ui_dom_node_get_attribute(node, "aria-checked", &val);
-  if (rc != UI_ERROR_NONE && rc != UI_ERROR_NOT_FOUND) {
-    return rc;
+  rc = aria_get_opt_attr(node, "aria-checked", &val, &found);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
-  if (rc == UI_ERROR_NONE) {
-    if (strcmp(val, "true") == 0)
+  if (found) {
+    if (strcmp(val, "true") == 0) {
       out_state->is_checked = 1;
-    else if (strcmp(val, "false") == 0)
+    } else if (strcmp(val, "false") == 0) {
       out_state->is_checked = 0;
-    else if (strcmp(val, "mixed") == 0)
+    } else if (strcmp(val, "mixed") == 0) {
       out_state->is_checked = 2;
-  } else {
-    chk_rc = ui_dom_node_get_attribute(node, "checked", &val);
-    if (chk_rc != UI_ERROR_NONE && chk_rc != UI_ERROR_NOT_FOUND) {
-      return chk_rc;
     }
-    if (chk_rc == UI_ERROR_NONE) {
+  } else {
+    rc = aria_get_opt_attr(node, "checked", &val, &found);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
+    if (found) {
       out_state->is_checked = 1;
     }
   }
 
   /* Parse aria-label */
-  rc = ui_dom_node_get_attribute(node, "aria-label", &val);
-  if (rc != UI_ERROR_NONE && rc != UI_ERROR_NOT_FOUND) {
-    return rc;
+  rc = aria_get_opt_attr(node, "aria-label", &val, &found);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
-  if (rc == UI_ERROR_NONE) {
+  if (found) {
     size_t len = strlen(val);
     out_state->label = (char *)C_MULTIPLATFORM_MALLOC(len + 1);
-    if (!out_state->label)
-      return UI_ERROR_OUT_OF_MEMORY;
+    if (!out_state->label) {
+      rc = UI_ERROR_OUT_OF_MEMORY;
+      goto cleanup;
+    }
 #if defined(_MSC_VER)
     strcpy_s(out_state->label, len + 1, val);
 #else
@@ -281,19 +336,16 @@ ui_error_t ui_aria_state_parse(const struct ui_dom_node *node,
   }
 
   /* Parse aria-description */
-  rc = ui_dom_node_get_attribute(node, "aria-description", &val);
-  if (rc != UI_ERROR_NONE && rc != UI_ERROR_NOT_FOUND) {
-    return rc;
+  rc = aria_get_opt_attr(node, "aria-description", &val, &found);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
-  if (rc == UI_ERROR_NONE) {
+  if (found) {
     size_t len = strlen(val);
     out_state->description = (char *)C_MULTIPLATFORM_MALLOC(len + 1);
     if (!out_state->description) {
-      cl_rc = ui_aria_state_cleanup(out_state);
-      if (cl_rc != UI_ERROR_NONE) {
-        return cl_rc;
-      }
-      return UI_ERROR_OUT_OF_MEMORY;
+      rc = UI_ERROR_OUT_OF_MEMORY;
+      goto cleanup;
     }
 #if defined(_MSC_VER)
     strcpy_s(out_state->description, len + 1, val);
@@ -303,22 +355,24 @@ ui_error_t ui_aria_state_parse(const struct ui_dom_node *node,
   }
 
 #if defined(__EMSCRIPTEN__)
-  em_rc = ui_dom_node_get_attribute(node, "role", &role_str);
-  if (em_rc != UI_ERROR_NONE && em_rc != UI_ERROR_NOT_FOUND) {
-    return em_rc;
+  rc = aria_get_opt_attr(node, "role", &role_str, &found);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
-  if (em_rc != UI_ERROR_NONE) {
-    role_str = NULL;
-  }
-  em_rc = ui_web_bridge_set_aria((ui_uint32)(ui_uintptr)node, role_str,
-                                 out_state->label, out_state->is_hidden,
-                                 out_state->is_disabled, out_state->is_expanded,
-                                 out_state->is_checked);
-  if (em_rc != UI_ERROR_NONE) {
-    return em_rc;
+  rc = ui_web_bridge_set_aria((ui_uint32)(ui_uintptr)node, role_str,
+                              out_state->label, out_state->is_hidden,
+                              out_state->is_disabled, out_state->is_expanded,
+                              out_state->is_checked);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 #endif
-  return UI_ERROR_NONE;
+
+cleanup:
+  if (rc != UI_ERROR_NONE) {
+    rc = ui_error_coalesce_destroy(rc, aria_state_cleanup_destroy(out_state));
+  }
+  return rc;
 }
 
 #ifdef UI_TEST_MOCK_ALLOC
@@ -341,7 +395,16 @@ ui_error_t ui_aria_state_cleanup(struct ui_aria_state *state) {
 }
 
 #ifdef UI_TEST_MOCK_ALLOC
+/**
+ * @brief Executes internal ARIA parsing coverage exercises.
+ * @return UI_ERROR_NONE on success, or destroy error code.
+ */
 ui_error_t run_aria_coverage(void);
+
+/**
+ * @brief run_aria_coverage implementation.
+ * @return UI_ERROR_NONE on success, or destroy error code.
+ */
 ui_error_t run_aria_coverage(void) {
   struct ui_aria_state state;
   struct ui_dom_node *node = NULL;

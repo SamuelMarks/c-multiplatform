@@ -7,6 +7,7 @@
 #include "ui_internal_mem.h"
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
 /* clang-format on */
 
 #if defined(_MSC_VER)
@@ -151,31 +152,23 @@ static ui_error_t timepicker_cva_set_disabled_state(void *component,
 ui_error_t
 ui_timepicker_base_create(struct ui_timepicker_base **out_timepicker,
                           struct ui_control_value_accessor *out_cva) {
-  struct ui_timepicker_base *tp;
-  ui_error_t rc = UI_ERROR_NONE;
+  struct ui_timepicker_base *tp = NULL;
 
   if (!out_timepicker) {
-    rc = UI_ERROR_INVALID_ARGUMENT;
-    goto cleanup;
+    return UI_ERROR_INVALID_ARGUMENT;
   }
 
   tp = (struct ui_timepicker_base *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_timepicker_base));
   if (!tp) {
-    rc = UI_ERROR_OUT_OF_MEMORY;
-    goto cleanup;
+    return UI_ERROR_OUT_OF_MEMORY;
   }
 
-  tp->hour = 0;
-  tp->minute = 0;
+  memset(tp, 0, sizeof(struct ui_timepicker_base));
   tp->format = UI_TIMEPICKER_FORMAT_24H;
-  tp->disabled = 0;
-  tp->cva_on_change = NULL;
-  tp->cva_on_change_user_data = NULL;
-  tp->cva_on_touched = NULL;
-  tp->cva_on_touched_user_data = NULL;
 
   if (out_cva) {
+    out_cva->component = tp;
     out_cva->write_value = timepicker_cva_write_value;
     out_cva->register_on_change = timepicker_cva_register_on_change;
     out_cva->register_on_touched = timepicker_cva_register_on_touched;
@@ -183,9 +176,7 @@ ui_timepicker_base_create(struct ui_timepicker_base **out_timepicker,
   }
 
   *out_timepicker = tp;
-
-cleanup:
-  return rc;
+  return UI_ERROR_NONE;
 }
 
 /** @brief ui_timepicker_base_destroy function. */
@@ -193,6 +184,10 @@ ui_error_t ui_timepicker_base_destroy(struct ui_timepicker_base *timepicker) {
   if (!timepicker) {
     return UI_ERROR_NONE;
   }
+  timepicker->cva_on_change = NULL;
+  timepicker->cva_on_change_user_data = NULL;
+  timepicker->cva_on_touched = NULL;
+  timepicker->cva_on_touched_user_data = NULL;
   C_MULTIPLATFORM_FREE(timepicker);
   return UI_ERROR_NONE;
 }

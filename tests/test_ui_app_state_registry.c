@@ -10,10 +10,40 @@
 #include "greatest.h"
 #include "../include/ui_app_state_registry.h"
 #include "../include/ui_arena.h"
+#include "../include/ui_effect.h"
 #include "../include/ui_signal.h"
 /* clang-format on */
 
 extern int g_malloc_fail_countdown;
+
+/**
+ * @struct reg_fail_eff_ctx
+ * @brief Context for testing error percolation from `ui_signal_set` inside
+ * `ui_app_state_registry_set_value`.
+ */
+struct reg_fail_eff_ctx {
+  struct ui_signal *sig; /**< Observed signal handle. */
+  int fail_now;          /**< Non-zero to trigger effect callback failure. */
+};
+
+/**
+ * @brief Effect callback returning `UI_ERROR_IO_FAILED` when `fail_now != 0`.
+ *
+ * @param user_data Pointer to `struct reg_fail_eff_ctx`.
+ * @return `UI_ERROR_NONE` or `UI_ERROR_IO_FAILED`.
+ */
+static ui_error_t reg_fail_eff_cb(void *user_data) {
+  struct reg_fail_eff_ctx *ctx = (struct reg_fail_eff_ctx *)user_data;
+  union ui_signal_payload p;
+  ui_error_t rc = ui_signal_get(ctx->sig, &p);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+  if (ctx->fail_now) {
+    return UI_ERROR_IO_FAILED;
+  }
+  return UI_ERROR_NONE;
+}
 
 TEST test_registry_crud_and_global_singleton(void) {
   struct ui_arena *arena = NULL;
@@ -257,6 +287,23 @@ TEST test_registry_oom_paths(void) {
     if (rc == UI_ERROR_NONE) {
       break;
     }
+  }
+
+  /* Percolate downstream signal_set error on existing registered key */
+  {
+    struct reg_fail_eff_ctx fctx;
+    ui_effect_t *feff = NULL;
+    fctx.sig = sig;
+    fctx.fail_now = 0;
+    ASSERT_EQ(UI_ERROR_NONE,
+              ui_app_state_registry_register_signal(reg, "eff_err_key", sig));
+    ASSERT_EQ(UI_ERROR_NONE,
+              ui_effect_create(NULL, reg_fail_eff_cb, &fctx, NULL, &feff));
+    fctx.fail_now = 1;
+    val.int_val = 777;
+    ASSERT_EQ(UI_ERROR_IO_FAILED,
+              ui_app_state_registry_set_value(reg, "eff_err_key", val));
+    ASSERT_EQ(UI_ERROR_NONE, ui_effect_destroy(feff));
   }
 
   ASSERT_EQ(UI_ERROR_NONE, ui_app_state_registry_destroy(reg));

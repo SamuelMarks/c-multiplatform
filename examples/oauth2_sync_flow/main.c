@@ -41,6 +41,9 @@ __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 #endif
 /* clang-format on */
 
+/**
+ * @brief CSS stylesheet fragments for the OAuth2 sync flow GUI.
+ */
 static const char *APP_CSS_PARTS[] = {
     "body { width: 900px; height: 650px; display: flex; flex-direction: "
     "column; margin: 0; padding: 0; } ",
@@ -164,6 +167,26 @@ static ui_error_t clear_dom_children(struct ui_dom_node *parent) {
     }
   }
   return UI_ERROR_NONE;
+}
+
+/**
+ * @brief Cleanup wrapper detaching all child DOM nodes from `parent`.
+ * @param parent Container node to clear.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t clear_dom_children_destroy(struct ui_dom_node *parent) {
+  return clear_dom_children(parent);
+}
+
+/**
+ * @brief Cleanup wrapper destroying a native window via its backend vtable.
+ * @param backend Active window backend.
+ * @param window Native window handle.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t window_handle_destroy(struct ui_window_backend *backend,
+                                        struct ui_window *window) {
+  return backend->destroy_window(backend, window);
 }
 
 /**
@@ -443,42 +466,23 @@ static ui_error_t maybe_save_screenshot(struct ui_renderer_backend *renderer,
 #endif
 
   if (!shot_path) {
-#if defined(_MSC_VER)
-    if (env_val) {
-      free(env_val);
-    }
-#endif
-    return UI_ERROR_NONE;
+    goto cleanup;
   }
 
   if (!renderer || !renderer->read_pixels || w <= 0 || h <= 0) {
-#if defined(_MSC_VER)
-    if (env_val) {
-      free(env_val);
-    }
-#endif
-    return UI_ERROR_INVALID_ARGUMENT;
+    err = UI_ERROR_INVALID_ARGUMENT;
+    goto cleanup;
   }
 
   pixels = (unsigned char *)malloc((size_t)w * (size_t)h * 4);
   if (!pixels) {
-#if defined(_MSC_VER)
-    if (env_val) {
-      free(env_val);
-    }
-#endif
-    return UI_ERROR_OUT_OF_MEMORY;
+    err = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
   err = renderer->read_pixels(renderer, w, h, pixels);
   if (err != UI_ERROR_NONE) {
-    free(pixels);
-#if defined(_MSC_VER)
-    if (env_val) {
-      free(env_val);
-    }
-#endif
-    return err;
+    goto cleanup;
   }
 
   row_tmp = (unsigned char *)malloc((size_t)w * 4);
@@ -491,26 +495,27 @@ static ui_error_t maybe_save_screenshot(struct ui_renderer_backend *renderer,
       memcpy(bot, row_tmp, (size_t)w * 4);
     }
     free(row_tmp);
+    row_tmp = NULL;
   }
 
   err = ui_visual_write_heatmap_to_disk(shot_path, pixels, w, h);
   if (err != UI_ERROR_NONE) {
-    free(pixels);
-#if defined(_MSC_VER)
-    if (env_val) {
-      free(env_val);
-    }
-#endif
-    return err;
+    goto cleanup;
   }
 
-  free(pixels);
+cleanup:
+  if (row_tmp) {
+    free(row_tmp);
+  }
+  if (pixels) {
+    free(pixels);
+  }
 #if defined(_MSC_VER)
   if (env_val) {
     free(env_val);
   }
 #endif
-  return UI_ERROR_NONE;
+  return err;
 }
 
 /**
@@ -895,8 +900,8 @@ int main(int argc, char **argv) {
   float window_width = 900.0f;
   float window_height = 650.0f;
   struct oauth2_render_context rctx;
-  enum oauth2_app_error app_rc;
-  ui_error_t err;
+  enum oauth2_app_error app_rc = OAUTH2_APP_OK;
+  ui_error_t err = UI_ERROR_NONE;
   int i;
 
   /* Initialize core application state */
@@ -1074,8 +1079,11 @@ err = ui_window_backend_linux_create(&backend);
           rctx.renderer = renderer;
           rctx.backend = backend;
           rctx.window = window;
-          backend->set_on_resize_callback(backend, window,
-                                          oauth2_on_resize_callback, &rctx);
+          err = backend->set_on_resize_callback(
+              backend, window, oauth2_on_resize_callback, &rctx);
+          if (err != UI_ERROR_NONE) {
+            fprintf(stderr, "Failed to set resize callback: %d\n", (int)err);
+          }
         }
         err = backend->show_window(backend, window);
         if (err != UI_ERROR_NONE) {
@@ -1150,7 +1158,12 @@ err = ui_window_backend_linux_create(&backend);
               needs_layout = 1;
             }
           }
-          ui_router_process_event(router, &event);
+          err = ui_router_process_event(router, &event);
+          if (err != UI_ERROR_NONE) {
+            exit_code = 1;
+            running = 0;
+            break;
+          }
         }
       } while (has_event && running);
 
@@ -1163,27 +1176,71 @@ err = ui_window_backend_linux_create(&backend);
       if (ci_test == NULL) {
         demo_frame++;
         if (demo_frame == 90) {
-          oauth2_view_submit_login(state, "admin", "admin123");
-          ui_router_navigate(router, "/profile");
-          mount_active_route_view(router, router_outlet);
+          err = oauth2_view_submit_login(state, "admin", "admin123");
+          if (err != UI_ERROR_NONE && err != UI_ERROR_UNSUPPORTED) {
+            exit_code = 1;
+            break;
+          }
+          err = ui_router_navigate(router, "/profile");
+          if (err != UI_ERROR_NONE) {
+            exit_code = 1;
+            break;
+          }
+          err = mount_active_route_view(router, router_outlet);
+          if (err != UI_ERROR_NONE) {
+            exit_code = 1;
+            break;
+          }
           needs_layout = 1;
         } else if (demo_frame == 200) {
-          oauth2_view_save_profile(state,
-                                   "Platform Architect (Synced via GUI)");
-          mount_active_route_view(router, router_outlet);
+          err = oauth2_view_save_profile(state,
+                                         "Platform Architect (Synced via GUI)");
+          if (err != UI_ERROR_NONE) {
+            exit_code = 1;
+            break;
+          }
+          err = mount_active_route_view(router, router_outlet);
+          if (err != UI_ERROR_NONE) {
+            exit_code = 1;
+            break;
+          }
           needs_layout = 1;
         } else if (demo_frame == 320) {
-          ui_router_navigate(router, "/admin");
-          mount_active_route_view(router, router_outlet);
+          err = ui_router_navigate(router, "/admin");
+          if (err != UI_ERROR_NONE) {
+            exit_code = 1;
+            break;
+          }
+          err = mount_active_route_view(router, router_outlet);
+          if (err != UI_ERROR_NONE) {
+            exit_code = 1;
+            break;
+          }
           needs_layout = 1;
         } else if (demo_frame == 450) {
           size_t synced = 0;
-          oauth2_view_sync_changes(state, &synced);
-          mount_active_route_view(router, router_outlet);
+          err = oauth2_view_sync_changes(state, &synced);
+          if (err != UI_ERROR_NONE) {
+            exit_code = 1;
+            break;
+          }
+          err = mount_active_route_view(router, router_outlet);
+          if (err != UI_ERROR_NONE) {
+            exit_code = 1;
+            break;
+          }
           needs_layout = 1;
         } else if (demo_frame == 580) {
-          ui_router_navigate(router, "/users/1");
-          mount_active_route_view(router, router_outlet);
+          err = ui_router_navigate(router, "/users/1");
+          if (err != UI_ERROR_NONE) {
+            exit_code = 1;
+            break;
+          }
+          err = mount_active_route_view(router, router_outlet);
+          if (err != UI_ERROR_NONE) {
+            exit_code = 1;
+            break;
+          }
           needs_layout = 1;
         }
       }
@@ -1280,75 +1337,69 @@ err = ui_window_backend_linux_create(&backend);
 
 cleanup:
   if (layout_tree != NULL) {
-    ui_layout_tree_destroy(layout_tree);
+    err = ui_error_coalesce_destroy(err, ui_layout_tree_destroy(layout_tree));
     layout_tree = NULL;
   }
   if (router_outlet != NULL) {
-    clear_dom_children(router_outlet);
+    err = ui_error_coalesce_destroy(err,
+                                    clear_dom_children_destroy(router_outlet));
+    if (router_outlet->parent == NULL) {
+      err = ui_error_coalesce_destroy(err, ui_dom_node_destroy(router_outlet));
+      router_outlet = NULL;
+    }
   }
   if (stylesheet != NULL) {
-    ui_css_stylesheet_destroy(stylesheet);
+    err = ui_error_coalesce_destroy(err, ui_css_stylesheet_destroy(stylesheet));
     stylesheet = NULL;
   }
   if (root != NULL) {
-    err = ui_dom_node_destroy(root);
-    if (err != UI_ERROR_NONE && exit_code == 0) {
-      exit_code = 1;
-    }
+    err = ui_error_coalesce_destroy(err, ui_dom_node_destroy(root));
     root = NULL;
   }
   if (renderer != NULL) {
-    err = ui_renderer_gles2_destroy(renderer);
-    if (err != UI_ERROR_NONE && exit_code == 0) {
-      exit_code = 1;
-    }
+    err = ui_error_coalesce_destroy(err, ui_renderer_gles2_destroy(renderer));
     renderer = NULL;
   }
   if (backend != NULL && window != NULL) {
-    err = backend->destroy_window(backend, window);
-    if (err != UI_ERROR_NONE && exit_code == 0) {
-      exit_code = 1;
-    }
+    err =
+        ui_error_coalesce_destroy(err, window_handle_destroy(backend, window));
     window = NULL;
   }
   if (backend != NULL) {
 #if defined(__EMSCRIPTEN__)
-    err = ui_window_backend_web_destroy(backend);
+    err =
+        ui_error_coalesce_destroy(err, ui_window_backend_web_destroy(backend));
 #elif defined(_WIN32) || defined(__CYGWIN__)
-    err = ui_window_backend_win32_destroy(backend);
+    err = ui_error_coalesce_destroy(err,
+                                    ui_window_backend_win32_destroy(backend));
 #elif defined(__APPLE__)
-  err = ui_window_backend_macos_destroy(backend);
+  err =
+      ui_error_coalesce_destroy(err, ui_window_backend_macos_destroy(backend));
 #elif defined(__linux__) || defined(__unix__)
-  err = ui_window_backend_linux_destroy(backend);
+  err =
+      ui_error_coalesce_destroy(err, ui_window_backend_linux_destroy(backend));
 #endif
-    if (err != UI_ERROR_NONE && exit_code == 0) {
-      exit_code = 1;
-    }
+    backend = NULL;
   }
 
   if (router != NULL) {
-    err = ui_router_destroy(router);
-    if (err != UI_ERROR_NONE && exit_code == 0) {
-      exit_code = 1;
-    }
+    err = ui_error_coalesce_destroy(err, ui_router_destroy(router));
+    router = NULL;
   }
   if (arena != NULL) {
-    err = ui_arena_destroy(arena);
-    if (err != UI_ERROR_NONE && exit_code == 0) {
-      exit_code = 1;
-    }
+    err = ui_error_coalesce_destroy(err, ui_arena_destroy(arena));
+    arena = NULL;
   }
   if (engine != NULL) {
-    err = ui_engine_destroy(engine);
-    if (err != UI_ERROR_NONE && exit_code == 0) {
-      exit_code = 1;
-    }
+    err = ui_error_coalesce_destroy(err, ui_engine_destroy(engine));
+    engine = NULL;
   }
   if (state != NULL) {
-    app_rc = app_state_destroy(state);
-    if (app_rc != OAUTH2_APP_OK && exit_code == 0) {
-      exit_code = 1;
-    }
+    app_rc = oauth2_error_coalesce_destroy(app_rc, app_state_destroy(state));
+    state = NULL;
+  }
+  if ((err != UI_ERROR_NONE || app_rc != OAUTH2_APP_OK) && exit_code == 0) {
+    exit_code = 1;
   }
 
   return exit_code;

@@ -251,16 +251,14 @@ TEST test_toolbar_oom_mock(void) {
   g_cupertino_toolbar_mock_set_mode_fail = 0;
   g_cupertino_toolbar_mock_destroy_fail = 0;
 
-  /* Fail mock destroy in cupertino_toolbar_destroy */
+  /* Fail mock destroy in cupertino_toolbar_destroy (Complete Teardown frees
+   * toolbar) */
   rc = cupertino_toolbar_create(dummy_engine, &desc, &toolbar);
   ASSERT_EQ(UI_ERROR_NONE, rc);
   g_cupertino_toolbar_mock_destroy_fail = 1;
   rc = cupertino_toolbar_destroy(toolbar);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_cupertino_toolbar_mock_destroy_fail = 0;
-
-  rc = cupertino_toolbar_destroy(toolbar);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
 #else
   rc = cupertino_toolbar_create(NULL, &desc, &toolbar);
   ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);

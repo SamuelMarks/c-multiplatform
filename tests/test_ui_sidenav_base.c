@@ -115,9 +115,14 @@ int main(void) {
   ASSERT_EQ(ui_sidenav_base_bind_active_index(NULL, signal),
             UI_ERROR_INVALID_ARGUMENT);
 
-  /* Create components for content testing */
+  /* Create components with real shadow roots for content attachment & detach
+   * testing */
   ASSERT_SUCCESS(ui_component_create(&content_comp1));
+  ASSERT_SUCCESS(ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT,
+                                    &content_comp1->shadow_root));
   ASSERT_SUCCESS(ui_component_create(&content_comp2));
+  ASSERT_SUCCESS(ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT,
+                                    &content_comp2->shadow_root));
 
   ASSERT_SUCCESS(ui_sidenav_base_create(&sidenav));
   ASSERT_EQ(ui_sidenav_base_is_open(sidenav, NULL), UI_ERROR_INVALID_ARGUMENT);
@@ -132,6 +137,24 @@ int main(void) {
   ASSERT_SUCCESS(ui_sidenav_base_set_main_content(sidenav, NULL));
   ASSERT_SUCCESS(ui_sidenav_base_set_drawer_content(sidenav, content_comp1));
   ASSERT_SUCCESS(ui_sidenav_base_set_main_content(sidenav, content_comp2));
+
+  /* Verify replacing/clearing content detaches borrowed shadow roots and never
+   * dereferences a destroyed borrowed child component */
+  {
+    struct ui_component *ephemeral_comp = NULL;
+    ASSERT_SUCCESS(ui_component_create(&ephemeral_comp));
+    ASSERT_SUCCESS(ui_dom_node_append_child(sidenav->drawer_node,
+                                            content_comp1->shadow_root));
+    ASSERT_SUCCESS(ui_dom_node_append_child(sidenav->main_node,
+                                            content_comp2->shadow_root));
+    ASSERT_SUCCESS(ui_sidenav_base_set_drawer_content(sidenav, ephemeral_comp));
+    assert(content_comp1->shadow_root->parent == NULL);
+    ASSERT_SUCCESS(ui_component_destroy(ephemeral_comp));
+    ASSERT_SUCCESS(ui_sidenav_base_set_drawer_content(sidenav, content_comp1));
+    ASSERT_SUCCESS(ui_sidenav_base_set_main_content(sidenav, NULL));
+    assert(content_comp2->shadow_root->parent == NULL);
+    ASSERT_SUCCESS(ui_sidenav_base_set_main_content(sidenav, content_comp2));
+  }
 
   ASSERT_SUCCESS(
       ui_sidenav_base_set_on_close(sidenav, mock_on_close, &close_called));

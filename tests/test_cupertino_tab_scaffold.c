@@ -431,8 +431,6 @@ TEST test_tab_scaffold_oom_simulation(void) {
     rc = cupertino_tab_scaffold_destroy(sc3);
     ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
     g_cupertino_tab_scaffold_mock_controller_destroy_fail = 0;
-    rc = cupertino_tab_scaffold_destroy(sc3);
-    ASSERT_EQ(UI_ERROR_NONE, rc);
   }
 
   rc = cupertino_tab_bar_destroy(tab_bar);

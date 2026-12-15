@@ -31,6 +31,28 @@ struct ui_effect {
 
 static ui_error_t ui_effect_reactor_run(void *user_data);
 
+#ifdef UI_TEST_MOCK_ALLOC
+/** @brief Fault-injection toggle forcing `ui_reactor_wake` to fail in tests. */
+int g_effect_mock_wake_fail = 0;
+
+/**
+ * @brief Mock wrapper around `ui_reactor_wake` supporting fault injection.
+ *
+ * @param reactor Target reactor handle.
+ * @return `UI_ERROR_IO_FAILED` when fault-injected, else real status.
+ */
+static ui_error_t mock_effect_reactor_wake(struct ui_reactor *reactor) {
+  if (g_effect_mock_wake_fail != 0) {
+    return UI_ERROR_IO_FAILED;
+  }
+  return (ui_reactor_wake)(reactor);
+}
+#undef ui_reactor_wake
+/** @cond */
+#define ui_reactor_wake mock_effect_reactor_wake
+/** @endcond */
+#endif /* UI_TEST_MOCK_ALLOC */
+
 /**
  * @brief Populates a `cfc_allocator_t` vtable from a validated non-NULL arena.
  *
@@ -44,13 +66,28 @@ static ui_error_t ui_eff_arena_vtable_destroy(struct ui_arena *arena,
 }
 
 /**
- * @brief Wakes a validated non-NULL `ui_reactor` after scheduling a task.
+ * @brief Translates a `cfc_error_e` from a reactive `cfc` operation into
+ * `ui_error_t`, consuming any recorded user callback error when non-OK.
  *
- * @param reactor Non-NULL reactor handle.
- * @return UI_ERROR_NONE.
+ * @param cfc_rc Status returned by `cfc_effect_*`.
+ * @return `UI_ERROR_NONE` when `cfc_rc == CFC_OK`, else exact `ui_error_t`.
  */
-static ui_error_t ui_eff_wake_reactor_destroy(struct ui_reactor *reactor) {
-  return ui_reactor_wake(reactor);
+static ui_error_t ui_eff_check_cfc(cfc_error_e cfc_rc) {
+  if (cfc_rc == CFC_OK) {
+    return UI_ERROR_NONE;
+  }
+  return ui_reactive_consume_cfc_error(cfc_rc);
+}
+
+/**
+ * @brief Destroys `*cfc_eff_ptr` and translates any failure, consuming any
+ * captured user callback error.
+ *
+ * @param cfc_eff_ptr Non-NULL pointer to `cfc_effect_t *` handle.
+ * @return `UI_ERROR_NONE` on success, or exact `ui_error_t`.
+ */
+static ui_error_t ui_effect_destroy_cfc_destroy(cfc_effect_t **cfc_eff_ptr) {
+  return ui_eff_check_cfc(cfc_effect_destroy(cfc_eff_ptr));
 }
 
 /**
@@ -142,6 +179,16 @@ static ui_error_t ui_effect_reactor_run(void *user_data) {
 }
 
 /**
+ * @brief Invokes `eff->cleanup_fn(eff->user_data)` during effect teardown.
+ *
+ * @param eff Non-NULL effect with non-NULL `cleanup_fn`.
+ * @return Status returned by `eff->cleanup_fn`.
+ */
+static ui_error_t ui_effect_invoke_cleanup_destroy(ui_effect_t *eff) {
+  return UI_EFF_CALL_CLEANUP(eff);
+}
+
+/**
  * @brief Arena LIFO cleanup callback unregistering an arena-allocated effect
  * from the reactive graph before arena blocks are released.
  *
@@ -150,28 +197,20 @@ static ui_error_t ui_effect_reactor_run(void *user_data) {
  */
 static ui_error_t ui_effect_arena_cleanup(void *user_data) {
   ui_effect_t *eff = (ui_effect_t *)user_data;
-  cfc_effect_t *cfc_eff;
-  cfc_error_e cfc_rc;
-  ui_error_t cleanup_rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (eff->cfc_eff) {
-    cfc_eff = eff->cfc_eff;
+    cfc_effect_t *cfc_eff = eff->cfc_eff;
     eff->cfc_eff = NULL;
-    cfc_rc = cfc_effect_destroy(&cfc_eff);
-    if (cfc_rc != CFC_OK) {
-      return ui_reactive_consume_cfc_error(cfc_rc);
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_effect_destroy_cfc_destroy(&cfc_eff));
   }
 
   if (eff->target_reactor && eff->has_run_on_reactor && eff->cleanup_fn) {
     eff->has_run_on_reactor = 0;
-    cleanup_rc = UI_EFF_CALL_CLEANUP(eff);
-    if (cleanup_rc != UI_ERROR_NONE) {
-      return cleanup_rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_effect_invoke_cleanup_destroy(eff));
   }
 
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**
@@ -194,8 +233,8 @@ ui_error_t ui_effect_create_with_cleanup(struct ui_arena *arena,
   cfc_signal_graph_t *graph = NULL;
   cfc_signal_options_t opts;
   ui_effect_t *eff = NULL;
-  ui_error_t rc;
-  cfc_error_e cfc_rc;
+  int scheduled_on_reactor = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_effect || !effect_fn) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -204,14 +243,14 @@ ui_error_t ui_effect_create_with_cleanup(struct ui_arena *arena,
 
   rc = ui_signal_get_default_graph(&graph);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
 
   if (arena) {
     void *raw = NULL;
     rc = ui_arena_alloc(arena, sizeof(ui_effect_t), sizeof(void *), &raw);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
     eff = (ui_effect_t *)raw;
     memset(eff, 0, sizeof(*eff));
@@ -219,7 +258,8 @@ ui_error_t ui_effect_create_with_cleanup(struct ui_arena *arena,
   } else {
     eff = (ui_effect_t *)C_MULTIPLATFORM_MALLOC(sizeof(ui_effect_t));
     if (!eff) {
-      return UI_ERROR_OUT_OF_MEMORY;
+      rc = UI_ERROR_OUT_OF_MEMORY;
+      goto cleanup;
     }
     memset(eff, 0, sizeof(*eff));
   }
@@ -231,44 +271,47 @@ ui_error_t ui_effect_create_with_cleanup(struct ui_arena *arena,
   eff->target_reactor = target_reactor;
   eff->arena = arena;
 
+  if (arena) {
+    rc = ui_arena_register_cleanup(arena, ui_effect_arena_cleanup, eff);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
+  }
+
   if (target_reactor) {
     rc = ui_reactor_schedule(target_reactor, ui_effect_reactor_run, eff);
     if (rc != UI_ERROR_NONE) {
-      if (!arena) {
-        C_MULTIPLATFORM_FREE(eff);
-      }
-      return rc;
+      goto cleanup;
     }
-    ui_eff_wake_reactor_destroy(target_reactor);
+    scheduled_on_reactor = 1;
+    rc = ui_reactor_wake(target_reactor);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
   } else {
     memset(&opts, 0, sizeof(opts));
     opts.alloc = arena ? &eff->arena_alloc : &g_ui_cfc_allocator;
     opts.sync_mode = CFC_SYNC_MULTI_THREADED;
 
-    cfc_rc = cfc_effect_create_in_graph(
+    rc = ui_eff_check_cfc(cfc_effect_create_in_graph(
         graph, ui_cfc_effect_bridge,
         cleanup_fn ? ui_cfc_effect_cleanup_bridge : NULL, eff, NULL, &opts,
-        &eff->cfc_eff);
-    if (cfc_rc != CFC_OK) {
-      if (!arena) {
-        C_MULTIPLATFORM_FREE(eff);
-      }
-      return ui_reactive_consume_cfc_error(cfc_rc);
-    }
-  }
-
-  if (arena) {
-    rc = ui_arena_register_cleanup(arena, ui_effect_arena_cleanup, eff);
+        &eff->cfc_eff));
     if (rc != UI_ERROR_NONE) {
-      if (eff->cfc_eff) {
-        return ui_error_coalesce_cfc(rc, cfc_effect_destroy(&eff->cfc_eff));
-      }
-      return rc;
+      goto cleanup;
     }
   }
 
   *out_effect = eff;
-  return UI_ERROR_NONE;
+  eff = NULL;
+
+cleanup:
+  if (eff != NULL) {
+    if (!arena && !scheduled_on_reactor) {
+      C_MULTIPLATFORM_FREE(eff);
+    }
+  }
+  return rc;
 }
 
 /**

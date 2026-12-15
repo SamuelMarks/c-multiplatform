@@ -6,6 +6,7 @@
 /* clang-format off */
 #include "ui_audio_sink.h"
 #include "ui_error.h"
+#include "ui_internal_mem.h"
 #include "ui_types.h"
 
 #if defined(__ANDROID__)
@@ -24,7 +25,9 @@
    OpenSLES code. We still provide a mock struct for 100% branch test coverage
    if run on Android. */
 
+/** @brief Dispatch table for mockable OpenSL ES entry points. */
 struct ui_opensles_api {
+  /** @brief Creates an OpenSL ES engine object. */
   SLresult (*slCreateEngine)(SLObjectItf *pEngine, SLuint32 numOptions,
                              const SLEngineOption *pEngineOptions,
                              SLuint32 numInterfaces,
@@ -32,6 +35,16 @@ struct ui_opensles_api {
                              const SLboolean *pInterfaceRequired);
 };
 
+/**
+ * @brief Forwards slCreateEngine to the native OpenSL ES implementation.
+ * @param pEngine Output engine object handle.
+ * @param numOptions Number of engine options.
+ * @param pEngineOptions Engine options array.
+ * @param numInterfaces Number of explicit interfaces.
+ * @param pInterfaceIds Interface ID array.
+ * @param pInterfaceRequired Interface required boolean array.
+ * @return OpenSL ES result code.
+ */
 static SLresult real_slCreateEngine(SLObjectItf *pEngine, SLuint32 numOptions,
                                     const SLEngineOption *pEngineOptions,
                                     SLuint32 numInterfaces,
@@ -43,27 +56,40 @@ static SLresult real_slCreateEngine(SLObjectItf *pEngine, SLuint32 numOptions,
 
 static struct ui_opensles_api g_sles = {real_slCreateEngine};
 
-void ui_audio_opensles_set_mock_api(const struct ui_opensles_api *mock);
-void ui_audio_opensles_set_mock_api(const struct ui_opensles_api *mock) {
+/**
+ * @brief Injects a mock OpenSL ES API table for testing.
+ * @param mock Mock API table, or NULL to restore real functions.
+ * @return UI_ERROR_NONE.
+ */
+ui_error_t ui_audio_opensles_set_mock_api(const struct ui_opensles_api *mock);
+ui_error_t ui_audio_opensles_set_mock_api(const struct ui_opensles_api *mock) {
   if (mock) {
     g_sles = *mock;
   } else {
     g_sles.slCreateEngine = real_slCreateEngine;
   }
+  return UI_ERROR_NONE;
 }
 
+/** @brief OpenSL ES audio sink instance state. */
 struct ui_audio_sink {
-  SLObjectItf engine_obj;
-  SLEngineItf engine_engine;
-  SLObjectItf mix_obj;
-  SLObjectItf player_obj;
-  SLPlayItf player_play;
-  SLAndroidSimpleBufferQueueItf player_bq;
+  SLObjectItf engine_obj;    /**< OpenSL ES engine object. */
+  SLEngineItf engine_engine; /**< OpenSL ES engine interface. */
+  SLObjectItf mix_obj;       /**< Output mix object. */
+  SLObjectItf player_obj;    /**< Audio player object. */
+  SLPlayItf player_play;     /**< Audio player play interface. */
+  SLAndroidSimpleBufferQueueItf
+      player_bq; /**< Android buffer queue interface. */
 
-  int sample_rate;
-  int frame_size;
+  int sample_rate; /**< Configured sample rate in Hz. */
+  int frame_size;  /**< Bytes per interleaved audio frame. */
 };
 
+/**
+ * @brief Android simple buffer queue completion callback.
+ * @param bq Buffer queue interface handle.
+ * @param context User context pointer (audio sink instance).
+ */
 static void bq_callback(SLAndroidSimpleBufferQueueItf bq, void *context) {
   SLAndroidSimpleBufferQueueItf unused_bq = bq;
   void *unused_ctx = context;
@@ -71,14 +97,20 @@ static void bq_callback(SLAndroidSimpleBufferQueueItf bq, void *context) {
   context = unused_ctx;
 }
 
+/**
+ * @brief Creates and realizes an OpenSL ES audio player sink.
+ * @param backend Audio sink backend instance.
+ * @param config Desired audio sink configuration.
+ * @param out_sink Output pointer receiving the created sink.
+ * @return UI_ERROR_NONE on success, or an error code on failure.
+ */
 static ui_error_t sl_create_sink(struct ui_audio_sink_backend *backend,
                                  const struct ui_audio_sink_config *config,
                                  struct ui_audio_sink **out_sink) {
   struct ui_audio_sink *sink = NULL;
   SLresult res;
+  ui_error_t rc = UI_ERROR_NONE;
 
-  const SLInterfaceID engine_mix_req[] = {SL_IID_ENGINE};
-  const SLboolean engine_mix_req_req[] = {SL_BOOLEAN_TRUE};
   const SLInterfaceID mix_req[] = {SL_IID_ENVIRONMENTALREVERB};
   const SLboolean mix_req_req[] = {SL_BOOLEAN_FALSE};
   const SLInterfaceID player_req[] = {SL_IID_ANDROIDSIMPLEBUFFERQUEUE};
@@ -91,11 +123,13 @@ static ui_error_t sl_create_sink(struct ui_audio_sink_backend *backend,
   SLDataLocator_OutputMix loc_outmix;
   SLDataSink audio_snk;
 
-  if (!backend || !config || !out_sink) {
+  if (!backend || !config || !out_sink || config->channels <= 0 ||
+      config->sample_rate <= 0 || config->frame_size <= 0) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  sink = (struct ui_audio_sink *)malloc(sizeof(struct ui_audio_sink));
+  sink = (struct ui_audio_sink *)C_MULTIPLATFORM_MALLOC(
+      sizeof(struct ui_audio_sink));
   if (!sink) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
@@ -110,41 +144,45 @@ static ui_error_t sl_create_sink(struct ui_audio_sink_backend *backend,
 
   res = g_sles.slCreateEngine(&sink->engine_obj, 0, NULL, 0, NULL, NULL);
   if (res != SL_RESULT_SUCCESS) {
-    goto fail;
+    rc = UI_ERROR_IO_FAILED;
+    goto cleanup;
   }
 
   res = (*sink->engine_obj)->Realize(sink->engine_obj, SL_BOOLEAN_FALSE);
   if (res != SL_RESULT_SUCCESS) {
-    goto fail;
+    rc = UI_ERROR_IO_FAILED;
+    goto cleanup;
   }
 
   res =
       (*sink->engine_obj)
           ->GetInterface(sink->engine_obj, SL_IID_ENGINE, &sink->engine_engine);
   if (res != SL_RESULT_SUCCESS) {
-    goto fail;
+    rc = UI_ERROR_IO_FAILED;
+    goto cleanup;
   }
 
   res = (*sink->engine_engine)
             ->CreateOutputMix(sink->engine_engine, &sink->mix_obj, 1, mix_req,
                               mix_req_req);
   if (res != SL_RESULT_SUCCESS) {
-    goto fail;
+    rc = UI_ERROR_IO_FAILED;
+    goto cleanup;
   }
 
   res = (*sink->mix_obj)->Realize(sink->mix_obj, SL_BOOLEAN_FALSE);
   if (res != SL_RESULT_SUCCESS) {
-    goto fail;
+    rc = UI_ERROR_IO_FAILED;
+    goto cleanup;
   }
 
   loc_bufq.locatorType = SL_DATALOCATOR_ANDROIDSIMPLEBUFFERQUEUE;
   loc_bufq.numBuffers = 2;
 
   format_pcm.formatType = SL_DATAFORMAT_PCM;
-  format_pcm.numChannels = config->channels;
-  format_pcm.samplesPerSec = config->sample_rate * 1000;
-  format_pcm.bitsPerSample =
-      SL_PCMSAMPLEFORMAT_FIXED_16; /* simplified for stub */
+  format_pcm.numChannels = (SLuint32)config->channels;
+  format_pcm.samplesPerSec = (SLuint32)config->sample_rate * 1000;
+  format_pcm.bitsPerSample = SL_PCMSAMPLEFORMAT_FIXED_16;
   if (config->frame_size == config->channels * 4) {
     format_pcm.bitsPerSample = SL_PCMSAMPLEFORMAT_FIXED_32;
   }
@@ -167,55 +205,71 @@ static ui_error_t sl_create_sink(struct ui_audio_sink_backend *backend,
                                 &audio_src, &audio_snk, 1, player_req,
                                 player_req_req);
   if (res != SL_RESULT_SUCCESS) {
-    goto fail;
+    rc = UI_ERROR_IO_FAILED;
+    goto cleanup;
   }
 
   res = (*sink->player_obj)->Realize(sink->player_obj, SL_BOOLEAN_FALSE);
   if (res != SL_RESULT_SUCCESS) {
-    goto fail;
+    rc = UI_ERROR_IO_FAILED;
+    goto cleanup;
   }
 
   res = (*sink->player_obj)
             ->GetInterface(sink->player_obj, SL_IID_PLAY, &sink->player_play);
   if (res != SL_RESULT_SUCCESS) {
-    goto fail;
+    rc = UI_ERROR_IO_FAILED;
+    goto cleanup;
   }
 
   res = (*sink->player_obj)
             ->GetInterface(sink->player_obj, SL_IID_ANDROIDSIMPLEBUFFERQUEUE,
                            &sink->player_bq);
   if (res != SL_RESULT_SUCCESS) {
-    goto fail;
+    rc = UI_ERROR_IO_FAILED;
+    goto cleanup;
   }
 
   res =
       (*sink->player_bq)->RegisterCallback(sink->player_bq, bq_callback, sink);
   if (res != SL_RESULT_SUCCESS) {
-    goto fail;
+    rc = UI_ERROR_IO_FAILED;
+    goto cleanup;
   }
 
   *out_sink = sink;
-  return UI_ERROR_NONE;
+  sink = NULL;
 
-fail:
-  if (sink->player_obj) {
-    (*sink->player_obj)->Destroy(sink->player_obj);
+cleanup:
+  if (sink) {
+    if (sink->player_obj) {
+      (*sink->player_obj)->Destroy(sink->player_obj);
+    }
+    if (sink->mix_obj) {
+      (*sink->mix_obj)->Destroy(sink->mix_obj);
+    }
+    if (sink->engine_obj) {
+      (*sink->engine_obj)->Destroy(sink->engine_obj);
+    }
+    C_MULTIPLATFORM_FREE(sink);
   }
-  if (sink->mix_obj) {
-    (*sink->mix_obj)->Destroy(sink->mix_obj);
-  }
-  if (sink->engine_obj) {
-    (*sink->engine_obj)->Destroy(sink->engine_obj);
-  }
-  free(sink);
-  return UI_ERROR_IO_FAILED;
+  return rc;
 }
 
+/**
+ * @brief Destroys an OpenSL ES audio sink and all owned SLObjectItf handles.
+ * @param backend Audio sink backend instance.
+ * @param sink Audio sink handle to destroy.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 static ui_error_t sl_destroy_sink(struct ui_audio_sink_backend *backend,
                                   struct ui_audio_sink *sink) {
   if (!backend || !sink) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
+  if (sink->player_play) {
+    (*sink->player_play)->SetPlayState(sink->player_play, SL_PLAYSTATE_STOPPED);
+  }
   if (sink->player_obj) {
     (*sink->player_obj)->Destroy(sink->player_obj);
   }
@@ -225,21 +279,31 @@ static ui_error_t sl_destroy_sink(struct ui_audio_sink_backend *backend,
   if (sink->engine_obj) {
     (*sink->engine_obj)->Destroy(sink->engine_obj);
   }
-  free(sink);
+  C_MULTIPLATFORM_FREE(sink);
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Enqueues interleaved audio frames to the OpenSL ES buffer queue.
+ * @param backend Audio sink backend instance.
+ * @param sink Audio sink handle.
+ * @param frames Interleaved audio sample buffer.
+ * @param num_frames Number of frames to write.
+ * @param out_frames_written Output receiving number of frames written.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 static ui_error_t sl_write_frames(struct ui_audio_sink_backend *backend,
                                   struct ui_audio_sink *sink,
                                   const void *frames, int num_frames,
                                   int *out_frames_written) {
   SLresult res;
-  if (!backend || !sink || !frames || !out_frames_written) {
+  if (!backend || !sink || !frames || !out_frames_written || num_frames < 0) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   res = (*sink->player_bq)
-            ->Enqueue(sink->player_bq, frames, num_frames * sink->frame_size);
+            ->Enqueue(sink->player_bq, frames,
+                      (SLuint32)(num_frames * sink->frame_size));
   if (res != SL_RESULT_SUCCESS) {
     return UI_ERROR_IO_FAILED;
   }
@@ -248,6 +312,13 @@ static ui_error_t sl_write_frames(struct ui_audio_sink_backend *backend,
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Queries current playback latency in microseconds.
+ * @param backend Audio sink backend instance.
+ * @param sink Audio sink handle.
+ * @param out_delay_us Output pointer receiving playback delay.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 static ui_error_t sl_get_delay(struct ui_audio_sink_backend *backend,
                                struct ui_audio_sink *sink,
                                ui_int64 *out_delay_us) {
@@ -258,6 +329,12 @@ static ui_error_t sl_get_delay(struct ui_audio_sink_backend *backend,
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Starts playback on an OpenSL ES audio sink.
+ * @param backend Audio sink backend instance.
+ * @param sink Audio sink handle.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 static ui_error_t sl_start(struct ui_audio_sink_backend *backend,
                            struct ui_audio_sink *sink) {
   SLresult res;
@@ -273,6 +350,12 @@ static ui_error_t sl_start(struct ui_audio_sink_backend *backend,
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Stops playback on an OpenSL ES audio sink.
+ * @param backend Audio sink backend instance.
+ * @param sink Audio sink handle.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 static ui_error_t sl_stop(struct ui_audio_sink_backend *backend,
                           struct ui_audio_sink *sink) {
   SLresult res;
@@ -288,6 +371,11 @@ static ui_error_t sl_stop(struct ui_audio_sink_backend *backend,
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Populates the OpenSL ES audio sink backend vtable.
+ * @param out_backend Output pointer receiving the backend vtable.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 ui_error_t
 ui_audio_sink_opensles_get_backend(struct ui_audio_sink_backend *out_backend) {
   if (!out_backend) {
@@ -305,6 +393,11 @@ ui_audio_sink_opensles_get_backend(struct ui_audio_sink_backend *out_backend) {
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Populates the default Android audio sink backend vtable.
+ * @param out_backend Output pointer receiving the backend vtable.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 ui_error_t
 ui_audio_sink_get_default_backend(struct ui_audio_sink_backend *out_backend) {
   return ui_audio_sink_opensles_get_backend(out_backend);

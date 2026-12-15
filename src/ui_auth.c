@@ -41,7 +41,7 @@ int g_auth_mock_fail = 0;
  */
 static ui_error_t mock_promise_resolve(struct ui_promise *promise,
                                        void *value) {
-  if (g_auth_mock_fail == 1) {
+  if (g_auth_mock_fail == 1 || g_auth_mock_fail == 3) {
     return UI_ERROR_UNKNOWN;
   }
   return (ui_promise_resolve)(promise, value);
@@ -68,6 +68,25 @@ static ui_error_t mock_promise_reject(struct ui_promise *promise,
 #undef ui_promise_reject
 /** @cond */
 #define ui_promise_reject mock_promise_reject
+/** @endcond */
+
+/**
+ * @brief Mock implementation of ui_promise_get_state for testing.
+ *
+ * @param promise The promise to query.
+ * @param out_state Output pointer for promise state.
+ * @return ui_error_t UI_ERROR_NONE on success or injected UI_ERROR_UNKNOWN.
+ */
+static ui_error_t mock_promise_get_state(struct ui_promise *promise,
+                                         enum ui_promise_state *out_state) {
+  if (g_auth_mock_fail == 3) {
+    return UI_ERROR_UNKNOWN;
+  }
+  return (ui_promise_get_state)(promise, out_state);
+}
+#undef ui_promise_get_state
+/** @cond */
+#define ui_promise_get_state mock_promise_get_state
 /** @endcond */
 #endif
 
@@ -104,6 +123,38 @@ ui_error_t ui_auth_is_supported(int *out_is_available) {
 }
 
 /**
+ * @brief Frees a heap-allocated auth result if its target promise remained
+ * unsettled.
+ *
+ * @param promise Target promise to inspect.
+ * @param heap_result Heap-allocated auth result to free if promise was not
+ * fulfilled.
+ * @return UI_ERROR_NONE on success, or error code on failure.
+ */
+static ui_error_t
+unsettled_auth_result_destroy(struct ui_promise *promise,
+                              enum ui_auth_result *heap_result) {
+  enum ui_promise_state pstate = UI_PROMISE_PENDING;
+  ui_error_t rc;
+
+  if (!heap_result) {
+    return UI_ERROR_NONE;
+  }
+  if (promise) {
+    rc = ui_promise_get_state(promise, &pstate);
+    if (rc != UI_ERROR_NONE) {
+      C_MULTIPLATFORM_FREE(heap_result);
+      return rc;
+    }
+    if (pstate == UI_PROMISE_FULFILLED) {
+      return UI_ERROR_NONE;
+    }
+  }
+  C_MULTIPLATFORM_FREE(heap_result);
+  return UI_ERROR_NONE;
+}
+
+/**
  * @brief Requests authentication asynchronously.
  *
  * @param config Pointer to the authentication request configuration.
@@ -112,7 +163,9 @@ ui_error_t ui_auth_is_supported(int *out_is_available) {
  */
 ui_error_t ui_auth_request_async(const struct ui_auth_request_config *config,
                                  struct ui_promise *promise) {
-  struct ui_auth_task *task;
+  struct ui_auth_task *task = NULL;
+  enum ui_auth_result *heap_result = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!config || !promise) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -125,37 +178,29 @@ ui_error_t ui_auth_request_async(const struct ui_auth_request_config *config,
   }
 
   task->promise = promise;
-
-  /* Mock logic: instantly resolve with SUCCESS */
-  /* In a real implementation, we would dispatch a background task calling
-     UserConsentVerifier on WinRT, LAContext on macOS/iOS, or BiometricPrompt on
-     Android. */
   task->result = UI_AUTH_RESULT_SUCCESS;
 
-  /* Note: We are resolving directly here for the mock, allocating memory for
-     the result since promise_resolve takes a void*. We should probably
-     dynamically allocate the result. */
-  {
-    enum ui_auth_result *heap_result =
-        (enum ui_auth_result *)C_MULTIPLATFORM_MALLOC(
-            sizeof(enum ui_auth_result));
-    ui_error_t rc;
-    if (heap_result) {
-      *heap_result = task->result;
-      rc = ui_promise_resolve(promise, heap_result);
-      if (rc != UI_ERROR_NONE) {
-        C_MULTIPLATFORM_FREE(task);
-        return rc;
-      }
-    } else {
-      rc = ui_promise_reject(promise, UI_ERROR_OUT_OF_MEMORY);
-      if (rc != UI_ERROR_NONE) {
-        C_MULTIPLATFORM_FREE(task);
-        return rc;
-      }
+  heap_result = (enum ui_auth_result *)C_MULTIPLATFORM_MALLOC(
+      sizeof(enum ui_auth_result));
+  if (heap_result) {
+    *heap_result = task->result;
+    rc = ui_promise_resolve(promise, heap_result);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
+    heap_result = NULL;
+  } else {
+    rc = ui_promise_reject(promise, UI_ERROR_OUT_OF_MEMORY);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
     }
   }
 
-  C_MULTIPLATFORM_FREE(task);
-  return UI_ERROR_NONE;
+cleanup:
+  rc = ui_error_coalesce_destroy(
+      rc, unsettled_auth_result_destroy(promise, heap_result));
+  if (task) {
+    C_MULTIPLATFORM_FREE(task);
+  }
+  return rc;
 }

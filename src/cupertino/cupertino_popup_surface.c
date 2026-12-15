@@ -10,44 +10,64 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force surface base create failure. */
 int g_cupertino_popup_surface_mock_surface_create_fail = 0;
+/** @brief Mock flag to force surface base set_elevation failure. */
 int g_cupertino_popup_surface_mock_set_elevation_fail = 0;
+/** @brief Mock flag to force surface base destroy failure. */
 int g_cupertino_popup_surface_mock_destroy_fail = 0;
 
+/**
+ * @brief Mock wrapper for ui_surface_base_create.
+ * @param out_surface Output surface base pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_surface_base_create(struct ui_surface_base **out_surface) {
   if (g_cupertino_popup_surface_mock_surface_create_fail) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
-  return ui_surface_base_create(out_surface);
+  return (ui_surface_base_create)(out_surface);
 }
 #undef ui_surface_base_create
 /** @cond */
 #define ui_surface_base_create mock_surface_base_create
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_surface_base_set_elevation.
+ * @param surface Surface base pointer.
+ * @param elevation Elevation level.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_surface_base_set_elevation(struct ui_surface_base *surface,
                                 enum ui_elevation_level elevation) {
   if (g_cupertino_popup_surface_mock_set_elevation_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_surface_base_set_elevation(surface, elevation);
+  return (ui_surface_base_set_elevation)(surface, elevation);
 }
 #undef ui_surface_base_set_elevation
 /** @cond */
 #define ui_surface_base_set_elevation mock_surface_base_set_elevation
 /** @endcond */
 
-static ui_error_t mock_ui_component_destroy(struct ui_component *comp) {
+/**
+ * @brief Mock wrapper for ui_surface_base_destroy.
+ * @param surface Surface base pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
+static ui_error_t mock_surface_base_destroy(struct ui_surface_base *surface) {
   if (g_cupertino_popup_surface_mock_destroy_fail) {
+    (ui_surface_base_destroy)(surface);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_component_destroy(comp);
+  return (ui_surface_base_destroy)(surface);
 }
-#undef ui_component_destroy
+#undef ui_surface_base_destroy
 /** @cond */
-#define ui_component_destroy mock_ui_component_destroy
+#define ui_surface_base_destroy mock_surface_base_destroy
 /** @endcond */
 #endif
 
@@ -103,9 +123,8 @@ ui_error_t cupertino_popup_surface_create(
     struct ui_engine *engine,
     const struct cupertino_popup_surface_descriptor *desc,
     struct cupertino_popup_surface **out_surface) {
-  struct cupertino_popup_surface *surface;
-  ui_error_t rc;
-  ui_error_t rc_cleanup;
+  struct cupertino_popup_surface *surface = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !desc || !out_surface) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -146,40 +165,41 @@ ui_error_t cupertino_popup_surface_create(
 
   rc = ui_surface_base_create(&surface->base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(surface);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_surface_base_set_elevation(surface->base, surface->elevation);
   if (rc != UI_ERROR_NONE) {
-    rc_cleanup = ui_component_destroy(&surface->base->base);
-    C_MULTIPLATFORM_FREE(surface);
-    return (rc_cleanup != UI_ERROR_NONE) ? rc_cleanup : rc;
+    goto cleanup;
   }
 
   *out_surface = surface;
   return cupertino_popup_surface_compute_params(surface);
+
+cleanup:
+  if (surface->base) {
+    rc = ui_error_coalesce_destroy(rc, ui_surface_base_destroy(surface->base));
+  }
+  C_MULTIPLATFORM_FREE(surface);
+  return rc;
 }
 
 /** @brief cupertino_popup_surface_destroy function. */
 ui_error_t
 cupertino_popup_surface_destroy(struct cupertino_popup_surface *surface) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!surface) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (surface->base) {
-    rc = ui_component_destroy(&surface->base->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_surface_base_destroy(surface->base));
     surface->base = NULL;
   }
 
   C_MULTIPLATFORM_FREE(surface);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief cupertino_popup_surface_set_corner_radius function. */

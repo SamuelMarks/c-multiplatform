@@ -5,6 +5,7 @@
 /* clang-format off */
 #include "ui_speed_dial_base.h"
 #include <stdlib.h>
+#include <string.h>
 #include "ui_internal_mem.h"
 /* clang-format on */
 
@@ -20,9 +21,8 @@ ui_error_t ui_speed_dial_base_init(struct ui_speed_dial_base *speed_dial,
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  memset(speed_dial, 0, sizeof(*speed_dial));
   speed_dial->component = component;
-  speed_dial->is_open = 0;
-  speed_dial->actions = NULL;
 
   return UI_ERROR_NONE;
 }
@@ -85,6 +85,9 @@ ui_error_t ui_speed_dial_base_cleanup(struct ui_speed_dial_base *speed_dial) {
 
   speed_dial->actions = NULL;
   speed_dial->is_open = 0;
+  speed_dial->component = NULL;
+  speed_dial->disabled_signal = NULL;
+  speed_dial->text_signal = NULL;
   return UI_ERROR_NONE;
 }
 

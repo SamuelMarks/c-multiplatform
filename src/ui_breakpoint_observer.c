@@ -114,10 +114,10 @@ static ui_error_t evaluate_breakpoints(struct ui_breakpoint_observer *observer,
 ui_error_t
 ui_breakpoint_observer_create(struct ui_window_manager_base *window_manager,
                               struct ui_breakpoint_observer **out_observer) {
-  struct ui_breakpoint_observer *observer;
+  struct ui_breakpoint_observer *observer = NULL;
   union ui_signal_payload initial_payload = {0};
   int i;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_observer) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -133,8 +133,7 @@ ui_breakpoint_observer_create(struct ui_window_manager_base *window_manager,
 
   rc = ui_arena_create(1024, &observer->arena);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(observer);
-    return rc;
+    goto cleanup;
   }
 
   observer->window_manager = window_manager;
@@ -150,13 +149,19 @@ ui_breakpoint_observer_create(struct ui_window_manager_base *window_manager,
                           NULL, NULL, UI_SIGNAL_MODE_SINGLE_THREADED,
                           &observer->signals[i]);
     if (rc != UI_ERROR_NONE) {
-      return (ui_error_t)((int)rc +
-                          ((int)ui_breakpoint_observer_destroy(observer) * 0));
+      goto cleanup;
     }
   }
 
   *out_observer = observer;
-  return UI_ERROR_NONE;
+  observer = NULL;
+
+cleanup:
+  if (observer) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_breakpoint_observer_destroy(observer));
+  }
+  return rc;
 }
 
 /**
@@ -167,20 +172,27 @@ ui_breakpoint_observer_create(struct ui_window_manager_base *window_manager,
 ui_error_t
 ui_breakpoint_observer_destroy(struct ui_breakpoint_observer *observer) {
   int i;
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!observer) {
     return UI_ERROR_NONE;
   }
 
   for (i = 0; i < UI_BREAKPOINT_COUNT; i++) {
     if (observer->signals[i]) {
-      ui_signal_destroy(observer->signals[i]);
+      rc = ui_error_coalesce_destroy(rc,
+                                     ui_signal_destroy(observer->signals[i]));
+      observer->signals[i] = NULL;
     }
   }
 
-  ui_arena_destroy(observer->arena);
+  if (observer->arena) {
+    rc = ui_error_coalesce_destroy(rc, ui_arena_destroy(observer->arena));
+    observer->arena = NULL;
+  }
 
   C_MULTIPLATFORM_FREE(observer);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**

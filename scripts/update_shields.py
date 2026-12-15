@@ -16,7 +16,9 @@ def run_cmd(cmd, cwd=None, env=None, check=True):
     except FileNotFoundError:
         if check:
             sys.exit(1)
-        return type("DummyResult", (), {"returncode": 127, "stdout": "", "stderr": ""})()
+        return type(
+            "DummyResult", (), {"returncode": 127, "stdout": "", "stderr": ""}
+        )()
     if check and result.returncode != 0:
         sys.exit(result.returncode)
     return result
@@ -76,7 +78,9 @@ def get_doc_coverage():
                             or s.startswith("ui_bool_t ")
                         ) and "(" in s:
                             is_decl = True
-                        elif re.match(r"^(?:typedef\s+)?struct\s+[a-zA-Z0-9_]+\s*\{", s):
+                        elif re.match(
+                            r"^(?:typedef\s+)?struct\s+[a-zA-Z0-9_]+\s*\{", s
+                        ):
                             is_decl = True
                         elif re.match(r"^(?:typedef\s+)?enum\s+[a-zA-Z0-9_]+\s*\{", s):
                             is_decl = True
@@ -107,7 +111,9 @@ def get_test_coverage():
                     break
 
         if not has_gcda and is_tool("cmake") and is_tool("ctest"):
-            print("Coverage data not found. Building and running tests with coverage in build_gcc...")
+            print(
+                "Coverage data not found. Building and running tests with coverage in build_gcc..."
+            )
             os.makedirs("build_gcc", exist_ok=True)
             env = os.environ.copy()
             env["CC"] = "gcc"
@@ -125,7 +131,12 @@ def get_test_coverage():
                 check=False,
             )
             run_cmd(["cmake", "--build", "."], cwd="build_gcc", env=env, check=False)
-            run_cmd(["ctest", "-C", "Debug", "--output-on-failure"], cwd="build_gcc", env=env, check=False)
+            run_cmd(
+                ["ctest", "-C", "Debug", "--output-on-failure"],
+                cwd="build_gcc",
+                env=env,
+                check=False,
+            )
 
         if os.path.exists("build_gcc"):
             cmd = [

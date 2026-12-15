@@ -23,11 +23,9 @@ ui_error_t ui_image_base_init(struct ui_image_base *image,
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  memset(image, 0, sizeof(*image));
   image->component = component;
   image->state = UI_IMAGE_STATE_IDLE;
-  image->lazy_load = 0;
-  image->src_url = NULL;
-  image->alt_text = NULL;
 
   return UI_ERROR_NONE;
 }
@@ -42,27 +40,26 @@ ui_error_t ui_image_base_init(struct ui_image_base *image,
 ui_error_t ui_image_base_set_src(struct ui_image_base *image,
                                  const char *src_url, int lazy_load) {
   size_t len;
+  char *new_src = NULL;
 
   if (!image || !src_url) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (image->src_url) {
-    C_MULTIPLATFORM_FREE(image->src_url);
-    image->src_url = NULL;
-  }
-
   len = strlen(src_url);
-  image->src_url = (char *)C_MULTIPLATFORM_MALLOC(len + 1);
-  if (!image->src_url) {
+  new_src = (char *)C_MULTIPLATFORM_MALLOC(len + 1);
+  if (!new_src) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
-  if (UI_STRCPY(image->src_url, len + 1, src_url) != 0) {
-    C_MULTIPLATFORM_FREE(image->src_url);
-    image->src_url = NULL;
+  if (UI_STRCPY(new_src, len + 1, src_url) != 0) {
+    C_MULTIPLATFORM_FREE(new_src);
     return UI_ERROR_UNKNOWN;
   }
 
+  if (image->src_url) {
+    C_MULTIPLATFORM_FREE(image->src_url);
+  }
+  image->src_url = new_src;
   image->lazy_load = lazy_load;
   image->state = lazy_load ? UI_IMAGE_STATE_IDLE : UI_IMAGE_STATE_LOADING;
 

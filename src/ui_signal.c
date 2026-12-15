@@ -54,6 +54,18 @@ struct ui_cfc_update_ctx {
 };
 
 /**
+ * @brief Populates a `cfc_allocator_t` vtable from a validated non-NULL arena.
+ *
+ * @param arena Non-NULL arena handle.
+ * @param out_alloc Non-NULL output allocator vtable.
+ * @return UI_ERROR_NONE.
+ */
+static ui_error_t ui_sig_arena_vtable_destroy(struct ui_arena *arena,
+                                              cfc_allocator_t *out_alloc) {
+  return ui_arena_as_cfc_allocator(arena, out_alloc);
+}
+
+/**
  * @brief Converts a `union ui_signal_payload` into a `cfc_signal_payload_u`.
  *
  * @param type UI payload type tag.
@@ -85,15 +97,17 @@ ui_sig_payload_from_cfc_destroy(enum ui_signal_type type,
 }
 
 /**
- * @brief Populates a `cfc_allocator_t` vtable from a validated non-NULL arena.
+ * @brief Translates a `cfc_error_e` from a reactive `cfc` operation into
+ * `ui_error_t`, consuming any recorded user callback error when non-OK.
  *
- * @param arena Non-NULL arena handle.
- * @param out_alloc Non-NULL output allocator vtable.
- * @return UI_ERROR_NONE.
+ * @param cfc_rc Status returned by `cfc_signal_*`.
+ * @return `UI_ERROR_NONE` when `cfc_rc == CFC_OK`, else exact `ui_error_t`.
  */
-static ui_error_t ui_sig_arena_vtable_destroy(struct ui_arena *arena,
-                                              cfc_allocator_t *out_alloc) {
-  return ui_arena_as_cfc_allocator(arena, out_alloc);
+static ui_error_t ui_sig_check_cfc(cfc_error_e cfc_rc) {
+  if (cfc_rc == CFC_OK) {
+    return UI_ERROR_NONE;
+  }
+  return ui_reactive_consume_cfc_error(cfc_rc);
 }
 
 /**
@@ -319,9 +333,10 @@ static ui_error_t ui_signal_notify_legacy_subs(ui_signal_t *sig) {
  */
 static ui_error_t ui_signal_arena_cleanup(void *user_data) {
   ui_signal_t *sig = (ui_signal_t *)user_data;
-  cfc_signal_t *cfc_sig;
-  ui_signal_t *prev_sig;
-  cfc_error_e cfc_rc;
+  cfc_signal_t *cfc_sig = NULL;
+  ui_signal_t *prev_sig = NULL;
+  int active_pushed = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (sig->legacy_subs) {
     C_MULTIPLATFORM_FREE(sig->legacy_subs);
@@ -339,13 +354,18 @@ static ui_error_t ui_signal_arena_cleanup(void *user_data) {
   sig->cfc_sig = NULL;
   prev_sig = g_active_ui_sig;
   g_active_ui_sig = sig;
-  cfc_rc = cfc_signal_destroy(&cfc_sig);
-  if (cfc_rc != CFC_OK) {
-    g_active_ui_sig = prev_sig;
-    return ui_reactive_consume_cfc_error(cfc_rc);
+  active_pushed = 1;
+
+  rc = ui_sig_check_cfc(cfc_signal_destroy(&cfc_sig));
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
-  g_active_ui_sig = prev_sig;
-  return UI_ERROR_NONE;
+
+cleanup:
+  if (active_pushed) {
+    g_active_ui_sig = prev_sig;
+  }
+  return rc;
 }
 
 /**
@@ -402,8 +422,7 @@ ui_signal_create(struct ui_arena *arena, union ui_signal_payload initial_value,
   cfc_signal_options_t opts;
   cfc_signal_payload_u cfc_init;
   ui_signal_t *sig = NULL;
-  ui_error_t rc;
-  cfc_error_e cfc_rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_signal) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -416,7 +435,7 @@ ui_signal_create(struct ui_arena *arena, union ui_signal_payload initial_value,
 
   rc = ui_signal_get_default_graph(&graph);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
 
   if (arena) {
@@ -424,13 +443,14 @@ ui_signal_create(struct ui_arena *arena, union ui_signal_payload initial_value,
     ui_sig_arena_vtable_destroy(arena, &arena_alloc);
     rc = ui_arena_alloc(arena, sizeof(ui_signal_t), sizeof(void *), &raw);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
     sig = (ui_signal_t *)raw;
   } else {
     sig = (ui_signal_t *)C_MULTIPLATFORM_MALLOC(sizeof(ui_signal_t));
     if (!sig) {
-      return UI_ERROR_OUT_OF_MEMORY;
+      rc = UI_ERROR_OUT_OF_MEMORY;
+      goto cleanup;
     }
   }
 
@@ -449,32 +469,38 @@ ui_signal_create(struct ui_arena *arena, union ui_signal_payload initial_value,
   opts.equality_fn = equality_fn ? ui_cfc_equality_bridge : NULL;
   opts.destructor_fn = destructor_fn ? ui_cfc_destructor_bridge : NULL;
 
+  memset(&cfc_init, 0, sizeof(cfc_init));
   ui_sig_payload_to_cfc_destroy(type, initial_value, &cfc_init);
-  cfc_rc = cfc_signal_create_in_graph(
-      graph, cfc_init, ui_signal_type_to_cfc(type), &opts, &sig->cfc_sig);
-  if (cfc_rc != CFC_OK) {
-    if (!arena) {
-      C_MULTIPLATFORM_FREE(sig);
-    }
-    return ui_error_map_cfc(cfc_rc);
+  rc = ui_error_map_cfc(cfc_signal_create_in_graph(
+      graph, cfc_init, ui_signal_type_to_cfc(type), &opts, &sig->cfc_sig));
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   if (arena) {
     rc = ui_arena_register_cleanup(arena, ui_signal_arena_cleanup, sig);
     if (rc != UI_ERROR_NONE) {
-      ui_signal_t *prev_sig = g_active_ui_sig;
-      g_active_ui_sig = sig;
-      cfc_rc = cfc_signal_destroy(&sig->cfc_sig);
-      g_active_ui_sig = prev_sig;
-      if (cfc_rc != CFC_OK) {
-        return ui_reactive_consume_cfc_error(cfc_rc);
-      }
-      return rc;
+      goto cleanup;
     }
   }
 
   *out_signal = sig;
-  return UI_ERROR_NONE;
+  sig = NULL;
+
+cleanup:
+  if (sig != NULL) {
+    if (sig->cfc_sig != NULL) {
+      ui_signal_t *prev_sig = g_active_ui_sig;
+      g_active_ui_sig = sig;
+      rc = ui_error_coalesce_cfc_destroy(rc, cfc_signal_destroy(&sig->cfc_sig));
+      g_active_ui_sig = prev_sig;
+      g_last_ui_reactive_cb_err = UI_ERROR_NONE;
+    }
+    if (!arena) {
+      C_MULTIPLATFORM_FREE(sig);
+    }
+  }
+  return rc;
 }
 
 /**
@@ -598,13 +624,18 @@ ui_error_t ui_signal_set(ui_signal_t *signal,
   cfc_signal_payload_u old_val;
   cfc_signal_payload_u cfc_new;
   cfc_signal_payload_u cur_val;
-  ui_signal_t *prev_sig;
-  cfc_error_e cfc_rc;
-  int has_legacy;
+  ui_signal_t *prev_sig = NULL;
+  int active_pushed = 0;
+  int has_legacy = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!signal || !signal->cfc_sig) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
+
+  memset(&old_val, 0, sizeof(old_val));
+  memset(&cfc_new, 0, sizeof(cfc_new));
+  memset(&cur_val, 0, sizeof(cur_val));
 
   has_legacy = (signal->legacy_subs_count > 0) ? 1 : 0;
   if (has_legacy) {
@@ -614,21 +645,31 @@ ui_error_t ui_signal_set(ui_signal_t *signal,
   ui_sig_payload_to_cfc_destroy(signal->type, new_value, &cfc_new);
   prev_sig = g_active_ui_sig;
   g_active_ui_sig = signal;
-  cfc_rc = cfc_signal_set(signal->cfc_sig, cfc_new);
-  if (cfc_rc != CFC_OK) {
-    g_active_ui_sig = prev_sig;
-    return ui_reactive_consume_cfc_error(cfc_rc);
+  active_pushed = 1;
+
+  rc = ui_sig_check_cfc(cfc_signal_set(signal->cfc_sig, cfc_new));
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
+
   g_active_ui_sig = prev_sig;
+  active_pushed = 0;
 
   if (has_legacy) {
     ui_sig_peek_raw_destroy(signal->cfc_sig, &cur_val);
     if (memcmp(&old_val, &cur_val, sizeof(old_val)) != 0) {
-      return ui_signal_notify_legacy_subs(signal);
+      rc = ui_signal_notify_legacy_subs(signal);
+      if (rc != UI_ERROR_NONE) {
+        goto cleanup;
+      }
     }
   }
 
-  return UI_ERROR_NONE;
+cleanup:
+  if (active_pushed) {
+    g_active_ui_sig = prev_sig;
+  }
+  return rc;
 }
 
 /**
@@ -642,13 +683,17 @@ ui_error_t ui_signal_update(ui_signal_t *signal, ui_update_fn update_fn) {
   struct ui_cfc_update_ctx ctx;
   cfc_signal_payload_u old_val;
   cfc_signal_payload_u cur_val;
-  ui_signal_t *prev_sig;
-  cfc_error_e cfc_rc;
-  int has_legacy;
+  ui_signal_t *prev_sig = NULL;
+  int active_pushed = 0;
+  int has_legacy = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!signal || !update_fn || !signal->cfc_sig) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
+
+  memset(&old_val, 0, sizeof(old_val));
+  memset(&cur_val, 0, sizeof(cur_val));
 
   has_legacy = (signal->legacy_subs_count > 0) ? 1 : 0;
   if (has_legacy) {
@@ -659,21 +704,32 @@ ui_error_t ui_signal_update(ui_signal_t *signal, ui_update_fn update_fn) {
   ctx.update_fn = update_fn;
   prev_sig = g_active_ui_sig;
   g_active_ui_sig = signal;
-  cfc_rc = cfc_signal_update(signal->cfc_sig, ui_cfc_update_bridge, &ctx);
-  if (cfc_rc != CFC_OK) {
-    g_active_ui_sig = prev_sig;
-    return ui_reactive_consume_cfc_error(cfc_rc);
+  active_pushed = 1;
+
+  rc = ui_sig_check_cfc(
+      cfc_signal_update(signal->cfc_sig, ui_cfc_update_bridge, &ctx));
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
+
   g_active_ui_sig = prev_sig;
+  active_pushed = 0;
 
   if (has_legacy) {
     ui_sig_peek_raw_destroy(signal->cfc_sig, &cur_val);
     if (memcmp(&old_val, &cur_val, sizeof(old_val)) != 0) {
-      return ui_signal_notify_legacy_subs(signal);
+      rc = ui_signal_notify_legacy_subs(signal);
+      if (rc != UI_ERROR_NONE) {
+        goto cleanup;
+      }
     }
   }
 
-  return UI_ERROR_NONE;
+cleanup:
+  if (active_pushed) {
+    g_active_ui_sig = prev_sig;
+  }
+  return rc;
 }
 
 /**

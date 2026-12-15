@@ -12,43 +12,64 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force empty state base create failure. */
 int g_content_unavailable_mock_create_fail = 0;
+/** @brief Mock flag to force empty state base set_title failure. */
 int g_content_unavailable_mock_set_title_fail = 0;
+/** @brief Mock flag to force empty state base set_description failure. */
 int g_content_unavailable_mock_set_desc_fail = 0;
+/** @brief Mock flag to force empty state base destroy failure. */
 int g_content_unavailable_mock_destroy_fail = 0;
 
+/**
+ * @brief Mock wrapper for ui_empty_state_base_create.
+ * @param out_state Output empty state base pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_empty_state_base_create(struct ui_empty_state_base **out_state) {
   if (g_content_unavailable_mock_create_fail) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
-  return ui_empty_state_base_create(out_state);
+  return (ui_empty_state_base_create)(out_state);
 }
 #undef ui_empty_state_base_create
 /** @cond */
 #define ui_empty_state_base_create mock_empty_state_base_create
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_empty_state_base_set_title.
+ * @param state Empty state base pointer.
+ * @param text Title text.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_empty_state_base_set_title(struct ui_empty_state_base *state,
                                 const char *text) {
   if (g_content_unavailable_mock_set_title_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_empty_state_base_set_title(state, text);
+  return (ui_empty_state_base_set_title)(state, text);
 }
 #undef ui_empty_state_base_set_title
 /** @cond */
 #define ui_empty_state_base_set_title mock_empty_state_base_set_title
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_empty_state_base_set_description.
+ * @param state Empty state base pointer.
+ * @param text Description text.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_empty_state_base_set_description(struct ui_empty_state_base *state,
                                       const char *text) {
   if (g_content_unavailable_mock_set_desc_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_empty_state_base_set_description(state, text);
+  return (ui_empty_state_base_set_description)(state, text);
 }
 #undef ui_empty_state_base_set_description
 /** @cond */
@@ -56,15 +77,22 @@ mock_empty_state_base_set_description(struct ui_empty_state_base *state,
   mock_empty_state_base_set_description
 /** @endcond */
 
-static ui_error_t mock_ui_component_destroy(struct ui_component *comp) {
+/**
+ * @brief Mock wrapper for ui_empty_state_base_destroy.
+ * @param state Empty state base pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
+static ui_error_t
+mock_empty_state_base_destroy(struct ui_empty_state_base *state) {
   if (g_content_unavailable_mock_destroy_fail) {
+    (ui_empty_state_base_destroy)(state);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_component_destroy(comp);
+  return (ui_empty_state_base_destroy)(state);
 }
-#undef ui_component_destroy
+#undef ui_empty_state_base_destroy
 /** @cond */
-#define ui_component_destroy mock_ui_component_destroy
+#define ui_empty_state_base_destroy mock_empty_state_base_destroy
 /** @endcond */
 #endif
 
@@ -183,60 +211,55 @@ ui_error_t cupertino_content_unavailable_create(
 
   rc = ui_empty_state_base_create(&view->base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(view);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_empty_state_base_set_title(view->base, view->title);
   if (rc != UI_ERROR_NONE) {
-    ui_error_t destroy_rc;
-    destroy_rc = ui_component_destroy((struct ui_component *)view->base);
-    if (destroy_rc != UI_ERROR_NONE) {
-      /* Keep original error */
-    }
-    C_MULTIPLATFORM_FREE(view);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_empty_state_base_set_description(view->base, view->description_text);
   if (rc != UI_ERROR_NONE) {
-    ui_error_t destroy_rc;
-    destroy_rc = ui_component_destroy((struct ui_component *)view->base);
-    if (destroy_rc != UI_ERROR_NONE) {
-      /* Keep original error */
-    }
-    C_MULTIPLATFORM_FREE(view);
-    return rc;
+    goto cleanup;
   }
 
   *out_view = view;
-  return UI_ERROR_NONE;
+  view = NULL;
+
+cleanup:
+  if (view) {
+    if (view->base) {
+      rc = ui_error_coalesce_destroy(rc,
+                                     ui_empty_state_base_destroy(view->base));
+    }
+    C_MULTIPLATFORM_FREE(view);
+  }
+  return rc;
 }
 
 /** @brief cupertino_content_unavailable_destroy function. */
 ui_error_t cupertino_content_unavailable_destroy(
     struct cupertino_content_unavailable_view *view) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!view) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (view->base) {
-    rc = ui_component_destroy((struct ui_component *)view->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_empty_state_base_destroy(view->base));
     view->base = NULL;
   }
 
   C_MULTIPLATFORM_FREE(view);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief cupertino_content_unavailable_set_title function. */
 ui_error_t cupertino_content_unavailable_set_title(
     struct cupertino_content_unavailable_view *view, const char *title) {
+  char tmp_title[128];
   ui_error_t rc;
 
   if (!view || !title) {
@@ -244,19 +267,20 @@ ui_error_t cupertino_content_unavailable_set_title(
   }
 
 #if defined(_MSC_VER)
-  strncpy_s(view->title, sizeof(view->title), title, _TRUNCATE);
+  strncpy_s(tmp_title, sizeof(tmp_title), title, _TRUNCATE);
 #else
-  strncpy(view->title, title, sizeof(view->title) - 1);
-  view->title[sizeof(view->title) - 1] = '\0';
+  strncpy(tmp_title, title, sizeof(tmp_title) - 1);
+  tmp_title[sizeof(tmp_title) - 1] = '\0';
 #endif
 
   if (view->base) {
-    rc = ui_empty_state_base_set_title(view->base, view->title);
+    rc = ui_empty_state_base_set_title(view->base, tmp_title);
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
   }
 
+  memcpy(view->title, tmp_title, sizeof(view->title));
   return UI_ERROR_NONE;
 }
 
@@ -276,6 +300,7 @@ ui_error_t cupertino_content_unavailable_get_title(
 ui_error_t cupertino_content_unavailable_set_description(
     struct cupertino_content_unavailable_view *view,
     const char *description_text) {
+  char tmp_desc[256];
   ui_error_t rc;
 
   if (!view || !description_text) {
@@ -283,22 +308,20 @@ ui_error_t cupertino_content_unavailable_set_description(
   }
 
 #if defined(_MSC_VER)
-  strncpy_s(view->description_text, sizeof(view->description_text),
-            description_text, _TRUNCATE);
+  strncpy_s(tmp_desc, sizeof(tmp_desc), description_text, _TRUNCATE);
 #else
-  strncpy(view->description_text, description_text,
-          sizeof(view->description_text) - 1);
-  view->description_text[sizeof(view->description_text) - 1] = '\0';
+  strncpy(tmp_desc, description_text, sizeof(tmp_desc) - 1);
+  tmp_desc[sizeof(tmp_desc) - 1] = '\0';
 #endif
 
   if (view->base) {
-    rc =
-        ui_empty_state_base_set_description(view->base, view->description_text);
+    rc = ui_empty_state_base_set_description(view->base, tmp_desc);
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
   }
 
+  memcpy(view->description_text, tmp_desc, sizeof(view->description_text));
   return UI_ERROR_NONE;
 }
 
@@ -317,34 +340,41 @@ ui_error_t cupertino_content_unavailable_get_description(
 /** @brief cupertino_content_unavailable_set_search_query function. */
 ui_error_t cupertino_content_unavailable_set_search_query(
     struct cupertino_content_unavailable_view *view, const char *search_query) {
+  char tmp_query[64];
+  char tmp_title[128];
+  ui_error_t rc;
+
   if (!view) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (search_query) {
 #if defined(_MSC_VER)
-    strncpy_s(view->search_query, sizeof(view->search_query), search_query,
-              _TRUNCATE);
+    strncpy_s(tmp_query, sizeof(tmp_query), search_query, _TRUNCATE);
 #else
-    strncpy(view->search_query, search_query, sizeof(view->search_query) - 1);
-    view->search_query[sizeof(view->search_query) - 1] = '\0';
+    strncpy(tmp_query, search_query, sizeof(tmp_query) - 1);
+    tmp_query[sizeof(tmp_query) - 1] = '\0';
 #endif
   } else {
-    view->search_query[0] = '\0';
+    tmp_query[0] = '\0';
   }
 
   if (view->style == CUPERTINO_CONTENT_UNAVAILABLE_SEARCH) {
 #if defined(_MSC_VER)
-    sprintf_s(view->title, sizeof(view->title), "No Results for '%s'",
-              view->search_query);
+    sprintf_s(tmp_title, sizeof(tmp_title), "No Results for '%s'", tmp_query);
 #else
-    sprintf(view->title, "No Results for '%s'", view->search_query);
+    sprintf(tmp_title, "No Results for '%s'", tmp_query);
 #endif
     if (view->base) {
-      return ui_empty_state_base_set_title(view->base, view->title);
+      rc = ui_empty_state_base_set_title(view->base, tmp_title);
+      if (rc != UI_ERROR_NONE) {
+        return rc;
+      }
     }
+    memcpy(view->title, tmp_title, sizeof(view->title));
   }
 
+  memcpy(view->search_query, tmp_query, sizeof(view->search_query));
   return UI_ERROR_NONE;
 }
 

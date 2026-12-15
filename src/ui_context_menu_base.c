@@ -5,9 +5,11 @@
 /* clang-format off */
 #include "ui_context_menu_base.h"
 #include "ui_internal_mem.h"
+#include <string.h>
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock failure selector for context menu tests. */
 int g_context_menu_mock_fail = 0;
 
 /**
@@ -30,7 +32,7 @@ static ui_error_t mock_context_menu_menu_destroy(struct ui_menu_base *menu) {
 
 /**
  * @struct ui_context_menu_base
- * \brief ui_context_menu_base
+ * @brief Internal representation of a context menu component.
  */
 struct ui_context_menu_base {
   struct ui_menu_base *menu;            /**< menu */
@@ -38,12 +40,14 @@ struct ui_context_menu_base {
   struct ui_computed *animating_signal; /**< animating_signal */
 };
 
-/* \brief ui_error
+/**
+ * @brief ui_context_menu_base_create.
+ * @param out_menu Parameter out_menu.
+ * @return Return value.
  */
-/** @brief ui_context_menu_base_create function. */
 ui_error_t ui_context_menu_base_create(struct ui_context_menu_base **out_menu) {
-  struct ui_context_menu_base *ctx_menu;
-  ui_error_t rc;
+  struct ui_context_menu_base *ctx_menu = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_menu) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -54,15 +58,19 @@ ui_error_t ui_context_menu_base_create(struct ui_context_menu_base **out_menu) {
   if (!ctx_menu) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
+  memset(ctx_menu, 0, sizeof(*ctx_menu));
 
   rc = ui_menu_base_create(&ctx_menu->menu);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(ctx_menu);
-    return rc;
+    goto cleanup;
   }
 
   *out_menu = ctx_menu;
   return UI_ERROR_NONE;
+
+cleanup:
+  C_MULTIPLATFORM_FREE(ctx_menu);
+  return rc;
 }
 
 /**
@@ -72,15 +80,13 @@ ui_error_t ui_context_menu_base_create(struct ui_context_menu_base **out_menu) {
  */
 ui_error_t ui_context_menu_base_destroy(struct ui_context_menu_base *menu) {
   ui_error_t rc = UI_ERROR_NONE;
-  if (menu) {
-    if (menu->menu) {
-      ui_error_t rc_cleanup = ui_menu_base_destroy(menu->menu);
-      if (rc_cleanup != UI_ERROR_NONE) {
-        rc = rc_cleanup;
-      }
-    }
-    C_MULTIPLATFORM_FREE(menu);
+  if (!menu) {
+    return UI_ERROR_NONE;
   }
+  if (menu->menu) {
+    rc = ui_error_coalesce_destroy(rc, ui_menu_base_destroy(menu->menu));
+  }
+  C_MULTIPLATFORM_FREE(menu);
   return rc;
 }
 
@@ -143,9 +149,12 @@ ui_error_t ui_context_menu_base_open_at(struct ui_context_menu_base *menu,
   return ui_menu_base_open_at(menu->menu, director, clamped_x, clamped_y);
 }
 
-/* \brief ui_error
+/**
+ * @brief ui_context_menu_base_bind_open.
+ * @param widget Parameter widget.
+ * @param open_signal Parameter open_signal.
+ * @return Return value.
  */
-/** @brief ui_context_menu_base_bind_open function. */
 ui_error_t ui_context_menu_base_bind_open(struct ui_context_menu_base *widget,
                                           struct ui_signal *open_signal) {
   if (!widget) {
@@ -155,9 +164,12 @@ ui_error_t ui_context_menu_base_bind_open(struct ui_context_menu_base *widget,
   return UI_ERROR_NONE;
 }
 
-/* \brief ui_error
+/**
+ * @brief ui_context_menu_base_get_animating_signal.
+ * @param widget Parameter widget.
+ * @param out_animating Parameter out_animating.
+ * @return Return value.
  */
-/** @brief ui_context_menu_base_get_animating_signal function. */
 ui_error_t
 ui_context_menu_base_get_animating_signal(struct ui_context_menu_base *widget,
                                           struct ui_computed **out_animating) {

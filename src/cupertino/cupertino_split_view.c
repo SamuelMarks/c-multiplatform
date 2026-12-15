@@ -11,44 +11,67 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force split pane base create failure. */
 int g_cupertino_split_view_mock_base_create_fail = 0;
+/** @brief Mock flag to force split pane base destroy failure. */
 int g_cupertino_split_view_mock_base_destroy_fail = 0;
+/** @brief Mock flag to force split pane base set_orientation failure. */
 int g_cupertino_split_view_mock_base_set_orient_fail = 0;
+/** @brief Mock flag to force split pane base set_bounds failure. */
 int g_cupertino_split_view_mock_base_set_bounds_fail = 0;
+/** @brief Mock flag to force split pane base set_position failure. */
 int g_cupertino_split_view_mock_base_set_pos_fail = 0;
+/** @brief Mock flag to force split pane base process_event failure. */
 int g_cupertino_split_view_mock_base_forward_fail = 0;
 
+/**
+ * @brief Mock wrapper for ui_split_pane_base_create.
+ * @param out_base Output base pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_ui_split_pane_base_create(struct ui_split_pane_base **out_base) {
   if (g_cupertino_split_view_mock_base_create_fail) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
-  return ui_split_pane_base_create(out_base);
+  return (ui_split_pane_base_create)(out_base);
 }
 #undef ui_split_pane_base_create
 /** @cond */
 #define ui_split_pane_base_create mock_ui_split_pane_base_create
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_split_pane_base_destroy.
+ * @param base Split pane base pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_ui_split_pane_base_destroy(struct ui_split_pane_base *base) {
   if (g_cupertino_split_view_mock_base_destroy_fail) {
+    (ui_split_pane_base_destroy)(base);
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_split_pane_base_destroy(base);
+  return (ui_split_pane_base_destroy)(base);
 }
 #undef ui_split_pane_base_destroy
 /** @cond */
 #define ui_split_pane_base_destroy mock_ui_split_pane_base_destroy
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_split_pane_base_set_orientation.
+ * @param base Split pane base pointer.
+ * @param orient Orientation enum.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_ui_split_pane_base_set_orientation(struct ui_split_pane_base *base,
                                         enum ui_split_pane_orientation orient) {
   if (g_cupertino_split_view_mock_base_set_orient_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_split_pane_base_set_orientation(base, orient);
+  return (ui_split_pane_base_set_orientation)(base, orient);
 }
 #undef ui_split_pane_base_set_orientation
 /** @cond */
@@ -56,53 +79,79 @@ mock_ui_split_pane_base_set_orientation(struct ui_split_pane_base *base,
   mock_ui_split_pane_base_set_orientation
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_split_pane_base_set_bounds.
+ * @param base Split pane base pointer.
+ * @param min_pos Minimum divider position.
+ * @param max_pos Maximum divider position.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_ui_split_pane_base_set_bounds(struct ui_split_pane_base *base, int min_pos,
                                    int max_pos) {
   if (g_cupertino_split_view_mock_base_set_bounds_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_split_pane_base_set_bounds(base, min_pos, max_pos);
+  return (ui_split_pane_base_set_bounds)(base, min_pos, max_pos);
 }
 #undef ui_split_pane_base_set_bounds
 /** @cond */
 #define ui_split_pane_base_set_bounds mock_ui_split_pane_base_set_bounds
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_split_pane_base_set_position.
+ * @param base Split pane base pointer.
+ * @param position Divider position.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_ui_split_pane_base_set_position(struct ui_split_pane_base *base,
                                      int position) {
   if (g_cupertino_split_view_mock_base_set_pos_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_split_pane_base_set_position(base, position);
+  return (ui_split_pane_base_set_position)(base, position);
 }
 #undef ui_split_pane_base_set_position
 /** @cond */
 #define ui_split_pane_base_set_position mock_ui_split_pane_base_set_position
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_split_pane_base_process_event.
+ * @param base Split pane base pointer.
+ * @param event Input event pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_ui_split_pane_base_process_event(struct ui_split_pane_base *base,
                                       const struct ui_event *event) {
   if (g_cupertino_split_view_mock_base_forward_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_split_pane_base_process_event(base, event);
+  return (ui_split_pane_base_process_event)(base, event);
 }
 #undef ui_split_pane_base_process_event
 /** @cond */
 #define ui_split_pane_base_process_event mock_ui_split_pane_base_process_event
 /** @endcond */
 
+/** @brief Mock flag to force split pane base get_position failure. */
 int g_cupertino_split_view_mock_base_get_pos_fail = 0;
+/**
+ * @brief Mock wrapper for ui_split_pane_base_get_position.
+ * @param base Split pane base pointer.
+ * @param out_pos Output position pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_ui_split_pane_base_get_position(struct ui_split_pane_base *base,
                                      int *out_pos) {
   if (g_cupertino_split_view_mock_base_get_pos_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_split_pane_base_get_position(base, out_pos);
+  return (ui_split_pane_base_get_position)(base, out_pos);
 }
 #undef ui_split_pane_base_get_position
 /** @cond */
@@ -179,9 +228,8 @@ ui_error_t
 cupertino_split_view_create(struct ui_engine *engine,
                             const struct cupertino_split_view_descriptor *desc,
                             struct cupertino_split_view **out_view) {
-  struct cupertino_split_view *view;
-  ui_error_t rc;
-  ui_error_t rc_cleanup;
+  struct cupertino_split_view *view = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !desc || !out_view) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -230,65 +278,53 @@ cupertino_split_view_create(struct ui_engine *engine,
 
   rc = ui_split_pane_base_create(&view->base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(view);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_split_pane_base_set_orientation(view->base,
                                           UI_SPLIT_PANE_ORIENTATION_HORIZONTAL);
   if (rc != UI_ERROR_NONE) {
-    rc_cleanup = ui_split_pane_base_destroy(view->base);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      /* Log or preserve error */
-    }
-    C_MULTIPLATFORM_FREE(view);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_split_pane_base_set_bounds(
       view->base, (int)CUPERTINO_SPLIT_VIEW_MIN_SIDEBAR_WIDTH,
       (int)CUPERTINO_SPLIT_VIEW_MAX_SIDEBAR_WIDTH);
   if (rc != UI_ERROR_NONE) {
-    rc_cleanup = ui_split_pane_base_destroy(view->base);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      /* Log or preserve error */
-    }
-    C_MULTIPLATFORM_FREE(view);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_split_pane_base_set_position(view->base, (int)view->sidebar_width);
   if (rc != UI_ERROR_NONE) {
-    rc_cleanup = ui_split_pane_base_destroy(view->base);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      /* Log or preserve error */
-    }
-    C_MULTIPLATFORM_FREE(view);
-    return rc;
+    goto cleanup;
   }
 
   *out_view = view;
   return cupertino_split_view_update_layout(view);
+
+cleanup:
+  if (view->base) {
+    rc = ui_error_coalesce_destroy(rc, ui_split_pane_base_destroy(view->base));
+  }
+  C_MULTIPLATFORM_FREE(view);
+  return rc;
 }
 
 /** @brief cupertino_split_view_destroy function. */
 ui_error_t cupertino_split_view_destroy(struct cupertino_split_view *view) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!view) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (view->base) {
-    rc = ui_split_pane_base_destroy(view->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_split_pane_base_destroy(view->base));
     view->base = NULL;
   }
 
   C_MULTIPLATFORM_FREE(view);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief cupertino_split_view_set_style function. */
@@ -345,13 +381,13 @@ cupertino_split_view_set_sidebar_width(struct cupertino_split_view *view,
       width > CUPERTINO_SPLIT_VIEW_MAX_SIDEBAR_WIDTH) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  view->sidebar_width = width;
   if (view->base) {
     rc = ui_split_pane_base_set_position(view->base, (int)width);
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
   }
+  view->sidebar_width = width;
   return UI_ERROR_NONE;
 }
 

@@ -15,9 +15,13 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Fault-injection flag for toggle is_checked. */
 int g_radio_group_mock_is_checked_fail = 0;
+/** @brief Fault-injection flag for toggle set_checked. */
 int g_radio_group_mock_set_checked_fail = 0;
+/** @brief Fault-injection flag for toggle uncheck via set_checked(0). */
 int g_radio_group_mock_set_checked_uncheck_fail = 0;
+/** @brief Fault-injection flag for toggle set_on_change. */
 int g_radio_group_mock_set_on_change_fail = 0;
 
 /**
@@ -327,10 +331,29 @@ static ui_error_t on_child_toggle_change(struct ui_toggle_base *toggle,
  * \param out_cva Optional pointer to receive the CVA interface.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
+/**
+ * @brief Internal teardown helper unhooking a child toggle's on_change
+ * callback.
+ *
+ * @param toggle Child toggle to unhook.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t
+radio_group_unhook_toggle_destroy(struct ui_toggle_base *toggle) {
+  return ui_toggle_base_set_on_change(toggle, NULL, NULL);
+}
+
+/**
+ * @brief Creates a new radio group manager.
+ *
+ * @param out_group Pointer to receive the allocated radio group.
+ * @param out_cva Optional pointer to receive the CVA interface.
+ * @return UI_ERROR_NONE on success, or an appropriate error code.
+ */
 ui_error_t
 ui_radio_group_base_create(struct ui_radio_group_base **out_group,
                            struct ui_control_value_accessor *out_cva) {
-  struct ui_radio_group_base *group;
+  struct ui_radio_group_base *group = NULL;
 
   if (!out_group) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -341,20 +364,10 @@ ui_radio_group_base_create(struct ui_radio_group_base **out_group,
   if (!group) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
-
-  group->toggles = NULL;
-  group->count = 0;
-  group->capacity = 0;
-  group->active_toggle = NULL;
-  group->on_change = NULL;
-  group->user_data = NULL;
-  group->cva_on_change = NULL;
-  group->cva_on_change_user_data = NULL;
-  group->cva_on_touched = NULL;
-  group->cva_on_touched_user_data = NULL;
-  group->is_disabled = 0;
+  memset(group, 0, sizeof(*group));
 
   if (out_cva) {
+    out_cva->component = group;
     out_cva->write_value = radio_group_cva_write_value;
     out_cva->register_on_change = radio_group_cva_register_on_change;
     out_cva->register_on_touched = radio_group_cva_register_on_touched;
@@ -366,35 +379,39 @@ ui_radio_group_base_create(struct ui_radio_group_base **out_group,
 }
 
 /**
- * \brief Destroys a radio group manager.
- * Note: This does not destroy the individual ui_toggle_base components.
+ * @brief Destroys a radio group manager and unhooks all child toggle callbacks.
  *
- * \param group The radio group manager to destroy.
- * \return UI_ERROR_NONE on success, or an appropriate error code.
+ * @param group The radio group manager to destroy.
+ * @return UI_ERROR_NONE on success, or the first teardown error code.
  */
 ui_error_t ui_radio_group_base_destroy(struct ui_radio_group_base *group) {
-  size_t i;
-  ui_error_t first_rc = UI_ERROR_NONE;
-  ui_error_t rc_cleanup = UI_ERROR_NONE;
+  size_t i = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
-  if (!group)
+  if (!group) {
     return UI_ERROR_NONE;
+  }
 
-  /* Unhook callbacks to prevent dangling pointers */
+  group->on_change = NULL;
+  group->user_data = NULL;
+  group->cva_on_change = NULL;
+  group->cva_on_change_user_data = NULL;
+  group->cva_on_touched = NULL;
+  group->cva_on_touched_user_data = NULL;
+  group->active_toggle = NULL;
+
+  /* Unhook callbacks across all toggles to prevent dangling pointers */
   for (i = 0; i < group->count; ++i) {
-    rc_cleanup = ui_toggle_base_set_on_change(group->toggles[i], NULL, NULL);
-    if (rc_cleanup != UI_ERROR_NONE && first_rc == UI_ERROR_NONE) {
-      first_rc = rc_cleanup;
-      goto next_toggle;
-    }
-  next_toggle:;
+    rc = ui_error_coalesce_destroy(
+        rc, radio_group_unhook_toggle_destroy(group->toggles[i]));
   }
 
   if (group->toggles) {
     C_MULTIPLATFORM_FREE(group->toggles);
+    group->toggles = NULL;
   }
   C_MULTIPLATFORM_FREE(group);
-  return (first_rc != UI_ERROR_NONE) ? first_rc : rc_cleanup;
+  return rc;
 }
 
 /**

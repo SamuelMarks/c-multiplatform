@@ -141,10 +141,9 @@ ui_mutation_observer_observe(struct ui_mutation_observer *observer,
   }
 
   if (observer->target_count >= observer->target_capacity) {
-    observer->target_capacity *= 2;
+    int new_capacity = observer->target_capacity * 2;
     new_targets = (struct ui_mutation_target_info *)C_MULTIPLATFORM_MALLOC(
-        sizeof(struct ui_mutation_target_info) *
-        (size_t)observer->target_capacity);
+        sizeof(struct ui_mutation_target_info) * (size_t)new_capacity);
     if (new_targets == NULL) {
       return UI_ERROR_OUT_OF_MEMORY;
     }
@@ -153,6 +152,7 @@ ui_mutation_observer_observe(struct ui_mutation_observer *observer,
                (size_t)observer->target_count);
     C_MULTIPLATFORM_FREE(observer->targets);
     observer->targets = new_targets;
+    observer->target_capacity = new_capacity;
   }
 
   observer->targets[observer->target_count].target = target;
@@ -316,18 +316,21 @@ ui_error_t ui_mutation_observer_notify_attribute(struct ui_dom_node *target,
         {
           size_t name_len = strlen(name);
           record.attribute_name = (char *)C_MULTIPLATFORM_MALLOC(name_len + 1);
-          if (record.attribute_name != NULL) {
-            memcpy(record.attribute_name, name, name_len + 1);
+          if (record.attribute_name == NULL) {
+            return UI_ERROR_OUT_OF_MEMORY;
           }
+          memcpy(record.attribute_name, name, name_len + 1);
         }
 
         if (tinfo->options.attribute_old_value && old_value != NULL) {
           old_val_len = strlen(old_value);
           old_val_copy = (char *)C_MULTIPLATFORM_MALLOC(old_val_len + 1);
-          if (old_val_copy != NULL) {
-            memcpy(old_val_copy, old_value, old_val_len + 1);
-            record.old_value = old_val_copy;
+          if (old_val_copy == NULL) {
+            C_MULTIPLATFORM_FREE(record.attribute_name);
+            return UI_ERROR_OUT_OF_MEMORY;
           }
+          memcpy(old_val_copy, old_value, old_val_len + 1);
+          record.old_value = old_val_copy;
         }
 
         rc = dispatch_record(obs, &record);
@@ -394,10 +397,11 @@ ui_mutation_observer_notify_character_data(struct ui_dom_node *target,
         if (old_value != NULL) {
           old_val_len = strlen(old_value);
           old_val_copy = (char *)C_MULTIPLATFORM_MALLOC(old_val_len + 1);
-          if (old_val_copy != NULL) {
-            memcpy(old_val_copy, old_value, old_val_len + 1);
-            record.old_value = old_val_copy;
+          if (old_val_copy == NULL) {
+            return UI_ERROR_OUT_OF_MEMORY;
           }
+          memcpy(old_val_copy, old_value, old_val_len + 1);
+          record.old_value = old_val_copy;
         }
 
         rc = dispatch_record(obs, &record);

@@ -22,23 +22,23 @@
  */
 ui_error_t ui_design_token_dict_init(struct ui_arena *arena,
                                      struct ui_design_token_dict *out_dict) {
-  void *ptr;
-  ui_error_t err;
+  void *ptr = NULL;
+  ui_error_t err = UI_ERROR_NONE;
 
   if (!arena || !out_dict) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  out_dict->arena = arena;
-  out_dict->capacity = UI_TOKEN_INITIAL_CAPACITY;
-  out_dict->count = 0;
-
   err = ui_arena_alloc(
-      arena, sizeof(struct ui_design_token) * (size_t)out_dict->capacity, 8,
-      &ptr);
+      arena, sizeof(struct ui_design_token) * (size_t)UI_TOKEN_INITIAL_CAPACITY,
+      8, &ptr);
   if (err != UI_ERROR_NONE) {
     return err;
   }
+
+  out_dict->arena = arena;
+  out_dict->capacity = UI_TOKEN_INITIAL_CAPACITY;
+  out_dict->count = 0;
   out_dict->tokens = (struct ui_design_token *)ptr;
 
   return UI_ERROR_NONE;
@@ -345,9 +345,13 @@ ui_error_t ui_design_token_get_color(const struct ui_design_token_dict *dict,
   return UI_ERROR_NONE;
 }
 
-/* \brief ui_error
+/**
+ * @brief Retrieves a resolved numeric design token value.
+ * @param dict Design token dictionary.
+ * @param name Token name to resolve.
+ * @param out_number Output pointer receiving the float value.
+ * @return UI_ERROR_NONE on success, or error code on failure.
  */
-/** @brief ui_design_token_get_number function. */
 ui_error_t ui_design_token_get_number(const struct ui_design_token_dict *dict,
                                       const char *name, float *out_number) {
   ui_error_t err;

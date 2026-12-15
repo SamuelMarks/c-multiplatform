@@ -212,10 +212,12 @@ TEST test_preferences_scalars_secrets_observe_and_promise(void) {
             ui_preferences_save_binary_async(prefs, "k", "H", 1, NULL));
   ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
             ui_preferences_save_binary_async(prefs, "", "H", 1, &promise));
+  ASSERT_EQ(NULL, promise);
   g_malloc_fail_countdown = 0;
   ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, ui_preferences_save_binary_async(
                                         prefs, "async_blob", "H", 1, &promise));
   g_malloc_fail_countdown = -1;
+  ASSERT_EQ(NULL, promise);
 
   ASSERT_EQ(UI_ERROR_NONE, ui_preferences_save_binary_async(
                                prefs, "async_blob", "HELLO", 5, &promise));

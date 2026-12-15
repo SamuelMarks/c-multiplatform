@@ -63,19 +63,25 @@ static ui_error_t ui_ds_consume_err(struct ui_data_source *ds,
 }
 
 /**
- * @brief Subscribes the active cfc effect to `*sig_ptr` and reads its current
- * `cfc_data_source_state_t *` payload.
+ * @brief Retrieves the borrowed `cfc_signal_t *` state signal from a validated
+ * `cfc_data_source_t *`.
  *
- * @param sig_ptr Non-NULL pointer to resolved state signal handle.
- * @param sig_rc Status returned by `cfc_data_source_get_state_signal`.
- * @param out_payload Non-NULL output receiving state signal payload.
- * @return `CFC_OK` on success, or signal dependency allocation error.
+ * @param cfc_ds Non-NULL cfc data source.
+ * @param out_sig Non-NULL output receiving state signal handle.
+ * @return UI_ERROR_NONE.
  */
-static CFC_NO_DISCARD cfc_error_e
-ui_ds_track_state_sig(cfc_signal_t *const *sig_ptr, cfc_error_e sig_rc,
-                      cfc_signal_payload_u *out_payload) {
-  return (cfc_error_e)((int)sig_rc +
-                       (int)cfc_signal_get(*sig_ptr, out_payload));
+static ui_error_t ui_ds_get_state_sig_destroy(const cfc_data_source_t *cfc_ds,
+                                              cfc_signal_t **out_sig) {
+  return ui_error_map_cfc(cfc_data_source_get_state_signal(cfc_ds, out_sig));
+}
+
+/**
+ * @brief Binds the process-wide default `cfc_allocator_t` vtable.
+ *
+ * @return UI_ERROR_NONE.
+ */
+static ui_error_t ui_ds_bind_allocator_destroy(void) {
+  return ui_memory_bind_cfc_allocator();
 }
 
 /**
@@ -114,9 +120,8 @@ static CFC_NO_DISCARD cfc_error_e ui_ds_state_mirror_bridge(void *userdata) {
   const cfc_data_source_state_t *cfc_st;
   cfc_error_e cfc_rc;
 
-  cfc_rc = ui_ds_track_state_sig(
-      &cfc_state_sig, cfc_data_source_get_state_signal(ds->cfc, &cfc_state_sig),
-      &payload);
+  ui_ds_get_state_sig_destroy(ds->cfc, &cfc_state_sig);
+  cfc_rc = cfc_signal_get(cfc_state_sig, &payload);
   if (cfc_rc != CFC_OK) {
     return cfc_rc;
   }
@@ -291,9 +296,8 @@ static ui_error_t ui_ds_attach_state_mirror(struct ui_data_source *ds,
 ui_error_t ui_data_source_create(struct ui_data_source **out_ds) {
   cfc_signal_graph_t *graph = NULL;
   cfc_data_source_config_t cfg;
-  struct ui_data_source *ds;
-  ui_error_t rc;
-  cfc_error_e cfc_rc;
+  struct ui_data_source *ds = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_ds) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -302,13 +306,14 @@ ui_error_t ui_data_source_create(struct ui_data_source **out_ds) {
 
   rc = ui_signal_get_default_graph(&graph);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
 
   ds = (struct ui_data_source *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_data_source));
   if (!ds) {
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
   memset(ds, 0, sizeof(*ds));
 
@@ -316,102 +321,93 @@ ui_error_t ui_data_source_create(struct ui_data_source **out_ds) {
   cfg.allocator = &g_ui_cfc_allocator;
   cfg.signal_graph = graph;
 
-  cfc_rc = cfc_data_source_create(&cfg, &ds->cfc);
-  if (cfc_rc != CFC_OK) {
-    C_MULTIPLATFORM_FREE(ds);
-    return ui_error_map_cfc(cfc_rc);
+  rc = ui_error_map_cfc(cfc_data_source_create(&cfg, &ds->cfc));
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   rc = ui_ds_attach_state_mirror(ds, graph);
   if (rc != UI_ERROR_NONE) {
-    cfc_data_source_t *tmp_cfc = ds->cfc;
-    C_MULTIPLATFORM_FREE(ds);
-    return ui_error_coalesce_cfc(rc, cfc_data_source_destroy(&tmp_cfc));
+    goto cleanup;
   }
 
   *out_ds = ds;
-  return UI_ERROR_NONE;
-}
+  ds = NULL;
 
-/**
- * @brief Initializes `cfc_room_paging_t` and state mirroring onto an allocated
- * `struct ui_data_source`.
- *
- * @param ds Non-NULL allocated UI data source.
- * @param dao Validated non-NULL Room DAO handle.
- * @param page_size Validated non-zero page size.
- * @param bind_rc Status returned by `ui_memory_bind_cfc_allocator`.
- * @param out_ds Non-NULL output pointer receiving `ds` on success.
- * @return `UI_ERROR_NONE` on success, or an error code.
- */
-static ui_error_t ui_ds_finish_room_create(struct ui_data_source *ds,
-                                           cfc_room_dao_t *dao,
-                                           ui_uint32 page_size,
-                                           ui_error_t bind_rc,
-                                           struct ui_data_source **out_ds) {
-  cfc_error_e cfc_rc;
-  ui_error_t rc;
-
-  cfc_rc = cfc_room_paging_create(dao, (uint32_t)page_size, &ds->cfc,
-                                  &ds->room_paging);
-  if (cfc_rc != CFC_OK) {
+cleanup:
+  if (ds != NULL) {
+    if (ds->cfc != NULL) {
+      rc = ui_error_coalesce_cfc_destroy(rc, cfc_data_source_destroy(&ds->cfc));
+    }
     C_MULTIPLATFORM_FREE(ds);
-    return ui_error_map_cfc(cfc_rc);
   }
-
-  rc = ui_ds_attach_state_mirror(ds, NULL);
-  if (rc != UI_ERROR_NONE) {
-    cfc_room_paging_t *tmp_paging = ds->room_paging;
-    C_MULTIPLATFORM_FREE(ds);
-    return ui_error_coalesce_cfc(rc, cfc_room_paging_destroy(&tmp_paging));
-  }
-
-  *out_ds = ds;
-  return bind_rc;
+  return rc;
 }
 
 ui_error_t ui_data_source_create_from_room_dao(cfc_room_dao_t *dao,
                                                ui_uint32 page_size,
                                                struct ui_data_source **out_ds) {
-  struct ui_data_source *ds;
+  struct ui_data_source *ds = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!dao || page_size == 0 || !out_ds) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
   *out_ds = NULL;
 
+  ui_ds_bind_allocator_destroy();
+
   ds = (struct ui_data_source *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_data_source));
   if (!ds) {
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
   memset(ds, 0, sizeof(*ds));
 
-  return ui_ds_finish_room_create(ds, dao, page_size,
-                                  ui_memory_bind_cfc_allocator(), out_ds);
+  rc = ui_error_map_cfc(cfc_room_paging_create(dao, (uint32_t)page_size,
+                                               &ds->cfc, &ds->room_paging));
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
+  rc = ui_ds_attach_state_mirror(ds, NULL);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
+  *out_ds = ds;
+  ds = NULL;
+
+cleanup:
+  if (ds != NULL) {
+    if (ds->room_paging != NULL) {
+      rc = ui_error_coalesce_cfc_destroy(
+          rc, cfc_room_paging_destroy(&ds->room_paging));
+    }
+    C_MULTIPLATFORM_FREE(ds);
+  }
+  return rc;
 }
 
 ui_error_t ui_data_source_destroy(struct ui_data_source *ds) {
-  cfc_error_e eff_rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!ds) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  eff_rc = cfc_effect_destroy(&ds->state_mirror_eff);
+  rc = ui_error_coalesce_cfc_destroy(rc,
+                                     cfc_effect_destroy(&ds->state_mirror_eff));
   if (ds->room_paging) {
-    cfc_room_paging_t *tmp_paging = ds->room_paging;
-    C_MULTIPLATFORM_FREE(ds);
-    return ui_error_coalesce_cfc(
-        ui_error_map_cfc(cfc_room_paging_destroy(&tmp_paging)), eff_rc);
+    rc = ui_error_coalesce_cfc_destroy(
+        rc, cfc_room_paging_destroy(&ds->room_paging));
+  } else {
+    rc = ui_error_coalesce_cfc_destroy(rc, cfc_data_source_destroy(&ds->cfc));
   }
 
-  {
-    cfc_data_source_t *tmp_cfc = ds->cfc;
-    C_MULTIPLATFORM_FREE(ds);
-    return ui_error_coalesce_cfc(
-        ui_error_map_cfc(cfc_data_source_destroy(&tmp_cfc)), eff_rc);
-  }
+  C_MULTIPLATFORM_FREE(ds);
+  return rc;
 }
 
 ui_error_t
@@ -597,7 +593,7 @@ ui_error_t ui_data_source_bind_state(struct ui_data_source *ds,
                                      struct ui_signal *state_signal) {
   union ui_signal_payload p;
   cfc_signal_t *cfc_sig = NULL;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!ds) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -607,9 +603,14 @@ ui_error_t ui_data_source_bind_state(struct ui_data_source *ds,
     return rc;
   }
 
-  ds->bound_state_signal = state_signal;
+  memset(&p, 0, sizeof(p));
   p.ptr_val = &ds->ui_state;
-  return ui_signal_set(state_signal, p);
+  rc = ui_signal_set(state_signal, p);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+  ds->bound_state_signal = state_signal;
+  return UI_ERROR_NONE;
 }
 
 ui_error_t ui_data_source_bind_data(struct ui_data_source *ds,

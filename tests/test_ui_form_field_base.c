@@ -134,6 +134,27 @@ static ui_error_t run_basic_tests(void) {
   rc = ui_form_field_base_set_control(field, NULL);
   assert(rc == UI_ERROR_NONE);
 
+  /* Verify destroying borrowed child components before replacement never UAFs
+   */
+  {
+    struct ui_component *tmp_p = NULL;
+    struct ui_component *tmp_s = NULL;
+    struct ui_component *tmp_c = NULL;
+    assert(ui_component_create(&tmp_p) == UI_ERROR_NONE);
+    assert(ui_component_create(&tmp_s) == UI_ERROR_NONE);
+    assert(ui_component_create(&tmp_c) == UI_ERROR_NONE);
+    assert(ui_form_field_base_set_prefix(field, tmp_p) == UI_ERROR_NONE);
+    assert(ui_form_field_base_set_suffix(field, tmp_s) == UI_ERROR_NONE);
+    assert(ui_form_field_base_set_control(field, tmp_c) == UI_ERROR_NONE);
+    assert(ui_component_destroy(tmp_p) == UI_ERROR_NONE);
+    assert(ui_component_destroy(tmp_s) == UI_ERROR_NONE);
+    assert(ui_component_destroy(tmp_c) == UI_ERROR_NONE);
+    assert(ui_form_field_base_set_prefix(field, prefix) == UI_ERROR_NONE);
+    assert(ui_form_field_base_set_suffix(field, suffix) == UI_ERROR_NONE);
+    assert(ui_form_field_base_set_control(field, control_comp) ==
+           UI_ERROR_NONE);
+  }
+
   /* States */
   rc = ui_form_field_base_set_focused(NULL, 1);
   assert(rc == UI_ERROR_INVALID_ARGUMENT);

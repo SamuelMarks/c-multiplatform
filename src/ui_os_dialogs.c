@@ -30,6 +30,30 @@ extern int UI_WINAPI MessageBoxA(void *hWnd, const char *lpText, const char *lpC
 #endif
 /* clang-format on */
 
+#ifdef UI_TEST_MOCK_ALLOC
+int g_os_dialogs_mock_fail = 0;
+
+/**
+ * @brief Mock wrapper for ui_thread_pool_schedule.
+ * @param pool Thread pool instance.
+ * @param fn Worker callback.
+ * @param user_data Task context.
+ * @return UI_ERROR_NONE on success, or injected error.
+ */
+static ui_error_t mock_os_thread_pool_schedule(struct ui_thread_pool *pool,
+                                               ui_error_t (*fn)(void *),
+                                               void *user_data) {
+  if (g_os_dialogs_mock_fail == 1) {
+    return UI_ERROR_UNKNOWN;
+  }
+  return (ui_thread_pool_schedule)(pool, fn, user_data);
+}
+#undef ui_thread_pool_schedule
+/** @cond */
+#define ui_thread_pool_schedule mock_os_thread_pool_schedule
+/** @endcond */
+#endif
+
 /**
  * @struct ui_os_file_task
  * @brief Asynchronous task context for an OS file picker dialog.
@@ -58,27 +82,24 @@ struct ui_os_color_task {
  */
 ui_error_t ui_os_file_completion(void *user_data) {
   struct ui_os_file_task *task = (struct ui_os_file_task *)user_data;
-  ui_error_t first_rc = UI_ERROR_NONE;
-  ui_error_t rc_cleanup = UI_ERROR_NONE;
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!task) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
   if (task->uploader && task->result_path[0] != '\0') {
-    rc_cleanup = ui_file_uploader_drop_file(task->uploader, task->result_path);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      first_rc = rc_cleanup;
-      goto read_files;
+    rc = ui_file_uploader_drop_file(task->uploader, task->result_path);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
     }
-  read_files:;
-    rc_cleanup = ui_file_uploader_read_files(task->uploader);
-    if (rc_cleanup != UI_ERROR_NONE && first_rc == UI_ERROR_NONE) {
-      first_rc = rc_cleanup;
-      goto done_task;
+    rc = ui_file_uploader_read_files(task->uploader);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
     }
   }
-done_task:
+cleanup:
   C_MULTIPLATFORM_FREE(task);
-  return (first_rc != UI_ERROR_NONE) ? first_rc : rc_cleanup;
+  return rc;
 }
 
 /**
@@ -88,10 +109,14 @@ done_task:
  */
 static ui_error_t ui_os_file_worker(void *user_data) {
   struct ui_os_file_task *task = (struct ui_os_file_task *)user_data;
+  struct ui_reactor *reactor = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
-  /* Mock: Just return a dummy file path for now */
-  /* In a real implementation, call IFileOpenDialog or popen("zenity
-   * --file-selection") */
+  if (!task) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+  reactor = task->reactor;
+
   if (task->config.title && strcmp(task->config.title, "FAIL") == 0) {
     task->result_path[0] = '\0';
   } else {
@@ -103,13 +128,18 @@ static ui_error_t ui_os_file_worker(void *user_data) {
 #endif
   }
 
-  {
-    ui_error_t sched_rc =
-        ui_reactor_schedule(task->reactor, ui_os_file_completion, task);
-    if (sched_rc != UI_ERROR_NONE)
-      return sched_rc;
+  rc = ui_reactor_schedule(reactor, ui_os_file_completion, task);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
-  return ui_reactor_wake(task->reactor);
+  task = NULL;
+  return ui_reactor_wake(reactor);
+
+cleanup:
+  if (task) {
+    C_MULTIPLATFORM_FREE(task);
+  }
+  return rc;
 }
 
 /**
@@ -119,8 +149,14 @@ static ui_error_t ui_os_file_worker(void *user_data) {
  */
 static ui_error_t ui_os_color_completion(void *user_data) {
   struct ui_os_color_task *task = (struct ui_os_color_task *)user_data;
-  struct ui_color_picker_base *picker = task->picker;
-  struct ui_color_rgb result_color = task->result_color;
+  struct ui_color_picker_base *picker;
+  struct ui_color_rgb result_color;
+
+  if (!task) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+  picker = task->picker;
+  result_color = task->result_color;
   C_MULTIPLATFORM_FREE(task);
   return ui_color_picker_base_set_rgb(picker, &result_color);
 }
@@ -132,20 +168,30 @@ static ui_error_t ui_os_color_completion(void *user_data) {
  */
 static ui_error_t ui_os_color_worker(void *user_data) {
   struct ui_os_color_task *task = (struct ui_os_color_task *)user_data;
+  struct ui_reactor *reactor = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
-  /* Mock: Just return a dummy color for now */
-  /* In a real implementation, call ChooseColor or NSColorPanel */
+  if (!task) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+  reactor = task->reactor;
+
   task->result_color.r = 255;
   task->result_color.g = 0;
   task->result_color.b = 0;
 
-  {
-    ui_error_t sched_rc =
-        ui_reactor_schedule(task->reactor, ui_os_color_completion, task);
-    if (sched_rc != UI_ERROR_NONE)
-      return sched_rc;
+  rc = ui_reactor_schedule(reactor, ui_os_color_completion, task);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
-  return ui_reactor_wake(task->reactor);
+  task = NULL;
+  return ui_reactor_wake(reactor);
+
+cleanup:
+  if (task) {
+    C_MULTIPLATFORM_FREE(task);
+  }
+  return rc;
 }
 
 /**
@@ -203,8 +249,8 @@ ui_error_t ui_os_dialog_open_file_picker_async(
     struct ui_file_uploader_base *uploader,
     const struct ui_os_file_picker_config *config, struct ui_reactor *reactor,
     struct ui_thread_pool *pool) {
-
   struct ui_os_file_task *task = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!uploader || !reactor || !pool) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -225,7 +271,17 @@ ui_error_t ui_os_dialog_open_file_picker_async(
   task->reactor = reactor;
   task->result_path[0] = '\0';
 
-  return ui_thread_pool_schedule(pool, ui_os_file_worker, task);
+  rc = ui_thread_pool_schedule(pool, ui_os_file_worker, task);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+  task = NULL;
+
+cleanup:
+  if (task) {
+    C_MULTIPLATFORM_FREE(task);
+  }
+  return rc;
 }
 
 /**
@@ -239,8 +295,8 @@ ui_error_t
 ui_os_dialog_open_color_picker_async(struct ui_color_picker_base *picker,
                                      struct ui_reactor *reactor,
                                      struct ui_thread_pool *pool) {
-
   struct ui_os_color_task *task = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!picker || !reactor || !pool) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -258,22 +314,53 @@ ui_os_dialog_open_color_picker_async(struct ui_color_picker_base *picker,
   task->result_color.g = 0;
   task->result_color.b = 0;
 
-  return ui_thread_pool_schedule(pool, ui_os_color_worker, task);
+  rc = ui_thread_pool_schedule(pool, ui_os_color_worker, task);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+  task = NULL;
+
+cleanup:
+  if (task) {
+    C_MULTIPLATFORM_FREE(task);
+  }
+  return rc;
 }
 
 #ifdef UI_TEST_MOCK_ALLOC
+/**
+ * @brief Executes internal OS dialog worker coverage checks.
+ * @return UI_ERROR_NONE on success.
+ */
 ui_error_t run_os_dialogs_coverage(void);
+
+/**
+ * @brief run_os_dialogs_coverage implementation.
+ * @return UI_ERROR_NONE on success.
+ */
 ui_error_t run_os_dialogs_coverage(void) {
-  struct ui_os_file_task file_task;
-  struct ui_os_color_task color_task;
+  struct ui_os_file_task *file_task = NULL;
+  struct ui_os_color_task *color_task = NULL;
 
-  memset(&file_task, 0, sizeof(file_task));
-  file_task.reactor = NULL;
-  ui_os_file_worker(&file_task);
+  ui_os_file_worker(NULL);
+  ui_os_color_completion(NULL);
+  ui_os_color_worker(NULL);
 
-  memset(&color_task, 0, sizeof(color_task));
-  color_task.reactor = NULL;
-  ui_os_color_worker(&color_task);
+  file_task = (struct ui_os_file_task *)C_MULTIPLATFORM_MALLOC(
+      sizeof(struct ui_os_file_task));
+  if (file_task) {
+    memset(file_task, 0, sizeof(*file_task));
+    file_task->reactor = NULL;
+    ui_os_file_worker(file_task);
+  }
+
+  color_task = (struct ui_os_color_task *)C_MULTIPLATFORM_MALLOC(
+      sizeof(struct ui_os_color_task));
+  if (color_task) {
+    memset(color_task, 0, sizeof(*color_task));
+    color_task->reactor = NULL;
+    ui_os_color_worker(color_task);
+  }
 
   return UI_ERROR_NONE;
 }

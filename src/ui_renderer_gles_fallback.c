@@ -255,26 +255,35 @@ static ui_error_t gles_fallback_read_pixels(void *ctx,
 }
 
 /**
+ * @brief Invokes a renderer backend's inner destroy callback if present.
+ * @param backend Renderer backend instance.
+ * @return UI_ERROR_NONE on success, or backend destructor error code.
+ */
+static ui_error_t
+fallback_backend_inner_destroy(struct ui_renderer_backend *backend) {
+  if (backend && backend->destroy) {
+    return backend->destroy(backend);
+  }
+  return UI_ERROR_NONE;
+}
+
+/**
  * @brief gles_fallback_destroy.
  * @param ctx Parameter ctx.
  * @return Return value.
  */
 static ui_error_t gles_fallback_destroy(void *ctx) {
   struct gles_fallback_context *gctx = (struct gles_fallback_context *)ctx;
+  ui_error_t rc = UI_ERROR_NONE;
   if (gctx) {
     if (gctx->backend) {
-      /* We can safely call the backend's own destroy function pointer since it
-       * was initialized properly */
-      {
-        ui_error_t d_rc = gctx->backend->destroy(gctx->backend);
-        if (d_rc != UI_ERROR_NONE)
-          return d_rc;
-      }
+      rc = ui_error_coalesce_destroy(
+          rc, fallback_backend_inner_destroy(gctx->backend));
       C_MULTIPLATFORM_FREE(gctx->backend);
     }
     C_MULTIPLATFORM_FREE(gctx);
   }
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief Fallback renderer vtable */
@@ -344,12 +353,8 @@ try_gl1:
   gctx = (struct gles_fallback_context *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct gles_fallback_context));
   if (!gctx) {
-    {
-      ui_error_t d_rc = backend->destroy(backend);
-      if (d_rc != UI_ERROR_NONE)
-        return d_rc;
-    }
-    return UI_ERROR_OUT_OF_MEMORY;
+    err = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
   gctx->backend = backend;
@@ -360,4 +365,12 @@ try_gl1:
   renderer->ctx = gctx;
 
   return UI_ERROR_NONE;
+
+cleanup:
+  if (backend) {
+    err =
+        ui_error_coalesce_destroy(err, fallback_backend_inner_destroy(backend));
+    C_MULTIPLATFORM_FREE(backend);
+  }
+  return err;
 }

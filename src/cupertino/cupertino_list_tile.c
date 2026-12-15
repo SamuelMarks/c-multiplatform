@@ -10,9 +10,16 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force ui_list_item_base_create failure. */
 int g_cupertino_list_tile_mock_create_fail = 0;
+/** @brief Mock flag to force ui_list_item_base_destroy failure. */
 int g_cupertino_list_tile_mock_destroy_fail = 0;
 
+/**
+ * @brief Mock wrapper for ui_list_item_base_create.
+ * @param out_base Output list item base pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t
 mock_list_item_base_create(struct ui_list_item_base **out_base) {
   if (g_cupertino_list_tile_mock_create_fail) {
@@ -25,11 +32,17 @@ mock_list_item_base_create(struct ui_list_item_base **out_base) {
 #define ui_list_item_base_create mock_list_item_base_create
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_list_item_base_destroy.
+ * @param base List item base pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t mock_list_item_base_destroy(struct ui_list_item_base *base) {
   if (g_cupertino_list_tile_mock_destroy_fail) {
+    (ui_list_item_base_destroy)(base);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_list_item_base_destroy(base);
+  return (ui_list_item_base_destroy)(base);
 }
 #undef ui_list_item_base_destroy
 /** @cond */
@@ -122,22 +135,19 @@ cupertino_list_tile_create(struct ui_engine *engine,
 
 /** @brief cupertino_list_tile_destroy function. */
 ui_error_t cupertino_list_tile_destroy(struct cupertino_list_tile *tile) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!tile) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (tile->base) {
-    rc = ui_list_item_base_destroy(tile->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_list_item_base_destroy(tile->base));
     tile->base = NULL;
   }
 
   C_MULTIPLATFORM_FREE(tile);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief cupertino_list_tile_set_title function. */

@@ -108,16 +108,15 @@ ui_error_t ui_engine_create(const struct ui_engine_config *config,
 cleanup:
   if (engine) {
     if (engine->timer) {
-      rc = (ui_error_t)((int)rc + ((int)ui_timer_destroy(engine->timer) * 0));
+      rc = ui_error_coalesce_destroy(rc, ui_timer_destroy(engine->timer));
     }
     if (engine->reactor) {
-      rc = (ui_error_t)((int)rc +
-                        ((int)ui_reactor_destroy(engine->reactor) * 0));
+      rc = ui_error_coalesce_destroy(rc, ui_reactor_destroy(engine->reactor));
     }
 #ifndef UI_SINGLE_THREADED
     if (engine->thread_pool) {
-      rc = (ui_error_t)((int)rc +
-                        ((int)ui_thread_pool_destroy(engine->thread_pool) * 0));
+      rc = ui_error_coalesce_destroy(
+          rc, ui_thread_pool_destroy(engine->thread_pool));
     }
 #endif
     C_MULTIPLATFORM_FREE(engine);
@@ -138,20 +137,20 @@ ui_error_t ui_engine_destroy(struct ui_engine *engine) {
   }
 
   if (engine->timer) {
-    rc = (ui_error_t)((int)rc | (int)ui_timer_destroy(engine->timer));
+    rc = ui_error_coalesce_destroy(rc, ui_timer_destroy(engine->timer));
   }
   if (engine->reactor) {
-    rc = (ui_error_t)((int)rc | (int)ui_reactor_destroy(engine->reactor));
+    rc = ui_error_coalesce_destroy(rc, ui_reactor_destroy(engine->reactor));
   }
 #ifndef UI_SINGLE_THREADED
   if (engine->thread_pool) {
-    rc = (ui_error_t)((int)rc |
-                      (int)ui_thread_pool_destroy(engine->thread_pool));
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_thread_pool_destroy(engine->thread_pool));
   }
 #endif
   if (engine->tick_engine) {
-    rc = (ui_error_t)((int)rc |
-                      (int)ui_tick_engine_destroy(engine->tick_engine));
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_tick_engine_destroy(engine->tick_engine));
   }
 
   C_MULTIPLATFORM_FREE(engine);

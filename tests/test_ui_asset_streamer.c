@@ -111,6 +111,17 @@ static ui_error_t on_resolve(void *result, void *user_data, void **out_result) {
   return UI_ERROR_NONE;
 }
 
+static ui_error_t on_resolve_fail(void *result, void *user_data,
+                                  void **out_result) {
+  struct ui_asset *asset = (struct ui_asset *)result;
+  int *completed = (int *)user_data;
+  if (out_result) {
+  }
+  *completed = 2;
+  ui_asset_destroy(asset);
+  return UI_ERROR_UNKNOWN;
+}
+
 static ui_error_t on_reject(ui_error_t err, void *user_data,
                             void **out_result) {
   int *completed = (int *)user_data;
@@ -591,7 +602,7 @@ static int test_mock_failures(void) {
       1; /* fail malloc of task so it goes to cleanup and destroys promise */
   rc = ui_asset_streamer_request(streamer, "test_mock_asset.txt",
                                  UI_ASSET_TYPE_TEXT, &promise);
-  if (rc != UI_ERROR_UNKNOWN) {
+  if (rc != UI_ERROR_OUT_OF_MEMORY) {
     return 1;
   }
   g_malloc_fail_countdown = -1;
@@ -622,6 +633,38 @@ static int test_mock_failures(void) {
   ui_promise_destroy(promise);
   promise = NULL;
   g_asset_streamer_mock_fail = 0;
+
+  /* 5. Test mock_promise_get_state failure in unsettled_asset_destroy
+   * (g_asset_streamer_mock_fail = 5) */
+  g_asset_streamer_mock_fail = 5;
+  rc = ui_asset_streamer_request(streamer, "test_mock_asset.txt",
+                                 UI_ASSET_TYPE_TEXT, &promise);
+  if (rc != UI_ERROR_NONE) {
+    return 1;
+  }
+  wait_pool_barrier(ctx, pool);
+  ui_promise_destroy(promise);
+  promise = NULL;
+  g_asset_streamer_mock_fail = 0;
+
+  /* 6. Test fulfilled promise whose on_resolve callback returns an error */
+  {
+    int completed = 0;
+    rc = ui_asset_streamer_request(streamer, "test_mock_asset.txt",
+                                   UI_ASSET_TYPE_TEXT, &promise);
+    if (rc != UI_ERROR_NONE) {
+      return 1;
+    }
+    rc = ui_promise_then(promise, on_resolve_fail, on_reject, &completed, NULL);
+    if (rc != UI_ERROR_NONE) {
+      return 1;
+    }
+    while (completed == 0) {
+      wait_tick(ctx, pool);
+    }
+    ui_promise_destroy(promise);
+    promise = NULL;
+  }
 
   remove("test_mock_asset.txt");
 

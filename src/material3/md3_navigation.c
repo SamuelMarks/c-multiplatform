@@ -62,13 +62,26 @@ ui_error_t md3_navigation_bar_create(struct ui_engine *engine,
 
 /** @brief md3_navigation_bar_destroy function. */
 ui_error_t md3_navigation_bar_destroy(struct md3_navigation_bar *bar) {
-  ui_error_t rc;
+  size_t i = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!bar) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_bottom_nav_base_destroy(bar->base);
+  if (bar->items) {
+    for (i = 0; i < bar->item_count; ++i) {
+      if (bar->items[i]) {
+        rc = ui_error_coalesce_destroy(
+            rc, ui_bottom_nav_item_base_destroy(bar->items[i]));
+      }
+    }
+    C_MULTIPLATFORM_FREE(bar->items);
+  }
+
+  if (bar->base) {
+    rc = ui_error_coalesce_destroy(rc, ui_bottom_nav_base_destroy(bar->base));
+  }
   C_MULTIPLATFORM_FREE(bar);
   return rc;
 }
@@ -77,12 +90,32 @@ ui_error_t md3_navigation_bar_destroy(struct md3_navigation_bar *bar) {
 ui_error_t md3_navigation_bar_add_item(struct md3_navigation_bar *bar,
                                        const char *label,
                                        const char *icon_name) {
-  struct ui_bottom_nav_item_base *item;
-  struct ui_component *comp;
-  ui_error_t rc;
+  struct ui_bottom_nav_item_base *item = NULL;
+  struct ui_bottom_nav_item_base **new_items = NULL;
+  struct ui_component *comp = NULL;
+  size_t new_cap = 0;
+  size_t i = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!bar || !label) {
     return UI_ERROR_INVALID_ARGUMENT;
+  }
+
+  if (bar->item_count >= bar->item_capacity) {
+    new_cap = (bar->item_capacity == 0) ? 8 : bar->item_capacity * 2;
+    new_items = (struct ui_bottom_nav_item_base **)C_MULTIPLATFORM_MALLOC(
+        sizeof(struct ui_bottom_nav_item_base *) * new_cap);
+    if (!new_items) {
+      return UI_ERROR_OUT_OF_MEMORY;
+    }
+    for (i = 0; i < bar->item_count; ++i) {
+      new_items[i] = bar->items[i];
+    }
+    if (bar->items) {
+      C_MULTIPLATFORM_FREE(bar->items);
+    }
+    bar->items = new_items;
+    bar->item_capacity = new_cap;
   }
 
   rc = ui_bottom_nav_item_base_create(&item);
@@ -92,24 +125,33 @@ ui_error_t md3_navigation_bar_add_item(struct md3_navigation_bar *bar,
 
   rc = ui_bottom_nav_item_base_get_component(item, &comp);
   if (rc != UI_ERROR_NONE) {
-    ui_bottom_nav_item_base_destroy(item);
-    return rc;
+    goto cleanup;
   }
   rc = ui_component_set_property(comp, "--md-nav-item-label", label);
   if (rc != UI_ERROR_NONE) {
-    ui_bottom_nav_item_base_destroy(item);
-    return rc;
+    goto cleanup;
   }
 
   if (icon_name != NULL) {
     rc = ui_component_set_property(comp, "--md-nav-item-icon", icon_name);
     if (rc != UI_ERROR_NONE) {
-      ui_bottom_nav_item_base_destroy(item);
-      return rc;
+      goto cleanup;
     }
   }
 
-  return ui_bottom_nav_base_append_item(bar->base, item);
+  rc = ui_bottom_nav_base_append_item(bar->base, item);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
+  bar->items[bar->item_count++] = item;
+  item = NULL;
+
+cleanup:
+  if (item) {
+    ui_bottom_nav_item_base_destroy(item);
+  }
+  return rc;
 }
 
 /** @brief md3_navigation_bar_set_selected function. */
@@ -168,13 +210,15 @@ ui_error_t md3_navigation_rail_create(struct ui_engine *engine,
 
 /** @brief md3_navigation_rail_destroy function. */
 ui_error_t md3_navigation_rail_destroy(struct md3_navigation_rail *rail) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!rail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_nav_rail_base_destroy(rail->base);
+  if (rail->base) {
+    rc = ui_error_coalesce_destroy(rc, ui_nav_rail_base_destroy(rail->base));
+  }
   C_MULTIPLATFORM_FREE(rail);
   return rc;
 }
@@ -228,13 +272,15 @@ md3_navigation_drawer_create(struct ui_engine *engine,
 
 /** @brief md3_navigation_drawer_destroy function. */
 ui_error_t md3_navigation_drawer_destroy(struct md3_navigation_drawer *drawer) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!drawer) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_sidenav_base_destroy(drawer->base);
+  if (drawer->base) {
+    rc = ui_error_coalesce_destroy(rc, ui_sidenav_base_destroy(drawer->base));
+  }
   C_MULTIPLATFORM_FREE(drawer);
   return rc;
 }
@@ -242,12 +288,20 @@ ui_error_t md3_navigation_drawer_destroy(struct md3_navigation_drawer *drawer) {
 /** @brief md3_navigation_drawer_set_open function. */
 ui_error_t md3_navigation_drawer_set_open(struct md3_navigation_drawer *drawer,
                                           int is_open) {
+  int normalized = 0;
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!drawer) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  drawer->is_open = is_open ? 1 : 0;
-  return ui_sidenav_base_set_open(drawer->base, drawer->is_open);
+  normalized = is_open ? 1 : 0;
+  rc = ui_sidenav_base_set_open(drawer->base, normalized);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+  drawer->is_open = normalized;
+  return UI_ERROR_NONE;
 }
 
 /* =========================================================================
@@ -258,8 +312,8 @@ ui_error_t md3_navigation_drawer_set_open(struct md3_navigation_drawer *drawer,
 ui_error_t
 md3_navigation_suite_create(struct ui_engine *engine,
                             struct md3_navigation_suite **out_suite) {
-  struct md3_navigation_suite *suite;
-  ui_error_t rc;
+  struct md3_navigation_suite *suite = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_suite) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -276,28 +330,28 @@ md3_navigation_suite_create(struct ui_engine *engine,
 
   rc = md3_navigation_bar_create(engine, &suite->bar);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(suite);
-    return rc;
+    goto cleanup;
   }
 
   rc = md3_navigation_rail_create(engine, &suite->rail);
   if (rc != UI_ERROR_NONE) {
-    md3_navigation_bar_destroy(suite->bar);
-    C_MULTIPLATFORM_FREE(suite);
-    return rc;
+    goto cleanup;
   }
 
   rc =
       md3_navigation_drawer_create(engine, MD3_DRAWER_STANDARD, &suite->drawer);
   if (rc != UI_ERROR_NONE) {
-    md3_navigation_rail_destroy(suite->rail);
-    md3_navigation_bar_destroy(suite->bar);
-    C_MULTIPLATFORM_FREE(suite);
-    return rc;
+    goto cleanup;
   }
 
   *out_suite = suite;
-  return UI_ERROR_NONE;
+  suite = NULL;
+
+cleanup:
+  if (suite) {
+    md3_navigation_suite_destroy(suite);
+  }
+  return rc;
 }
 
 /** @brief md3_navigation_suite_destroy function. */
@@ -308,9 +362,17 @@ ui_error_t md3_navigation_suite_destroy(struct md3_navigation_suite *suite) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = md3_navigation_drawer_destroy(suite->drawer);
-  rc = md3_navigation_rail_destroy(suite->rail);
-  rc = md3_navigation_bar_destroy(suite->bar);
+  if (suite->drawer) {
+    rc = ui_error_coalesce_destroy(
+        rc, md3_navigation_drawer_destroy(suite->drawer));
+  }
+  if (suite->rail) {
+    rc =
+        ui_error_coalesce_destroy(rc, md3_navigation_rail_destroy(suite->rail));
+  }
+  if (suite->bar) {
+    rc = ui_error_coalesce_destroy(rc, md3_navigation_bar_destroy(suite->bar));
+  }
 
   C_MULTIPLATFORM_FREE(suite);
   return rc;
@@ -363,13 +425,16 @@ ui_error_t md3_bottom_app_bar_create(struct ui_engine *engine, int has_fab,
 
 /** @brief md3_bottom_app_bar_destroy function. */
 ui_error_t md3_bottom_app_bar_destroy(struct md3_bottom_app_bar *bar) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!bar) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_bottom_app_bar_base_destroy(bar->base);
+  if (bar->base) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_bottom_app_bar_base_destroy(bar->base));
+  }
   C_MULTIPLATFORM_FREE(bar);
   return rc;
 }
@@ -410,25 +475,33 @@ ui_error_t md3_tabs_create(struct ui_engine *engine,
 
 /** @brief md3_tabs_destroy function. */
 ui_error_t md3_tabs_destroy(struct md3_tabs *tabs) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!tabs) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_tabs_base_destroy(tabs->base);
+  if (tabs->base) {
+    rc = ui_error_coalesce_destroy(rc, ui_tabs_base_destroy(tabs->base));
+  }
   C_MULTIPLATFORM_FREE(tabs);
   return rc;
 }
 
 /** @brief md3_tabs_set_selected function. */
 ui_error_t md3_tabs_set_selected(struct md3_tabs *tabs, size_t index) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!tabs) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  rc = ui_tabs_base_set_active_index(tabs->base, (int)index);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
   tabs->selected_tab = index;
-  return ui_tabs_base_set_active_index(tabs->base, (int)index);
+  return UI_ERROR_NONE;
 }
 
 /** @brief md3_tabs_get_selected function. */

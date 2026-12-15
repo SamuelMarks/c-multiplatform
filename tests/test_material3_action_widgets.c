@@ -291,6 +291,13 @@ TEST test_md3_toggle_button_lifecycle(void) {
   /* Set selected */
   rc = md3_toggle_button_set_selected(NULL, 1);
   ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+  {
+    struct ui_toggle_base *saved_base = toggle->base;
+    toggle->base = NULL;
+    rc = md3_toggle_button_set_selected(toggle, 1);
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+    toggle->base = saved_base;
+  }
   rc = md3_toggle_button_set_selected(toggle, 1);
   ASSERT_EQ(UI_ERROR_NONE, rc);
   rc = md3_toggle_button_is_selected(toggle, &is_selected);

@@ -7,6 +7,7 @@
 #define SAMPLER_ERROR_H
 
 /* clang-format off */
+#include "ui_error.h"
 #include <stddef.h>
 /* clang-format on */
 
@@ -57,6 +58,32 @@ typedef enum sampler_error {
  */
 sampler_error_t sampler_error_to_string(sampler_error_t error,
                                         const char **out_str);
+
+/**
+ * @brief Coalesces a primary sampler_error_t with a cleanup sampler_error_t,
+ * preserving the first non-zero error without enum arithmetic.
+ *
+ * @param primary Primary sampler error code accumulated so far.
+ * @param cleanup_rc Cleanup sampler error code.
+ * @return primary if non-zero, otherwise cleanup_rc.
+ */
+sampler_error_t sampler_error_coalesce_destroy(sampler_error_t primary,
+                                               sampler_error_t cleanup_rc);
+
+/**
+ * @brief Coalesces a primary sampler_error_t with a UI engine cleanup
+ * ui_error_t, preserving the first non-zero error without enum arithmetic.
+ *
+ * @param primary Primary sampler error code accumulated so far.
+ * @param cleanup_ui_rc UI engine destructor error code.
+ * @param fallback Fallback sampler error code if cleanup_ui_rc is non-zero and
+ * not UI_ERROR_OUT_OF_MEMORY.
+ * @return primary if non-zero, SAMPLER_SUCCESS if cleanup_ui_rc is
+ * UI_ERROR_NONE, otherwise mapped sampler error code.
+ */
+sampler_error_t sampler_error_coalesce_ui_destroy(sampler_error_t primary,
+                                                  ui_error_t cleanup_ui_rc,
+                                                  sampler_error_t fallback);
 
 #ifdef __cplusplus
 }

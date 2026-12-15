@@ -35,6 +35,7 @@ struct ui_vt_api {
       VTDecompressionSessionRef session, CMSampleBufferRef sampleBuffer,
       VTDecodeFrameFlags decodeFlags, void *sourceFrameRefCon,
       VTDecodeInfoFlags *infoFlagsOut);
+  void (*CFRelease)(CFTypeRef cf);
 };
 
 extern ui_error_t
@@ -42,7 +43,9 @@ ui_video_avfoundation_set_mock_api(const struct ui_vt_api *mock);
 
 static OSStatus mock_create_ret = noErr;
 static int mock_create_session_null = 0;
+static int mock_create_fail_with_session = 0;
 static OSStatus mock_decode_ret = noErr;
+static int mock_cfrelease_count = 0;
 static VTDecompressionOutputCallback captured_output_callback = NULL;
 
 static OSStatus my_VTDecompressionSessionCreate(
@@ -62,6 +65,10 @@ static OSStatus my_VTDecompressionSessionCreate(
   destinationImageBufferAttributes = u_attr;
   if (outputCallback) {
     captured_output_callback = outputCallback->decompressionOutputCallback;
+  }
+  if (mock_create_fail_with_session) {
+    *decompressionSessionOut = (VTDecompressionSessionRef)0xcafebabe;
+    return -1;
   }
   if (mock_create_session_null) {
     *decompressionSessionOut = NULL;
@@ -98,14 +105,21 @@ static OSStatus my_VTDecompressionSessionDecodeFrame(
   return mock_decode_ret;
 }
 
-static struct ui_vt_api mock_api = {my_VTDecompressionSessionCreate,
-                                    my_VTDecompressionSessionInvalidate,
-                                    my_VTDecompressionSessionDecodeFrame};
+static void my_CFRelease(CFTypeRef cf) {
+  if (cf != NULL) {
+    mock_cfrelease_count++;
+  }
+}
+
+static struct ui_vt_api mock_api = {
+    my_VTDecompressionSessionCreate, my_VTDecompressionSessionInvalidate,
+    my_VTDecompressionSessionDecodeFrame, my_CFRelease};
 
 static ui_error_t reset_mocks(void) {
   mock_create_ret = noErr;
   mock_create_session_null = 0;
   mock_decode_ret = noErr;
+  mock_cfrelease_count = 0;
   return ui_video_avfoundation_set_mock_api(&mock_api);
 }
 
@@ -151,6 +165,7 @@ TEST test_avf_create_decoder_success(void) {
   ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, backend.destroy_decoder(NULL, dec));
   ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, backend.destroy_decoder(&backend, NULL));
   ASSERT_EQ(UI_ERROR_NONE, backend.destroy_decoder(&backend, dec));
+  ASSERT_EQ(1, mock_cfrelease_count);
   PASS();
 }
 
@@ -172,6 +187,13 @@ TEST test_avf_create_decoder_failures(void) {
   ASSERT_EQ(UI_ERROR_IO_FAILED,
             backend.create_decoder(&backend, &config, &dec));
   mock_create_session_null = 0;
+
+  reset_mocks();
+  mock_create_fail_with_session = 1;
+  ASSERT_EQ(UI_ERROR_IO_FAILED,
+            backend.create_decoder(&backend, &config, &dec));
+  ASSERT_EQ(1, mock_cfrelease_count);
+  mock_create_fail_with_session = 0;
 
   /* Test destroy with NULL session */
   null_dec = (struct ui_video_decoder *)malloc(sizeof(struct ui_video_decoder));

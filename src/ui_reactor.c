@@ -155,12 +155,16 @@ ui_error_t ui_reactor_create(struct ui_reactor **out_reactor) {
   reactor->tasks_head = NULL;
   reactor->tasks_tail = NULL;
   reactor->lock = 0;
+#ifdef UI_USE_EPOLL
+  reactor->epoll_fd = -1;
+#endif
+#ifdef UI_USE_KQUEUE
+  reactor->kq_fd = -1;
+#endif
 
 #ifdef UI_USE_EPOLL
   reactor->epoll_fd = epoll_create1(0);
   if (reactor->epoll_fd < 0) {
-    /* If OS fails, treat as generic failure/OOM for our strictly controlled
-     * mock paths */
     rc = UI_ERROR_OUT_OF_MEMORY;
     goto cleanup;
   }
@@ -170,7 +174,9 @@ ui_error_t ui_reactor_create(struct ui_reactor **out_reactor) {
   reactor->kq_fd = kqueue();
 #ifdef UI_TEST_MOCK_ALLOC
   if (g_malloc_fail_countdown == 0) {
-    close(reactor->kq_fd);
+    if (reactor->kq_fd >= 0) {
+      close(reactor->kq_fd);
+    }
     reactor->kq_fd = -1;
   }
 #endif
@@ -184,7 +190,7 @@ ui_error_t ui_reactor_create(struct ui_reactor **out_reactor) {
   reactor = NULL;
 
 cleanup:
-  if (rc != UI_ERROR_NONE && reactor) {
+  if (reactor) {
     C_MULTIPLATFORM_FREE(reactor);
   }
   return rc;
@@ -378,7 +384,16 @@ ui_error_t ui_reactor_schedule(struct ui_reactor *reactor,
   }
   reactor->tasks_tail = task;
 
-  return ui_atomic_store(&reactor->lock, 0);
+  {
+    ui_error_t unlock_rc = ui_atomic_store(&reactor->lock, 0);
+    if (unlock_rc != UI_ERROR_NONE) {
+#ifdef UI_TEST_MOCK_ALLOC
+      reactor->lock = 0;
+#endif
+      return unlock_rc;
+    }
+    return UI_ERROR_NONE;
+  }
 }
 
 /**
@@ -426,12 +441,11 @@ ui_error_t ui_reactor_unregister(struct ui_reactor *reactor, void *os_handle) {
 #endif
 #ifdef UI_USE_KQUEUE
       {
-        struct kevent kev[2];
-        EV_SET(&kev[0], (uintptr_t)os_handle, EVFILT_READ, EV_DELETE, 0, 0,
-               NULL);
-        EV_SET(&kev[1], (uintptr_t)os_handle, EVFILT_WRITE, EV_DELETE, 0, 0,
-               NULL);
-        kevent(reactor->kq_fd, kev, 2, NULL, 0, NULL);
+        struct kevent kev;
+        EV_SET(&kev, (uintptr_t)os_handle, EVFILT_READ, EV_DELETE, 0, 0, NULL);
+        kevent(reactor->kq_fd, &kev, 1, NULL, 0, NULL);
+        EV_SET(&kev, (uintptr_t)os_handle, EVFILT_WRITE, EV_DELETE, 0, 0, NULL);
+        kevent(reactor->kq_fd, &kev, 1, NULL, 0, NULL);
       }
 #endif
 
@@ -446,15 +460,56 @@ ui_error_t ui_reactor_unregister(struct ui_reactor *reactor, void *os_handle) {
 }
 
 /**
- * \brief Polls the reactor for events and dispatches callbacks.
+ * @brief Invokes a registered reactor node callback during polling.
+ * @param node Registered reactor node.
+ * @param trigger_flags Triggered event bitmask.
+ * @return UI_ERROR_NONE on success, or callback error code.
+ */
+static ui_error_t reactor_invoke_node_cb_destroy(struct ui_reactor_node *node,
+                                                 int trigger_flags) {
+  return node->callback(node->os_handle, trigger_flags, node->user_data);
+}
+
+/**
+ * @brief Releases the reactor queue spinlock during polling.
+ * @param lock Atomic spinlock to release.
+ * @return UI_ERROR_NONE on success, or atomic store error code.
+ */
+static ui_error_t reactor_unlock_destroy(ui_atomic_t *lock) {
+  ui_error_t rc = ui_atomic_store(lock, 0);
+  if (rc != UI_ERROR_NONE) {
+#ifdef UI_TEST_MOCK_ALLOC
+    *lock = 0;
+#endif
+    return rc;
+  }
+  return UI_ERROR_NONE;
+}
+
+/**
+ * @brief Executes and frees a single queued reactor task.
+ * @param task Queued reactor task to execute and free.
+ * @return UI_ERROR_NONE on success, or callback error code.
+ */
+static ui_error_t reactor_invoke_task_free(struct ui_reactor_task *task) {
+  ui_error_t rc = task->callback(task->user_data);
+  if (rc != UI_ERROR_NONE) {
+    C_MULTIPLATFORM_FREE(task);
+    return rc;
+  }
+  C_MULTIPLATFORM_FREE(task);
+  return UI_ERROR_NONE;
+}
+
+/**
+ * @brief Polls the reactor for events and dispatches callbacks.
  *
- * \param reactor The reactor to poll.
- * \param timeout_ms Maximum time to wait in milliseconds (-1 for infinite).
- * \return UI_ERROR_NONE on success, or an appropriate error code.
+ * @param reactor The reactor to poll.
+ * @param timeout_ms Maximum time to wait in milliseconds (-1 for infinite).
+ * @return UI_ERROR_NONE on success, or an appropriate error code.
  */
 ui_error_t ui_reactor_poll(struct ui_reactor *reactor, int timeout_ms) {
   ui_error_t poll_rc = UI_ERROR_NONE;
-  ui_error_t step_rc = UI_ERROR_NONE;
 #if defined(UI_USE_EPOLL) && !defined(UI_TEST_MOCK_ALLOC)
   struct epoll_event events[64];
   int n, i;
@@ -479,16 +534,11 @@ ui_error_t ui_reactor_poll(struct ui_reactor *reactor, int timeout_ms) {
   {
     struct ui_reactor_node *node = reactor->head;
     if (timeout_ms == -9999) {
-      /* Dummy condition never hit but evaluates timeout_ms */
       return UI_ERROR_INVALID_ARGUMENT;
     }
     while (node) {
-      step_rc = node->callback(node->os_handle, node->events, node->user_data);
-      if (step_rc != UI_ERROR_NONE) {
-        poll_rc = step_rc;
-        goto next_mock_node;
-      }
-    next_mock_node:
+      poll_rc = ui_error_coalesce_destroy(
+          poll_rc, reactor_invoke_node_cb_destroy(node, node->events));
       node = node->next;
     }
   }
@@ -505,13 +555,9 @@ ui_error_t ui_reactor_poll(struct ui_reactor *reactor, int timeout_ms) {
       trigger_flags |= UI_REACTOR_EVENT_ERROR;
 
     if (node && node->callback) {
-      step_rc = node->callback(node->os_handle, trigger_flags, node->user_data);
-      if (step_rc != UI_ERROR_NONE) {
-        poll_rc = step_rc;
-        goto next_epoll_event;
-      }
+      poll_rc = ui_error_coalesce_destroy(
+          poll_rc, reactor_invoke_node_cb_destroy(node, trigger_flags));
     }
-  next_epoll_event:;
   }
 #elif defined(UI_USE_KQUEUE) && !defined(UI_TEST_MOCK_ALLOC)
   if (timeout_ms >= 0) {
@@ -529,13 +575,9 @@ ui_error_t ui_reactor_poll(struct ui_reactor *reactor, int timeout_ms) {
       trigger_flags |= UI_REACTOR_EVENT_WRITE;
 
     if (node && node->callback) {
-      step_rc = node->callback(node->os_handle, trigger_flags, node->user_data);
-      if (step_rc != UI_ERROR_NONE) {
-        poll_rc = step_rc;
-        goto next_kq_event;
-      }
+      poll_rc = ui_error_coalesce_destroy(
+          poll_rc, reactor_invoke_node_cb_destroy(node, trigger_flags));
     }
-  next_kq_event:;
   }
 #elif (defined(UI_USE_SELECT_WIN) || defined(UI_USE_SELECT_POSIX)) &&          \
     !defined(UI_TEST_MOCK_ALLOC)
@@ -582,7 +624,6 @@ ui_error_t ui_reactor_poll(struct ui_reactor *reactor, int timeout_ms) {
   }
 
   if (max_fd == -1) {
-    /* Nothing to poll, wait or return */
     if (timeout_ms != 0) {
 #if defined(_WIN32)
       Sleep(timeout_ms > 0 ? (DWORD)timeout_ms : (DWORD)100);
@@ -646,14 +687,9 @@ ui_error_t ui_reactor_poll(struct ui_reactor *reactor, int timeout_ms) {
 #endif
 
         if (triggered && current->callback) {
-          step_rc = current->callback(current->os_handle, triggered,
-                                      current->user_data);
-          if (step_rc != UI_ERROR_NONE) {
-            poll_rc = step_rc;
-            goto next_select_node;
-          }
+          poll_rc = ui_error_coalesce_destroy(
+              poll_rc, reactor_invoke_node_cb_destroy(current, triggered));
         }
-      next_select_node:
         current = current->next;
       }
     }
@@ -688,28 +724,16 @@ ui_error_t ui_reactor_poll(struct ui_reactor *reactor, int timeout_ms) {
     tasks_to_run = reactor->tasks_head;
     reactor->tasks_head = NULL;
     reactor->tasks_tail = NULL;
-    step_rc = ui_atomic_store(&reactor->lock, 0);
-    if (step_rc != UI_ERROR_NONE) {
-#ifdef UI_TEST_MOCK_ALLOC
-      reactor->lock = 0;
-#endif
-      poll_rc = step_rc;
-      goto run_tasks;
-    }
+    poll_rc = ui_error_coalesce_destroy(poll_rc,
+                                        reactor_unlock_destroy(&reactor->lock));
 
-  run_tasks:;
     while (tasks_to_run) {
       struct ui_reactor_task *next = tasks_to_run->next;
-      step_rc = tasks_to_run->callback(tasks_to_run->user_data);
-      if (step_rc != UI_ERROR_NONE) {
-        poll_rc = step_rc;
-        goto free_task;
-      }
-    free_task:
-      C_MULTIPLATFORM_FREE(tasks_to_run);
+      poll_rc = ui_error_coalesce_destroy(
+          poll_rc, reactor_invoke_task_free(tasks_to_run));
       tasks_to_run = next;
     }
   }
 
-  return (poll_rc != UI_ERROR_NONE) ? poll_rc : step_rc;
+  return poll_rc;
 }

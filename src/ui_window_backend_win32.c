@@ -100,12 +100,12 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM 
  * @return Return value.
  */
 static ui_error_t win32_create_window(struct ui_window_backend* backend, const char* title, int width, int height, struct ui_window** out_window) {
-    struct ui_window* win;
+    struct ui_window* win = NULL;
     WNDCLASSA wc;
     HINSTANCE hInstance;
     PIXELFORMATDESCRIPTOR pfd;
     int pixel_format;
-    ui_error_t rc;
+    ui_error_t rc = UI_ERROR_NONE;
 
     if (!backend || !title || !out_window) {
         return UI_ERROR_INVALID_ARGUMENT;
@@ -212,6 +212,10 @@ static ui_error_t win32_create_window(struct ui_window_backend* backend, const c
 
 cleanup:
     if (win) {
+        if (win->hglrc) {
+            wglMakeCurrent(NULL, NULL);
+            wglDeleteContext(win->hglrc);
+        }
         if (win->hdc && win->hwnd) {
             ReleaseDC(win->hwnd, win->hdc);
         }
@@ -340,6 +344,14 @@ static ui_error_t win32_swap_buffers(struct ui_window_backend* backend, struct u
     return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Registers a window resize callback on Win32.
+ * @param backend Window backend instance.
+ * @param window Window instance.
+ * @param callback Resize callback function.
+ * @param user_data Opaque user data pointer.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 static ui_error_t win32_set_on_resize_callback(struct ui_window_backend* backend, struct ui_window* window, ui_error_t (*callback)(void*, int, int), void* user_data) {
     if (!backend || !window) {
         return UI_ERROR_INVALID_ARGUMENT;
@@ -349,6 +361,13 @@ static ui_error_t win32_set_on_resize_callback(struct ui_window_backend* backend
     return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Queries the DPI scale factor of a Win32 window.
+ * @param backend Window backend instance.
+ * @param window Window instance.
+ * @param out_scale_factor Output pointer receiving the scale factor.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 static ui_error_t win32_get_scale_factor(struct ui_window_backend* backend, struct ui_window* window, float* out_scale_factor) {
     if (!backend || !window || !out_scale_factor) {
         return UI_ERROR_INVALID_ARGUMENT;
@@ -361,6 +380,14 @@ static ui_error_t win32_get_scale_factor(struct ui_window_backend* backend, stru
     return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Queries the physical framebuffer pixel dimensions of a Win32 window.
+ * @param backend Window backend instance.
+ * @param window Window instance.
+ * @param out_fb_width Output pointer receiving framebuffer width.
+ * @param out_fb_height Output pointer receiving framebuffer height.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 static ui_error_t win32_get_framebuffer_size(struct ui_window_backend* backend, struct ui_window* window, int* out_fb_width, int* out_fb_height) {
     float scale;
     ui_error_t rc;
@@ -378,6 +405,14 @@ static ui_error_t win32_get_framebuffer_size(struct ui_window_backend* backend, 
     return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Registers a DPI scale change callback on Win32.
+ * @param backend Window backend instance.
+ * @param window Window instance.
+ * @param callback DPI change callback function.
+ * @param user_data Opaque user data pointer.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 static ui_error_t win32_set_on_dpi_change_callback(struct ui_window_backend* backend, struct ui_window* window, ui_error_t (*callback)(void*, float, float), void* user_data) {
     if (!backend || !window) {
         return UI_ERROR_INVALID_ARGUMENT;

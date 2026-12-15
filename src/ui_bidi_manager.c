@@ -66,13 +66,27 @@ static CFC_NO_DISCARD cfc_error_e ui_bidi_rtl_signal_effect_cb(void *userdata) {
 }
 
 /**
+ * @brief Best-effort rollback helper restoring `prev_dir` attributes onto
+ * `node` when direction synchronization fails midway.
+ *
+ * @param node Non-NULL element DOM node.
+ * @param prev_dir Previous bidirectional direction to restore.
+ * @return UI_ERROR_NONE on success, or DOM attribute error.
+ */
+static ui_error_t ui_bidi_restore_dom_destroy(struct ui_dom_node *node,
+                                              enum ui_bidi_direction prev_dir) {
+  return ui_bidi_apply_dom_direction(node, prev_dir);
+}
+
+/**
  * @brief Sets the global bidirectional text and CSS logical layout direction.
  *
  * @param direction Active direction (`UI_BIDI_DIR_LTR` or `UI_BIDI_DIR_RTL`).
  * @return UI_ERROR_NONE on success, or error code.
  */
 ui_error_t ui_bidi_set_direction(enum ui_bidi_direction direction) {
-  ui_error_t rc;
+  enum ui_bidi_direction prev_dir = g_ui_bidi_dir;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (direction != UI_BIDI_DIR_LTR && direction != UI_BIDI_DIR_RTL) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -82,17 +96,25 @@ ui_error_t ui_bidi_set_direction(enum ui_bidi_direction direction) {
   if (g_ui_bidi_root_node != NULL) {
     rc = ui_bidi_apply_dom_direction(g_ui_bidi_root_node, direction);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
   }
 #if defined(__EMSCRIPTEN__)
   rc = ui_web_bridge_set_style(0, "dir",
                                direction == UI_BIDI_DIR_RTL ? "rtl" : "ltr");
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
 #endif
   return UI_ERROR_NONE;
+
+cleanup:
+  g_ui_bidi_dir = prev_dir;
+  if (g_ui_bidi_root_node != NULL) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_bidi_restore_dom_destroy(g_ui_bidi_root_node, prev_dir));
+  }
+  return rc;
 }
 
 /**
@@ -131,11 +153,21 @@ ui_error_t ui_bidi_get_css_direction(enum ui_css_direction *out_css_dir) {
  * @return UI_ERROR_NONE on success, or DOM attribute error.
  */
 ui_error_t ui_bidi_bind_root_node(struct ui_dom_node *root_node) {
+  struct ui_dom_node *prev_root = g_ui_bidi_root_node;
+  ui_error_t rc = UI_ERROR_NONE;
+
   g_ui_bidi_root_node = root_node;
   if (root_node != NULL) {
-    return ui_bidi_apply_dom_direction(root_node, g_ui_bidi_dir);
+    rc = ui_bidi_apply_dom_direction(root_node, g_ui_bidi_dir);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
   }
   return UI_ERROR_NONE;
+
+cleanup:
+  g_ui_bidi_root_node = prev_root;
+  return rc;
 }
 
 /**

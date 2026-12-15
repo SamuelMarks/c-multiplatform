@@ -27,13 +27,16 @@ ui_error_t ui_video_player_base_init(struct ui_video_player_base *player,
   player->duration = 0.0f;
   player->volume = 1.0f;
   player->is_fullscreen = 0;
+  player->src_signal = NULL;
 
   return UI_ERROR_NONE;
 }
 
-/* \brief ui_error
+/**
+ * @brief Toggles play/pause state on a video player base instance.
+ * @param player Video player base pointer.
+ * @return UI_ERROR_NONE.
  */
-/** @brief ui_video_player_base_toggle_play function. */
 ui_error_t
 ui_video_player_base_toggle_play(struct ui_video_player_base *player) {
   if (player) {
@@ -61,9 +64,12 @@ ui_error_t ui_video_player_base_seek(struct ui_video_player_base *player,
   return UI_ERROR_NONE;
 }
 
-/* \brief ui_error
+/**
+ * @brief Clamps and sets playback volume on a video player base instance.
+ * @param player Video player base pointer.
+ * @param volume Target volume in [0.0, 1.0].
+ * @return UI_ERROR_NONE.
  */
-/** @brief ui_video_player_base_set_volume function. */
 ui_error_t ui_video_player_base_set_volume(struct ui_video_player_base *player,
                                            float volume) {
   if (player) {
@@ -77,9 +83,11 @@ ui_error_t ui_video_player_base_set_volume(struct ui_video_player_base *player,
   return UI_ERROR_NONE;
 }
 
-/* \brief ui_error
+/**
+ * @brief Toggles fullscreen state on a video player base instance.
+ * @param player Video player base pointer.
+ * @return UI_ERROR_NONE.
  */
-/** @brief ui_video_player_base_toggle_fullscreen function. */
 ui_error_t
 ui_video_player_base_toggle_fullscreen(struct ui_video_player_base *player) {
   if (player) {

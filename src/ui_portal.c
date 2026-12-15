@@ -21,8 +21,8 @@ int g_portal_mock_fail = 0;
 static ui_error_t mock_portal_dom_node_remove_child(struct ui_dom_node *parent,
                                                     struct ui_dom_node *child) {
   if (g_portal_mock_fail == 1) {
-    (ui_dom_node_remove_child)(parent, child);
-    return UI_ERROR_UNKNOWN;
+    return ui_error_coalesce_destroy(UI_ERROR_UNKNOWN,
+                                     (ui_dom_node_remove_child)(parent, child));
   }
   return (ui_dom_node_remove_child)(parent, child);
 }
@@ -38,14 +38,32 @@ static ui_error_t mock_portal_dom_node_remove_child(struct ui_dom_node *parent,
  */
 static ui_error_t mock_portal_dom_node_destroy(struct ui_dom_node *node) {
   if (g_portal_mock_fail == 2) {
-    (ui_dom_node_destroy)(node);
-    return UI_ERROR_UNKNOWN;
+    return ui_error_coalesce_destroy(UI_ERROR_UNKNOWN,
+                                     (ui_dom_node_destroy)(node));
   }
   return (ui_dom_node_destroy)(node);
 }
 #undef ui_dom_node_destroy
 /** @cond */
 #define ui_dom_node_destroy mock_portal_dom_node_destroy
+/** @endcond */
+
+/**
+ * @brief mock_portal_dom_node_append_child.
+ * @param parent Parameter parent.
+ * @param child Parameter child.
+ * @return Return value.
+ */
+static ui_error_t mock_portal_dom_node_append_child(struct ui_dom_node *parent,
+                                                    struct ui_dom_node *child) {
+  if (g_portal_mock_fail == 3) {
+    return UI_ERROR_UNKNOWN;
+  }
+  return (ui_dom_node_append_child)(parent, child);
+}
+#undef ui_dom_node_append_child
+/** @cond */
+#define ui_dom_node_append_child mock_portal_dom_node_append_child
 /** @endcond */
 #endif
 
@@ -86,13 +104,23 @@ ui_error_t ui_portal_create(struct ui_portal **out_portal,
 }
 
 /**
+ * @brief Detaches portaled content from its physical target during teardown.
+ * @param parent Physical target DOM node.
+ * @param child Portaled content DOM node.
+ * @return UI_ERROR_NONE on success, or error code on failure.
+ */
+static ui_error_t portal_detach_node_destroy(struct ui_dom_node *parent,
+                                             struct ui_dom_node *child) {
+  return ui_dom_node_remove_child(parent, child);
+}
+
+/**
  * @brief Destroys a portal and unmounts its content.
  * @param[in,out] portal The portal to destroy.
  * @return UI_ERROR_NONE on success.
  */
 ui_error_t ui_portal_destroy(struct ui_portal *portal) {
-  ui_error_t first_rc = UI_ERROR_NONE;
-  ui_error_t rc_cleanup = UI_ERROR_NONE;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!portal) {
     return UI_ERROR_NONE;
@@ -100,25 +128,18 @@ ui_error_t ui_portal_destroy(struct ui_portal *portal) {
 
   /* Safely cleanup orphaned content to prevent memory leaks */
   if (portal->content_node) {
-    /* Unmount from physical target if attached */
     if (portal->content_node->parent == portal->physical_target) {
-      rc_cleanup = ui_dom_node_remove_child(portal->physical_target,
-                                            portal->content_node);
-      if (rc_cleanup != UI_ERROR_NONE) {
-        first_rc = rc_cleanup;
-        goto destroy_content;
-      }
+      rc = ui_error_coalesce_destroy(
+          rc, portal_detach_node_destroy(portal->physical_target,
+                                         portal->content_node));
     }
-  destroy_content:
-    rc_cleanup = ui_dom_node_destroy(portal->content_node);
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_dom_node_destroy(portal->content_node));
     portal->content_node = NULL;
-    if (rc_cleanup != UI_ERROR_NONE) {
-      first_rc = rc_cleanup;
-    }
   }
 
   C_MULTIPLATFORM_FREE(portal);
-  return (first_rc != UI_ERROR_NONE) ? first_rc : rc_cleanup;
+  return rc;
 }
 
 /**
@@ -129,37 +150,42 @@ ui_error_t ui_portal_destroy(struct ui_portal *portal) {
  */
 ui_error_t ui_portal_set_content(struct ui_portal *portal,
                                  struct ui_dom_node *content_node) {
-  ui_error_t rc;
-  ui_error_t rc_cleanup;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!portal || !content_node) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  if (content_node == portal->content_node) {
+    return UI_ERROR_NONE;
+  }
+
+  if (content_node->parent != NULL) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+
   if (portal->content_node) {
-    if (portal->content_node->parent == portal->physical_target) {
-      rc_cleanup = ui_dom_node_remove_child(portal->physical_target,
-                                            portal->content_node);
-      if (rc_cleanup != UI_ERROR_NONE) {
-        return rc_cleanup;
-      }
-    }
-    rc_cleanup = ui_dom_node_destroy(portal->content_node);
+    struct ui_dom_node *old_content = portal->content_node;
+    ui_error_t teardown_rc = UI_ERROR_NONE;
     portal->content_node = NULL;
-    if (rc_cleanup != UI_ERROR_NONE) {
-      return rc_cleanup;
+    if (old_content->parent == portal->physical_target) {
+      teardown_rc = ui_error_coalesce_destroy(
+          teardown_rc,
+          portal_detach_node_destroy(portal->physical_target, old_content));
+    }
+    teardown_rc = ui_error_coalesce_destroy(teardown_rc,
+                                            ui_dom_node_destroy(old_content));
+    if (teardown_rc != UI_ERROR_NONE) {
+      return teardown_rc;
     }
   }
 
-  portal->content_node = content_node;
-
-  rc = ui_dom_node_append_child(portal->physical_target, portal->content_node);
+  rc = ui_dom_node_append_child(portal->physical_target, content_node);
   if (rc != UI_ERROR_NONE) {
-    /* Revert content_node since append failed */
-    portal->content_node = NULL;
     return rc;
   }
 
+  portal->content_node = content_node;
   return UI_ERROR_NONE;
 }
 

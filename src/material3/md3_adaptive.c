@@ -16,6 +16,7 @@ extern int g_md3_adaptive_mock_comp_null;
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Dummy component used during adaptive scaffold mock tests. */
 static struct ui_component g_md3_adaptive_dummy_comp;
 
 /** @brief Mock wrapper for ui_adaptive_pane_scaffold_base_get_component. */
@@ -70,7 +71,7 @@ ui_error_t md3_list_detail_pane_scaffold_create(
     struct md3_list_detail_pane_scaffold **out_scaffold) {
   struct md3_list_detail_pane_scaffold *s = NULL;
   struct ui_component *comp = NULL;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (engine == NULL || out_scaffold == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -86,43 +87,47 @@ ui_error_t md3_list_detail_pane_scaffold_create(
   rc = ui_adaptive_pane_scaffold_base_create(UI_ADAPTIVE_SCAFFOLD_LIST_DETAIL,
                                              &s->base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(s);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_adaptive_pane_scaffold_base_get_component(s->base, &comp);
   if (rc != UI_ERROR_NONE) {
-    ui_adaptive_pane_scaffold_base_destroy(s->base);
-    C_MULTIPLATFORM_FREE(s);
-    return rc;
+    goto cleanup;
   }
   if (comp != NULL) {
     if (comp->shadow_root != NULL) {
       rc = ui_dom_node_set_attribute(comp->shadow_root, "class",
                                      "md3-list-detail-pane-scaffold");
       if (rc != UI_ERROR_NONE) {
-        ui_adaptive_pane_scaffold_base_destroy(s->base);
-        C_MULTIPLATFORM_FREE(s);
-        return rc;
+        goto cleanup;
       }
     }
   }
 
   *out_scaffold = s;
-  return UI_ERROR_NONE;
+  s = NULL;
+
+cleanup:
+  if (s != NULL) {
+    md3_list_detail_pane_scaffold_destroy(s);
+  }
+  return rc;
 }
 
 /** @brief md3_list_detail_pane_scaffold_destroy function. */
 ui_error_t md3_list_detail_pane_scaffold_destroy(
     struct md3_list_detail_pane_scaffold *scaffold) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (scaffold == NULL) {
     return UI_ERROR_NONE;
   }
 
-  rc = ui_adaptive_pane_scaffold_base_destroy(scaffold->base);
-  scaffold->base = NULL;
+  if (scaffold->base != NULL) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_adaptive_pane_scaffold_base_destroy(scaffold->base));
+    scaffold->base = NULL;
+  }
 
   C_MULTIPLATFORM_FREE(scaffold);
   return rc;
@@ -183,7 +188,7 @@ ui_error_t md3_supporting_pane_scaffold_create(
     struct md3_supporting_pane_scaffold **out_scaffold) {
   struct md3_supporting_pane_scaffold *s = NULL;
   struct ui_component *comp = NULL;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (engine == NULL || out_scaffold == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -198,43 +203,47 @@ ui_error_t md3_supporting_pane_scaffold_create(
   rc = ui_adaptive_pane_scaffold_base_create(
       UI_ADAPTIVE_SCAFFOLD_SUPPORTING_PANE, &s->base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(s);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_adaptive_pane_scaffold_base_get_component(s->base, &comp);
   if (rc != UI_ERROR_NONE) {
-    ui_adaptive_pane_scaffold_base_destroy(s->base);
-    C_MULTIPLATFORM_FREE(s);
-    return rc;
+    goto cleanup;
   }
   if (comp != NULL) {
     if (comp->shadow_root != NULL) {
       rc = ui_dom_node_set_attribute(comp->shadow_root, "class",
                                      "md3-supporting-pane-scaffold");
       if (rc != UI_ERROR_NONE) {
-        ui_adaptive_pane_scaffold_base_destroy(s->base);
-        C_MULTIPLATFORM_FREE(s);
-        return rc;
+        goto cleanup;
       }
     }
   }
 
   *out_scaffold = s;
-  return UI_ERROR_NONE;
+  s = NULL;
+
+cleanup:
+  if (s != NULL) {
+    md3_supporting_pane_scaffold_destroy(s);
+  }
+  return rc;
 }
 
 /** @brief md3_supporting_pane_scaffold_destroy function. */
 ui_error_t md3_supporting_pane_scaffold_destroy(
     struct md3_supporting_pane_scaffold *scaffold) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (scaffold == NULL) {
     return UI_ERROR_NONE;
   }
 
-  rc = ui_adaptive_pane_scaffold_base_destroy(scaffold->base);
-  scaffold->base = NULL;
+  if (scaffold->base != NULL) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_adaptive_pane_scaffold_base_destroy(scaffold->base));
+    scaffold->base = NULL;
+  }
 
   C_MULTIPLATFORM_FREE(scaffold);
   return rc;
@@ -283,7 +292,7 @@ ui_error_t md3_navigation_suite_scaffold_create(
     struct ui_engine *engine,
     struct md3_navigation_suite_scaffold **out_scaffold) {
   struct md3_navigation_suite_scaffold *s = NULL;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (engine == NULL || out_scaffold == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -300,76 +309,73 @@ ui_error_t md3_navigation_suite_scaffold_create(
 
   rc = ui_component_create(&s->component);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(s);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &s->root_node);
   if (rc != UI_ERROR_NONE) {
-    ui_component_destroy(s->component);
-    C_MULTIPLATFORM_FREE(s);
-    return rc;
+    goto cleanup;
   }
+  s->component->shadow_root = s->root_node;
 
   rc = ui_dom_node_set_tag_name(s->root_node, "div");
   if (rc != UI_ERROR_NONE) {
-    ui_dom_node_destroy(s->root_node);
-    ui_component_destroy(s->component);
-    C_MULTIPLATFORM_FREE(s);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_dom_node_set_attribute(s->root_node, "class",
                                  "md3-navigation-suite-scaffold");
   if (rc != UI_ERROR_NONE) {
-    ui_dom_node_destroy(s->root_node);
-    ui_component_destroy(s->component);
-    C_MULTIPLATFORM_FREE(s);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_dom_node_set_attribute(s->root_node, "data-nav-layout",
                                  "navigation-bar");
   if (rc != UI_ERROR_NONE) {
-    ui_dom_node_destroy(s->root_node);
-    ui_component_destroy(s->component);
-    C_MULTIPLATFORM_FREE(s);
-    return rc;
+    goto cleanup;
   }
 
-  s->component->shadow_root = s->root_node;
   *out_scaffold = s;
-  return UI_ERROR_NONE;
+  s = NULL;
+
+cleanup:
+  if (s != NULL) {
+    md3_navigation_suite_scaffold_destroy(s);
+  }
+  return rc;
 }
 
 /** @brief md3_navigation_suite_scaffold_destroy function. */
 ui_error_t md3_navigation_suite_scaffold_destroy(
     struct md3_navigation_suite_scaffold *scaffold) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (scaffold == NULL) {
     return UI_ERROR_NONE;
   }
 
   if (scaffold->component != NULL) {
-    ui_component_destroy(scaffold->component);
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_component_destroy(scaffold->component));
     scaffold->component = NULL;
+    scaffold->root_node = NULL;
   }
 
   C_MULTIPLATFORM_FREE(scaffold);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief md3_navigation_suite_scaffold_set_window_width_class function. */
 ui_error_t md3_navigation_suite_scaffold_set_window_width_class(
     struct md3_navigation_suite_scaffold *scaffold,
     enum ui_adaptive_window_width_class width_class) {
-  const char *layout_str;
-  ui_error_t rc;
+  const char *layout_str = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (scaffold == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  scaffold->width_class = width_class;
   switch (width_class) {
   case UI_WINDOW_WIDTH_COMPACT:
     layout_str = "navigation-bar";
@@ -388,6 +394,7 @@ ui_error_t md3_navigation_suite_scaffold_set_window_width_class(
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+  scaffold->width_class = width_class;
 
   return UI_ERROR_NONE;
 }

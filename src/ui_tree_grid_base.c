@@ -8,6 +8,7 @@
 #include "ui_component.h"
 #include "ui_dom_node.h"
 #include <stdlib.h>
+#include <string.h>
 #include "ui_internal_mem.h"
 /* clang-format on */
 
@@ -54,8 +55,8 @@ struct ui_tree_grid_base {
 /** @brief ui_tree_grid_base_create function. */
 ui_error_t ui_tree_grid_base_create(struct ui_tree_grid_base **out_tree_grid,
                                     const struct ui_tree_grid_model *model) {
-  struct ui_tree_grid_base *tree_grid;
-  ui_error_t rc;
+  struct ui_tree_grid_base *tree_grid = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_tree_grid || !model) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -67,19 +68,20 @@ ui_error_t ui_tree_grid_base_create(struct ui_tree_grid_base **out_tree_grid,
     return UI_ERROR_OUT_OF_MEMORY;
   }
 
+  memset(tree_grid, 0, sizeof(struct ui_tree_grid_base));
+  tree_grid->model = *model;
+
   rc = ui_component_create(&tree_grid->component);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(tree_grid);
-    return rc;
+    goto cleanup;
   }
-
-  tree_grid->model = *model;
-  tree_grid->expanded_count = 0;
-  tree_grid->active_node = NULL;
-  tree_grid->active_col = 0;
 
   *out_tree_grid = tree_grid;
   return UI_ERROR_NONE;
+
+cleanup:
+  C_MULTIPLATFORM_FREE(tree_grid);
+  return rc;
 }
 
 /** @brief ui_tree_grid_base_destroy function. */
@@ -88,8 +90,11 @@ ui_error_t ui_tree_grid_base_destroy(struct ui_tree_grid_base *tree_grid) {
   if (!tree_grid) {
     return UI_ERROR_NONE;
   }
+  tree_grid->active_node = NULL;
+  tree_grid->expanded_count = 0;
   if (tree_grid->component) {
-    rc = ui_component_destroy(tree_grid->component);
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_component_destroy(tree_grid->component));
   }
   C_MULTIPLATFORM_FREE(tree_grid);
   return rc;

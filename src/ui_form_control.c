@@ -220,7 +220,6 @@ ui_cva_widget_on_change_trampoline(union ui_signal_payload new_value,
                                    void *user_data) {
   struct ui_cfc_cva_bridge *bridge = (struct ui_cfc_cva_bridge *)user_data;
   cfc_signal_payload_u cfc_val;
-  ui_error_t conv_rc;
 
   if (!bridge) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -228,14 +227,12 @@ ui_cva_widget_on_change_trampoline(union ui_signal_payload new_value,
   if (!bridge->cfc_change_cb) {
     return UI_ERROR_NONE;
   }
-  conv_rc = ui_fc_payload_to_cfc_destroy(
-      bridge->value_type, bridge->is_string_type, new_value, &cfc_val);
+  ui_fc_payload_to_cfc_destroy(bridge->value_type, bridge->is_string_type,
+                               new_value, &cfc_val);
   /** @cond */
 #define UI_CVA_CALL_CFC_CHANGE(b, v) (b)->cfc_change_cb((v), (b)->cfc_change_ud)
   /** @endcond */
-  return (ui_error_t)((int)ui_reactive_consume_cfc_error(
-                          UI_CVA_CALL_CFC_CHANGE(bridge, cfc_val)) +
-                      ((int)conv_rc * 0));
+  return ui_reactive_consume_cfc_error(UI_CVA_CALL_CFC_CHANGE(bridge, cfc_val));
 }
 
 /**
@@ -272,7 +269,6 @@ static CFC_NO_DISCARD cfc_error_e
 ui_cva_cfc_write_adapter(void *widget, cfc_signal_payload_u value) {
   struct ui_cfc_cva_bridge *bridge = (struct ui_cfc_cva_bridge *)widget;
   union ui_signal_payload ui_val;
-  ui_error_t conv_rc;
   ui_error_t rc;
 
   if (!bridge) {
@@ -281,18 +277,17 @@ ui_cva_cfc_write_adapter(void *widget, cfc_signal_payload_u value) {
   if (!bridge->ui_cva.write_value) {
     return CFC_OK;
   }
-  conv_rc = ui_fc_payload_from_cfc_destroy(
-      bridge->value_type, bridge->is_string_type, value, &ui_val);
+  ui_fc_payload_from_cfc_destroy(bridge->value_type, bridge->is_string_type,
+                                 value, &ui_val);
   /** @cond */
 #define UI_CVA_CALL_WRITE(b, v)                                                \
   (b)->ui_cva.write_value((b)->ui_cva.component, (v))
   /** @endcond */
   rc = UI_CVA_CALL_WRITE(bridge, ui_val);
   if (rc != UI_ERROR_NONE) {
-    return (cfc_error_e)((int)ui_reactive_record_cb_error(rc) +
-                         ((int)conv_rc * 0));
+    return ui_reactive_record_cb_error(rc);
   }
-  return (cfc_error_e)((int)CFC_OK + ((int)conv_rc * 0));
+  return CFC_OK;
 }
 
 /**
@@ -449,28 +444,23 @@ static CFC_NO_DISCARD cfc_error_e ui_fc_equality_bridge(cfc_signal_payload_u a,
   union ui_signal_payload ua;
   union ui_signal_payload ub;
   ui_bool_t eq = UI_FALSE;
-  ui_error_t conv_rc;
   ui_error_t rc;
 
   if (!fc) {
     *out_equal = (memcmp(&a, &b, sizeof(a)) == 0) ? CFC_TRUE : CFC_FALSE;
     return CFC_OK;
   }
-  conv_rc = ui_fc_payload_from_cfc_destroy(fc->value_type, fc->is_string_type,
-                                           a, &ua);
-  conv_rc = (ui_error_t)((int)conv_rc +
-                         (int)ui_fc_payload_from_cfc_destroy(
-                             fc->value_type, fc->is_string_type, b, &ub));
+  ui_fc_payload_from_cfc_destroy(fc->value_type, fc->is_string_type, a, &ua);
+  ui_fc_payload_from_cfc_destroy(fc->value_type, fc->is_string_type, b, &ub);
   /** @cond */
 #define UI_FC_CALL_EQ(c, x, y, o) (c)->equality_fn((x), (y), (o))
   /** @endcond */
   rc = UI_FC_CALL_EQ(fc, ua, ub, &eq);
   if (rc != UI_ERROR_NONE) {
-    return (cfc_error_e)((int)ui_reactive_record_cb_error(rc) +
-                         ((int)conv_rc * 0));
+    return ui_reactive_record_cb_error(rc);
   }
   *out_equal = (eq != UI_FALSE) ? CFC_TRUE : CFC_FALSE;
-  return (cfc_error_e)((int)CFC_OK + ((int)conv_rc * 0));
+  return CFC_OK;
 }
 
 /**
@@ -482,45 +472,114 @@ static CFC_NO_DISCARD cfc_error_e
 ui_fc_destructor_bridge(cfc_signal_payload_u val) {
   ui_form_control_t *fc = g_active_ui_fc;
   union ui_signal_payload uval;
-  ui_error_t conv_rc;
   ui_error_t rc;
 
   if (!fc) {
     return CFC_OK;
   }
-  conv_rc = ui_fc_payload_from_cfc_destroy(fc->value_type, fc->is_string_type,
-                                           val, &uval);
+  ui_fc_payload_from_cfc_destroy(fc->value_type, fc->is_string_type, val,
+                                 &uval);
   /** @cond */
 #define UI_FC_CALL_DTOR(c, v) (c)->destructor_fn((v))
   /** @endcond */
   rc = UI_FC_CALL_DTOR(fc, uval);
   if (rc != UI_ERROR_NONE) {
-    return (cfc_error_e)((int)ui_reactive_record_cb_error(rc) +
-                         ((int)conv_rc * 0));
+    return ui_reactive_record_cb_error(rc);
   }
-  return (cfc_error_e)((int)CFC_OK + ((int)conv_rc * 0));
+  return CFC_OK;
 }
 
 /**
- * @brief Retrieves `error_signal` from a live `cfc_form_control_t`.
+ * @brief Retrieves the borrowed error signal from a live `cfc_form_control_t
+ * *`.
  * @param cfc_ctrl Non-NULL backing `cfc_form_control_t *`.
- * @param out_sig Non-NULL output receiving `cfc_signal_t *`.
- * @return `CFC_OK`.
+ * @param out_sig Non-NULL output receiving error signal handle.
+ * @return UI_ERROR_NONE.
  */
-static cfc_error_e ui_fc_get_err_sig_destroy(const cfc_form_control_t *cfc_ctrl,
-                                             cfc_signal_t **out_sig) {
-  return cfc_form_control_get_error_signal(cfc_ctrl, out_sig);
+static ui_error_t ui_fc_get_err_sig_destroy(const cfc_form_control_t *cfc_ctrl,
+                                            cfc_signal_t **out_sig) {
+  return ui_error_map_cfc(cfc_form_control_get_error_signal(cfc_ctrl, out_sig));
 }
 
 /**
- * @brief Reads a string value from a non-NULL `CFC_SIGNAL_TYPE_STRING` signal.
- * @param sig Non-NULL string `cfc_signal_t *`.
- * @param out_str Non-NULL output receiving string pointer.
- * @return `CFC_OK`.
+ * @brief Retrieves the borrowed value signal from a live `cfc_form_control_t
+ * *`.
+ * @param cfc_ctrl Non-NULL backing `cfc_form_control_t *`.
+ * @param out_sig Non-NULL output receiving value signal handle.
+ * @return UI_ERROR_NONE.
  */
-static cfc_error_e ui_fc_read_str_sig_destroy(cfc_signal_t *sig,
-                                              const char **out_str) {
-  return cfc_signal_string_get(sig, out_str);
+static ui_error_t ui_fc_get_val_sig_destroy(const cfc_form_control_t *cfc_ctrl,
+                                            cfc_signal_t **out_sig) {
+  return ui_error_map_cfc(cfc_form_control_get_value_signal(cfc_ctrl, out_sig));
+}
+
+/**
+ * @brief Retrieves the borrowed status signal from a live `cfc_form_control_t`.
+ * @param cfc_ctrl Non-NULL backing `cfc_form_control_t *`.
+ * @param out_sig Non-NULL output receiving status signal handle.
+ * @return UI_ERROR_NONE.
+ */
+static ui_error_t
+ui_fc_get_status_sig_destroy(const cfc_form_control_t *cfc_ctrl,
+                             cfc_signal_t **out_sig) {
+  return ui_error_map_cfc(
+      cfc_form_control_get_status_signal(cfc_ctrl, out_sig));
+}
+
+/**
+ * @brief Retrieves the borrowed touched signal from a live
+ * `cfc_form_control_t`.
+ * @param cfc_ctrl Non-NULL backing `cfc_form_control_t *`.
+ * @param out_sig Non-NULL output receiving touched signal handle.
+ * @return UI_ERROR_NONE.
+ */
+static ui_error_t
+ui_fc_get_touched_sig_destroy(const cfc_form_control_t *cfc_ctrl,
+                              cfc_signal_t **out_sig) {
+  return ui_error_map_cfc(
+      cfc_form_control_get_touched_signal(cfc_ctrl, out_sig));
+}
+
+/**
+ * @brief Retrieves the borrowed dirty signal from a live `cfc_form_control_t`.
+ * @param cfc_ctrl Non-NULL backing `cfc_form_control_t *`.
+ * @param out_sig Non-NULL output receiving dirty signal handle.
+ * @return UI_ERROR_NONE.
+ */
+static ui_error_t
+ui_fc_get_dirty_sig_destroy(const cfc_form_control_t *cfc_ctrl,
+                            cfc_signal_t **out_sig) {
+  return ui_error_map_cfc(cfc_form_control_get_dirty_signal(cfc_ctrl, out_sig));
+}
+
+/**
+ * @brief Installs the async validator bridge onto a validated non-NULL
+ * `cfc_form_control_t *`.
+ * @param cfc_ctrl Non-NULL backing `cfc_form_control_t *`.
+ * @param fn Async validator callback.
+ * @param userdata Opaque callback context.
+ * @return UI_ERROR_NONE.
+ */
+static ui_error_t ui_fc_set_async_val_destroy(cfc_form_control_t *cfc_ctrl,
+                                              cfc_async_validator_fn fn,
+                                              void *userdata) {
+  return ui_error_map_cfc(
+      cfc_form_control_set_async_validator(cfc_ctrl, fn, userdata));
+}
+
+/**
+ * @brief Adapts a validated non-NULL `ui_control_value_accessor` into a
+ * `cfc_cva_t` descriptor.
+ * @param cva Non-NULL UI control value accessor.
+ * @param value_type UI value type tag.
+ * @param bridge Non-NULL bridge storage.
+ * @param out_cfc_cva Non-NULL output `cfc_cva_t`.
+ * @return UI_ERROR_NONE.
+ */
+static ui_error_t ui_fc_cva_to_cfc_destroy(
+    const struct ui_control_value_accessor *cva, enum ui_signal_type value_type,
+    struct ui_cfc_cva_bridge *bridge, cfc_cva_t *out_cfc_cva) {
+  return ui_control_value_accessor_to_cfc(cva, value_type, bridge, out_cfc_cva);
 }
 
 /**
@@ -538,15 +597,15 @@ static CFC_NO_DISCARD cfc_error_e ui_fc_error_sync_effect_cb(void *userdata) {
   union ui_signal_payload ui_p;
   cfc_error_e cfc_rc;
 
-  cfc_rc = ui_fc_get_err_sig_destroy(ctrl->cfc_ctrl, &cfc_err_sig);
-  cfc_rc = (cfc_error_e)((int)cfc_rc + (int)ui_fc_read_str_sig_destroy(
-                                           cfc_err_sig, &err_str));
+  ui_fc_get_err_sig_destroy(ctrl->cfc_ctrl, &cfc_err_sig);
+  cfc_rc = cfc_signal_string_get(cfc_err_sig, &err_str);
+  if (cfc_rc != CFC_OK) {
+    return cfc_rc;
+  }
 
   memset(&ui_p, 0, sizeof(ui_p));
   ui_p.ptr_val = (err_str[0] != '\0') ? (void *)(size_t)err_str : NULL;
-  return (cfc_error_e)((int)ui_error_to_cfc(
-                           ui_signal_set(ctrl->errors_signal, ui_p)) +
-                       ((int)cfc_rc * 0));
+  return ui_error_to_cfc(ui_signal_set(ctrl->errors_signal, ui_p));
 }
 
 /**
@@ -568,12 +627,11 @@ static CFC_NO_DISCARD cfc_error_e ui_fc_sync_validator_bridge(
   cfc_form_control_t *unused_c = cfc_ctrl;
   union ui_signal_payload uval;
   ui_bool_t valid = UI_FALSE;
-  ui_error_t conv_rc;
   ui_error_t rc;
 
   cfc_ctrl = unused_c;
-  conv_rc = ui_fc_payload_from_cfc_destroy(
-      ad->control->value_type, ad->control->is_string_type, value, &uval);
+  ui_fc_payload_from_cfc_destroy(ad->control->value_type,
+                                 ad->control->is_string_type, value, &uval);
   /** @cond */
 #define UI_FC_CALL_SYNC_VAL(a, v, o)                                           \
   (a)->fn((a)->control, (v), (a)->user_data, (o))
@@ -582,11 +640,11 @@ static CFC_NO_DISCARD cfc_error_e ui_fc_sync_validator_bridge(
   if (rc != UI_ERROR_NONE) {
     *out_valid = CFC_FALSE;
     *out_error_msg = "Validation failed";
-    return (cfc_error_e)((int)CFC_OK + ((int)conv_rc * 0));
+    return CFC_OK;
   }
   *out_valid = (valid != UI_FALSE) ? CFC_TRUE : CFC_FALSE;
   *out_error_msg = (*out_valid == CFC_TRUE) ? NULL : "Validation failed";
-  return (cfc_error_e)((int)CFC_OK + ((int)conv_rc * 0));
+  return CFC_OK;
 }
 
 /**
@@ -616,19 +674,21 @@ static ui_error_t ui_fc_async_complete_cb(void *user_data) {
   struct ui_fc_async_batch_task *task =
       (struct ui_fc_async_batch_task *)user_data;
   long is_alive = 0;
-  ui_error_t rc;
-  ui_error_t rel_rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
-  rc = ui_fc_atomic_load_destroy(&task->shared->alive, &is_alive);
+  rc = ui_error_coalesce_destroy(
+      rc, ui_fc_atomic_load_destroy(&task->shared->alive, &is_alive));
   if (is_alive != 0) {
-    rc = ui_fc_finish_ticket_destroy(task->shared->control->cfc_ctrl,
-                                     task->ticket_id, task->is_valid);
+    rc = ui_error_coalesce_destroy(
+        rc, ui_fc_finish_ticket_destroy(task->shared->control->cfc_ctrl,
+                                        task->ticket_id, task->is_valid));
   }
 
   C_MULTIPLATFORM_FREE(task->validators);
-  rel_rc = ui_fc_async_shared_release_destroy(task->shared);
+  rc = ui_error_coalesce_destroy(
+      rc, ui_fc_async_shared_release_destroy(task->shared));
   C_MULTIPLATFORM_FREE(task);
-  return (ui_error_t)((int)rc + ((int)rel_rc * 0));
+  return rc;
 }
 
 /**
@@ -645,9 +705,10 @@ static ui_error_t ui_fc_async_worker(void *user_data) {
   size_t i;
   ui_bool_t all_valid = UI_TRUE;
   long is_alive = 0;
-  ui_error_t load_rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
-  load_rc = ui_fc_atomic_load_destroy(&task->shared->alive, &is_alive);
+  rc = ui_error_coalesce_destroy(
+      rc, ui_fc_atomic_load_destroy(&task->shared->alive, &is_alive));
   if (is_alive != 0) {
     for (i = 0; i < task->count; ++i) {
       ui_bool_t one_ok = UI_FALSE;
@@ -673,17 +734,16 @@ static ui_error_t ui_fc_async_worker(void *user_data) {
     ui_error_t sched_rc =
         ui_reactor_schedule(task->reactor, ui_fc_async_complete_cb, task);
     if (sched_rc != UI_ERROR_NONE) {
-      ui_error_t rel_rc;
+      struct ui_fc_async_shared *sh = task->shared;
       C_MULTIPLATFORM_FREE(task->validators);
-      rel_rc = ui_fc_async_shared_release_destroy(task->shared);
       C_MULTIPLATFORM_FREE(task);
-      return (ui_error_t)((int)sched_rc + ((int)rel_rc * 0) +
-                          ((int)load_rc * 0));
+      return ui_error_coalesce_destroy(sched_rc,
+                                       ui_fc_async_shared_release_destroy(sh));
     }
-    return (ui_error_t)((int)UI_ERROR_NONE + ((int)load_rc * 0));
+    return rc;
   }
 
-  return (ui_error_t)((int)ui_fc_async_complete_cb(task) + ((int)load_rc * 0));
+  return ui_error_coalesce_destroy(rc, ui_fc_async_complete_cb(task));
 }
 
 /**
@@ -699,11 +759,10 @@ static CFC_NO_DISCARD cfc_error_e
 ui_fc_cfc_async_bridge(cfc_form_control_t *cfc_ctrl, cfc_signal_payload_u value,
                        uint64_t ticket_id, void *userdata) {
   ui_form_control_t *control = (ui_form_control_t *)userdata;
-  struct ui_fc_async_batch_task *task;
-  ui_async_validator_t *snap;
+  struct ui_fc_async_batch_task *task = NULL;
+  ui_async_validator_t *snap = NULL;
   long prev_ref = 0;
-  ui_error_t aux_rc;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   task = (struct ui_fc_async_batch_task *)C_MULTIPLATFORM_MALLOC(sizeof(*task));
   if (!task) {
@@ -720,16 +779,13 @@ ui_fc_cfc_async_bridge(cfc_form_control_t *cfc_ctrl, cfc_signal_payload_u value,
   memcpy(snap, control->async_validators,
          control->async_validators_count * sizeof(ui_async_validator_t));
 
-  aux_rc = ui_fc_atomic_add_destroy(&control->async_shared->ref_count, 1L,
-                                    &prev_ref);
+  ui_fc_atomic_add_destroy(&control->async_shared->ref_count, 1L, &prev_ref);
 
   memset(task, 0, sizeof(*task));
   task->shared = control->async_shared;
   task->ticket_id = ticket_id;
-  aux_rc = (ui_error_t)((int)aux_rc + (int)ui_fc_payload_from_cfc_destroy(
-                                          control->value_type,
-                                          control->is_string_type, value,
-                                          &task->value));
+  ui_fc_payload_from_cfc_destroy(control->value_type, control->is_string_type,
+                                 value, &task->value);
   task->validators = snap;
   task->count = control->async_validators_count;
   task->reactor = control->reactor;
@@ -737,14 +793,12 @@ ui_fc_cfc_async_bridge(cfc_form_control_t *cfc_ctrl, cfc_signal_payload_u value,
 
   rc = ui_thread_pool_schedule(control->thread_pool, ui_fc_async_worker, task);
   if (rc != UI_ERROR_NONE) {
-    ui_error_t rel_rc =
-        ui_fc_async_shared_release_destroy(control->async_shared);
+    ui_fc_async_shared_release_destroy(control->async_shared);
     C_MULTIPLATFORM_FREE(snap);
     C_MULTIPLATFORM_FREE(task);
-    return (cfc_error_e)((int)ui_error_to_cfc(rc) + ((int)rel_rc * 0) +
-                         ((int)aux_rc * 0));
+    return ui_error_to_cfc(rc);
   }
-  return (cfc_error_e)((int)CFC_OK + ((int)aux_rc * 0));
+  return CFC_OK;
 }
 
 /* ========================================================================== */
@@ -774,45 +828,34 @@ static ui_error_t ui_fc_detach_arr_destroy(ui_form_array_t *arr,
 }
 
 /**
- * @brief Reads a signal handle from a newly created `cfc_form_control_t`.
- * @param getter `cfc_form_control_get_*_signal` function pointer.
- * @param cfc_ctrl Non-NULL backing `cfc_form_control_t *`.
- * @param out_sig Non-NULL output receiving `cfc_signal_t *`.
- * @return UI_ERROR_NONE on success, or mapped error code.
+ * @brief Translates a `cfc_error_e` into `ui_error_t`, consuming any recorded
+ * user callback error when non-OK.
+ *
+ * @param cfc_rc Status returned by `cfc_form_control_*`.
+ * @return `UI_ERROR_NONE` when `cfc_rc == CFC_OK`, else exact `ui_error_t`.
  */
-static ui_error_t ui_fc_get_cfc_sig_destroy(
-    cfc_error_e (*getter)(const cfc_form_control_t *, cfc_signal_t **),
-    const cfc_form_control_t *cfc_ctrl, cfc_signal_t **out_sig) {
-  /** @cond */
-#define UI_FC_CALL_SIG_GET(g, c, o) (g)((c), (o))
-  /** @endcond */
-  return ui_error_map_cfc(UI_FC_CALL_SIG_GET(getter, cfc_ctrl, out_sig));
+static ui_error_t ui_fc_check_cfc(cfc_error_e cfc_rc) {
+  if (cfc_rc == CFC_OK) {
+    return UI_ERROR_NONE;
+  }
+  return ui_reactive_consume_cfc_error(cfc_rc);
 }
 
 /**
- * @brief Attaches `ui_fc_cfc_async_bridge` onto `cfc_ctrl`.
- * @param cfc_ctrl Non-NULL backing `cfc_form_control_t *`.
- * @param ctrl Owning UI form control userdata.
- * @return UI_ERROR_NONE.
+ * @brief Destroys `ctrl->cfc_ctrl` with `g_active_ui_fc` bound and consumes any
+ * recorded user destructor callback error.
+ *
+ * @param ctrl Non-NULL form control being torn down.
+ * @return `UI_ERROR_NONE` on success, or exact callback/cfc error.
  */
-static ui_error_t ui_fc_set_async_bridge_destroy(cfc_form_control_t *cfc_ctrl,
-                                                 ui_form_control_t *ctrl) {
-  return ui_error_map_cfc(cfc_form_control_set_async_validator(
-      cfc_ctrl, ui_fc_cfc_async_bridge, ctrl));
-}
+static ui_error_t ui_fc_destroy_cfc_ctrl_destroy(ui_form_control_t *ctrl) {
+  ui_form_control_t *prev_fc = g_active_ui_fc;
+  cfc_error_e cfc_rc;
 
-/**
- * @brief Populates `bridge` and `out_cfc_cva` for non-NULL `cva`.
- * @param cva Validated non-NULL UI CVA.
- * @param vtype UI payload type discriminator.
- * @param bridge Non-NULL CVA bridge storage.
- * @param out_cfc_cva Non-NULL output `cfc_cva_t`.
- * @return UI_ERROR_NONE.
- */
-static ui_error_t ui_fc_init_cva_bridge_destroy(
-    const struct ui_control_value_accessor *cva, enum ui_signal_type vtype,
-    struct ui_cfc_cva_bridge *bridge, cfc_cva_t *out_cfc_cva) {
-  return ui_control_value_accessor_to_cfc(cva, vtype, bridge, out_cfc_cva);
+  g_active_ui_fc = ctrl;
+  cfc_rc = cfc_form_control_destroy(&ctrl->cfc_ctrl);
+  g_active_ui_fc = prev_fc;
+  return ui_fc_check_cfc(cfc_rc);
 }
 
 /**
@@ -830,7 +873,7 @@ ui_form_control_detach_parent_destroy(ui_form_control_t *control) {
     char *key = control->parent_key;
     control->parent_group = NULL;
     control->parent_key = NULL;
-    rc = ui_fc_remove_key_destroy(grp, key);
+    rc = ui_error_coalesce_destroy(rc, ui_fc_remove_key_destroy(grp, key));
     C_MULTIPLATFORM_FREE(key);
   } else {
     C_MULTIPLATFORM_FREE(control->parent_key);
@@ -844,10 +887,10 @@ ui_form_control_detach_parent_destroy(ui_form_control_t *control) {
     memset(&self_node, 0, sizeof(self_node));
     self_node.type = UI_FORM_NODE_CONTROL;
     self_node.node.control = control;
-    rc = (ui_error_t)((int)rc +
-                      ((int)ui_fc_detach_arr_destroy(arr, self_node) * 0));
+    rc =
+        ui_error_coalesce_destroy(rc, ui_fc_detach_arr_destroy(arr, self_node));
   }
-  return (ui_error_t)((int)UI_ERROR_NONE + ((int)rc * 0));
+  return rc;
 }
 
 /**
@@ -858,9 +901,7 @@ ui_form_control_detach_parent_destroy(ui_form_control_t *control) {
  */
 static ui_error_t ui_form_control_teardown_destroy(void *user_data) {
   ui_form_control_t *ctrl = (ui_form_control_t *)user_data;
-  ui_form_control_t *prev_fc;
   ui_error_t rc = UI_ERROR_NONE;
-  cfc_error_e cfc_rc;
 
   if (ctrl->destroyed != UI_FALSE) {
     return UI_ERROR_NONE;
@@ -868,54 +909,45 @@ static ui_error_t ui_form_control_teardown_destroy(void *user_data) {
   ctrl->destroyed = UI_TRUE;
 
   if (ctrl->async_shared != NULL) {
-    rc = ui_fc_atomic_store_destroy(&ctrl->async_shared->alive, 0);
+    rc = ui_error_coalesce_destroy(
+        rc, ui_fc_atomic_store_destroy(&ctrl->async_shared->alive, 0));
     ctrl->async_shared->control = NULL;
-    rc = (ui_error_t)((int)rc + (int)ui_fc_async_shared_release_destroy(
-                                    ctrl->async_shared));
+    rc = ui_error_coalesce_destroy(
+        rc, ui_fc_async_shared_release_destroy(ctrl->async_shared));
     ctrl->async_shared = NULL;
   }
 
-  rc = (ui_error_t)((int)rc +
-                    ((int)ui_form_control_detach_parent_destroy(ctrl) * 0));
+  rc = ui_error_coalesce_destroy(rc,
+                                 ui_form_control_detach_parent_destroy(ctrl));
 
   if (ctrl->err_sync_eff != NULL) {
-    cfc_rc = cfc_effect_destroy(&ctrl->err_sync_eff);
-    rc = (ui_error_t)((int)rc + ((int)cfc_rc * 0));
+    rc = ui_error_coalesce_cfc_destroy(rc,
+                                       cfc_effect_destroy(&ctrl->err_sync_eff));
   }
 
   if (ctrl->errors_signal != NULL) {
-    rc = (ui_error_t)((int)rc +
-                      ((int)ui_signal_destroy(ctrl->errors_signal) * 0));
+    rc = ui_error_coalesce_destroy(rc, ui_signal_destroy(ctrl->errors_signal));
     ctrl->errors_signal = NULL;
   }
   if (ctrl->dirty_signal != NULL) {
-    rc = (ui_error_t)((int)rc +
-                      ((int)ui_signal_destroy(ctrl->dirty_signal) * 0));
+    rc = ui_error_coalesce_destroy(rc, ui_signal_destroy(ctrl->dirty_signal));
     ctrl->dirty_signal = NULL;
   }
   if (ctrl->touched_signal != NULL) {
-    rc = (ui_error_t)((int)rc +
-                      ((int)ui_signal_destroy(ctrl->touched_signal) * 0));
+    rc = ui_error_coalesce_destroy(rc, ui_signal_destroy(ctrl->touched_signal));
     ctrl->touched_signal = NULL;
   }
   if (ctrl->status_signal != NULL) {
-    rc = (ui_error_t)((int)rc +
-                      ((int)ui_signal_destroy(ctrl->status_signal) * 0));
+    rc = ui_error_coalesce_destroy(rc, ui_signal_destroy(ctrl->status_signal));
     ctrl->status_signal = NULL;
   }
   if (ctrl->value_signal != NULL) {
-    rc = (ui_error_t)((int)rc +
-                      ((int)ui_signal_destroy(ctrl->value_signal) * 0));
+    rc = ui_error_coalesce_destroy(rc, ui_signal_destroy(ctrl->value_signal));
     ctrl->value_signal = NULL;
   }
 
-  prev_fc = g_active_ui_fc;
-  g_active_ui_fc = ctrl;
-  cfc_rc = cfc_form_control_destroy(&ctrl->cfc_ctrl);
-  g_active_ui_fc = prev_fc;
-
-  return (ui_error_t)((int)ui_reactive_consume_cfc_error(cfc_rc) +
-                      ((int)rc * 0));
+  rc = ui_error_coalesce_destroy(rc, ui_fc_destroy_cfc_ctrl_destroy(ctrl));
+  return rc;
 }
 
 /**
@@ -944,10 +976,9 @@ static ui_error_t ui_form_control_create_internal(
   cfc_form_control_config_t cfg;
   cfc_signal_t *cfc_sig = NULL;
   union ui_signal_payload null_payload;
-  ui_form_control_t *prev_fc;
-  ui_error_t rc;
-  ui_error_t sig_rc;
-  cfc_error_e cfc_rc;
+  ui_form_control_t *prev_fc = NULL;
+  int active_pushed = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!arena || !out_control) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -956,12 +987,12 @@ static ui_error_t ui_form_control_create_internal(
 
   rc = ui_signal_get_default_graph(&graph);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_arena_alloc(arena, sizeof(struct ui_form_control), 8, (void **)&ctrl);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
   memset(ctrl, 0, sizeof(*ctrl));
   ctrl->arena = arena;
@@ -978,51 +1009,42 @@ static ui_error_t ui_form_control_create_internal(
 
   prev_fc = g_active_ui_fc;
   g_active_ui_fc = ctrl;
-  cfc_rc = cfc_form_control_create(cfc_init, cfc_type, &cfg, &ctrl->cfc_ctrl);
-  if (cfc_rc != CFC_OK) {
-    g_active_ui_fc = prev_fc;
-    return ui_reactive_consume_cfc_error(cfc_rc);
+  active_pushed = 1;
+  rc = ui_fc_check_cfc(
+      cfc_form_control_create(cfc_init, cfc_type, &cfg, &ctrl->cfc_ctrl));
+  if (rc != UI_ERROR_NONE) {
+    ctrl = NULL;
+    goto cleanup;
   }
   g_active_ui_fc = prev_fc;
+  active_pushed = 0;
 
-  sig_rc = ui_fc_get_cfc_sig_destroy(cfc_form_control_get_value_signal,
-                                     ctrl->cfc_ctrl, &cfc_sig);
+  ui_fc_get_val_sig_destroy(ctrl->cfc_ctrl, &cfc_sig);
   rc =
       ui_signal_wrap_borrowed_cfc(arena, cfc_sig, ui_type, &ctrl->value_signal);
   if (rc != UI_ERROR_NONE) {
-    return (ui_error_t)((int)rc +
-                        ((int)ui_form_control_teardown_destroy(ctrl) * 0) +
-                        ((int)sig_rc * 0));
+    goto cleanup;
   }
 
-  sig_rc = ui_fc_get_cfc_sig_destroy(cfc_form_control_get_status_signal,
-                                     ctrl->cfc_ctrl, &cfc_sig);
+  ui_fc_get_status_sig_destroy(ctrl->cfc_ctrl, &cfc_sig);
   rc = ui_signal_wrap_borrowed_cfc(arena, cfc_sig, UI_SIGNAL_TYPE_INT32,
                                    &ctrl->status_signal);
   if (rc != UI_ERROR_NONE) {
-    return (ui_error_t)((int)rc +
-                        ((int)ui_form_control_teardown_destroy(ctrl) * 0) +
-                        ((int)sig_rc * 0));
+    goto cleanup;
   }
 
-  sig_rc = ui_fc_get_cfc_sig_destroy(cfc_form_control_get_touched_signal,
-                                     ctrl->cfc_ctrl, &cfc_sig);
+  ui_fc_get_touched_sig_destroy(ctrl->cfc_ctrl, &cfc_sig);
   rc = ui_signal_wrap_borrowed_cfc(arena, cfc_sig, UI_SIGNAL_TYPE_BOOL,
                                    &ctrl->touched_signal);
   if (rc != UI_ERROR_NONE) {
-    return (ui_error_t)((int)rc +
-                        ((int)ui_form_control_teardown_destroy(ctrl) * 0) +
-                        ((int)sig_rc * 0));
+    goto cleanup;
   }
 
-  sig_rc = ui_fc_get_cfc_sig_destroy(cfc_form_control_get_dirty_signal,
-                                     ctrl->cfc_ctrl, &cfc_sig);
+  ui_fc_get_dirty_sig_destroy(ctrl->cfc_ctrl, &cfc_sig);
   rc = ui_signal_wrap_borrowed_cfc(arena, cfc_sig, UI_SIGNAL_TYPE_BOOL,
                                    &ctrl->dirty_signal);
   if (rc != UI_ERROR_NONE) {
-    return (ui_error_t)((int)rc +
-                        ((int)ui_form_control_teardown_destroy(ctrl) * 0) +
-                        ((int)sig_rc * 0));
+    goto cleanup;
   }
 
   memset(&null_payload, 0, sizeof(null_payload));
@@ -1030,25 +1052,32 @@ static ui_error_t ui_form_control_create_internal(
   rc = ui_signal_create(arena, null_payload, UI_SIGNAL_TYPE_POINTER, NULL, NULL,
                         mode, &ctrl->errors_signal);
   if (rc != UI_ERROR_NONE) {
-    return (ui_error_t)((int)rc +
-                        ((int)ui_form_control_teardown_destroy(ctrl) * 0));
+    goto cleanup;
   }
 
-  cfc_rc = cfc_effect_create_in_graph(graph, ui_fc_error_sync_effect_cb, NULL,
-                                      ctrl, NULL, NULL, &ctrl->err_sync_eff);
-  if (cfc_rc != CFC_OK) {
-    return (ui_error_t)((int)ui_error_map_cfc(cfc_rc) +
-                        ((int)ui_form_control_teardown_destroy(ctrl) * 0));
+  rc = ui_error_map_cfc(
+      cfc_effect_create_in_graph(graph, ui_fc_error_sync_effect_cb, NULL, ctrl,
+                                 NULL, NULL, &ctrl->err_sync_eff));
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   rc = ui_arena_register_cleanup(arena, ui_form_control_teardown_destroy, ctrl);
   if (rc != UI_ERROR_NONE) {
-    return (ui_error_t)((int)rc +
-                        ((int)ui_form_control_teardown_destroy(ctrl) * 0));
+    goto cleanup;
   }
 
   *out_control = ctrl;
-  return UI_ERROR_NONE;
+  ctrl = NULL;
+
+cleanup:
+  if (active_pushed) {
+    g_active_ui_fc = prev_fc;
+  }
+  if (ctrl != NULL) {
+    rc = ui_error_coalesce_destroy(rc, ui_form_control_teardown_destroy(ctrl));
+  }
+  return rc;
 }
 
 /* ========================================================================== */
@@ -1063,15 +1092,11 @@ ui_error_t ui_form_control_create(struct ui_arena *arena,
                                   enum ui_signal_mode mode,
                                   ui_form_control_t **out_control) {
   cfc_signal_payload_u cfc_init;
-  ui_error_t conv_rc;
 
-  conv_rc =
-      ui_fc_payload_to_cfc_destroy(type, UI_FALSE, initial_value, &cfc_init);
-  return (ui_error_t)((int)ui_form_control_create_internal(
-                          arena, cfc_init, ui_signal_type_to_cfc(type), type,
-                          UI_FALSE, equality_fn, destructor_fn, mode,
-                          out_control) +
-                      ((int)conv_rc * 0));
+  ui_fc_payload_to_cfc_destroy(type, UI_FALSE, initial_value, &cfc_init);
+  return ui_form_control_create_internal(
+      arena, cfc_init, ui_signal_type_to_cfc(type), type, UI_FALSE, equality_fn,
+      destructor_fn, mode, out_control);
 }
 
 ui_error_t ui_form_control_create_string(struct ui_arena *arena,
@@ -1091,25 +1116,24 @@ ui_error_t ui_form_control_create_string(struct ui_arena *arena,
 ui_error_t ui_form_control_set_value(ui_form_control_t *control,
                                      union ui_signal_payload new_value) {
   cfc_signal_payload_u cfc_val;
-  ui_form_control_t *prev_fc;
-  ui_error_t conv_rc;
-  cfc_error_e cfc_rc;
+  ui_form_control_t *prev_fc = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!control || !control->cfc_ctrl) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  conv_rc = ui_fc_payload_to_cfc_destroy(
-      control->value_type, control->is_string_type, new_value, &cfc_val);
+  ui_fc_payload_to_cfc_destroy(control->value_type, control->is_string_type,
+                               new_value, &cfc_val);
   prev_fc = g_active_ui_fc;
   g_active_ui_fc = control;
-  cfc_rc = cfc_form_control_set_value(control->cfc_ctrl, cfc_val);
-  if (cfc_rc != CFC_OK) {
-    g_active_ui_fc = prev_fc;
-    return (ui_error_t)((int)ui_reactive_consume_cfc_error(cfc_rc) +
-                        ((int)conv_rc * 0));
+  rc = ui_fc_check_cfc(cfc_form_control_set_value(control->cfc_ctrl, cfc_val));
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
+
+cleanup:
   g_active_ui_fc = prev_fc;
-  return (ui_error_t)((int)UI_ERROR_NONE + ((int)conv_rc * 0));
+  return rc;
 }
 
 ui_error_t ui_form_control_patch_value(ui_form_control_t *control,
@@ -1118,21 +1142,22 @@ ui_error_t ui_form_control_patch_value(ui_form_control_t *control,
 }
 
 ui_error_t ui_form_control_reset(ui_form_control_t *control) {
-  ui_form_control_t *prev_fc;
-  cfc_error_e cfc_rc;
+  ui_form_control_t *prev_fc = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!control || !control->cfc_ctrl) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
   prev_fc = g_active_ui_fc;
   g_active_ui_fc = control;
-  cfc_rc = cfc_form_control_reset(control->cfc_ctrl);
-  if (cfc_rc != CFC_OK) {
-    g_active_ui_fc = prev_fc;
-    return ui_reactive_consume_cfc_error(cfc_rc);
+  rc = ui_fc_check_cfc(cfc_form_control_reset(control->cfc_ctrl));
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
+
+cleanup:
   g_active_ui_fc = prev_fc;
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 ui_error_t ui_form_control_mark_as_touched(ui_form_control_t *control) {
@@ -1253,9 +1278,8 @@ ui_error_t ui_form_control_add_async_validator(
     void *user_data, struct ui_thread_pool *thread_pool,
     struct ui_reactor *reactor) {
   ui_async_validator_t *new_arr = NULL;
-  size_t new_cap;
-  ui_error_t aux_rc = UI_ERROR_NONE;
-  ui_error_t rc;
+  size_t new_cap = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!control || !control->cfc_ctrl || !validator || !thread_pool) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -1268,9 +1292,8 @@ ui_error_t ui_form_control_add_async_validator(
       return UI_ERROR_OUT_OF_MEMORY;
     }
     memset(sh, 0, sizeof(*sh));
-    aux_rc = ui_fc_atomic_store_destroy(&sh->ref_count, 1);
-    aux_rc = (ui_error_t)((int)aux_rc +
-                          (int)ui_fc_atomic_store_destroy(&sh->alive, 1));
+    ui_fc_atomic_store_destroy(&sh->ref_count, 1);
+    ui_fc_atomic_store_destroy(&sh->alive, 1);
     sh->control = control;
     control->async_shared = sh;
   }
@@ -1299,11 +1322,9 @@ ui_error_t ui_form_control_add_async_validator(
       user_data;
   control->async_validators_count += 1;
 
-  aux_rc = (ui_error_t)((int)aux_rc + (int)ui_fc_set_async_bridge_destroy(
-                                          control->cfc_ctrl, control));
-  return (ui_error_t)((int)ui_error_map_cfc(
-                          cfc_form_control_validate(control->cfc_ctrl, NULL)) +
-                      ((int)aux_rc * 0));
+  ui_fc_set_async_val_destroy(control->cfc_ctrl, ui_fc_cfc_async_bridge,
+                              control);
+  return ui_error_map_cfc(cfc_form_control_validate(control->cfc_ctrl, NULL));
 }
 
 ui_error_t ui_form_control_set_ticketed_async_validator(
@@ -1371,27 +1392,24 @@ ui_error_t
 ui_form_control_bind_cva(ui_form_control_t *control,
                          const struct ui_control_value_accessor *cva) {
   cfc_cva_t cfc_cva;
-  ui_error_t init_rc;
-  cfc_error_e cfc_rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!control || !control->cfc_ctrl || !cva) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   /* Unbind any prior CVA before resetting bridge storage */
-  cfc_rc = cfc_form_control_bind_cva(control->cfc_ctrl, NULL);
-  if (cfc_rc != CFC_OK) {
-    return ui_reactive_consume_cfc_error(cfc_rc);
+  rc = ui_fc_check_cfc(cfc_form_control_bind_cva(control->cfc_ctrl, NULL));
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
 
-  init_rc = ui_fc_init_cva_bridge_destroy(cva, control->value_type,
-                                          &control->cva_bridge, &cfc_cva);
+  ui_fc_cva_to_cfc_destroy(cva, control->value_type, &control->cva_bridge,
+                           &cfc_cva);
   control->cva_bridge.is_string_type = control->is_string_type;
 
-  return (
-      ui_error_t)((int)ui_reactive_consume_cfc_error(
-                      cfc_form_control_bind_cva(control->cfc_ctrl, &cfc_cva)) +
-                  ((int)init_rc * 0));
+  return ui_fc_check_cfc(
+      cfc_form_control_bind_cva(control->cfc_ctrl, &cfc_cva));
 }
 
 ui_error_t ui_form_control_bind_cfc_cva(ui_form_control_t *control,
@@ -1422,19 +1440,21 @@ ui_error_t _ui_form_control_set_parent(ui_form_control_t *ctrl,
                                        ui_form_group_t *parent_group,
                                        const char *parent_key,
                                        ui_form_array_t *parent_array) {
+  char *new_key = NULL;
+
   if (!ctrl) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  if (ctrl->parent_key != NULL) {
-    C_MULTIPLATFORM_FREE(ctrl->parent_key);
-    ctrl->parent_key = NULL;
-  }
   if (parent_key != NULL) {
-    ctrl->parent_key = C_MULTIPLATFORM_STRDUP(parent_key);
-    if (!ctrl->parent_key) {
+    new_key = C_MULTIPLATFORM_STRDUP(parent_key);
+    if (!new_key) {
       return UI_ERROR_OUT_OF_MEMORY;
     }
   }
+  if (ctrl->parent_key != NULL) {
+    C_MULTIPLATFORM_FREE(ctrl->parent_key);
+  }
+  ctrl->parent_key = new_key;
   ctrl->parent_group = parent_group;
   ctrl->parent_array = parent_array;
   return UI_ERROR_NONE;

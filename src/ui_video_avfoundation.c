@@ -26,7 +26,9 @@
 
 #if defined(__APPLE__)
 
+/** @brief Dispatch table for mockable VideoToolbox and CoreFoundation APIs. */
 struct ui_vt_api {
+  /** @brief Creates a VideoToolbox decompression session. */
   OSStatus (*VTDecompressionSessionCreate)(
       CFAllocatorRef allocator,
       CMVideoFormatDescriptionRef videoFormatDescription,
@@ -34,20 +36,24 @@ struct ui_vt_api {
       CFDictionaryRef destinationImageBufferAttributes,
       const VTDecompressionOutputCallbackRecord *outputCallback,
       VTDecompressionSessionRef *decompressionSessionOut);
+  /** @brief Invalidates a VideoToolbox decompression session. */
   void (*VTDecompressionSessionInvalidate)(VTDecompressionSessionRef session);
+  /** @brief Submits a sample buffer to VideoToolbox for decoding. */
   OSStatus (*VTDecompressionSessionDecodeFrame)(
       VTDecompressionSessionRef session, CMSampleBufferRef sampleBuffer,
       VTDecodeFrameFlags decodeFlags, void *sourceFrameRefCon,
       VTDecodeInfoFlags *infoFlagsOut);
+  /** @brief Releases a CoreFoundation object reference. */
+  void (*CFRelease)(CFTypeRef cf);
 };
 
-static const struct ui_vt_api g_real_vt = {VTDecompressionSessionCreate,
-                                           VTDecompressionSessionInvalidate,
-                                           VTDecompressionSessionDecodeFrame};
+static const struct ui_vt_api g_real_vt = {
+    VTDecompressionSessionCreate, VTDecompressionSessionInvalidate,
+    VTDecompressionSessionDecodeFrame, CFRelease};
 
 static struct ui_vt_api g_vt = {VTDecompressionSessionCreate,
                                 VTDecompressionSessionInvalidate,
-                                VTDecompressionSessionDecodeFrame};
+                                VTDecompressionSessionDecodeFrame, CFRelease};
 
 /**
  * @brief Overrides or resets the VideoToolbox C API table for unit testing.
@@ -64,10 +70,11 @@ ui_error_t ui_video_avfoundation_set_mock_api(const struct ui_vt_api *mock) {
   return UI_ERROR_NONE;
 }
 
+/** @brief VideoToolbox hardware video decoder state. */
 struct ui_video_decoder {
-  VTDecompressionSessionRef session;
-  int width;
-  int height;
+  VTDecompressionSessionRef session; /**< Active decompression session ref. */
+  int width;                         /**< Configured frame width in pixels. */
+  int height;                        /**< Configured frame height in pixels. */
 };
 
 /**
@@ -102,6 +109,13 @@ static void output_callback_impl(void *decompressionOutputRefCon,
   presentationDuration = unused_dur;
 }
 
+/**
+ * @brief Creates a VideoToolbox hardware video decoder instance.
+ * @param backend Video decoder backend instance.
+ * @param config Desired decoder configuration.
+ * @param out_decoder Output pointer receiving the created decoder.
+ * @return UI_ERROR_NONE on success, or an error code on failure.
+ */
 static ui_error_t
 avf_create_decoder(struct ui_video_decoder_backend *backend,
                    const struct ui_video_decoder_config *config,
@@ -109,6 +123,7 @@ avf_create_decoder(struct ui_video_decoder_backend *backend,
   struct ui_video_decoder *dec = NULL;
   OSStatus err;
   VTDecompressionOutputCallbackRecord cb;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!backend || !config || !out_decoder) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -129,14 +144,33 @@ avf_create_decoder(struct ui_video_decoder_backend *backend,
   err = g_vt.VTDecompressionSessionCreate(NULL, NULL, NULL, NULL, &cb,
                                           &dec->session);
   if (err != noErr || !dec->session) {
-    C_MULTIPLATFORM_FREE(dec);
-    return UI_ERROR_IO_FAILED;
+    rc = UI_ERROR_IO_FAILED;
+    goto cleanup;
   }
 
   *out_decoder = dec;
-  return UI_ERROR_NONE;
+  dec = NULL;
+
+cleanup:
+  if (dec) {
+    if (dec->session) {
+      g_vt.VTDecompressionSessionInvalidate(dec->session);
+      if (g_vt.CFRelease) {
+        g_vt.CFRelease(dec->session);
+      }
+      dec->session = NULL;
+    }
+    C_MULTIPLATFORM_FREE(dec);
+  }
+  return rc;
 }
 
+/**
+ * @brief Invalidates, releases, and frees a VideoToolbox video decoder.
+ * @param backend Video decoder backend instance.
+ * @param decoder Decoder instance to destroy.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 static ui_error_t avf_destroy_decoder(struct ui_video_decoder_backend *backend,
                                       struct ui_video_decoder *decoder) {
   if (!backend || !decoder) {
@@ -144,11 +178,24 @@ static ui_error_t avf_destroy_decoder(struct ui_video_decoder_backend *backend,
   }
   if (decoder->session) {
     g_vt.VTDecompressionSessionInvalidate(decoder->session);
+    if (g_vt.CFRelease) {
+      g_vt.CFRelease(decoder->session);
+    }
+    decoder->session = NULL;
   }
   C_MULTIPLATFORM_FREE(decoder);
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Submits an encoded video packet to VideoToolbox.
+ * @param backend Video decoder backend instance.
+ * @param decoder Decoder instance.
+ * @param packet_data Compressed packet buffer.
+ * @param packet_size Compressed packet byte length.
+ * @param pts Presentation timestamp in microseconds.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 static ui_error_t avf_decode_packet(struct ui_video_decoder_backend *backend,
                                     struct ui_video_decoder *decoder,
                                     const void *packet_data, size_t packet_size,
@@ -170,6 +217,13 @@ static ui_error_t avf_decode_packet(struct ui_video_decoder_backend *backend,
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Retrieves the next decoded frame if available.
+ * @param backend Video decoder backend instance.
+ * @param decoder Decoder instance.
+ * @param out_frame Output frame descriptor.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_QUEUE_EMPTY.
+ */
 static ui_error_t avf_get_frame(struct ui_video_decoder_backend *backend,
                                 struct ui_video_decoder *decoder,
                                 struct ui_video_frame *out_frame) {
@@ -180,6 +234,13 @@ static ui_error_t avf_get_frame(struct ui_video_decoder_backend *backend,
   return UI_ERROR_QUEUE_EMPTY;
 }
 
+/**
+ * @brief Releases resources held by a decoded video frame.
+ * @param backend Video decoder backend instance.
+ * @param decoder Decoder instance.
+ * @param frame Decoded frame to release.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 static ui_error_t avf_release_frame(struct ui_video_decoder_backend *backend,
                                     struct ui_video_decoder *decoder,
                                     struct ui_video_frame *frame) {
@@ -189,6 +250,11 @@ static ui_error_t avf_release_frame(struct ui_video_decoder_backend *backend,
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Populates the AVFoundation/VideoToolbox decoder backend vtable.
+ * @param out_backend Output pointer receiving the backend vtable.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 ui_error_t ui_video_decoder_avfoundation_get_backend(
     struct ui_video_decoder_backend *out_backend) {
   if (!out_backend) {
@@ -205,6 +271,11 @@ ui_error_t ui_video_decoder_avfoundation_get_backend(
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Populates the default Apple hardware video decoder backend vtable.
+ * @param out_backend Output pointer receiving the backend vtable.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
+ */
 ui_error_t ui_video_decoder_get_default_backend(
     struct ui_video_decoder_backend *out_backend) {
   return ui_video_decoder_avfoundation_get_backend(out_backend);

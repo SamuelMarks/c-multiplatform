@@ -84,6 +84,20 @@ static int test_os_dialogs(void) {
     return 1;
   g_malloc_fail_countdown = -1;
 
+#ifdef UI_TEST_MOCK_ALLOC
+  {
+    extern int g_os_dialogs_mock_fail;
+    g_os_dialogs_mock_fail = 1;
+    if (ui_os_dialog_open_file_picker_async(&uploader, NULL, reactor, pool) !=
+        UI_ERROR_UNKNOWN)
+      return 1;
+    if (ui_os_dialog_open_color_picker_async(color_picker, reactor, pool) !=
+        UI_ERROR_UNKNOWN)
+      return 1;
+    g_os_dialogs_mock_fail = 0;
+  }
+#endif
+
   ui_thread_pool_destroy(pool);
   ui_reactor_destroy(reactor);
   {

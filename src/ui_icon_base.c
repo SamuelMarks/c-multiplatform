@@ -31,7 +31,7 @@ struct ui_icon_base {
  * @return UI_ERROR_NONE on success.
  */
 ui_error_t ui_icon_base_create(struct ui_icon_base **out_icon) {
-  struct ui_icon_base *icon;
+  struct ui_icon_base *icon = NULL;
   ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_icon) {
@@ -46,9 +46,8 @@ ui_error_t ui_icon_base_create(struct ui_icon_base **out_icon) {
     goto cleanup;
   }
 
+  memset(icon, 0, sizeof(*icon));
   icon->type = UI_ICON_TYPE_UNSET;
-  icon->data = NULL;
-  icon->font = NULL;
 
   *out_icon = icon;
 
@@ -98,25 +97,24 @@ ui_error_t ui_icon_base_set_font_glyph(struct ui_icon_base *icon,
     goto cleanup;
   }
 
-#if defined(_MSC_VER)
-  if (strcpy_s(new_data, len + 1, glyph_name_or_code) != 0) {
-    C_MULTIPLATFORM_FREE(new_data);
+  if (UI_STRCPY(new_data, len + 1, glyph_name_or_code) != 0) {
     rc = UI_ERROR_UNKNOWN;
     goto cleanup;
   }
-#else
-  UI_STRCPY(new_data, 256, glyph_name_or_code);
-#endif
 
   if (icon->data) {
     C_MULTIPLATFORM_FREE(icon->data);
   }
 
   icon->data = new_data;
+  new_data = NULL;
   icon->type = UI_ICON_TYPE_FONT;
   icon->font = font;
 
 cleanup:
+  if (new_data) {
+    C_MULTIPLATFORM_FREE(new_data);
+  }
   return rc;
 }
 
@@ -144,25 +142,24 @@ ui_error_t ui_icon_base_set_svg_path(struct ui_icon_base *icon,
     goto cleanup;
   }
 
-#if defined(_MSC_VER)
-  if (strcpy_s(new_data, len + 1, svg_path_data) != 0) {
-    C_MULTIPLATFORM_FREE(new_data);
+  if (UI_STRCPY(new_data, len + 1, svg_path_data) != 0) {
     rc = UI_ERROR_UNKNOWN;
     goto cleanup;
   }
-#else
-  UI_STRCPY(new_data, 2048, svg_path_data);
-#endif
 
   if (icon->data) {
     C_MULTIPLATFORM_FREE(icon->data);
   }
 
   icon->data = new_data;
+  new_data = NULL;
   icon->type = UI_ICON_TYPE_SVG_PATH;
   icon->font = NULL;
 
 cleanup:
+  if (new_data) {
+    C_MULTIPLATFORM_FREE(new_data);
+  }
   return rc;
 }
 

@@ -8,6 +8,7 @@
 #include "ui_aria.h"
 #include "ui_component.h"
 #include <stdlib.h>
+#include <string.h>
 #include "ui_internal_mem.h"
 /* clang-format on */
 
@@ -55,8 +56,8 @@ struct ui_bottom_nav_item_base {
 
 /** @brief ui_bottom_nav_base_create function. */
 ui_error_t ui_bottom_nav_base_create(struct ui_bottom_nav_base **out_nav) {
-  struct ui_bottom_nav_base *nav;
-  ui_error_t rc;
+  struct ui_bottom_nav_base *nav = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_nav) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -67,17 +68,19 @@ ui_error_t ui_bottom_nav_base_create(struct ui_bottom_nav_base **out_nav) {
   if (!nav) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
+  memset(nav, 0, sizeof(*nav));
 
   rc = ui_component_create(&nav->component);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(nav);
-    return rc;
+    goto cleanup;
   }
-
-  /* ARIA role="navigation" typically applied here */
 
   *out_nav = nav;
   return UI_ERROR_NONE;
+
+cleanup:
+  C_MULTIPLATFORM_FREE(nav);
+  return rc;
 }
 
 /** @brief ui_bottom_nav_base_destroy function. */
@@ -86,11 +89,8 @@ ui_error_t ui_bottom_nav_base_destroy(struct ui_bottom_nav_base *nav) {
   if (!nav) {
     return UI_ERROR_NONE;
   }
-  {
-    ui_error_t rc_cleanup = ui_component_destroy(nav->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+  if (nav->component) {
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(nav->component));
   }
   C_MULTIPLATFORM_FREE(nav);
   return rc;
@@ -121,8 +121,8 @@ ui_bottom_nav_base_append_item(struct ui_bottom_nav_base *nav,
 /** @brief ui_bottom_nav_item_base_create function. */
 ui_error_t
 ui_bottom_nav_item_base_create(struct ui_bottom_nav_item_base **out_item) {
-  struct ui_bottom_nav_item_base *item;
-  ui_error_t rc;
+  struct ui_bottom_nav_item_base *item = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_item) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -133,16 +133,19 @@ ui_bottom_nav_item_base_create(struct ui_bottom_nav_item_base **out_item) {
   if (!item) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
+  memset(item, 0, sizeof(*item));
 
   rc = ui_component_create(&item->component);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(item);
-    return rc;
+    goto cleanup;
   }
 
-  item->active = 0;
   *out_item = item;
   return UI_ERROR_NONE;
+
+cleanup:
+  C_MULTIPLATFORM_FREE(item);
+  return rc;
 }
 
 /** @brief ui_bottom_nav_item_base_destroy function. */
@@ -152,11 +155,8 @@ ui_bottom_nav_item_base_destroy(struct ui_bottom_nav_item_base *item) {
   if (!item) {
     return UI_ERROR_NONE;
   }
-  {
-    ui_error_t rc_cleanup = ui_component_destroy(item->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+  if (item->component) {
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(item->component));
   }
   C_MULTIPLATFORM_FREE(item);
   return rc;

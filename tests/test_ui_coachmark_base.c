@@ -271,19 +271,40 @@ static int test_coachmark(void) {
           {
             ui_error_t rc_cleanup = ui_coachmark_tour_next(tour);
             assert(rc_cleanup == UI_ERROR_NONE);
-          } /* Renders step 1 with NULL shadow root */
+          } /* Renders step 1 with NULL shadow root and detaches dummy_root */
+          assert(dummy_root->parent == NULL);
+          {
+            ui_error_t rc_cleanup = ui_coachmark_tour_prev(tour);
+            assert(rc_cleanup == UI_ERROR_NONE);
+          } /* Re-attaches step 0 dummy_root without error */
           {
             ui_error_t rc_cleanup = ui_coachmark_tour_skip(tour);
             assert(rc_cleanup == UI_ERROR_NONE);
           }
-          /* dummy_root is destroyed by the tour's container destruction, do not
-           * double-free it */
+          assert(dummy_root->parent == NULL);
+          /* Re-start and destroy while active to verify tour teardown detaches
+           * caller-owned dummy_root without freeing it */
+          {
+            ui_error_t rc_cleanup = ui_coachmark_tour_start(tour);
+            assert(rc_cleanup == UI_ERROR_NONE);
+          }
+          steps[0].content_component = NULL;
+          steps[1].content_component = NULL;
+          ui_coachmark_tour_destroy(tour);
+          tour = NULL;
+          assert(dummy_root->parent == NULL);
+          {
+            ui_error_t rc_cleanup = ui_dom_node_destroy(dummy_root);
+            assert(rc_cleanup == UI_ERROR_NONE);
+          }
           dummy_comp.shadow_root = NULL;
         }
       }
     }
 
-    ui_coachmark_tour_destroy(tour);
+    if (tour) {
+      ui_coachmark_tour_destroy(tour);
+    }
     {
       ui_error_t rc_cleanup = ui_overlay_director_destroy(director);
       assert(rc_cleanup == UI_ERROR_NONE);

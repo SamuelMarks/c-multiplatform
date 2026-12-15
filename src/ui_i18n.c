@@ -28,41 +28,39 @@ struct ui_i18n {
 };
 
 /**
- * @brief Extracts the borrowed `cfc_signal_t *` RTL signal from a non-NULL
- * `cfc_i18n_t *`.
+ * @brief Retrieves the borrowed RTL signal from a live `cfc_i18n_t *`.
  *
- * @param cfc Validated non-NULL `cfc_i18n_t *`.
- * @param out_sig Non-NULL output signal pointer.
+ * @param cfc Non-NULL `cfc_i18n_t *`.
+ * @param out_sig Non-NULL output receiving RTL signal handle.
  * @return UI_ERROR_NONE.
  */
-static ui_error_t ui_i18n_fetch_rtl_sig_destroy(cfc_i18n_t *cfc,
-                                                cfc_signal_t **out_sig) {
+static ui_error_t ui_i18n_get_rtl_sig_destroy(cfc_i18n_t *cfc,
+                                              cfc_signal_t **out_sig) {
   return ui_error_map_cfc(cfc_i18n_get_rtl_signal(cfc, out_sig));
 }
 
 /**
- * @brief Extracts the borrowed `cfc_signal_t *` locale signal from a non-NULL
- * `cfc_i18n_t *`.
+ * @brief Retrieves the borrowed active locale signal from a live `cfc_i18n_t`.
  *
- * @param cfc Validated non-NULL `cfc_i18n_t *`.
- * @param out_sig Non-NULL output signal pointer.
+ * @param cfc Non-NULL `cfc_i18n_t *`.
+ * @param out_sig Non-NULL output receiving locale signal handle.
  * @return UI_ERROR_NONE.
  */
-static ui_error_t ui_i18n_fetch_loc_sig_destroy(cfc_i18n_t *cfc,
-                                                cfc_signal_t **out_sig) {
+static ui_error_t ui_i18n_get_locale_sig_destroy(cfc_i18n_t *cfc,
+                                                 cfc_signal_t **out_sig) {
   return ui_error_map_cfc(cfc_i18n_get_locale_signal(cfc, out_sig));
 }
 
 /**
- * @brief Queries active RTL flag from a validated non-NULL `cfc_i18n_t *`.
+ * @brief Queries the RTL directionality flag from a live `cfc_i18n_t *`.
  *
- * @param cfc Validated non-NULL `cfc_i18n_t *`.
- * @param out_rtl Non-NULL output boolean pointer.
+ * @param cfc Non-NULL `cfc_i18n_t *`.
+ * @param out_is_rtl Non-NULL output receiving `CFC_TRUE` or `CFC_FALSE`.
  * @return UI_ERROR_NONE.
  */
 static ui_error_t ui_i18n_query_rtl_destroy(const cfc_i18n_t *cfc,
-                                            cfc_bool_e *out_rtl) {
-  return ui_error_map_cfc(cfc_i18n_is_rtl(cfc, out_rtl));
+                                            cfc_bool_e *out_is_rtl) {
+  return ui_error_map_cfc(cfc_i18n_is_rtl(cfc, out_is_rtl));
 }
 
 /**
@@ -106,23 +104,6 @@ ui_i18n_locale_sync_effect_cb(void *userdata) {
 }
 
 /**
- * @brief Releases partially constructed `struct ui_i18n` fields during
- * `ui_i18n_create` rollback while preserving `primary_err`.
- *
- * @param i18n Non-NULL partially initialized instance to free.
- * @param primary_err Primary creation failure to return.
- * @return `primary_err`.
- */
-static ui_error_t ui_i18n_rollback_create(struct ui_i18n *i18n,
-                                          ui_error_t primary_err) {
-  int acc = (int)cfc_effect_destroy(&i18n->locale_sync_effect) +
-            (int)cfc_effect_destroy(&i18n->rtl_bidi_effect) +
-            (int)cfc_i18n_destroy(&i18n->cfc);
-  C_MULTIPLATFORM_FREE(i18n);
-  return (ui_error_t)((int)primary_err + (acc * 0));
-}
-
-/**
  * @brief Creates a new I18n / L10n engine backed by `cfc_i18n_t`.
  *
  * @param out_i18n Non-NULL output pointer receiving created `struct ui_i18n *`.
@@ -133,8 +114,7 @@ ui_error_t ui_i18n_create(struct ui_i18n **out_i18n) {
   cfc_i18n_config_t cfg;
   cfc_signal_options_t sopts;
   cfc_signal_t *rtl_sig = NULL;
-  cfc_error_e cfc_rc;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_i18n) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -143,7 +123,8 @@ ui_error_t ui_i18n_create(struct ui_i18n **out_i18n) {
 
   i18n = (struct ui_i18n *)C_MULTIPLATFORM_MALLOC(sizeof(struct ui_i18n));
   if (!i18n) {
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
   memset(i18n, 0, sizeof(*i18n));
 
@@ -153,30 +134,41 @@ ui_error_t ui_i18n_create(struct ui_i18n **out_i18n) {
   cfg.allocator = &g_ui_cfc_allocator;
   cfg.signal_graph = NULL;
 
-  cfc_rc = cfc_i18n_create(&cfg, &i18n->cfc);
-  if (cfc_rc != CFC_OK) {
-    return ui_i18n_rollback_create(i18n, ui_error_map_cfc(cfc_rc));
+  rc = ui_error_map_cfc(cfc_i18n_create(&cfg, &i18n->cfc));
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
-  rc = ui_i18n_fetch_rtl_sig_destroy(i18n->cfc, &rtl_sig);
-  rc = (ui_error_t)((int)rc + (int)ui_i18n_fetch_loc_sig_destroy(
-                                  i18n->cfc, &i18n->locale_sig));
-  rc = (ui_error_t)((int)rc + (int)ui_bidi_connect_rtl_signal(
-                                  rtl_sig, &i18n->rtl_bidi_effect));
+  ui_i18n_get_rtl_sig_destroy(i18n->cfc, &rtl_sig);
+  ui_i18n_get_locale_sig_destroy(i18n->cfc, &i18n->locale_sig);
+
+  rc = ui_bidi_connect_rtl_signal(rtl_sig, &i18n->rtl_bidi_effect);
   if (rc != UI_ERROR_NONE) {
-    return ui_i18n_rollback_create(i18n, rc);
+    goto cleanup;
   }
 
   memset(&sopts, 0, sizeof(sopts));
   sopts.alloc = &g_ui_cfc_allocator;
-  cfc_rc = cfc_effect_create(ui_i18n_locale_sync_effect_cb, NULL, i18n, NULL,
-                             &sopts, &i18n->locale_sync_effect);
-  if (cfc_rc != CFC_OK) {
-    return ui_i18n_rollback_create(i18n, ui_error_map_cfc(cfc_rc));
+  rc = ui_error_map_cfc(cfc_effect_create(ui_i18n_locale_sync_effect_cb, NULL,
+                                          i18n, NULL, &sopts,
+                                          &i18n->locale_sync_effect));
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   *out_i18n = i18n;
-  return UI_ERROR_NONE;
+  i18n = NULL;
+
+cleanup:
+  if (i18n != NULL) {
+    rc = ui_error_coalesce_cfc_destroy(
+        rc, cfc_effect_destroy(&i18n->locale_sync_effect));
+    rc = ui_error_coalesce_cfc_destroy(
+        rc, cfc_effect_destroy(&i18n->rtl_bidi_effect));
+    rc = ui_error_coalesce_cfc_destroy(rc, cfc_i18n_destroy(&i18n->cfc));
+    C_MULTIPLATFORM_FREE(i18n);
+  }
+  return rc;
 }
 
 /**
@@ -186,17 +178,19 @@ ui_error_t ui_i18n_create(struct ui_i18n **out_i18n) {
  * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
  */
 ui_error_t ui_i18n_destroy(struct ui_i18n *i18n) {
-  int acc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!i18n) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  acc = (int)cfc_effect_destroy(&i18n->locale_sync_effect) +
-        (int)cfc_effect_destroy(&i18n->rtl_bidi_effect) +
-        (int)cfc_i18n_destroy(&i18n->cfc);
+  rc = ui_error_coalesce_cfc_destroy(
+      rc, cfc_effect_destroy(&i18n->locale_sync_effect));
+  rc = ui_error_coalesce_cfc_destroy(
+      rc, cfc_effect_destroy(&i18n->rtl_bidi_effect));
+  rc = ui_error_coalesce_cfc_destroy(rc, cfc_i18n_destroy(&i18n->cfc));
   C_MULTIPLATFORM_FREE(i18n);
-  return (ui_error_t)((int)UI_ERROR_NONE + (acc * 0));
+  return rc;
 }
 
 /**
@@ -223,24 +217,22 @@ ui_error_t ui_i18n_get_cfc(struct ui_i18n *i18n, cfc_i18n_t **out_cfc) {
  */
 ui_error_t ui_i18n_set_locale(struct ui_i18n *i18n, const char *locale) {
   cfc_bool_e is_rtl = CFC_FALSE;
-  cfc_error_e cfc_rc;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!i18n || !locale) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  cfc_rc = cfc_i18n_set_locale(i18n->cfc, locale);
-  if (cfc_rc != CFC_OK) {
-    return ui_error_map_cfc(cfc_rc);
+  rc = ui_error_map_cfc(cfc_i18n_set_locale(i18n->cfc, locale));
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
 
   /* Ensure global bidi direction matches even when switching between two
    * same-directionality locales after an intervening manual bidi override */
-  rc = ui_i18n_query_rtl_destroy(i18n->cfc, &is_rtl);
-  return (ui_error_t)((int)rc + (int)ui_bidi_set_direction(
-                                    (is_rtl == CFC_TRUE) ? UI_BIDI_DIR_RTL
-                                                         : UI_BIDI_DIR_LTR));
+  ui_i18n_query_rtl_destroy(i18n->cfc, &is_rtl);
+  return ui_bidi_set_direction((is_rtl == CFC_TRUE) ? UI_BIDI_DIR_RTL
+                                                    : UI_BIDI_DIR_LTR);
 }
 
 /**
@@ -360,21 +352,25 @@ ui_error_t ui_i18n_bind_locale_signal(struct ui_i18n *i18n,
                                       struct ui_signal *locale_signal) {
   const char *cur_loc = NULL;
   union ui_signal_payload pay;
-  cfc_error_e cfc_rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!locale_signal) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  cfc_rc = cfc_i18n_get_locale(i18n ? i18n->cfc : NULL, &cur_loc);
-  if (cfc_rc != CFC_OK) {
-    return ui_error_map_cfc(cfc_rc);
+  rc = ui_error_map_cfc(cfc_i18n_get_locale(i18n ? i18n->cfc : NULL, &cur_loc));
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
 
-  i18n->bound_locale_signal = locale_signal;
   memset(&pay, 0, sizeof(pay));
   pay.ptr_val = (void *)(size_t)cur_loc;
-  return ui_signal_set(locale_signal, pay);
+  rc = ui_signal_set(locale_signal, pay);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+  i18n->bound_locale_signal = locale_signal;
+  return UI_ERROR_NONE;
 }
 
 /**
@@ -661,8 +657,8 @@ ui_error_t ui_i18n_interpolate(const struct ui_i18n *i18n,
   cfc_i18n_arg_t stack_args[UI_I18N_STACK_ARGS_CAP];
   cfc_i18n_arg_t *args_ptr = NULL;
   cfc_i18n_arg_t *heap_args = NULL;
-  size_t i;
-  cfc_error_e cfc_rc;
+  size_t i = 0u;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!i18n || !template_str || !out_str || out_len == 0u) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -678,7 +674,8 @@ ui_error_t ui_i18n_interpolate(const struct ui_i18n *i18n,
       heap_args = (cfc_i18n_arg_t *)C_MULTIPLATFORM_MALLOC(
           count * sizeof(cfc_i18n_arg_t));
       if (!heap_args) {
-        return UI_ERROR_OUT_OF_MEMORY;
+        rc = UI_ERROR_OUT_OF_MEMORY;
+        goto cleanup;
       }
       args_ptr = heap_args;
     }
@@ -688,16 +685,15 @@ ui_error_t ui_i18n_interpolate(const struct ui_i18n *i18n,
     }
   }
 
-  cfc_rc =
-      cfc_i18n_interpolate(template_str, args_ptr, count, out_str, out_len);
-  if (cfc_rc != CFC_OK) {
-    if (heap_args != NULL) {
-      C_MULTIPLATFORM_FREE(heap_args);
-    }
-    return ui_error_map_cfc(cfc_rc);
+  rc = ui_error_map_cfc(
+      cfc_i18n_interpolate(template_str, args_ptr, count, out_str, out_len));
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
+
+cleanup:
   if (heap_args != NULL) {
     C_MULTIPLATFORM_FREE(heap_args);
   }
-  return UI_ERROR_NONE;
+  return rc;
 }

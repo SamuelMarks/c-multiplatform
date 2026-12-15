@@ -172,6 +172,22 @@ TEST test_tick_engine_cfc_dispatcher_and_dirty_hook(void) {
   ASSERT_EQ(UI_ERROR_NONE, rc);
   cfc_rc = cfc_ui_dispatch(&disp, cfc_tick_task_ok, &sum);
   ASSERT_EQ(CFC_ERR_SYNC, cfc_rc);
+  rc = ui_tick_engine_tick(engine);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  ASSERT_EQ(11, sum);
+
+  /* Also verify rollback when queue already had a pending task */
+  rc = ui_tick_engine_set_dirty_callback(engine, dirty_ok_cb, &dirty_count);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  cfc_rc = cfc_ui_dispatch(&disp, cfc_tick_task_ok, &sum);
+  ASSERT_EQ(CFC_OK, cfc_rc);
+  rc = ui_tick_engine_set_dirty_callback(engine, dirty_fail_cb, NULL);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  cfc_rc = cfc_ui_dispatch(&disp, cfc_tick_task_ok, &sum);
+  ASSERT_EQ(CFC_ERR_SYNC, cfc_rc);
+  rc = ui_tick_engine_tick(engine);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  ASSERT_EQ(22, sum);
 
   rc = ui_tick_engine_destroy(engine);
   ASSERT_EQ(UI_ERROR_NONE, rc);

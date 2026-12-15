@@ -12,6 +12,15 @@
 
 #if defined(_WIN32) || defined(_WIN64)
 
+/**
+ * @brief Loads a native Windows system font matching family, weight, and style.
+ * @param[in,out] manager Font manager receiving the loaded font.
+ * @param[in] family_name Requested font family or CSS generic name.
+ * @param[in] weight Requested font weight.
+ * @param[in] is_italic Non-zero for italic style.
+ * @param[out] out_font Output receiving the loaded font handle.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 ui_error_t ui_font_provider_load_system_font(struct ui_font_manager *manager,
                                              const char *family_name,
                                              int weight, int is_italic,
@@ -19,7 +28,10 @@ ui_error_t ui_font_provider_load_system_font(struct ui_font_manager *manager,
   char full_path[512];
   const char *windir = NULL;
   const char *candidate_file;
-  ui_error_t rc;
+  struct ui_font *font = NULL;
+  size_t windir_len;
+  size_t cand_len;
+  ui_error_t rc = UI_ERROR_NONE;
 #if defined(_MSC_VER)
   char *env_val = NULL;
   size_t env_len = 0;
@@ -59,23 +71,33 @@ ui_error_t ui_font_provider_load_system_font(struct ui_font_manager *manager,
     candidate_file = "arial.ttf";
   }
 
+  windir_len = strlen(windir);
+  cand_len = strlen(candidate_file);
+  if (windir_len + 7 + cand_len + 1 > sizeof(full_path)) {
+    rc = UI_ERROR_OVERFLOW;
+    goto cleanup;
+  }
+  memcpy(full_path, windir, windir_len);
+  memcpy(full_path + windir_len, "\\Fonts\\", 7);
+  memcpy(full_path + windir_len + 7, candidate_file, cand_len);
+  full_path[windir_len + 7 + cand_len] = '\0';
+
+  rc = ui_font_manager_load_font_file(manager, full_path, &font);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+  rc = ui_font_set_metadata(font, family_name, weight, is_italic);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+  *out_font = font;
+
+cleanup:
 #if defined(_MSC_VER)
-  sprintf_s(full_path, sizeof(full_path), "%s\\Fonts\\%s", windir,
-            candidate_file);
   if (env_val) {
     free(env_val);
   }
-#else
-  sprintf(full_path, "%s\\Fonts\\%s", windir, candidate_file);
 #endif
-
-  rc = ui_font_manager_load_font_file(manager, full_path, out_font);
-  if (rc == UI_ERROR_NONE && *out_font) {
-    rc = ui_font_set_metadata(*out_font, family_name, weight, is_italic);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
-  }
   return rc;
 }
 

@@ -24,10 +24,14 @@ static ui_error_t test_button_group_base(void) {
   g_malloc_fail_countdown = 1;
   g_button_group_mock_fail = 2;
   rc = ui_button_group_base_create(&group);
-  if (rc != UI_ERROR_UNKNOWN)
+  if (rc != UI_ERROR_OUT_OF_MEMORY)
     return UI_ERROR_UNKNOWN;
   g_button_group_mock_fail = 0;
   g_malloc_fail_countdown = -1;
+
+  rc = ui_button_group_base_destroy(NULL);
+  if (rc != UI_ERROR_INVALID_ARGUMENT)
+    return UI_ERROR_UNKNOWN;
 
   rc = ui_button_group_base_create(NULL);
 
@@ -102,13 +106,49 @@ static ui_error_t test_button_group_base(void) {
   if (rc != UI_ERROR_NONE)
     return rc == UI_ERROR_NONE ? UI_ERROR_UNKNOWN : rc;
 
-  rc = ui_component_destroy((struct ui_component *)group);
+  rc = ui_button_group_base_destroy(group);
   if (rc != UI_ERROR_NONE)
     return rc;
-  dummy_btn->shadow_root = NULL;
   rc = ui_component_destroy(dummy_btn);
   if (rc != UI_ERROR_NONE)
     return rc;
+
+#ifdef UI_TEST_MOCK_ALLOC
+  {
+    struct ui_button_group_base *fail_group = NULL;
+    struct ui_component *btn2 = NULL;
+
+    rc = ui_button_group_base_create(&fail_group);
+    if (rc != UI_ERROR_NONE)
+      return rc;
+    g_button_group_mock_fail = 2;
+    rc = ui_button_group_base_destroy(fail_group);
+    g_button_group_mock_fail = 0;
+    if (rc != UI_ERROR_UNKNOWN)
+      return UI_ERROR_UNKNOWN;
+
+    rc = ui_button_group_base_create(&fail_group);
+    if (rc != UI_ERROR_NONE)
+      return rc;
+    rc = ui_component_create(&btn2);
+    if (rc != UI_ERROR_NONE)
+      return rc;
+    rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &btn2->shadow_root);
+    if (rc != UI_ERROR_NONE)
+      return rc;
+    rc = ui_button_group_base_append_button(fail_group, btn2);
+    if (rc != UI_ERROR_NONE)
+      return rc;
+    g_button_group_mock_fail = 3;
+    rc = ui_button_group_base_destroy(fail_group);
+    g_button_group_mock_fail = 0;
+    if (rc != UI_ERROR_UNKNOWN)
+      return UI_ERROR_UNKNOWN;
+    rc = ui_component_destroy(btn2);
+    if (rc != UI_ERROR_NONE)
+      return rc;
+  }
+#endif
 
   return UI_ERROR_NONE;
 }
@@ -126,7 +166,7 @@ run_oom_test_create_step(int i, struct ui_button_group_base **out_group,
   if (rc == UI_ERROR_NONE) {
     g_malloc_fail_countdown = -1;
     {
-      ui_error_t d_rc = ui_component_destroy((struct ui_component *)*out_group);
+      ui_error_t d_rc = ui_button_group_base_destroy(*out_group);
       if (d_rc != UI_ERROR_NONE)
         return d_rc;
     }

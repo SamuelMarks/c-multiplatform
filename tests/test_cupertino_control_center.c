@@ -512,11 +512,18 @@ TEST test_control_center_oom(void) {
   ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
   g_cupertino_control_center_mock_appearance_fail = 0;
 
+  /* Test geometry fail rollback in set_expanded */
+  g_cupertino_control_center_mock_geometry_fail = 1;
+  rc = cupertino_control_center_module_set_expanded(mod, 1);
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+  ASSERT_EQ(0, mod->is_expanded);
+  g_cupertino_control_center_mock_geometry_fail = 0;
+
   /* Destroy with failure branches in sub-components */
   g_cupertino_control_center_mock_button_destroy_fail = 1;
   g_cupertino_control_center_mock_slider_destroy_fail = 1;
   rc = cupertino_control_center_module_destroy(mod);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
   g_cupertino_control_center_mock_button_destroy_fail = 0;
   g_cupertino_control_center_mock_slider_destroy_fail = 0;
   mod = NULL;

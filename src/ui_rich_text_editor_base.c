@@ -16,8 +16,11 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Fault-injection flag for setting default component style. */
 int g_rte_mock_set_style_fail = 0;
+/** @brief Fault-injection flag for component destruction. */
 int g_rte_mock_destroy_fail = 0;
+/** @brief Fault-injection flag for DOM node destruction. */
 int g_rte_mock_node_destroy_fail = 0;
 
 /**
@@ -44,10 +47,11 @@ static ui_error_t mock_rte_set_default_style(struct ui_component *comp,
  * @return Return value.
  */
 static ui_error_t mock_rte_component_destroy(struct ui_component *comp) {
+  ui_error_t rc = (ui_component_destroy)(comp);
   if (g_rte_mock_destroy_fail != 0) {
     return UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(comp);
+  return rc;
 }
 #undef ui_component_destroy
 /** @cond */
@@ -60,10 +64,11 @@ static ui_error_t mock_rte_component_destroy(struct ui_component *comp) {
  * @return Return value.
  */
 static ui_error_t mock_rte_dom_node_destroy(struct ui_dom_node *node) {
+  ui_error_t rc = (ui_dom_node_destroy)(node);
   if (g_rte_mock_node_destroy_fail != 0) {
     return UI_ERROR_UNKNOWN;
   }
-  return (ui_dom_node_destroy)(node);
+  return rc;
 }
 #undef ui_dom_node_destroy
 /** @cond */
@@ -350,14 +355,15 @@ ui_rich_text_editor_base_create(struct ui_rich_text_editor_base **out_rte,
 
   rc = ui_component_set_default_style(rte->component, default_style);
   if (rc != UI_ERROR_NONE) {
-    ui_css_stylesheet_destroy(default_style);
     goto cleanup;
   }
+  default_style = NULL;
 
   rte->component->shadow_root = root_node;
   root_node = NULL;
 
   if (out_cva) {
+    out_cva->component = rte;
     out_cva->write_value = rte_cva_write_value;
     out_cva->register_on_change = rte_cva_register_on_change;
     out_cva->register_on_touched = rte_cva_register_on_touched;
@@ -365,41 +371,46 @@ ui_rich_text_editor_base_create(struct ui_rich_text_editor_base **out_rte,
   }
 
   *out_rte = rte;
-  return UI_ERROR_NONE;
+  rte = NULL;
 
 cleanup:
+  if (default_style) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_css_stylesheet_destroy(default_style));
+  }
   if (root_node) {
-    ui_dom_node_destroy(root_node);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
   }
-  if (rte->component) {
-    ui_component_destroy(rte->component);
+  if (rte) {
+    rc = ui_error_coalesce_destroy(rc, ui_rich_text_editor_base_destroy(rte));
   }
-  C_MULTIPLATFORM_FREE(rte);
   return rc;
 }
 
 /**
- * \brief Destroys a rich text editor base component.
+ * @brief Destroys a rich text editor base component.
  *
- * \param rte The component to destroy.
- * \return UI_ERROR_NONE on success, or an appropriate error code.
+ * @param rte The component to destroy.
+ * @return UI_ERROR_NONE on success, or the first teardown error code.
  */
 ui_error_t
 ui_rich_text_editor_base_destroy(struct ui_rich_text_editor_base *rte) {
   ui_error_t rc = UI_ERROR_NONE;
-  ui_error_t rc_cleanup;
 
   if (!rte) {
     return UI_ERROR_NONE;
   }
+  rte->cva_on_change = NULL;
+  rte->cva_on_change_user_data = NULL;
+  rte->cva_on_touched = NULL;
+  rte->cva_on_touched_user_data = NULL;
   if (rte->component) {
-    rc_cleanup = ui_component_destroy(rte->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(rte->component));
+    rte->component = NULL;
   }
   if (rte->html_buffer) {
     C_MULTIPLATFORM_FREE(rte->html_buffer);
+    rte->html_buffer = NULL;
   }
   C_MULTIPLATFORM_FREE(rte);
   return rc;

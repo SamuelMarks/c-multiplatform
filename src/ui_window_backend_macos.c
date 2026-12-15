@@ -239,22 +239,22 @@ static ui_error_t macos_create_window(struct ui_window_backend *backend,
   id titleStr;
   id winCls;
   id winAlloc;
-  id win;
+  id win = (id)0;
   id pfCls;
   id pfAlloc;
-  id pf;
+  id pf = (id)0;
   id ctxCls;
   id ctxAlloc;
-  id ctx;
-  id view;
+  id ctx = (id)0;
+  id view = (id)0;
   id glViewCls;
   id glViewAlloc;
   CGRect rect;
   CGRect viewRect;
   CGSize minSize;
-  Class delCls;
-  id del;
-  struct ui_window *w;
+  Class delCls = (Class)0;
+  id del = (id)0;
+  struct ui_window *w = NULL;
   unsigned int attrs[7];
   ui_error_t del_rc;
 
@@ -292,9 +292,17 @@ static ui_error_t macos_create_window(struct ui_window_backend *backend,
       winAlloc,
       sel_registerName("initWithContentRect:styleMask:backing:defer:"), rect,
       15, 2, (BOOL)0);
+  if (win) {
+    ((void (*)(id, SEL, BOOL))objc_msgSend)(
+        win, sel_registerName("setReleasedWhenClosed:"), (BOOL)0);
+  }
 
 #ifdef UI_TEST_MOCK_ALLOC
   if (g_mock_macos_no_window) {
+    if (win) {
+      ((void (*)(id, SEL))objc_msgSend)(win, sel_registerName("close"));
+      ((void (*)(id, SEL))objc_msgSend)(win, sel_registerName("release"));
+    }
     win = (id)0;
   }
 #endif
@@ -331,6 +339,9 @@ static ui_error_t macos_create_window(struct ui_window_backend *backend,
         win, sel_registerName("setContentView:"), view);
     ctx =
         ((id(*)(id, SEL))objc_msgSend)(view, sel_registerName("openGLContext"));
+    if (ctx) {
+      ((id(*)(id, SEL))objc_msgSend)(ctx, sel_registerName("retain"));
+    }
   }
   if (ctx == (id)0) {
     ctxCls = (id)objc_getClass("NSOpenGLContext");
@@ -338,9 +349,19 @@ static ui_error_t macos_create_window(struct ui_window_backend *backend,
         ((id(*)(id, SEL))objc_msgSend)(ctxCls, sel_registerName("alloc"));
     ctx = ((id(*)(id, SEL, id, id))objc_msgSend)(
         ctxAlloc, sel_registerName("initWithFormat:shareContext:"), pf, (id)0);
-    view = ((id(*)(id, SEL))objc_msgSend)(win, sel_registerName("contentView"));
+    if (!view) {
+      view =
+          ((id(*)(id, SEL))objc_msgSend)(win, sel_registerName("contentView"));
+      if (view) {
+        ((id(*)(id, SEL))objc_msgSend)(view, sel_registerName("retain"));
+      }
+    }
     ((void (*)(id, SEL, id))objc_msgSend)(ctx, sel_registerName("setView:"),
                                           view);
+  }
+  if (pf) {
+    ((void (*)(id, SEL))objc_msgSend)(pf, sel_registerName("release"));
+    pf = (id)0;
   }
 
   ((void (*)(id, SEL))objc_msgSend)(ctx,
@@ -354,6 +375,9 @@ static ui_error_t macos_create_window(struct ui_window_backend *backend,
 
 #ifdef UI_TEST_MOCK_ALLOC
   if (g_mock_macos_no_view) {
+    if (view) {
+      ((void (*)(id, SEL))objc_msgSend)(view, sel_registerName("release"));
+    }
     view = (id)0;
   }
 #endif
@@ -399,27 +423,34 @@ static ui_error_t macos_create_window(struct ui_window_backend *backend,
   w->on_dpi_change_callback = NULL;
   w->on_dpi_change_user_data = NULL;
 
-  *out_window = w;
-
   del_rc = macos_get_window_delegate_class(&delCls);
   if (del_rc != UI_ERROR_NONE) {
+    *out_window = w;
     return macos_ignore_missing_delegate_error(del_rc);
   }
   del = ((id(*)(id, SEL))objc_msgSend)((id)delCls, sel_registerName("new"));
 #ifdef UI_TEST_MOCK_ALLOC
   if (g_mock_macos_fail_delegate == 2) {
-    del = NULL;
+    if (del) {
+      ((void (*)(id, SEL))objc_msgSend)(del, sel_registerName("release"));
+    }
+    del = (id)0;
   }
 #endif
   if (del) {
     if (win) {
       objc_setAssociatedObject(win, sel_registerName("ui_window_ptr"), (id)w,
                                OBJC_ASSOCIATION_ASSIGN);
+      objc_setAssociatedObject(win, sel_registerName("ui_window_delegate"), del,
+                               OBJC_ASSOCIATION_RETAIN_NONATOMIC);
       ((void (*)(id, SEL, id))objc_msgSend)(
           win, sel_registerName("setDelegate:"), del);
     }
+    ((void (*)(id, SEL))objc_msgSend)(del, sel_registerName("release"));
+    del = (id)0;
   }
 
+  *out_window = w;
   return UI_ERROR_NONE;
 }
 
@@ -437,13 +468,31 @@ static ui_error_t macos_destroy_window(struct ui_window_backend *backend,
   if (window == (struct ui_window *)1) {
     return UI_ERROR_NONE;
   }
-  if (window->context) {
+  if (window->context && window->context != (id)1) {
     ((void (*)(id, SEL))objc_msgSend)(window->context,
                                       sel_registerName("clearDrawable"));
+    ((void (*)(id, SEL))objc_msgSend)(window->context,
+                                      sel_registerName("release"));
+    window->context = (id)0;
   }
-  if (window->window) {
+  if (window->view && window->view != (id)1) {
+    ((void (*)(id, SEL))objc_msgSend)(window->view,
+                                      sel_registerName("release"));
+    window->view = (id)0;
+  }
+  if (window->window && window->window != (id)1) {
+    objc_setAssociatedObject(window->window, sel_registerName("ui_window_ptr"),
+                             (id)0, OBJC_ASSOCIATION_ASSIGN);
+    ((void (*)(id, SEL, id))objc_msgSend)(
+        window->window, sel_registerName("setDelegate:"), (id)0);
+    objc_setAssociatedObject(window->window,
+                             sel_registerName("ui_window_delegate"), (id)0,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     ((void (*)(id, SEL))objc_msgSend)(window->window,
                                       sel_registerName("close"));
+    ((void (*)(id, SEL))objc_msgSend)(window->window,
+                                      sel_registerName("release"));
+    window->window = (id)0;
   }
   C_MULTIPLATFORM_FREE(window);
   return UI_ERROR_NONE;

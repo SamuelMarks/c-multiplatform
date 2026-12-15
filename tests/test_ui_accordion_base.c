@@ -421,16 +421,22 @@ static int test_accordion_mock_coverage(void) {
   }
   g_accordion_mock_fail = 0;
 
-  /* 5. set_on_toggle fails in ui_accordion_base_destroy */
+  /* 5. set_on_toggle fails in ui_accordion_base_destroy (complete teardown
+   * still frees accordion) */
   g_accordion_mock_fail = 1;
   rc = ui_accordion_base_destroy(accordion);
   if (rc == UI_ERROR_NONE) {
     return 1;
   }
   g_accordion_mock_fail = 0;
+  accordion = NULL;
 
-  /* Destroy accordion for real */
-  rc = ui_accordion_base_destroy(accordion);
+  /* Unhook d1 and d2 since mock_set_on_toggle simulated unhook failure */
+  rc = ui_disclosure_base_set_on_toggle(d1, NULL, NULL);
+  if (rc != UI_ERROR_NONE) {
+    return 1;
+  }
+  rc = ui_disclosure_base_set_on_toggle(d2, NULL, NULL);
   if (rc != UI_ERROR_NONE) {
     return 1;
   }

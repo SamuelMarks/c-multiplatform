@@ -425,6 +425,9 @@ static ui_error_t run_e2e_user_journey(void) {
 
   app_rc = oauth2_client_set_network_failure(state->online_client, 0);
   if (app_rc != OAUTH2_APP_OK) {
+    ui_router_destroy(router);
+    ui_arena_destroy(arena);
+    app_state_destroy(state);
     return UI_ERROR_UNKNOWN;
   }
 

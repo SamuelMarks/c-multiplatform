@@ -7,6 +7,7 @@
 #include "ui_arena.h"
 #include "ui_error.h"
 #include <stddef.h>
+#include <string.h>
 #include <math.h>
 /* clang-format on */
 
@@ -19,6 +20,7 @@ int g_ssb_mock_signal_destroy_fail = 0;
  * @return Return value.
  */
 static ui_error_t mock_ssb_signal_destroy(struct ui_signal *sig) {
+  ui_error_t rc = (ui_signal_destroy)(sig);
   if (g_ssb_mock_signal_destroy_fail != 0) {
     if (g_ssb_mock_signal_destroy_fail > 1) {
       g_ssb_mock_signal_destroy_fail--;
@@ -26,7 +28,7 @@ static ui_error_t mock_ssb_signal_destroy(struct ui_signal *sig) {
       return UI_ERROR_UNKNOWN;
     }
   }
-  return (ui_signal_destroy)(sig);
+  return rc;
 }
 #undef ui_signal_destroy
 /** @cond */
@@ -152,42 +154,56 @@ ui_error_t
 ui_syntax_surface_base_create(struct ui_arena *arena,
                               struct ui_rich_text_base *base_rich_text,
                               struct ui_syntax_surface_base **out_surface) {
-  ui_error_t err;
-  void *ptr;
+  ui_error_t rc = UI_ERROR_NONE;
+  void *ptr = NULL;
+  struct ui_syntax_surface_base *surface = NULL;
   union ui_signal_payload initial_payload;
 
   if (!arena || !out_surface) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  err = ui_arena_alloc(arena, sizeof(struct ui_syntax_surface_base), 8, &ptr);
-  if (err != UI_ERROR_NONE) {
-    return err;
+  rc = ui_arena_alloc(arena, sizeof(struct ui_syntax_surface_base), 8, &ptr);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
 
-  *out_surface = (struct ui_syntax_surface_base *)ptr;
-  (*out_surface)->arena = arena;
-  (*out_surface)->base_rich_text = base_rich_text;
-  (*out_surface)->num_folds = 0;
-  (*out_surface)->active_line = -1;
+  surface = (struct ui_syntax_surface_base *)ptr;
+  memset(surface, 0, sizeof(*surface));
+  surface->arena = arena;
+  surface->base_rich_text = base_rich_text;
+  surface->num_folds = 0;
+  surface->active_line = -1;
+  surface->bracket_match.has_match = UI_FALSE;
 
-  (*out_surface)->bracket_match.has_match = UI_FALSE;
-
+  memset(&initial_payload, 0, sizeof(initial_payload));
   initial_payload.ptr_val = NULL;
-  err = ui_signal_create(arena, initial_payload, UI_SIGNAL_TYPE_POINTER,
-                         void_equality, NULL, UI_SIGNAL_MODE_SINGLE_THREADED,
-                         &(*out_surface)->fold_changed_signal);
-  if (err != UI_ERROR_NONE)
-    return err;
+  rc = ui_signal_create(arena, initial_payload, UI_SIGNAL_TYPE_POINTER,
+                        void_equality, NULL, UI_SIGNAL_MODE_SINGLE_THREADED,
+                        &surface->fold_changed_signal);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
 
+  memset(&initial_payload, 0, sizeof(initial_payload));
   initial_payload.int_val = -1;
-  err = ui_signal_create(arena, initial_payload, UI_SIGNAL_TYPE_INT32,
-                         int_equality, NULL, UI_SIGNAL_MODE_SINGLE_THREADED,
-                         &(*out_surface)->active_line_signal);
-  if (err != UI_ERROR_NONE)
-    return err;
+  rc = ui_signal_create(arena, initial_payload, UI_SIGNAL_TYPE_INT32,
+                        int_equality, NULL, UI_SIGNAL_MODE_SINGLE_THREADED,
+                        &surface->active_line_signal);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
 
+  *out_surface = surface;
   return UI_ERROR_NONE;
+
+cleanup:
+  if (surface->fold_changed_signal) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_signal_destroy(surface->fold_changed_signal));
+    surface->fold_changed_signal = NULL;
+  }
+  return rc;
 }
 
 /**
@@ -198,26 +214,24 @@ ui_syntax_surface_base_create(struct ui_arena *arena,
 ui_error_t
 ui_syntax_surface_base_destroy(struct ui_syntax_surface_base *surface) {
   ui_error_t rc = UI_ERROR_NONE;
-  ui_error_t sig_rc;
 
   if (!surface) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (surface->fold_changed_signal) {
-    sig_rc = ui_signal_destroy(surface->fold_changed_signal);
-    if (sig_rc != UI_ERROR_NONE) {
-      rc = sig_rc;
-    }
+    rc = ui_error_coalesce_destroy(
+        rc, ui_signal_destroy(surface->fold_changed_signal));
+    surface->fold_changed_signal = NULL;
   }
 
   if (surface->active_line_signal) {
-    sig_rc = ui_signal_destroy(surface->active_line_signal);
-    if (sig_rc != UI_ERROR_NONE) {
-      rc = sig_rc;
-    }
+    rc = ui_error_coalesce_destroy(
+        rc, ui_signal_destroy(surface->active_line_signal));
+    surface->active_line_signal = NULL;
   }
 
+  surface->base_rich_text = NULL;
   return rc;
 }
 

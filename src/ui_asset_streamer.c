@@ -24,7 +24,7 @@ extern int g_malloc_fail_countdown;
  */
 static ui_error_t mock_promise_resolve(struct ui_promise *promise,
                                        void *value) {
-  if (g_asset_streamer_mock_fail == 1) {
+  if (g_asset_streamer_mock_fail == 1 || g_asset_streamer_mock_fail == 5) {
     return UI_ERROR_UNKNOWN;
   }
   return (ui_promise_resolve)(promise, value);
@@ -34,6 +34,12 @@ static ui_error_t mock_promise_resolve(struct ui_promise *promise,
 #define ui_promise_resolve mock_promise_resolve
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_promise_reject.
+ * @param promise Promise to reject.
+ * @param error Rejection error code.
+ * @return UI_ERROR_NONE on success, or injected error.
+ */
 static ui_error_t mock_promise_reject(struct ui_promise *promise,
                                       ui_error_t error) {
   if (g_asset_streamer_mock_fail == 2) {
@@ -46,9 +52,15 @@ static ui_error_t mock_promise_reject(struct ui_promise *promise,
 #define ui_promise_reject mock_promise_reject
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_promise_destroy.
+ * @param promise Promise to destroy.
+ * @return UI_ERROR_NONE on success, or injected error after teardown.
+ */
 static ui_error_t mock_promise_destroy(struct ui_promise *promise) {
   if (g_asset_streamer_mock_fail == 3) {
-    return UI_ERROR_UNKNOWN;
+    return ui_error_coalesce_destroy(UI_ERROR_UNKNOWN,
+                                     (ui_promise_destroy)(promise));
   }
   return (ui_promise_destroy)(promise);
 }
@@ -57,6 +69,13 @@ static ui_error_t mock_promise_destroy(struct ui_promise *promise) {
 #define ui_promise_destroy mock_promise_destroy
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_thread_pool_schedule.
+ * @param pool Thread pool.
+ * @param task Task callback.
+ * @param user_data Task context.
+ * @return UI_ERROR_NONE on success, or injected error.
+ */
 static ui_error_t mock_thread_pool_schedule(struct ui_thread_pool *pool,
                                             ui_error_t (*task)(void *),
                                             void *user_data) {
@@ -69,12 +88,34 @@ static ui_error_t mock_thread_pool_schedule(struct ui_thread_pool *pool,
 /** @cond */
 #define ui_thread_pool_schedule mock_thread_pool_schedule
 /** @endcond */
+
+/**
+ * @brief Mock wrapper for ui_promise_get_state.
+ * @param promise Promise to inspect.
+ * @param out_state Output state pointer.
+ * @return UI_ERROR_NONE on success, or injected error.
+ */
+static ui_error_t mock_promise_get_state(struct ui_promise *promise,
+                                         enum ui_promise_state *out_state) {
+  if (g_asset_streamer_mock_fail == 5) {
+    return UI_ERROR_UNKNOWN;
+  }
+  return (ui_promise_get_state)(promise, out_state);
+}
+#undef ui_promise_get_state
+/** @cond */
+#define ui_promise_get_state mock_promise_get_state
+/** @endcond */
 #endif
 
 #ifdef UI_TEST_MOCK_ALLOC
 extern int g_mock_io_fail;
 /** @cond */
-#define UI_FSEEK(f, o, w) (g_mock_io_fail == 1 ? -1 : fseek(f, o, w))
+#define UI_FSEEK(f, o, w)                                                      \
+  (((w) == SEEK_END && g_mock_io_fail == 1) ||                                 \
+           ((w) == SEEK_SET && g_mock_io_fail == 4)                            \
+       ? -1                                                                    \
+       : fseek(f, o, w))
 /** @endcond */
 #define UI_FTELL(f)                                                            \
   (g_mock_io_fail == 2                                                         \
@@ -180,6 +221,31 @@ ui_error_t ui_asset_destroy(struct ui_asset *asset) {
 }
 
 /**
+ * @brief Destroys an asset only if its target promise was not fulfilled.
+ * @param promise Target promise to inspect.
+ * @param asset Asset to destroy when unsettled.
+ * @return UI_ERROR_NONE on success, or error code on failure.
+ */
+static ui_error_t unsettled_asset_destroy(struct ui_promise *promise,
+                                          struct ui_asset *asset) {
+  enum ui_promise_state pstate = UI_PROMISE_PENDING;
+  ui_error_t rc;
+  if (!asset) {
+    return UI_ERROR_NONE;
+  }
+  if (promise) {
+    rc = ui_promise_get_state(promise, &pstate);
+    if (rc != UI_ERROR_NONE) {
+      return ui_error_coalesce_destroy(rc, ui_asset_destroy(asset));
+    }
+    if (pstate == UI_PROMISE_FULFILLED) {
+      return UI_ERROR_NONE;
+    }
+  }
+  return ui_asset_destroy(asset);
+}
+
+/**
  * @brief asset_task_complete.
  * @param user_data Parameter user_data.
  * @return UI_ERROR_NONE on success.
@@ -191,18 +257,23 @@ static ui_error_t asset_task_complete(void *user_data) {
   if (task->error == UI_ERROR_NONE) {
     rc = ui_promise_resolve(task->promise, task->asset);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
+    task->asset = NULL;
   } else {
     rc = ui_promise_reject(task->promise, task->error);
     if (rc != UI_ERROR_NONE) {
-      return rc;
+      goto cleanup;
     }
   }
 
+cleanup:
+  rc = ui_error_coalesce_destroy(
+      rc, unsettled_asset_destroy(task->promise, task->asset));
+  task->asset = NULL;
   C_MULTIPLATFORM_FREE(task->url);
   C_MULTIPLATFORM_FREE(task);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**
@@ -230,17 +301,10 @@ static ui_error_t asset_task_execute(void *user_data) {
     goto cleanup;
   }
 
-#ifdef UI_TEST_MOCK_ALLOC
-  if (g_mock_io_fail == 1) {
+  if (UI_FSEEK(f, 0, SEEK_END) != 0) {
     task->error = UI_ERROR_IO_FAILED;
     goto cleanup;
   }
-  if (g_mock_io_fail == 4) {
-    task->error = UI_ERROR_IO_FAILED;
-    goto cleanup;
-  }
-#endif
-  fseek(f, 0, SEEK_END);
 
   size = UI_FTELL(f);
   if (size <= 0 ||
@@ -251,7 +315,10 @@ static ui_error_t asset_task_execute(void *user_data) {
     goto cleanup;
   }
 
-  rewind(f);
+  if (UI_FSEEK(f, 0, SEEK_SET) != 0) {
+    task->error = UI_ERROR_IO_FAILED;
+    goto cleanup;
+  }
 
   task->asset =
       (struct ui_asset *)C_MULTIPLATFORM_MALLOC(sizeof(struct ui_asset));
@@ -291,22 +358,18 @@ cleanup:
   }
 
   if (task->error != UI_ERROR_NONE && task->asset) {
-    if (task->asset->data) {
-      C_MULTIPLATFORM_FREE(task->asset->data);
-    }
-    C_MULTIPLATFORM_FREE(task->asset);
+    task->error =
+        ui_error_coalesce_destroy(task->error, ui_asset_destroy(task->asset));
     task->asset = NULL;
   }
 
   sched_rc = ui_execution_context_schedule(task->streamer->ctx,
                                            asset_task_complete, task);
   if (sched_rc != UI_ERROR_NONE) {
-    if (task->asset) {
-      C_MULTIPLATFORM_FREE(task->asset->url);
-      C_MULTIPLATFORM_FREE(task->asset->data);
-      C_MULTIPLATFORM_FREE(task->asset);
-    }
     C_MULTIPLATFORM_FREE(task->url);
+    if (task->asset) {
+      ui_asset_destroy(task->asset);
+    }
     C_MULTIPLATFORM_FREE(task);
     return sched_rc;
   }
@@ -371,12 +434,7 @@ ui_error_t ui_asset_streamer_request(struct ui_asset_streamer *streamer,
 cleanup:
   if (rc != UI_ERROR_NONE) {
     if (promise) {
-      {
-        ui_error_t rc_cleanup = ui_promise_destroy(promise);
-        if (rc_cleanup != UI_ERROR_NONE) {
-          rc = rc_cleanup;
-        }
-      }
+      rc = ui_error_coalesce_destroy(rc, ui_promise_destroy(promise));
     }
     if (task) {
       if (task->url) {

@@ -6,10 +6,33 @@
 #include "ui_fab_base.h"
 #include "ui_internal_mem.h"
 #include <stdlib.h>
+#include <string.h>
 /* clang-format on */
 
 /** @brief Duration of FAB expansion in milliseconds. */
 #define EXPANSION_DURATION_MS 200.0f
+
+#ifdef UI_TEST_MOCK_ALLOC
+/** @brief Fault-injection selector for FAB unit tests. */
+int g_fab_mock_fail = 0;
+
+/**
+ * @brief Mock wrapper for ui_ripple_config_init.
+ * @param out_config Output ripple configuration.
+ * @return UI_ERROR_NONE or simulated error.
+ */
+static ui_error_t
+mock_fab_ripple_config_init(struct ui_ripple_config *out_config) {
+  if (g_fab_mock_fail == 1) {
+    return UI_ERROR_UNKNOWN;
+  }
+  return (ui_ripple_config_init)(out_config);
+}
+#undef ui_ripple_config_init
+/** @cond */
+#define ui_ripple_config_init mock_fab_ripple_config_init
+/** @endcond */
+#endif
 
 /**
  * @struct ui_fab_base
@@ -42,7 +65,8 @@ struct ui_fab_base {
  * @return UI_ERROR_NONE on success, or an appropriate error code.
  */
 ui_error_t ui_fab_base_create(struct ui_fab_base **out_fab) {
-  struct ui_fab_base *fab;
+  struct ui_fab_base *fab = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_fab) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -54,19 +78,20 @@ ui_error_t ui_fab_base_create(struct ui_fab_base **out_fab) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
 
-  fab->main_button = NULL;
-  fab->action_buttons = NULL;
-  fab->action_count = 0;
-  fab->action_capacity = 0;
-
+  memset(fab, 0, sizeof(*fab));
   fab->state = UI_FAB_STATE_COLLAPSED;
-  fab->expansion_progress = 0.0f;
-  fab->ripple_state.active = 0;
-  fab->disabled_signal = NULL;
-  fab->text_signal = NULL;
+
+  rc = ui_ripple_config_init(&fab->ripple_cfg);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
 
   *out_fab = fab;
-  return ui_ripple_config_init(&fab->ripple_cfg);
+  return UI_ERROR_NONE;
+
+cleanup:
+  C_MULTIPLATFORM_FREE(fab);
+  return rc;
 }
 
 /**
@@ -75,24 +100,30 @@ ui_error_t ui_fab_base_create(struct ui_fab_base **out_fab) {
  * @return UI_ERROR_NONE on success, or an appropriate error code.
  */
 ui_error_t ui_fab_base_destroy(struct ui_fab_base *fab) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!fab) {
     return UI_ERROR_NONE;
   }
 
   if (fab->main_button) {
-    ui_button_base_destroy(fab->main_button);
+    rc =
+        ui_error_coalesce_destroy(rc, ui_button_base_destroy(fab->main_button));
   }
 
   if (fab->action_buttons) {
     size_t i;
     for (i = 0; i < fab->action_count; i++) {
-      ui_button_base_destroy(fab->action_buttons[i]);
+      if (fab->action_buttons[i]) {
+        rc = ui_error_coalesce_destroy(
+            rc, ui_button_base_destroy(fab->action_buttons[i]));
+      }
     }
     C_MULTIPLATFORM_FREE(fab->action_buttons);
   }
 
   C_MULTIPLATFORM_FREE(fab);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**
@@ -103,16 +134,19 @@ ui_error_t ui_fab_base_destroy(struct ui_fab_base *fab) {
  */
 ui_error_t ui_fab_base_set_main_button(struct ui_fab_base *fab,
                                        struct ui_button_base *button) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!fab || !button) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (fab->main_button) {
-    ui_button_base_destroy(fab->main_button);
+  if (fab->main_button && fab->main_button != button) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_button_base_destroy(fab->main_button));
   }
 
   fab->main_button = button;
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**

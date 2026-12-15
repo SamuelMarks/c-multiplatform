@@ -1,26 +1,30 @@
 /**
  * @file ui_surface_base.c
- * @brief ui_surface_base.c implementation.
+ * @brief Surface base component implementation.
  */
 /* clang-format off */
 #include "ui_surface_base.h"
 #include "ui_internal_mem.h"
 #include <stdio.h>
+#include <string.h>
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Fault-injection selector for surface unit tests. */
 int g_surface_mock_fail = 0;
 
 /**
- * @brief mock_surface_component_destroy.
- * @param comp Parameter comp.
- * @return Return value.
+ * @brief Mock wrapper for ui_component_destroy supporting fault injection.
+ *
+ * @param comp Component to destroy.
+ * @return UI_ERROR_UNKNOWN when fault-injected, else real destructor status.
  */
 static ui_error_t mock_surface_component_destroy(struct ui_component *comp) {
+  ui_error_t rc = (ui_component_destroy)(comp);
   if (g_surface_mock_fail == 1) {
     return UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(comp);
+  return rc;
 }
 #undef ui_component_destroy
 /** @cond */
@@ -28,15 +32,17 @@ static ui_error_t mock_surface_component_destroy(struct ui_component *comp) {
 /** @endcond */
 
 /**
- * @brief mock_surface_dom_node_destroy.
- * @param node Parameter node.
- * @return Return value.
+ * @brief Mock wrapper for ui_dom_node_destroy supporting fault injection.
+ *
+ * @param node DOM node to destroy.
+ * @return UI_ERROR_UNKNOWN when fault-injected, else real destructor status.
  */
 static ui_error_t mock_surface_dom_node_destroy(struct ui_dom_node *node) {
+  ui_error_t rc = (ui_dom_node_destroy)(node);
   if (g_surface_mock_fail == 2) {
     return UI_ERROR_UNKNOWN;
   }
-  return (ui_dom_node_destroy)(node);
+  return rc;
 }
 #undef ui_dom_node_destroy
 /** @cond */
@@ -45,66 +51,91 @@ static ui_error_t mock_surface_dom_node_destroy(struct ui_dom_node *node) {
 #endif
 
 /**
- * @brief ui_surface_base_create.
- * @param out_surface Parameter out_surface.
- * @return Return value.
+ * @brief Destroys an unstyled surface base component.
+ *
+ * @param surface The surface component to destroy.
+ * @return UI_ERROR_NONE on success, or the first teardown error code.
+ */
+ui_error_t ui_surface_base_destroy(struct ui_surface_base *surface) {
+  ui_error_t rc = UI_ERROR_NONE;
+
+  if (!surface) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+
+  if (surface->base.shadow_root) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_dom_node_destroy(surface->base.shadow_root));
+    surface->base.shadow_root = NULL;
+  }
+
+  rc = ui_error_coalesce_destroy(rc, ui_component_destroy(&surface->base));
+  return rc;
+}
+
+/**
+ * @brief Creates a new unstyled surface base component.
+ *
+ * @param out_surface Pointer to output the initialized surface.
+ * @return UI_ERROR_NONE on success, or an appropriate error code.
  */
 ui_error_t ui_surface_base_create(struct ui_surface_base **out_surface) {
-  struct ui_surface_base *surface;
-  struct ui_component *base_comp;
-  ui_error_t err;
-  ui_error_t rc_cleanup;
+  struct ui_surface_base *surface = NULL;
+  struct ui_component *base_comp = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_surface) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  err = ui_component_create(&base_comp);
-  if (err != UI_ERROR_NONE) {
-    return err;
+  rc = ui_component_create(&base_comp);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   surface = (struct ui_surface_base *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_surface_base));
   if (!surface) {
-    rc_cleanup = ui_component_destroy(base_comp);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      return rc_cleanup;
-    }
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
+  memset(surface, 0, sizeof(*surface));
 
   surface->base = *base_comp;
   C_MULTIPLATFORM_FREE(base_comp);
+  base_comp = NULL;
 
   surface->elevation = UI_ELEVATION_LEVEL_0;
 
-  err =
-      ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &surface->base.shadow_root);
-  if (err != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(surface);
-    return err;
+  rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &surface->base.shadow_root);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
-  err = ui_dom_node_set_tag_name(surface->base.shadow_root, "ui-surface");
-  if (err != UI_ERROR_NONE) {
-    rc_cleanup = ui_dom_node_destroy(surface->base.shadow_root);
-    C_MULTIPLATFORM_FREE(surface);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      return rc_cleanup;
-    }
-    return err;
+  rc = ui_dom_node_set_tag_name(surface->base.shadow_root, "ui-surface");
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   *out_surface = surface;
-  return UI_ERROR_NONE;
+  surface = NULL;
+
+cleanup:
+  if (base_comp) {
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(base_comp));
+  }
+  if (surface) {
+    rc = ui_error_coalesce_destroy(rc, ui_surface_base_destroy(surface));
+  }
+  return rc;
 }
 
 /**
- * @brief ui_surface_base_set_elevation.
- * @param surface Parameter surface.
- * @param level Parameter level.
- * @return Return value.
+ * @brief Sets the elevation level of the surface.
+ *
+ * @param surface The surface component.
+ * @param level The new elevation level.
+ * @return UI_ERROR_NONE on success, or an appropriate error code.
  */
 ui_error_t ui_surface_base_set_elevation(struct ui_surface_base *surface,
                                          enum ui_elevation_level level) {
@@ -127,10 +158,11 @@ ui_error_t ui_surface_base_set_elevation(struct ui_surface_base *surface,
 }
 
 /**
- * @brief ui_surface_base_bind_data.
- * @param widget Parameter widget.
- * @param signal Parameter signal.
- * @return Return value.
+ * @brief Binds the data property.
+ *
+ * @param widget The surface widget.
+ * @param signal The signal to bind to.
+ * @return UI_ERROR_NONE on success, or an appropriate error code.
  */
 ui_error_t ui_surface_base_bind_data(struct ui_surface_base *widget,
                                      struct ui_signal *signal) {

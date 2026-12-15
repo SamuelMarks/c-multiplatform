@@ -270,16 +270,15 @@ static ui_error_t create_value_ext_scalar(const struct ui_css_value *scalar,
 static ui_error_t create_value_ext_env(const char *name,
                                        struct ui_css_value_ext *fallback,
                                        struct ui_css_value_ext **out_ext) {
-  struct ui_css_env_ref *env_ref =
-      (struct ui_css_env_ref *)C_MULTIPLATFORM_MALLOC(
-          sizeof(struct ui_css_env_ref));
-  struct ui_css_value_ext *ext;
+  struct ui_css_env_ref *env_ref = NULL;
+  struct ui_css_value_ext *ext = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
+  env_ref = (struct ui_css_env_ref *)C_MULTIPLATFORM_MALLOC(
+      sizeof(struct ui_css_env_ref));
   if (!env_ref) {
-    {
-      ui_css_value_ext_destroy(fallback);
-    }
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
   UI_STRNCPY(env_ref->name, sizeof(env_ref->name), name,
@@ -290,17 +289,23 @@ static ui_error_t create_value_ext_env(const char *name,
   ext = (struct ui_css_value_ext *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_css_value_ext));
   if (!ext) {
-    {
-      ui_css_value_ext_destroy(fallback);
-    }
-    C_MULTIPLATFORM_FREE(env_ref);
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
   ext->type = UI_CSS_VALUE_TYPE_ENV;
   ext->value.env = env_ref;
   *out_ext = ext;
   return UI_ERROR_NONE;
+
+cleanup:
+  if (fallback) {
+    ui_css_value_ext_destroy(fallback);
+  }
+  if (env_ref) {
+    C_MULTIPLATFORM_FREE(env_ref);
+  }
+  return rc;
 }
 
 /**
@@ -309,23 +314,36 @@ static ui_error_t create_value_ext_env(const char *name,
  * @return Return value.
  */
 static ui_error_t math_node_destroy(struct ui_css_math_expr *math) {
+  ui_error_t rc = UI_ERROR_NONE;
   if (!math)
-    return UI_ERROR_INVALID_ARGUMENT;
+    return UI_ERROR_NONE;
 
-  ui_css_value_ext_destroy(math->left);
-  if (math->right)
-    ui_css_value_ext_destroy(math->right);
-  if (math->ext)
-    ui_css_value_ext_destroy(math->ext);
+  if (math->left) {
+    rc = ui_error_coalesce_destroy(rc, ui_css_value_ext_destroy(math->left));
+  }
+  if (math->right) {
+    rc = ui_error_coalesce_destroy(rc, ui_css_value_ext_destroy(math->right));
+  }
+  if (math->ext) {
+    rc = ui_error_coalesce_destroy(rc, ui_css_value_ext_destroy(math->ext));
+  }
 
   while (math->next) {
     struct ui_css_math_expr *next = math->next;
     math->next = next->next;
-    ui_css_value_ext_destroy(next->left);
+    if (next->left) {
+      rc = ui_error_coalesce_destroy(rc, ui_css_value_ext_destroy(next->left));
+    }
+    if (next->right) {
+      rc = ui_error_coalesce_destroy(rc, ui_css_value_ext_destroy(next->right));
+    }
+    if (next->ext) {
+      rc = ui_error_coalesce_destroy(rc, ui_css_value_ext_destroy(next->ext));
+    }
     C_MULTIPLATFORM_FREE(next);
   }
   C_MULTIPLATFORM_FREE(math);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**
@@ -334,25 +352,20 @@ static ui_error_t math_node_destroy(struct ui_css_math_expr *math) {
  * @return Return value.
  */
 ui_error_t ui_css_value_ext_destroy(struct ui_css_value_ext *val) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
   if (!val)
     return UI_ERROR_INVALID_ARGUMENT;
   if (val->type == UI_CSS_VALUE_TYPE_MATH) {
-    {
-      rc = math_node_destroy(val->value.math);
-      if (rc != UI_ERROR_NONE)
-        return rc;
+    rc = ui_error_coalesce_destroy(rc, math_node_destroy(val->value.math));
+  } else if (val->type == UI_CSS_VALUE_TYPE_ENV && val->value.env) {
+    if (val->value.env->fallback) {
+      rc = ui_error_coalesce_destroy(
+          rc, ui_css_value_ext_destroy(val->value.env->fallback));
     }
-  } else {
-    if (val->type == UI_CSS_VALUE_TYPE_ENV && val->value.env) {
-      rc = ui_css_value_ext_destroy(val->value.env->fallback);
-      if (rc != UI_ERROR_NONE)
-        return rc;
-      C_MULTIPLATFORM_FREE(val->value.env);
-    }
+    C_MULTIPLATFORM_FREE(val->value.env);
   }
   C_MULTIPLATFORM_FREE(val);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /* We need to properly handle min(), max(), clamp() */

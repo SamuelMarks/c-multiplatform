@@ -38,6 +38,16 @@ extern C_MULTIPLATFORM_EXPORT ui_error_t
 ui_menubar_base_create(struct ui_menubar_base **out_menubar);
 
 /**
+ * @brief Destroys a base menubar component after detaching borrowed item shadow
+ * roots.
+ *
+ * @param menubar The menubar component to destroy.
+ * @return UI_ERROR_NONE on success, or an appropriate error code.
+ */
+extern C_MULTIPLATFORM_EXPORT ui_error_t
+ui_menubar_base_destroy(struct ui_menubar_base *menubar);
+
+/**
  * @brief Appends a top-level menu item to the menubar.
  *
  * @param menubar The menubar component.

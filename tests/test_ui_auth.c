@@ -32,6 +32,19 @@ static ui_error_t on_auth_resolved(void *result_ptr, void *user_data,
   return UI_ERROR_NONE;
 }
 
+static ui_error_t on_auth_resolved_fail(void *result_ptr, void *user_data,
+                                        void **out_result) {
+  enum ui_auth_result *res = (enum ui_auth_result *)result_ptr;
+  if (out_result) {
+  }
+  if (user_data) {
+  }
+  if (res) {
+    C_MULTIPLATFORM_FREE(res);
+  }
+  return UI_ERROR_UNKNOWN;
+}
+
 static ui_error_t on_auth_rejected(ui_error_t err, void *user_data,
                                    void **out_result) {
   if (out_result) {
@@ -151,6 +164,40 @@ int main(void) {
     }
     g_malloc_fail_countdown = -1;
     g_auth_mock_fail = 0;
+    rc = ui_promise_destroy(promise);
+    if (rc != UI_ERROR_NONE) {
+      return 1;
+    }
+
+    /* Fail ui_promise_get_state in unsettled_auth_result_destroy */
+    rc = ui_promise_create(&promise);
+    if (rc != UI_ERROR_NONE) {
+      return 1;
+    }
+    g_auth_mock_fail = 3;
+    rc = ui_auth_request_async(&config, promise);
+    if (rc != UI_ERROR_UNKNOWN) {
+      return 1;
+    }
+    g_auth_mock_fail = 0;
+    rc = ui_promise_destroy(promise);
+    if (rc != UI_ERROR_NONE) {
+      return 1;
+    }
+
+    /* Fulfilled promise whose on_resolve returns error */
+    rc = ui_promise_create(&promise);
+    if (rc != UI_ERROR_NONE) {
+      return 1;
+    }
+    rc = ui_promise_then(promise, on_auth_resolved_fail, NULL, NULL, NULL);
+    if (rc != UI_ERROR_NONE) {
+      return 1;
+    }
+    rc = ui_auth_request_async(&config, promise);
+    if (rc != UI_ERROR_UNKNOWN) {
+      return 1;
+    }
     rc = ui_promise_destroy(promise);
     if (rc != UI_ERROR_NONE) {
       return 1;

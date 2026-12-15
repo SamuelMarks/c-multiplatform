@@ -10,6 +10,7 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force cupertino_spell_check_recompute_bounds failure. */
 int g_cupertino_spell_check_mock_recompute_fail = 0;
 #endif
 
@@ -107,6 +108,7 @@ ui_error_t cupertino_spell_check_toolbar_show(
     struct cupertino_spell_check_toolbar *toolbar, float target_x,
     float target_y, float target_w, float target_h, const char *misspelled_word,
     const char **suggestions, size_t suggestion_count) {
+  struct cupertino_spell_check_toolbar saved;
   size_t i;
   size_t count;
   ui_error_t rc;
@@ -115,6 +117,7 @@ ui_error_t cupertino_spell_check_toolbar_show(
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  saved = *toolbar;
   toolbar->target_x = target_x;
   toolbar->target_y = target_y;
   toolbar->target_w = target_w;
@@ -151,6 +154,7 @@ ui_error_t cupertino_spell_check_toolbar_show(
 
   rc = cupertino_spell_check_recompute_bounds(toolbar);
   if (rc != UI_ERROR_NONE) {
+    *toolbar = saved;
     return rc;
   }
 

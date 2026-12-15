@@ -10,10 +10,10 @@
 #include "ui_grid_list_base.h"
 #include "ui_internal_mem.h"
 #include <stdlib.h>
+#include <string.h>
 /* clang-format on */
 
 /**
- * @struct ui_grid_list_base
  * @struct ui_grid_list_base
  * @brief Represents the internal state and properties of a grid list widget.
  */
@@ -33,7 +33,7 @@ struct ui_grid_list_base {
  */
 ui_error_t ui_grid_list_base_create(struct ui_grid_list_base **out_grid_list,
                                     int columns) {
-  struct ui_grid_list_base *gl;
+  struct ui_grid_list_base *gl = NULL;
   ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_grid_list || columns < 1) {
@@ -48,10 +48,8 @@ ui_error_t ui_grid_list_base_create(struct ui_grid_list_base **out_grid_list,
     goto cleanup;
   }
 
+  memset(gl, 0, sizeof(*gl));
   gl->columns = columns;
-  gl->items = NULL;
-  gl->item_count = 0;
-  gl->item_capacity = 0;
 
   *out_grid_list = gl;
 

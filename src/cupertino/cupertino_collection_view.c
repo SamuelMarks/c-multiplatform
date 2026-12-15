@@ -11,10 +11,19 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force ui_grid_list_base_set_columns failure. */
 int g_cupertino_collection_view_mock_grid_set_columns_fail = 0;
+/** @brief Mock flag to force ui_grid_list_base_destroy failure. */
 int g_cupertino_collection_view_mock_grid_destroy_fail = 0;
+/** @brief Mock flag to force ui_grid_list_base_add_item failure. */
 int g_cupertino_collection_view_mock_grid_add_item_fail = 0;
 
+/**
+ * @brief Mock wrapper for ui_grid_list_base_set_columns.
+ * @param grid_list Grid list base pointer.
+ * @param columns Column count.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t
 mock_grid_list_base_set_columns(struct ui_grid_list_base *grid_list,
                                 int columns) {
@@ -28,19 +37,31 @@ mock_grid_list_base_set_columns(struct ui_grid_list_base *grid_list,
 #define ui_grid_list_base_set_columns mock_grid_list_base_set_columns
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_grid_list_base_destroy.
+ * @param grid_list Grid list base pointer.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t
 mock_grid_list_base_destroy(struct ui_grid_list_base *grid_list) {
   if (g_cupertino_collection_view_mock_grid_destroy_fail) {
-    ui_grid_list_base_destroy(grid_list);
+    (ui_grid_list_base_destroy)(grid_list);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_grid_list_base_destroy(grid_list);
+  return (ui_grid_list_base_destroy)(grid_list);
 }
 #undef ui_grid_list_base_destroy
 /** @cond */
 #define ui_grid_list_base_destroy mock_grid_list_base_destroy
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_grid_list_base_add_item.
+ * @param grid_list Grid list base pointer.
+ * @param rowspan Row span.
+ * @param colspan Column span.
+ * @return UI_ERROR_NONE or mocked error.
+ */
 static ui_error_t
 mock_grid_list_base_add_item(struct ui_grid_list_base *grid_list, int rowspan,
                              int colspan) {
@@ -114,21 +135,19 @@ ui_error_t cupertino_collection_view_create(
 /** @brief cupertino_collection_view_destroy function. */
 ui_error_t
 cupertino_collection_view_destroy(struct cupertino_collection_view *view) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (view == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (view->base != NULL) {
-    rc = ui_grid_list_base_destroy(view->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_grid_list_base_destroy(view->base));
+    view->base = NULL;
   }
 
   C_MULTIPLATFORM_FREE(view);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief cupertino_collection_view_set_breakpoints function. */
@@ -142,21 +161,21 @@ ui_error_t cupertino_collection_view_set_breakpoints(
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  view->layout.compact_column_count = compact;
-  view->layout.regular_column_count = regular;
-  view->layout.wide_column_count = wide;
-
   new_cols =
       calculate_active_columns(view->viewport_width, compact, regular, wide);
   if (new_cols != view->layout.active_column_count) {
-    view->layout.active_column_count = new_cols;
     if (view->base != NULL) {
       rc = ui_grid_list_base_set_columns(view->base, new_cols);
       if (rc != UI_ERROR_NONE) {
         return rc;
       }
     }
+    view->layout.active_column_count = new_cols;
   }
+
+  view->layout.compact_column_count = compact;
+  view->layout.regular_column_count = regular;
+  view->layout.wide_column_count = wide;
 
   return UI_ERROR_NONE;
 }
@@ -171,22 +190,22 @@ ui_error_t cupertino_collection_view_update_viewport(
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  view->viewport_width = width;
-  view->viewport_height = height;
-
   new_cols = calculate_active_columns(width, view->layout.compact_column_count,
                                       view->layout.regular_column_count,
                                       view->layout.wide_column_count);
 
   if (new_cols != view->layout.active_column_count) {
-    view->layout.active_column_count = new_cols;
     if (view->base != NULL) {
       rc = ui_grid_list_base_set_columns(view->base, new_cols);
       if (rc != UI_ERROR_NONE) {
         return rc;
       }
     }
+    view->layout.active_column_count = new_cols;
   }
+
+  view->viewport_width = width;
+  view->viewport_height = height;
 
   return UI_ERROR_NONE;
 }
@@ -239,10 +258,6 @@ ui_error_t cupertino_collection_view_add_group(
     return UI_ERROR_OUT_OF_BOUNDS;
   }
 
-  g_idx = sec->group_count;
-  sec->groups[g_idx] = *group;
-  sec->group_count++;
-
   /* Mirror items into underlying CDK grid primitive */
   if (view->base != NULL) {
     for (i = 0; i < group->item_count; i++) {
@@ -252,6 +267,10 @@ ui_error_t cupertino_collection_view_add_group(
       }
     }
   }
+
+  g_idx = sec->group_count;
+  sec->groups[g_idx] = *group;
+  sec->group_count++;
 
   return UI_ERROR_NONE;
 }

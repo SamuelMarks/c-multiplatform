@@ -403,6 +403,12 @@ static int test_scroll_spy_mock_errors(void) {
   rc = ui_scroll_spy_set_root(spy, NULL, 0);
   assert(rc == UI_ERROR_NONE);
 
+  /* Test 4b: mock observe fail in add_target */
+  g_scroll_spy_mock_fail = 4;
+  rc = ui_scroll_spy_add_target(spy, (struct ui_dom_node *)0x20, 2);
+  assert(rc == UI_ERROR_UNKNOWN);
+  g_scroll_spy_mock_fail = 0;
+
   /* Test 5: mock unobserve fail in remove_target */
   g_scroll_spy_mock_fail = 5;
   rc = ui_scroll_spy_remove_target(spy, target1);

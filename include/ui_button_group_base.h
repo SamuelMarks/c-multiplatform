@@ -38,6 +38,16 @@ extern C_MULTIPLATFORM_EXPORT ui_error_t
 ui_button_group_base_create(struct ui_button_group_base **out_group);
 
 /**
+ * @brief Destroys a base button group component after detaching borrowed child
+ * button shadow roots.
+ *
+ * @param group The button group component to destroy.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+extern C_MULTIPLATFORM_EXPORT ui_error_t
+ui_button_group_base_destroy(struct ui_button_group_base *group);
+
+/**
  * @brief Sets the orientation of the button group.
  *
  * @param group The button group component.

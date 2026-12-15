@@ -11,7 +11,9 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Fault-injection selector for autocomplete unit tests. */
 int g_ac_mock_fail = 0;
+/** @brief Mock open flag for autocomplete popover unit tests. */
 int g_ac_mock_is_open = 0;
 
 /**
@@ -264,6 +266,7 @@ static ui_error_t mock_popover_close(struct ui_popover_base *p) {
 #define ui_popover_base_close mock_popover_close
 /** @endcond */
 
+/** @brief Counter of mock popover_is_open calls. */
 int g_popover_is_open_calls = 0;
 /**
  * @brief mock_popover_is_open.
@@ -363,7 +366,7 @@ mock_selection_model_get_selected_count(struct ui_selection_model *m,
  * @brief mock_selection_model_get_selected.
  * @param m Parameter m.
  * @param items Parameter items.
- * @param limit Parameter limit.
+ * @param capacity Parameter capacity.
  * @return Return value.
  */
 static ui_error_t
@@ -378,6 +381,7 @@ mock_selection_model_get_selected(struct ui_selection_model *m, void **items,
 #define ui_selection_model_get_selected mock_selection_model_get_selected
 /** @endcond */
 
+/** @brief Captured selection model on_change callback for testing. */
 ui_selection_model_on_change_t g_ac_captured_on_change = NULL;
 
 /**
@@ -528,39 +532,82 @@ static ui_error_t autocomplete_cva_set_disabled_state(void *component,
   return ui_input_base_set_disabled(ac->input, is_disabled);
 }
 
-/** @brief partially_created_autocomplete_destroy function. */
+/**
+ * @brief Detaches the input component's shadow root from the autocomplete
+ * shadow root during teardown.
+ * @param root_node Autocomplete shadow root DOM node.
+ * @param input Child input base instance.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t
+autocomplete_detach_input_destroy(struct ui_dom_node *root_node,
+                                  struct ui_input_base *input) {
+  struct ui_component *tmp_comp = NULL;
+  ui_error_t rc = ui_input_base_get_component(input, &tmp_comp);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+  return ui_dom_node_remove_child(root_node, tmp_comp->shadow_root);
+}
+
+/**
+ * @brief Severs any remaining direct child links from a parent DOM node so
+ * borrowed child shadow roots cannot be double-freed if detach failed.
+ * @param parent Parent DOM node.
+ */
+static void autocomplete_sever_children_destroy(struct ui_dom_node *parent) {
+  struct ui_dom_node *child = parent->first_child;
+  while (child) {
+    struct ui_dom_node *next = child->next_sibling;
+    child->parent = NULL;
+    child->previous_sibling = NULL;
+    child->next_sibling = NULL;
+    child = next;
+  }
+  parent->first_child = NULL;
+  parent->last_child = NULL;
+}
+
+/**
+ * @brief Destroys a partially or fully constructed autocomplete widget.
+ * @param ac Autocomplete widget instance.
+ * @param input_attached Non-zero if input's shadow root was appended to root.
+ * @param root_node Unattached root DOM node if not yet transferred to
+ * root_component.
+ * @return First teardown error encountered, or UI_ERROR_NONE.
+ */
 static ui_error_t
 partially_created_autocomplete_destroy(struct ui_autocomplete_base *ac,
                                        int input_attached,
                                        struct ui_dom_node *root_node) {
   ui_error_t rc = UI_ERROR_NONE;
   if (ac->popover) {
-    ui_popover_base_destroy(ac->popover);
+    rc = ui_error_coalesce_destroy(rc, ui_popover_base_destroy(ac->popover));
   }
   if (ac->listbox) {
-    ui_listbox_base_destroy(ac->listbox);
+    rc = ui_error_coalesce_destroy(rc, ui_listbox_base_destroy(ac->listbox));
   }
   if (ac->input) {
-    if (input_attached) {
-      struct ui_component *tmp_comp = NULL;
-      rc = ui_input_base_get_component(ac->input, &tmp_comp);
-      if (rc != UI_ERROR_NONE) {
-        goto cleanup_input;
-      }
-      rc = ui_dom_node_remove_child(ac->root_component->shadow_root,
-                                    tmp_comp->shadow_root);
-      if (rc != UI_ERROR_NONE) {
-        goto cleanup_input;
+    if (input_attached && ac->root_component &&
+        ac->root_component->shadow_root) {
+      ui_error_t detach_rc = autocomplete_detach_input_destroy(
+          ac->root_component->shadow_root, ac->input);
+      if (detach_rc != UI_ERROR_NONE) {
+        rc = ui_error_coalesce_destroy(rc, detach_rc);
+        autocomplete_sever_children_destroy(ac->root_component->shadow_root);
       }
     }
-  cleanup_input:
-    ui_input_base_destroy(ac->input);
+    rc = ui_error_coalesce_destroy(rc, ui_input_base_destroy(ac->input));
   }
   if (ac->root_component) {
-    ui_component_destroy(ac->root_component);
+    if (input_attached && ac->root_component->shadow_root) {
+      autocomplete_sever_children_destroy(ac->root_component->shadow_root);
+    }
+    rc =
+        ui_error_coalesce_destroy(rc, ui_component_destroy(ac->root_component));
   }
   if (root_node) {
-    ui_dom_node_destroy(root_node);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
   }
   C_MULTIPLATFORM_FREE(ac);
   return rc;
@@ -714,7 +761,8 @@ ui_autocomplete_base_create(struct ui_autocomplete_base **out_autocomplete,
   return UI_ERROR_NONE;
 
 cleanup:
-  partially_created_autocomplete_destroy(ac, input_attached, root_node);
+  rc = ui_error_coalesce_destroy(rc, partially_created_autocomplete_destroy(
+                                         ac, input_attached, root_node));
   return rc;
 }
 

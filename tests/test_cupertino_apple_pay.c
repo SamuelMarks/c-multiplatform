@@ -380,8 +380,6 @@ TEST test_apple_pay_mock_failures(void) {
     rc = cupertino_apple_pay_destroy(btn_pay);
     ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
     g_cupertino_apple_pay_mock_base_destroy_fail = 0;
-    rc = cupertino_apple_pay_destroy(btn_pay);
-    ASSERT_EQ(UI_ERROR_NONE, rc);
 
     /* Apple ID: base_create fail */
     g_cupertino_apple_pay_mock_base_create_fail = 1;
@@ -415,8 +413,6 @@ TEST test_apple_pay_mock_failures(void) {
     rc = cupertino_apple_id_button_destroy(btn_id);
     ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
     g_cupertino_apple_pay_mock_base_destroy_fail = 0;
-    rc = cupertino_apple_id_button_destroy(btn_id);
-    ASSERT_EQ(UI_ERROR_NONE, rc);
   }
 #endif
 

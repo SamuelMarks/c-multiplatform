@@ -17,6 +17,7 @@ extern "C" {
 #include <stddef.h>
 /* clang-format on */
 
+/** @brief Forward declaration of application state coordinator. */
 struct app_state;
 
 /**

@@ -6,6 +6,7 @@
 #include "ui_slide_toggle_base.h"
 #include "ui_internal_mem.h"
 #include <stdlib.h>
+#include <string.h>
 /* clang-format on */
 
 /*
@@ -179,39 +180,27 @@ static ui_error_t slide_toggle_cva_set_disabled_state(void *component,
 ui_error_t
 ui_slide_toggle_base_create(struct ui_slide_toggle_base **out_toggle,
                             struct ui_control_value_accessor *out_cva) {
-  struct ui_slide_toggle_base *toggle;
+  struct ui_slide_toggle_base *toggle = NULL;
   ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_toggle) {
-    rc = UI_ERROR_INVALID_ARGUMENT;
-    goto cleanup;
+    return UI_ERROR_INVALID_ARGUMENT;
   }
 
   toggle = (struct ui_slide_toggle_base *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_slide_toggle_base));
   if (!toggle) {
-    rc = UI_ERROR_OUT_OF_MEMORY;
-    goto cleanup;
+    return UI_ERROR_OUT_OF_MEMORY;
   }
-
-  toggle->checked = 0;
-  toggle->disabled = 0;
-  toggle->is_dragging = 0;
-  toggle->drag_offset_x = 0.0f;
-  toggle->drag_start_offset_x = 0.0f;
-
-  toggle->cva_on_change = NULL;
-  toggle->cva_on_change_user_data = NULL;
-  toggle->cva_on_touched = NULL;
-  toggle->cva_on_touched_user_data = NULL;
+  memset(toggle, 0, sizeof(*toggle));
 
   rc = ui_gesture_recognizer_create(&toggle->recognizer);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(toggle);
     goto cleanup;
   }
 
   if (out_cva) {
+    out_cva->component = toggle;
     out_cva->write_value = slide_toggle_cva_write_value;
     out_cva->register_on_change = slide_toggle_cva_register_on_change;
     out_cva->register_on_touched = slide_toggle_cva_register_on_touched;
@@ -219,8 +208,10 @@ ui_slide_toggle_base_create(struct ui_slide_toggle_base **out_toggle,
   }
 
   *out_toggle = toggle;
+  return UI_ERROR_NONE;
 
 cleanup:
+  C_MULTIPLATFORM_FREE(toggle);
   return rc;
 }
 
@@ -234,7 +225,15 @@ ui_error_t ui_slide_toggle_base_destroy(struct ui_slide_toggle_base *toggle) {
   if (!toggle) {
     return UI_ERROR_NONE;
   }
-  rc = ui_gesture_recognizer_destroy(toggle->recognizer);
+  toggle->cva_on_change = NULL;
+  toggle->cva_on_change_user_data = NULL;
+  toggle->cva_on_touched = NULL;
+  toggle->cva_on_touched_user_data = NULL;
+  if (toggle->recognizer) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_gesture_recognizer_destroy(toggle->recognizer));
+    toggle->recognizer = NULL;
+  }
   C_MULTIPLATFORM_FREE(toggle);
   return rc;
 }

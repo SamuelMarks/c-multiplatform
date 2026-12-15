@@ -5,6 +5,7 @@
 /* clang-format off */
 #include "ui_calendar_base.h"
 #include "ui_internal_mem.h"
+#include <string.h>
 /* clang-format on */
 
 /**
@@ -68,10 +69,9 @@ static ui_error_t calendar_cva_write_value(void *component,
 /**
  * @brief calendar_cva_register_on_change.
  * @param component Parameter component.
- * @param new_value Parameter new_value.
+ * @param callback Parameter callback.
  * @param user_data Parameter user_data.
  * @return Return value.
- * @param callback Parameter callback.
  */
 static ui_error_t calendar_cva_register_on_change(
     void *component,
@@ -89,10 +89,9 @@ static ui_error_t calendar_cva_register_on_change(
 /**
  * @brief calendar_cva_register_on_touched.
  * @param component Parameter component.
- * @param user_data) Parameter user_data).
+ * @param callback Parameter callback.
  * @param user_data Parameter user_data.
  * @return Return value.
- * @param callback Parameter callback.
  */
 static ui_error_t calendar_cva_register_on_touched(
     void *component, ui_error_t (*callback)(void *user_data), void *user_data) {
@@ -121,12 +120,6 @@ static ui_error_t calendar_cva_set_disabled_state(void *component,
   return UI_ERROR_NONE;
 }
 
-/**
- * @brief ui_calendar_is_leap_year.
- * @param year Parameter year.
- * @param out_is_leap Parameter out_is_leap.
- * @return Return value.
- */
 /**
  * @brief Determines whether a given year is a Gregorian leap year.
  * @param year Year to test.
@@ -177,6 +170,12 @@ static int get_calendar_day_of_week(int year, int month, int day) {
   return (year + year / 4 - year / 100 + year / 400 + t[month - 1] + day) % 7;
 }
 
+/**
+ * @brief Checks if a year is a leap year.
+ * @param year Year to check.
+ * @param out_is_leap Output pointer receiving 1 if leap year, 0 otherwise.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
 ui_error_t ui_calendar_is_leap_year(int year, int *out_is_leap) {
   if (!out_is_leap) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -239,20 +238,11 @@ ui_error_t ui_calendar_base_create(struct ui_calendar_base **out_calendar,
   if (!cal) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
+  memset(cal, 0, sizeof(*cal));
 
-  cal->has_min = 0;
-  cal->has_max = 0;
-  cal->has_selection = 0;
   cal->view_year = 2026; /* Default fallback */
   cal->view_month = 1;
   cal->start_of_week = UI_SUNDAY;
-  cal->on_select = NULL;
-  cal->on_select_user_data = NULL;
-  cal->cva_on_change = NULL;
-  cal->cva_on_change_user_data = NULL;
-  cal->cva_on_touched = NULL;
-  cal->cva_on_touched_user_data = NULL;
-  cal->is_disabled = 0;
 
   if (out_cva) {
     out_cva->write_value = calendar_cva_write_value;

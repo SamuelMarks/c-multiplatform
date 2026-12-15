@@ -298,14 +298,11 @@ TEST test_list_tile_oom_mock(void) {
   ASSERT_EQ(UI_ERROR_NONE, rc);
   ASSERT(tile != NULL);
 
-  /* Test destroy failure */
+  /* Test destroy failure (Complete Teardown still frees tile) */
   g_cupertino_list_tile_mock_destroy_fail = 1;
   rc = cupertino_list_tile_destroy(tile);
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_cupertino_list_tile_mock_destroy_fail = 0;
-
-  rc = cupertino_list_tile_destroy(tile);
-  ASSERT_EQ(UI_ERROR_NONE, rc);
 #else
   rc = cupertino_list_tile_create(dummy_engine, NULL, &tile);
   ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);

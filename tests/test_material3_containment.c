@@ -879,6 +879,9 @@ TEST test_md3_containment_mock_failures(void) {
   ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
 
   /* Mock 31: aspect ratio set ratio fails */
+  g_md3_containment_mock_fail = 31;
+  rc = md3_aspect_ratio_create(dummy_engine, 1.5f, &ar);
+  ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
   g_md3_containment_mock_fail = 0;
   rc = md3_aspect_ratio_create(dummy_engine, 1.5f, &ar);
   ASSERT_EQ(UI_ERROR_NONE, rc);
@@ -898,6 +901,38 @@ TEST test_md3_containment_mock_failures(void) {
   g_md3_containment_mock_fail = 0;
   rc = md3_avatar_destroy(av);
   ASSERT_EQ(UI_ERROR_NONE, rc);
+
+  /* Mock 33: surface set elevation fails in create and setter */
+  g_md3_containment_mock_fail = 33;
+  rc = md3_surface_create(dummy_engine, MD3_SURFACE_ROLE_SURFACE, 1, &surf);
+  ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+  g_md3_containment_mock_fail = 0;
+  rc = md3_surface_create(dummy_engine, MD3_SURFACE_ROLE_SURFACE, 1, &surf);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  g_md3_containment_mock_fail = 33;
+  rc = md3_surface_set_elevation(surf, 2);
+  ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+  g_md3_containment_mock_fail = 0;
+  rc = md3_surface_destroy(surf);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+
+  /* Mock 34: avatar group set max avatars fails */
+  g_md3_containment_mock_fail = 34;
+  rc = md3_avatar_group_create(dummy_engine, 3, &grp);
+  ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+  g_md3_containment_mock_fail = 0;
+
+  /* Mock 35: swipe action base init fails */
+  g_md3_containment_mock_fail = 35;
+  rc = md3_swipe_action_create(dummy_engine, &act);
+  ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+  g_md3_containment_mock_fail = 0;
+
+  /* Mock 36: skeleton set shape fails */
+  g_md3_containment_mock_fail = 36;
+  rc = md3_skeleton_create(dummy_engine, MD3_SKELETON_CIRCULAR, &skel);
+  ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+  g_md3_containment_mock_fail = 0;
 
   /* Reset mock fail */
   g_md3_containment_mock_fail = 0;

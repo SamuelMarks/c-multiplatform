@@ -93,6 +93,44 @@ static ui_error_t mock_slider_get_component(struct ui_slider_base *sld,
 /** @cond */
 #define ui_slider_base_get_component mock_slider_get_component
 /** @endcond */
+
+/**
+ * @brief Mock wrapper for ui_button_base_set_on_click.
+ * @param btn Button instance.
+ * @param cb Click callback.
+ * @param user_data User context.
+ * @return UI_ERROR_NONE on success, or injected error.
+ */
+static ui_error_t
+mock_button_set_on_click(struct ui_button_base *btn,
+                         ui_error_t (*cb)(struct ui_button_base *, void *),
+                         void *user_data) {
+  if (g_component_registry_mock_fail == 7) {
+    return UI_ERROR_UNKNOWN;
+  }
+  return (ui_button_base_set_on_click)(btn, cb, user_data);
+}
+#undef ui_button_base_set_on_click
+/** @cond */
+#define ui_button_base_set_on_click mock_button_set_on_click
+/** @endcond */
+
+/**
+ * @brief Mock wrapper for ui_slider_base_destroy.
+ * @param sld Slider instance to destroy.
+ * @return UI_ERROR_NONE on success, or injected error after teardown.
+ */
+static ui_error_t mock_slider_destroy(struct ui_slider_base *sld) {
+  if (g_component_registry_mock_fail == 8) {
+    return ui_error_coalesce_destroy(UI_ERROR_UNKNOWN,
+                                     (ui_slider_base_destroy)(sld));
+  }
+  return (ui_slider_base_destroy)(sld);
+}
+#undef ui_slider_base_destroy
+/** @cond */
+#define ui_slider_base_destroy mock_slider_destroy
+/** @endcond */
 #endif
 
 /**
@@ -314,7 +352,12 @@ struct btn_event_adapter {
   void *user_data;
   /** @brief Triggering button */
   struct ui_button_base *btn;
+  /** @brief Next adapter in tracking list */
+  struct btn_event_adapter *next;
 };
+
+/** @brief Tracking list of active button click event adapters. */
+static struct btn_event_adapter *g_btn_event_adapters = NULL;
 
 /** @brief on_button_click_adapter function. */
 static ui_error_t on_button_click_adapter(struct ui_button_base *btn,
@@ -329,7 +372,8 @@ static ui_error_t def_button_event(void *instance, const char *event_name,
                                    ui_error_t (*callback)(void *user_data),
                                    void *user_data) {
   struct ui_button_base *btn = (struct ui_button_base *)instance;
-  struct btn_event_adapter *ad;
+  struct btn_event_adapter *ad = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!btn || !event_name || !callback) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -343,15 +387,48 @@ static ui_error_t def_button_event(void *instance, const char *event_name,
     }
     ad->callback = callback;
     ad->user_data = user_data;
-    return ui_button_base_set_on_click(btn, on_button_click_adapter, ad);
+    ad->btn = btn;
+    ad->next = NULL;
+
+    rc = ui_button_base_set_on_click(btn, on_button_click_adapter, ad);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
+    }
+
+    ad->next = g_btn_event_adapters;
+    g_btn_event_adapters = ad;
+    ad = NULL;
   }
 
-  return UI_ERROR_NONE;
+cleanup:
+  if (ad) {
+    C_MULTIPLATFORM_FREE(ad);
+  }
+  return rc;
 }
 
 /** @brief def_button_destroy function. */
 static ui_error_t def_button_destroy(void *instance) {
-  return ui_button_base_destroy((struct ui_button_base *)instance);
+  struct ui_button_base *btn = (struct ui_button_base *)instance;
+  struct btn_event_adapter *curr = g_btn_event_adapters;
+  struct btn_event_adapter *prev = NULL;
+
+  while (curr) {
+    struct btn_event_adapter *next = curr->next;
+    if (curr->btn == btn) {
+      if (prev) {
+        prev->next = next;
+      } else {
+        g_btn_event_adapters = next;
+      }
+      C_MULTIPLATFORM_FREE(curr);
+    } else {
+      prev = curr;
+    }
+    curr = next;
+  }
+
+  return ui_button_base_destroy(btn);
 }
 
 /* --- ui_input_base wrapper --- */
@@ -628,7 +705,10 @@ def_slider_get_cva(void *instance, struct ui_control_value_accessor *out_cva) {
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
-  ui_slider_base_destroy(dummy);
+  rc = ui_slider_base_destroy(dummy);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
   *out_cva = cva;
   out_cva->component = sld;
   return UI_ERROR_NONE;
@@ -885,9 +965,19 @@ ui_component_registry_get_default(struct ui_component_registry **out_registry) {
  * @return UI_ERROR_NONE on success.
  */
 ui_error_t ui_component_registry_shutdown_default(void) {
+  ui_error_t rc = UI_ERROR_NONE;
+  struct btn_event_adapter *curr = g_btn_event_adapters;
+
+  while (curr) {
+    struct btn_event_adapter *next = curr->next;
+    C_MULTIPLATFORM_FREE(curr);
+    curr = next;
+  }
+  g_btn_event_adapters = NULL;
+
   if (g_default_registry) {
-    ui_component_registry_destroy(g_default_registry);
+    rc = ui_component_registry_destroy(g_default_registry);
     g_default_registry = NULL;
   }
-  return UI_ERROR_NONE;
+  return rc;
 }

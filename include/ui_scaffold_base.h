@@ -49,6 +49,16 @@ extern C_MULTIPLATFORM_EXPORT ui_error_t
 ui_scaffold_base_create(struct ui_scaffold_base **out_scaffold);
 
 /**
+ * @brief Destroys a base scaffold component after detaching borrowed slot child
+ * shadow roots.
+ *
+ * @param scaffold The scaffold component to destroy.
+ * @return UI_ERROR_NONE on success, or an appropriate error code.
+ */
+extern C_MULTIPLATFORM_EXPORT ui_error_t
+ui_scaffold_base_destroy(struct ui_scaffold_base *scaffold);
+
+/**
  * @brief Sets the top app bar component of the scaffold.
  *
  * @param scaffold The scaffold component.

@@ -74,10 +74,9 @@ static ui_error_t chips_cva_write_value(void *component,
 /**
  * @brief chips_cva_register_on_change.
  * @param component Parameter component.
- * @param new_value Parameter new_value.
+ * @param callback Parameter callback.
  * @param user_data Parameter user_data.
  * @return Return value.
- * @param callback Parameter callback.
  */
 static ui_error_t chips_cva_register_on_change(
     void *component,
@@ -95,10 +94,9 @@ static ui_error_t chips_cva_register_on_change(
 /**
  * @brief chips_cva_register_on_touched.
  * @param component Parameter component.
- * @param user_data) Parameter user_data).
+ * @param callback Parameter callback.
  * @param user_data Parameter user_data.
  * @return Return value.
- * @param callback Parameter callback.
  */
 static ui_error_t chips_cva_register_on_touched(
     void *component, ui_error_t (*callback)(void *user_data), void *user_data) {
@@ -144,14 +142,7 @@ ui_error_t ui_chips_base_create(struct ui_chips_base **out_chips,
   if (!chips) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
-  chips->tokens = NULL;
-  chips->count = 0;
-  chips->capacity = 0;
-  chips->cva_on_change = NULL;
-  chips->cva_on_change_user_data = NULL;
-  chips->cva_on_touched = NULL;
-  chips->cva_on_touched_user_data = NULL;
-  chips->is_disabled = 0;
+  memset(chips, 0, sizeof(*chips));
 
   if (out_cva) {
     out_cva->write_value = chips_cva_write_value;

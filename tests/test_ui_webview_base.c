@@ -173,6 +173,25 @@ int main(void) {
     failed = 1;
   }
   g_malloc_fail_countdown = -1;
+
+  /* set_attribute failure after duplicate_string frees tmp cleanly */
+  g_webview_mock_fail = 2;
+  rc = ui_webview_base_set_url(webview, "https://example.com");
+  g_webview_mock_fail = 0;
+  if (rc != UI_ERROR_UNKNOWN) {
+    failed = 1;
+  }
+
+  /* remove_attribute failure when shadow_root is NULL */
+  {
+    struct ui_dom_node *saved_sr = comp->shadow_root;
+    comp->shadow_root = NULL;
+    rc = ui_webview_base_set_url(webview, NULL);
+    comp->shadow_root = saved_sr;
+    if (rc != UI_ERROR_INVALID_ARGUMENT) {
+      failed = 1;
+    }
+  }
 #endif
 
   rc = ui_webview_base_set_url(webview, "https://example.com");

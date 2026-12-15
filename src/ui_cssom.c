@@ -43,40 +43,35 @@ ui_error_t ui_css_stylesheet_create(struct ui_css_stylesheet **out_stylesheet) {
 ui_error_t
 ui_css_stylesheet_register_namespace(struct ui_css_stylesheet *stylesheet,
                                      const char *prefix, const char *uri) {
-  struct ui_css_namespace *ns;
+  struct ui_css_namespace *ns = NULL;
   struct ui_css_namespace *curr;
   char *prefix_copy = NULL;
   char *uri_copy = NULL;
-  ui_error_t err;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!stylesheet || !uri) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (prefix) {
-    err = ((prefix_copy = C_MULTIPLATFORM_STRDUP(prefix))
-               ? UI_ERROR_NONE
-               : UI_ERROR_OUT_OF_MEMORY);
-    if (err != UI_ERROR_NONE) {
-      return err;
+    prefix_copy = C_MULTIPLATFORM_STRDUP(prefix);
+    if (!prefix_copy) {
+      rc = UI_ERROR_OUT_OF_MEMORY;
+      goto cleanup;
     }
   }
 
-  err = ((uri_copy = C_MULTIPLATFORM_STRDUP(uri)) ? UI_ERROR_NONE
-                                                  : UI_ERROR_OUT_OF_MEMORY);
-  if (err != UI_ERROR_NONE) {
-    if (prefix_copy)
-      C_MULTIPLATFORM_FREE(prefix_copy);
-    return err;
+  uri_copy = C_MULTIPLATFORM_STRDUP(uri);
+  if (!uri_copy) {
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
   ns = (struct ui_css_namespace *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_css_namespace));
   if (!ns) {
-    if (prefix_copy)
-      C_MULTIPLATFORM_FREE(prefix_copy);
-    C_MULTIPLATFORM_FREE(uri_copy);
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
   ns->prefix = prefix_copy;
@@ -93,6 +88,15 @@ ui_css_stylesheet_register_namespace(struct ui_css_stylesheet *stylesheet,
   }
 
   return UI_ERROR_NONE;
+
+cleanup:
+  if (prefix_copy) {
+    C_MULTIPLATFORM_FREE(prefix_copy);
+  }
+  if (uri_copy) {
+    C_MULTIPLATFORM_FREE(uri_copy);
+  }
+  return rc;
 }
 
 /**
@@ -116,7 +120,7 @@ ui_error_t ui_css_stylesheet_destroy(struct ui_css_stylesheet *stylesheet) {
   rule = stylesheet->rules;
   while (rule) {
     next_rule = rule->next;
-    ui_css_rule_destroy(rule);
+    ret_rc = ui_error_coalesce_destroy(ret_rc, ui_css_rule_destroy(rule));
     rule = next_rule;
   }
 
@@ -172,9 +176,9 @@ ui_error_t
 ui_css_stylesheet_register_layer(struct ui_css_stylesheet *stylesheet,
                                  const char *name, int *out_order) {
   struct ui_css_layer *curr;
-  struct ui_css_layer *new_layer;
-  char *name_copy;
-  ui_error_t err;
+  struct ui_css_layer *new_layer = NULL;
+  char *name_copy = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!stylesheet || !out_order) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -196,19 +200,17 @@ ui_css_stylesheet_register_layer(struct ui_css_stylesheet *stylesheet,
     curr = curr->next;
   }
 
-  err = ((name_copy = C_MULTIPLATFORM_STRDUP(name)) ? UI_ERROR_NONE
-                                                    : UI_ERROR_OUT_OF_MEMORY);
-  if (err != UI_ERROR_NONE) {
-    {
-      return err;
-    }
+  name_copy = C_MULTIPLATFORM_STRDUP(name);
+  if (!name_copy) {
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
   new_layer = (struct ui_css_layer *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_css_layer));
   if (!new_layer) {
-    C_MULTIPLATFORM_FREE(name_copy);
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
   new_layer->name = name_copy;
@@ -226,6 +228,12 @@ ui_css_stylesheet_register_layer(struct ui_css_stylesheet *stylesheet,
 
   *out_order = new_layer->order;
   return UI_ERROR_NONE;
+
+cleanup:
+  if (name_copy) {
+    C_MULTIPLATFORM_FREE(name_copy);
+  }
+  return rc;
 }
 
 /**
@@ -285,7 +293,8 @@ ui_error_t ui_css_selector_destroy(struct ui_css_selector *sel) {
       C_MULTIPLATFORM_FREE(sel->attr_value);
     }
     if (sel->nested_selector) {
-      ui_css_selector_destroy(sel->nested_selector);
+      ret_rc = ui_error_coalesce_destroy(
+          ret_rc, ui_css_selector_destroy(sel->nested_selector));
     }
     C_MULTIPLATFORM_FREE(sel);
     sel = next_sel;
@@ -303,81 +312,69 @@ ui_error_t ui_css_rule_destroy(struct ui_css_rule *rule) {
   struct ui_css_declaration *next_decl;
   struct ui_css_rule *nested;
   struct ui_css_rule *next_nested;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!rule) {
     return UI_ERROR_NONE;
   }
 
-  if (rule->type == UI_CSS_RULE_TYPE_STYLE) {
-    ui_css_selector_destroy(rule->selectors);
+  if (rule->selectors) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_css_selector_destroy(rule->selectors));
+  }
 
-    decl = rule->declarations;
-    while (decl) {
-      next_decl = decl->next;
+  decl = rule->declarations;
+  while (decl) {
+    next_decl = decl->next;
+    if (decl->property_name) {
       C_MULTIPLATFORM_FREE(decl->property_name);
+    }
+    if (decl->property_value) {
       C_MULTIPLATFORM_FREE(decl->property_value);
-      C_MULTIPLATFORM_FREE(decl);
-      decl = next_decl;
     }
-    nested = rule->nested_rules;
-    while (nested) {
-      next_nested = nested->next;
-      ui_css_rule_destroy(nested);
-      nested = next_nested;
-    }
-  } else if (rule->type == UI_CSS_RULE_TYPE_MEDIA) {
+    C_MULTIPLATFORM_FREE(decl);
+    decl = next_decl;
+  }
+
+  if (rule->media_condition) {
     C_MULTIPLATFORM_FREE(rule->media_condition);
-    nested = rule->nested_rules;
-    while (nested) {
-      next_nested = nested->next;
-      ui_css_rule_destroy(nested);
-      nested = next_nested;
-    }
-  } else if (rule->type == UI_CSS_RULE_TYPE_LAYER) {
-    C_MULTIPLATFORM_FREE(rule->layer_name);
-    nested = rule->nested_rules;
-    while (nested) {
-      next_nested = nested->next;
-      ui_css_rule_destroy(nested);
-      nested = next_nested;
-    }
-  } else if (rule->type == UI_CSS_RULE_TYPE_SCOPE) {
-    if (rule->scope_start) {
-      ui_css_selector_destroy(rule->scope_start);
-    }
-    if (rule->scope_end) {
-      ui_css_selector_destroy(rule->scope_end);
-    }
-    nested = rule->nested_rules;
-    while (nested) {
-      next_nested = nested->next;
-      ui_css_rule_destroy(nested);
-      nested = next_nested;
-    }
-  } else if (rule->type == UI_CSS_RULE_TYPE_SUPPORTS) {
+  }
+  if (rule->supports_condition) {
     C_MULTIPLATFORM_FREE(rule->supports_condition);
-    nested = rule->nested_rules;
-    while (nested) {
-      next_nested = nested->next;
-      ui_css_rule_destroy(nested);
-      nested = next_nested;
-    }
-  } else if (rule->type == UI_CSS_RULE_TYPE_CONTAINER) {
+  }
+  if (rule->container_condition) {
     C_MULTIPLATFORM_FREE(rule->container_condition);
-    nested = rule->nested_rules;
-    while (nested) {
-      next_nested = nested->next;
-      ui_css_rule_destroy(nested);
-      nested = next_nested;
-    }
-  } else if (rule->type == UI_CSS_RULE_TYPE_PROPERTY) {
+  }
+  if (rule->layer_name) {
+    C_MULTIPLATFORM_FREE(rule->layer_name);
+  }
+  if (rule->scope_start) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_css_selector_destroy(rule->scope_start));
+  }
+  if (rule->scope_end) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_css_selector_destroy(rule->scope_end));
+  }
+  if (rule->property_name) {
     C_MULTIPLATFORM_FREE(rule->property_name);
+  }
+  if (rule->property_syntax) {
     C_MULTIPLATFORM_FREE(rule->property_syntax);
+  }
+  if (rule->property_initial_value) {
     C_MULTIPLATFORM_FREE(rule->property_initial_value);
   }
 
+  nested = rule->nested_rules;
+  while (nested) {
+    next_nested = nested->next;
+    rc = ui_error_coalesce_destroy(rc, ui_css_rule_destroy(nested));
+    nested = next_nested;
+  }
+
   C_MULTIPLATFORM_FREE(rule);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**
@@ -390,29 +387,28 @@ ui_error_t ui_css_rule_destroy(struct ui_css_rule *rule) {
 ui_error_t ui_css_rule_append_selector(struct ui_css_rule *rule,
                                        enum ui_css_selector_type type,
                                        const char *value) {
-  struct ui_css_selector *sel;
+  struct ui_css_selector *sel = NULL;
   struct ui_css_selector *curr;
   char *val_copy = NULL;
-  ui_error_t err;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!rule || (type != UI_CSS_SELECTOR_TYPE_UNIVERSAL && !value)) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (value) {
-    err = ((val_copy = C_MULTIPLATFORM_STRDUP(value)) ? UI_ERROR_NONE
-                                                      : UI_ERROR_OUT_OF_MEMORY);
-    if (err != UI_ERROR_NONE) {
-      return err;
+    val_copy = C_MULTIPLATFORM_STRDUP(value);
+    if (!val_copy) {
+      rc = UI_ERROR_OUT_OF_MEMORY;
+      goto cleanup;
     }
   }
 
   sel = (struct ui_css_selector *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_css_selector));
   if (!sel) {
-    if (val_copy)
-      C_MULTIPLATFORM_FREE(val_copy);
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
   sel->type = type;
@@ -432,6 +428,12 @@ ui_error_t ui_css_rule_append_selector(struct ui_css_rule *rule,
   }
 
   return UI_ERROR_NONE;
+
+cleanup:
+  if (val_copy) {
+    C_MULTIPLATFORM_FREE(val_copy);
+  }
+  return rc;
 }
 
 /* \brief ui_css_rule_append_selector_attr
@@ -441,40 +443,35 @@ ui_error_t ui_css_rule_append_selector_attr(struct ui_css_rule *rule,
                                             const char *attr_name,
                                             enum ui_css_attr_operator attr_op,
                                             const char *attr_value) {
-  struct ui_css_selector *sel;
+  struct ui_css_selector *sel = NULL;
   struct ui_css_selector *curr;
   char *name_copy = NULL;
   char *val_copy = NULL;
-  ui_error_t err;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!rule || !attr_name) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  err = ((name_copy = C_MULTIPLATFORM_STRDUP(attr_name))
-             ? UI_ERROR_NONE
-             : UI_ERROR_OUT_OF_MEMORY);
-  if (err != UI_ERROR_NONE) {
-    return err;
+  name_copy = C_MULTIPLATFORM_STRDUP(attr_name);
+  if (!name_copy) {
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
   if (attr_value && attr_op != UI_CSS_ATTR_OP_NONE) {
-    err = ((val_copy = C_MULTIPLATFORM_STRDUP(attr_value))
-               ? UI_ERROR_NONE
-               : UI_ERROR_OUT_OF_MEMORY);
-    if (err != UI_ERROR_NONE) {
-      C_MULTIPLATFORM_FREE(name_copy);
-      return err;
+    val_copy = C_MULTIPLATFORM_STRDUP(attr_value);
+    if (!val_copy) {
+      rc = UI_ERROR_OUT_OF_MEMORY;
+      goto cleanup;
     }
   }
 
   sel = (struct ui_css_selector *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_css_selector));
   if (!sel) {
-    C_MULTIPLATFORM_FREE(name_copy);
-    if (val_copy)
-      C_MULTIPLATFORM_FREE(val_copy);
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
   sel->type = UI_CSS_SELECTOR_TYPE_ATTRIBUTE;
@@ -494,6 +491,15 @@ ui_error_t ui_css_rule_append_selector_attr(struct ui_css_rule *rule,
   }
 
   return UI_ERROR_NONE;
+
+cleanup:
+  if (name_copy) {
+    C_MULTIPLATFORM_FREE(name_copy);
+  }
+  if (val_copy) {
+    C_MULTIPLATFORM_FREE(val_copy);
+  }
+  return rc;
 }
 
 /**
@@ -508,37 +514,33 @@ ui_error_t ui_css_rule_append_declaration(struct ui_css_rule *rule,
                                           const char *property_name,
                                           const char *property_value,
                                           int is_important) {
-  struct ui_css_declaration *decl;
+  struct ui_css_declaration *decl = NULL;
   struct ui_css_declaration *curr;
   char *name_copy = NULL;
   char *val_copy = NULL;
-  ui_error_t err;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!rule || !property_name || !property_value) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  err = ((name_copy = C_MULTIPLATFORM_STRDUP(property_name))
-             ? UI_ERROR_NONE
-             : UI_ERROR_OUT_OF_MEMORY);
-  if (err != UI_ERROR_NONE) {
-    return err;
+  name_copy = C_MULTIPLATFORM_STRDUP(property_name);
+  if (!name_copy) {
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
-  err = ((val_copy = C_MULTIPLATFORM_STRDUP(property_value))
-             ? UI_ERROR_NONE
-             : UI_ERROR_OUT_OF_MEMORY);
-  if (err != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(name_copy);
-    return err;
+  val_copy = C_MULTIPLATFORM_STRDUP(property_value);
+  if (!val_copy) {
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
   decl = (struct ui_css_declaration *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_css_declaration));
   if (!decl) {
-    C_MULTIPLATFORM_FREE(name_copy);
-    C_MULTIPLATFORM_FREE(val_copy);
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
   decl->property_name = name_copy;
@@ -556,6 +558,15 @@ ui_error_t ui_css_rule_append_declaration(struct ui_css_rule *rule,
   }
 
   return UI_ERROR_NONE;
+
+cleanup:
+  if (name_copy) {
+    C_MULTIPLATFORM_FREE(name_copy);
+  }
+  if (val_copy) {
+    C_MULTIPLATFORM_FREE(val_copy);
+  }
+  return rc;
 }
 
 /**
@@ -1040,10 +1051,10 @@ static ui_error_t append_computed_declaration(
     const char *property_value, int is_important, int layer_order, int spec_a,
     int spec_b, int spec_c, int source_order) {
   struct ui_css_computed_property *curr;
-  struct ui_css_computed_property *new_prop;
+  struct ui_css_computed_property *new_prop = NULL;
   char *name_copy = NULL;
   char *val_copy = NULL;
-  ui_error_t err;
+  ui_error_t rc = UI_ERROR_NONE;
 
   /* Check if already exists to handle cascade */
   curr = style->properties;
@@ -1090,6 +1101,9 @@ static ui_error_t append_computed_declaration(
 
     replace:
       val_copy = C_MULTIPLATFORM_STRDUP(property_value);
+      if (!val_copy) {
+        return UI_ERROR_OUT_OF_MEMORY;
+      }
       C_MULTIPLATFORM_FREE(curr->property_value);
       curr->property_value = val_copy;
       curr->is_important = is_important;
@@ -1103,27 +1117,23 @@ static ui_error_t append_computed_declaration(
     curr = curr->next;
   }
 
-  err = ((name_copy = C_MULTIPLATFORM_STRDUP(property_name))
-             ? UI_ERROR_NONE
-             : UI_ERROR_OUT_OF_MEMORY);
-  if (err != UI_ERROR_NONE) {
-    return err;
+  name_copy = C_MULTIPLATFORM_STRDUP(property_name);
+  if (!name_copy) {
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
-  err = ((val_copy = C_MULTIPLATFORM_STRDUP(property_value))
-             ? UI_ERROR_NONE
-             : UI_ERROR_OUT_OF_MEMORY);
-  if (err != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(name_copy);
-    return err;
+  val_copy = C_MULTIPLATFORM_STRDUP(property_value);
+  if (!val_copy) {
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
   new_prop = (struct ui_css_computed_property *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_css_computed_property));
   if (!new_prop) {
-    C_MULTIPLATFORM_FREE(name_copy);
-    C_MULTIPLATFORM_FREE(val_copy);
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
   new_prop->property_name = name_copy;
@@ -1137,6 +1147,15 @@ static ui_error_t append_computed_declaration(
   new_prop->next = style->properties;
   style->properties = new_prop;
   return UI_ERROR_NONE;
+
+cleanup:
+  if (name_copy) {
+    C_MULTIPLATFORM_FREE(name_copy);
+  }
+  if (val_copy) {
+    C_MULTIPLATFORM_FREE(val_copy);
+  }
+  return rc;
 }
 
 /**
@@ -1676,8 +1695,10 @@ ui_error_t ui_css_variable_store_destroy(struct ui_css_variable_store *store) {
  */
 ui_error_t ui_css_variable_store_set(struct ui_css_variable_store *store,
                                      const char *name, const char *value) {
-  struct ui_css_variable *var;
-  ui_error_t rc;
+  struct ui_css_variable *var = NULL;
+  char *name_copy = NULL;
+  char *val_copy = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!store || !name || !value)
     return UI_ERROR_INVALID_ARGUMENT;
@@ -1686,11 +1707,9 @@ ui_error_t ui_css_variable_store_set(struct ui_css_variable_store *store,
   var = store->variables;
   while (var) {
     if (strcmp(var->name, name) == 0) {
-      char *new_val;
-      rc = ((new_val = C_MULTIPLATFORM_STRDUP(value)) ? UI_ERROR_NONE
-                                                      : UI_ERROR_OUT_OF_MEMORY);
-      if (rc != UI_ERROR_NONE)
-        return rc;
+      char *new_val = C_MULTIPLATFORM_STRDUP(value);
+      if (!new_val)
+        return UI_ERROR_OUT_OF_MEMORY;
       C_MULTIPLATFORM_FREE(var->value);
       var->value = new_val;
       return UI_ERROR_NONE;
@@ -1700,27 +1719,37 @@ ui_error_t ui_css_variable_store_set(struct ui_css_variable_store *store,
 
   var = (struct ui_css_variable *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_css_variable));
-  if (!var)
-    return UI_ERROR_OUT_OF_MEMORY;
-
-  rc = ((var->name = C_MULTIPLATFORM_STRDUP(name)) ? UI_ERROR_NONE
-                                                   : UI_ERROR_OUT_OF_MEMORY);
-  if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(var);
-    return rc;
+  if (!var) {
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
-  rc = ((var->value = C_MULTIPLATFORM_STRDUP(value)) ? UI_ERROR_NONE
-                                                     : UI_ERROR_OUT_OF_MEMORY);
-  if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(var->name);
-    C_MULTIPLATFORM_FREE(var);
-    return rc;
+  name_copy = C_MULTIPLATFORM_STRDUP(name);
+  if (!name_copy) {
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
+  val_copy = C_MULTIPLATFORM_STRDUP(value);
+  if (!val_copy) {
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
+  }
+
+  var->name = name_copy;
+  var->value = val_copy;
   var->next = store->variables;
   store->variables = var;
   return UI_ERROR_NONE;
+
+cleanup:
+  if (name_copy) {
+    C_MULTIPLATFORM_FREE(name_copy);
+  }
+  if (var) {
+    C_MULTIPLATFORM_FREE(var);
+  }
+  return rc;
 }
 
 /* \brief ui_error
@@ -1748,18 +1777,19 @@ ui_error_t ui_css_resolve_variables(const struct ui_css_variable_store *store,
       size_t len = (size_t)(end - start) - 4;
       struct ui_css_variable *var;
 
-      /* len fits */
-      UI_STRNCPY(var_name, sizeof(var_name), start + 4, len);
-      var_name[len] = '\0';
+      if (len < sizeof(var_name)) {
+        UI_STRNCPY(var_name, sizeof(var_name), start + 4, len);
+        var_name[len] = '\0';
 
-      var = store->variables;
-      while (var) {
-        if (strcmp(var->name, var_name) == 0) {
-          return (*out_resolved = C_MULTIPLATFORM_STRDUP(var->value))
-                     ? UI_ERROR_NONE
-                     : UI_ERROR_OUT_OF_MEMORY;
+        var = store->variables;
+        while (var) {
+          if (strcmp(var->name, var_name) == 0) {
+            return (*out_resolved = C_MULTIPLATFORM_STRDUP(var->value))
+                       ? UI_ERROR_NONE
+                       : UI_ERROR_OUT_OF_MEMORY;
+          }
+          var = var->next;
         }
-        var = var->next;
       }
     }
   }

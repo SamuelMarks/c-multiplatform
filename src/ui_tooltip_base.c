@@ -25,9 +25,10 @@ int g_tooltip_mock_fail = 0;
  */
 static ui_error_t mock_tooltip_dom_node_destroy(struct ui_dom_node *node) {
   if (g_tooltip_mock_fail == 1) {
+    (ui_dom_node_destroy)(node);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_dom_node_destroy(node);
+  return (ui_dom_node_destroy)(node);
 }
 /** @cond */
 #define ui_dom_node_destroy mock_tooltip_dom_node_destroy
@@ -80,9 +81,10 @@ mock_tooltip_overlay_director_unmount(struct ui_overlay_director *director,
  */
 static ui_error_t mock_tooltip_component_destroy(struct ui_component *comp) {
   if (g_tooltip_mock_fail == 5) {
+    (ui_component_destroy)(comp);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_component_destroy(comp);
+  return (ui_component_destroy)(comp);
 }
 /** @cond */
 #define ui_component_destroy mock_tooltip_component_destroy
@@ -179,8 +181,8 @@ struct ui_tooltip_base {
 /** @brief ui_tooltip_base_create function. */
 ui_error_t ui_tooltip_base_create(struct ui_tooltip_base **out_tooltip,
                                   const struct ui_tooltip_config *config) {
-  struct ui_tooltip_base *tooltip;
-  ui_error_t rc;
+  struct ui_tooltip_base *tooltip = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_tooltip || !config)
     return UI_ERROR_INVALID_ARGUMENT;
@@ -190,20 +192,21 @@ ui_error_t ui_tooltip_base_create(struct ui_tooltip_base **out_tooltip,
   if (!tooltip)
     return UI_ERROR_OUT_OF_MEMORY;
 
+  memset(tooltip, 0, sizeof(struct ui_tooltip_base));
   tooltip->config = *config;
   tooltip->state = UI_TOOLTIP_STATE_IDLE;
-  tooltip->state_enter_time = 0.0;
-  tooltip->text = NULL;
-  tooltip->active_overlay = NULL;
 
   rc = ui_component_create(&tooltip->overlay_component);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(tooltip);
-    return rc;
+    goto cleanup;
   }
 
   *out_tooltip = tooltip;
   return UI_ERROR_NONE;
+
+cleanup:
+  C_MULTIPLATFORM_FREE(tooltip);
+  return rc;
 }
 
 /** @brief ui_tooltip_base_destroy function. */
@@ -211,13 +214,14 @@ ui_error_t ui_tooltip_base_destroy(struct ui_tooltip_base *tooltip) {
   ui_error_t rc = UI_ERROR_NONE;
   if (!tooltip)
     return UI_ERROR_NONE;
+  tooltip->open_signal = NULL;
+  tooltip->animating_signal = NULL;
+  tooltip->active_overlay = NULL;
   if (tooltip->text)
     C_MULTIPLATFORM_FREE(tooltip->text);
   if (tooltip->overlay_component) {
-    ui_error_t rc_cleanup = ui_component_destroy(tooltip->overlay_component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(
+        rc, ui_component_destroy(tooltip->overlay_component));
   }
   /* Note: active_overlay lifecycle is managed by overlay_director unmount */
   C_MULTIPLATFORM_FREE(tooltip);
@@ -227,26 +231,27 @@ ui_error_t ui_tooltip_base_destroy(struct ui_tooltip_base *tooltip) {
 /** @brief ui_tooltip_base_set_text function. */
 ui_error_t ui_tooltip_base_set_text(struct ui_tooltip_base *tooltip,
                                     const char *text) {
+  char *new_text = NULL;
   size_t len;
   if (!tooltip)
     return UI_ERROR_INVALID_ARGUMENT;
 
-  if (tooltip->text) {
-    C_MULTIPLATFORM_FREE(tooltip->text);
-    tooltip->text = NULL;
-  }
-
   if (text) {
     len = strlen(text);
-    tooltip->text = (char *)C_MULTIPLATFORM_MALLOC(len + 1);
-    if (!tooltip->text)
+    new_text = (char *)C_MULTIPLATFORM_MALLOC(len + 1);
+    if (!new_text)
       return UI_ERROR_OUT_OF_MEMORY;
 #if defined(_MSC_VER)
-    strcpy_s(tooltip->text, len + 1, text);
+    strcpy_s(new_text, len + 1, text);
 #else
-    strcpy(tooltip->text, text);
+    strcpy(new_text, text);
 #endif
   }
+
+  if (tooltip->text) {
+    C_MULTIPLATFORM_FREE(tooltip->text);
+  }
+  tooltip->text = new_text;
   return UI_ERROR_NONE;
 }
 
@@ -452,9 +457,9 @@ ui_error_t ui_tooltip_base_render(struct ui_tooltip_base *tooltip,
   char style_buf[256];
   struct ui_dom_node *root_node = NULL;
   struct ui_dom_node *text_node = NULL;
+  struct ui_dom_node *old_shadow = NULL;
   int is_visible = 0;
-  ui_error_t rc;
-  ui_error_t rc_cleanup;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!tooltip || !director || !trigger_layout || !anchor_config)
     return UI_ERROR_INVALID_ARGUMENT;
@@ -498,8 +503,7 @@ ui_error_t ui_tooltip_base_render(struct ui_tooltip_base *tooltip,
 
   rc = ui_dom_node_set_attribute(root_node, "role", "tooltip");
   if (rc != UI_ERROR_NONE) {
-    ui_dom_node_destroy(root_node);
-    return rc;
+    goto cleanup;
   }
 
 #if defined(_MSC_VER)
@@ -511,58 +515,61 @@ ui_error_t ui_tooltip_base_render(struct ui_tooltip_base *tooltip,
 #endif
   rc = ui_dom_node_set_attribute(root_node, "style", style_buf);
   if (rc != UI_ERROR_NONE) {
-    ui_dom_node_destroy(root_node);
-    return rc;
+    goto cleanup;
   }
 
   if (tooltip->text) {
+    size_t len;
     rc = ui_dom_node_create(UI_DOM_NODE_TYPE_TEXT, &text_node);
     if (rc != UI_ERROR_NONE) {
-      ui_dom_node_destroy(root_node);
-      return rc;
+      goto cleanup;
     }
 
-    {
-      /* Direct member access for text content to simulate standard DOM text
-       * node logic */
-      size_t len = strlen(tooltip->text);
-      text_node->text_content = (char *)C_MULTIPLATFORM_MALLOC(len + 1);
-      if (!text_node->text_content) {
-        ui_dom_node_destroy(text_node);
-        ui_dom_node_destroy(root_node);
-        return UI_ERROR_OUT_OF_MEMORY;
-      }
-#if defined(_MSC_VER)
-      strcpy_s(text_node->text_content, len + 1, tooltip->text);
-#else
-      strcpy(text_node->text_content, tooltip->text);
-#endif
+    len = strlen(tooltip->text);
+    text_node->text_content = (char *)C_MULTIPLATFORM_MALLOC(len + 1);
+    if (!text_node->text_content) {
+      rc = UI_ERROR_OUT_OF_MEMORY;
+      goto cleanup;
     }
+#if defined(_MSC_VER)
+    strcpy_s(text_node->text_content, len + 1, tooltip->text);
+#else
+    strcpy(text_node->text_content, tooltip->text);
+#endif
     rc = ui_dom_node_append_child(root_node, text_node);
     if (rc != UI_ERROR_NONE) {
-      ui_dom_node_destroy(text_node);
-      ui_dom_node_destroy(root_node);
-      return rc;
+      goto cleanup;
     }
   }
 
   if (tooltip->overlay_component->shadow_root) {
-    rc_cleanup = ui_dom_node_destroy(tooltip->overlay_component->shadow_root);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      ui_dom_node_destroy(root_node);
-      return rc_cleanup;
+    old_shadow = tooltip->overlay_component->shadow_root;
+    tooltip->overlay_component->shadow_root = NULL;
+    rc = ui_dom_node_destroy(old_shadow);
+    if (rc != UI_ERROR_NONE) {
+      goto cleanup;
     }
   }
   tooltip->overlay_component->shadow_root = root_node;
+  root_node = NULL;
 
   /* Mount to director */
   rc = ui_overlay_director_mount_component(director, tooltip->overlay_component,
                                            9999, &tooltip->active_overlay);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
 
   return UI_ERROR_NONE;
+
+cleanup:
+  if (text_node && !text_node->parent) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(text_node));
+  }
+  if (root_node) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
+  }
+  return rc;
 }
 
 /** @brief ui_tooltip_base_bind_open function. */

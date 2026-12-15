@@ -46,9 +46,10 @@ static ui_error_t mock_ui_dom_node_append_child(struct ui_dom_node *parent,
  */
 static ui_error_t mock_table_dom_node_destroy(struct ui_dom_node *node) {
   if (g_table_mock_fail == 1) {
+    (ui_dom_node_destroy)(node);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_dom_node_destroy(node);
+  return (ui_dom_node_destroy)(node);
 }
 /** @cond */
 #define ui_dom_node_destroy mock_table_dom_node_destroy
@@ -126,10 +127,10 @@ struct ui_table_base {
  */
 ui_error_t ui_table_base_create(struct ui_table_base **out_table,
                                 const struct ui_table_model *model) {
-  struct ui_table_base *table;
+  struct ui_table_base *table = NULL;
   size_t num_cols;
   size_t i;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!out_table || !model || !model->get_row_count ||
       !model->get_column_count || !model->render_cell ||
@@ -142,6 +143,7 @@ ui_error_t ui_table_base_create(struct ui_table_base **out_table,
   if (!table)
     return UI_ERROR_OUT_OF_MEMORY;
 
+  memset(table, 0, sizeof(struct ui_table_base));
   table->model = *model;
   table->sort_config.active_column_index = 0;
   table->sort_config.direction = UI_TABLE_SORT_NONE;
@@ -151,8 +153,7 @@ ui_error_t ui_table_base_create(struct ui_table_base **out_table,
 
   rc = ui_selection_model_create(&table->selection_model);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(table);
-    return rc;
+    goto cleanup;
   }
 
   num_cols = model->get_column_count(model->user_data);
@@ -163,9 +164,8 @@ ui_error_t ui_table_base_create(struct ui_table_base **out_table,
         (struct ui_table_column_config *)C_MULTIPLATFORM_MALLOC(
             (size_t)num_cols * sizeof(struct ui_table_column_config));
     if (!table->col_configs) {
-      ui_selection_model_destroy(table->selection_model);
-      C_MULTIPLATFORM_FREE(table);
-      return UI_ERROR_OUT_OF_MEMORY;
+      rc = UI_ERROR_OUT_OF_MEMORY;
+      goto cleanup;
     }
     for (i = 0; i < num_cols; i++) {
       table->col_configs[i].sizing = UI_TABLE_COLUMN_FLEX;
@@ -179,6 +179,14 @@ ui_error_t ui_table_base_create(struct ui_table_base **out_table,
 
   *out_table = table;
   return UI_ERROR_NONE;
+
+cleanup:
+  if (table->selection_model) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_selection_model_destroy(table->selection_model));
+  }
+  C_MULTIPLATFORM_FREE(table);
+  return rc;
 }
 
 /**
@@ -187,14 +195,21 @@ ui_error_t ui_table_base_create(struct ui_table_base **out_table,
  * @return UI_ERROR_NONE on success.
  */
 ui_error_t ui_table_base_destroy(struct ui_table_base *table) {
+  ui_error_t rc = UI_ERROR_NONE;
+
   if (!table)
     return UI_ERROR_NONE;
-  ui_selection_model_destroy(table->selection_model);
+
+  table->data_signal = NULL;
+  if (table->selection_model) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_selection_model_destroy(table->selection_model));
+  }
   if (table->col_configs) {
     C_MULTIPLATFORM_FREE(table->col_configs);
   }
   C_MULTIPLATFORM_FREE(table);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**
@@ -268,8 +283,7 @@ ui_error_t ui_table_base_set_pagination_config(
 /**
  * @brief Helper function to get ARIA string for sort direction.
  * @param dir The sort direction.
- * @param out_str Pointer to receive the corresponding ARIA string.
- * @return UI_ERROR_NONE on success, or an error code.
+ * @return Corresponding ARIA sort string.
  */
 static const char *get_aria_sort_string(enum ui_table_sort_direction dir) {
   switch (dir) {
@@ -293,9 +307,11 @@ ui_error_t ui_table_base_render(struct ui_table_base *table,
   struct ui_dom_node *table_root = NULL;
   struct ui_dom_node *thead = NULL;
   struct ui_dom_node *header_row = NULL;
+  struct ui_dom_node *header_cell = NULL;
   struct ui_dom_node *tbody = NULL;
-  ui_error_t rc;
-  ui_error_t rc_cleanup = UI_ERROR_NONE;
+  struct ui_dom_node *row = NULL;
+  struct ui_dom_node *cell = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
   size_t i, j;
   size_t total_rows, total_cols;
   size_t start_row, end_row;
@@ -325,7 +341,6 @@ ui_error_t ui_table_base_render(struct ui_table_base *table,
     goto cleanup;
   rc = ui_dom_node_append_child(table_root, thead);
   if (rc != UI_ERROR_NONE) {
-    rc_cleanup = ui_dom_node_destroy(thead);
     goto cleanup;
   }
   rc = ui_dom_node_set_attribute(thead, "role", "rowgroup");
@@ -337,7 +352,6 @@ ui_error_t ui_table_base_render(struct ui_table_base *table,
     goto cleanup;
   rc = ui_dom_node_append_child(thead, header_row);
   if (rc != UI_ERROR_NONE) {
-    rc_cleanup = ui_dom_node_destroy(header_row);
     goto cleanup;
   }
   rc = ui_dom_node_set_attribute(header_row, "role", "row");
@@ -345,15 +359,14 @@ ui_error_t ui_table_base_render(struct ui_table_base *table,
     goto cleanup;
 
   for (j = 0; j < total_cols; j++) {
-    struct ui_dom_node *header_cell;
     struct ui_table_column_config *cfg = &table->col_configs[j];
+    header_cell = NULL;
 
     rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &header_cell);
     if (rc != UI_ERROR_NONE)
       goto cleanup;
     rc = ui_dom_node_append_child(header_row, header_cell);
     if (rc != UI_ERROR_NONE) {
-      rc_cleanup = ui_dom_node_destroy(header_cell);
       goto cleanup;
     }
 
@@ -396,7 +409,6 @@ ui_error_t ui_table_base_render(struct ui_table_base *table,
     goto cleanup;
   rc = ui_dom_node_append_child(table_root, tbody);
   if (rc != UI_ERROR_NONE) {
-    rc_cleanup = ui_dom_node_destroy(tbody);
     goto cleanup;
   }
   rc = ui_dom_node_set_attribute(tbody, "role", "rowgroup");
@@ -417,15 +429,14 @@ ui_error_t ui_table_base_render(struct ui_table_base *table,
   }
 
   for (i = start_row; i < end_row; i++) {
-    struct ui_dom_node *row;
     int is_selected = 0;
+    row = NULL;
 
     rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &row);
     if (rc != UI_ERROR_NONE)
       goto cleanup;
     rc = ui_dom_node_append_child(tbody, row);
     if (rc != UI_ERROR_NONE) {
-      rc_cleanup = ui_dom_node_destroy(row);
       goto cleanup;
     }
 
@@ -445,15 +456,14 @@ ui_error_t ui_table_base_render(struct ui_table_base *table,
     }
 
     for (j = 0; j < total_cols; j++) {
-      struct ui_dom_node *cell;
       struct ui_table_column_config *cfg = &table->col_configs[j];
+      cell = NULL;
 
       rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &cell);
       if (rc != UI_ERROR_NONE)
         goto cleanup;
       rc = ui_dom_node_append_child(row, cell);
       if (rc != UI_ERROR_NONE) {
-        rc_cleanup = ui_dom_node_destroy(cell);
         goto cleanup;
       }
 
@@ -491,12 +501,26 @@ ui_error_t ui_table_base_render(struct ui_table_base *table,
   return UI_ERROR_NONE;
 
 cleanup:
-  if (rc_cleanup != UI_ERROR_NONE) {
-    rc = rc_cleanup;
+  if (cell && !cell->parent) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(cell));
   }
-  rc_cleanup = ui_dom_node_destroy(table_root);
-  if (rc_cleanup != UI_ERROR_NONE) {
-    rc = rc_cleanup;
+  if (row && !row->parent) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(row));
+  }
+  if (tbody && !tbody->parent) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(tbody));
+  }
+  if (header_cell && !header_cell->parent) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(header_cell));
+  }
+  if (header_row && !header_row->parent) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(header_row));
+  }
+  if (thead && !thead->parent) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(thead));
+  }
+  if (table_root && !table_root->parent) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(table_root));
   }
   return rc;
 }

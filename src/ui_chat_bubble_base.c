@@ -8,6 +8,7 @@
 #include "ui_arena.h"
 #include "ui_error.h"
 #include <stddef.h>
+#include <string.h>
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
@@ -91,56 +92,70 @@ ui_error_t
 ui_chat_bubble_base_create(struct ui_arena *arena,
                            const struct ui_chat_bubble_config *config,
                            struct ui_chat_bubble_base **out_bubble) {
-  ui_error_t err;
-  void *ptr;
+  ui_error_t rc = UI_ERROR_NONE;
+  void *ptr = NULL;
+  struct ui_chat_bubble_base *bubble = NULL;
+  ui_int32 packed = 0;
   union ui_signal_payload initial_payload;
 
   if (!arena || !config || !out_bubble) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  err = ui_arena_alloc(arena, sizeof(struct ui_chat_bubble_base), 8, &ptr);
+  rc = ui_arena_alloc(arena, sizeof(struct ui_chat_bubble_base), 8, &ptr);
 #ifdef UI_TEST_MOCK_ALLOC
-  {
+  if (rc == UI_ERROR_NONE) {
     void *dummy = C_MULTIPLATFORM_MALLOC(1);
     if (!dummy) {
-      err = UI_ERROR_OUT_OF_MEMORY;
+      rc = UI_ERROR_OUT_OF_MEMORY;
     } else {
       C_MULTIPLATFORM_FREE(dummy);
     }
   }
 #endif
-  if (err != UI_ERROR_NONE)
-    return err;
-
-  *out_bubble = (struct ui_chat_bubble_base *)ptr;
-  (*out_bubble)->arena = arena;
-  (*out_bubble)->config = *config;
-
-  {
-    ui_int32 packed = 0;
-    err = pack_config(config, &packed);
-    if (err != UI_ERROR_NONE)
-      return err;
-    initial_payload.int_val = packed;
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
-  err = ui_signal_create(arena, initial_payload, UI_SIGNAL_TYPE_INT32,
-                         int_equality, NULL, UI_SIGNAL_MODE_SINGLE_THREADED,
-                         &(*out_bubble)->config_signal);
+
+  rc = pack_config(config, &packed);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+
+  bubble = (struct ui_chat_bubble_base *)ptr;
+  memset(bubble, 0, sizeof(*bubble));
+  bubble->arena = arena;
+  bubble->config = *config;
+
+  memset(&initial_payload, 0, sizeof(initial_payload));
+  initial_payload.int_val = packed;
+  rc = ui_signal_create(arena, initial_payload, UI_SIGNAL_TYPE_INT32,
+                        int_equality, NULL, UI_SIGNAL_MODE_SINGLE_THREADED,
+                        &bubble->config_signal);
 #ifdef UI_TEST_MOCK_ALLOC
-  {
+  if (rc == UI_ERROR_NONE) {
     void *dummy = C_MULTIPLATFORM_MALLOC(1);
     if (!dummy) {
-      err = UI_ERROR_OUT_OF_MEMORY;
+      rc = UI_ERROR_OUT_OF_MEMORY;
     } else {
       C_MULTIPLATFORM_FREE(dummy);
     }
   }
 #endif
-  if (err != UI_ERROR_NONE)
-    return err;
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
 
+  *out_bubble = bubble;
   return UI_ERROR_NONE;
+
+cleanup:
+  if (bubble && bubble->config_signal) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_signal_destroy(bubble->config_signal));
+    bubble->config_signal = NULL;
+  }
+  return rc;
 }
 
 /**
@@ -152,11 +167,10 @@ ui_error_t ui_chat_bubble_base_destroy(struct ui_chat_bubble_base *bubble) {
   ui_error_t rc = UI_ERROR_NONE;
   if (!bubble)
     return UI_ERROR_INVALID_ARGUMENT;
-  {
-    ui_error_t rc_cleanup = ui_signal_destroy(bubble->config_signal);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+  if (bubble->config_signal) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_signal_destroy(bubble->config_signal));
+    bubble->config_signal = NULL;
   }
   return rc;
 }
@@ -173,19 +187,19 @@ ui_error_t
 ui_chat_bubble_base_set_config(struct ui_chat_bubble_base *bubble,
                                const struct ui_chat_bubble_config *config) {
   union ui_signal_payload payload;
+  ui_int32 packed = 0;
+  ui_error_t err;
 
   if (!bubble || !config)
     return UI_ERROR_INVALID_ARGUMENT;
 
-  bubble->config = *config;
+  err = pack_config(config, &packed);
+  if (err != UI_ERROR_NONE)
+    return err;
 
-  {
-    ui_int32 packed = 0;
-    ui_error_t err = pack_config(config, &packed);
-    if (err != UI_ERROR_NONE)
-      return err;
-    payload.int_val = packed;
-  }
+  bubble->config = *config;
+  memset(&payload, 0, sizeof(payload));
+  payload.int_val = packed;
   return ui_signal_set(bubble->config_signal, payload);
 }
 

@@ -310,6 +310,7 @@ struct md3_snackbar {
   struct ui_snackbar_base *base;        /**< base field. */
   struct ui_timer *timer;               /**< timer field. */
   struct ui_overlay_director *director; /**< director field. */
+  struct ui_dom_node *root_node;        /**< Owned overlay root DOM node. */
   enum md3_snackbar_variant variant;    /**< variant field. */
   char message[256];                    /**< message[256] field. */
   char action_label[64];                /**< action_label[64] field. */

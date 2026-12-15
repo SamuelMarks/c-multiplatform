@@ -56,8 +56,10 @@ enum greatest_test_res test_sampler_home_create(void) {
   ASSERT_EQ(SAMPLER_SUCCESS, rc);
   ASSERT(screen == NULL);
 
-  sampler_nav_destroy(&nav);
-  ui_engine_destroy(dummy_engine);
+  rc = sampler_nav_destroy(&nav);
+  ASSERT_EQ(SAMPLER_SUCCESS, rc);
+  u_rc = ui_engine_destroy(dummy_engine);
+  ASSERT_EQ(UI_ERROR_NONE, u_rc);
 
   PASS();
 }

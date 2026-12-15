@@ -23,6 +23,7 @@
 #include "ui_arena.h"
 #include "ui_component.h"
 #include "ui_router.h"
+#include "auth_app_state.h"
 #include "views.h"
 #include "i18n_dict.h"
 #include "ui_test_visual.h"
@@ -44,6 +45,9 @@ __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 #endif
 /* clang-format on */
 
+/**
+ * @brief Embedded CSS stylesheet for the auth flow application.
+ */
 static const char *APP_CSS = "body {"
                              "  width: 100%;"
                              "  height: 100%;"
@@ -80,40 +84,6 @@ static const char *APP_CSS = "body {"
                              "}";
 
 /**
- * @struct app_state
- * @brief Global application state maintaining active UI references and mock
- * data.
- */
-struct app_state {
-  struct ui_arena *arena;                 /**< Memory arena */
-  struct ui_theme_manager *theme_manager; /**< Theme manager */
-  struct ui_i18n *i18n;                   /**< I18n localization context */
-  struct ui_router *router;               /**< Router handle */
-
-  struct ui_dom_node *root;          /**< Root DOM node */
-  struct ui_dom_node *toolbar;       /**< Toolbar node */
-  struct ui_dom_node *toolbar_title; /**< Title label */
-  struct ui_dom_node *router_outlet; /**< Router outlet container */
-
-  struct ui_button_base *btn_theme; /**< Theme toggle button */
-  struct ui_button_base *btn_lang;  /**< Language toggle button */
-
-  struct ui_input_base *input_username; /**< Username input field */
-  struct ui_input_base *input_password; /**< Password input field */
-  struct ui_button_base *btn_submit;    /**< Submit action button */
-  struct ui_button_base *btn_logout;    /**< Logout action button */
-
-  struct ui_dom_node *host_theme; /**< Theme host element */
-  struct ui_dom_node *host_lang;  /**< Language host element */
-
-  int current_lang_idx; /**< Current language index */
-
-  int is_authenticated;         /**< Authentication state flag */
-  char current_user[64];        /**< Current user identifier */
-  char auth_error_message[128]; /**< Auth error string */
-};
-
-/**
  * @struct app_context
  * @brief Context structure passed to the rendering and event loops.
  */
@@ -138,6 +108,9 @@ struct render_context {
   struct ui_engine *engine;                 /**< Core UI engine */
 };
 
+/**
+ * @brief Supported locale identifiers cycled by the language toggle button.
+ */
 static const char *LANGUAGES[] = {"en-US", "es-ES", "fr-FR"};
 
 /**
@@ -149,7 +122,7 @@ static const char *LANGUAGES[] = {"en-US", "es-ES", "fr-FR"};
 static ui_error_t set_element_text(struct ui_dom_node *element,
                                    const char *text) {
   struct ui_dom_node *text_node = NULL;
-  ui_error_t err;
+  ui_error_t err = UI_ERROR_NONE;
 
   if (!element || !text) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -160,19 +133,23 @@ static ui_error_t set_element_text(struct ui_dom_node *element,
   }
   err = ui_dom_node_create(UI_DOM_NODE_TYPE_TEXT, &text_node);
   if (err != UI_ERROR_NONE) {
-    return err;
+    goto cleanup;
   }
   err = ui_dom_node_set_text_content(text_node, text);
   if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(text_node);
-    return err;
+    goto cleanup;
   }
   err = ui_dom_node_append_child(element, text_node);
   if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(text_node);
-    return err;
+    goto cleanup;
   }
-  return UI_ERROR_NONE;
+  text_node = NULL;
+
+cleanup:
+  if (text_node) {
+    err = ui_error_coalesce_destroy(err, ui_dom_node_destroy(text_node));
+  }
+  return err;
 }
 
 /**
@@ -461,6 +438,8 @@ static ui_error_t maybe_save_screenshot(struct render_context *rctx,
   const char *shot_path = NULL;
   unsigned char *pixels = NULL;
   unsigned char *row_tmp = NULL;
+  unsigned char *top = NULL;
+  unsigned char *bot = NULL;
   int w = (int)width;
   int h = (int)height;
   int row;
@@ -477,69 +456,55 @@ static ui_error_t maybe_save_screenshot(struct render_context *rctx,
 #endif
 
   if (!shot_path) {
-#if defined(_MSC_VER)
-    if (env_val) {
-      free(env_val);
-    }
-#endif
-    return UI_ERROR_NONE;
+    goto cleanup;
   }
 
   if (!rctx || !rctx->renderer || !rctx->renderer->read_pixels || w <= 0 ||
       h <= 0) {
-#if defined(_MSC_VER)
-    if (env_val) {
-      free(env_val);
-    }
-#endif
-    return UI_ERROR_INVALID_ARGUMENT;
+    err = UI_ERROR_INVALID_ARGUMENT;
+    goto cleanup;
   }
 
   pixels = (unsigned char *)malloc((size_t)w * (size_t)h * 4);
   if (!pixels) {
-#if defined(_MSC_VER)
-    if (env_val) {
-      free(env_val);
-    }
-#endif
-    return UI_ERROR_OUT_OF_MEMORY;
+    err = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
   }
 
   err = rctx->renderer->read_pixels(rctx->renderer, w, h, pixels);
   if (err != UI_ERROR_NONE) {
-    free(pixels);
-#if defined(_MSC_VER)
-    if (env_val) {
-      free(env_val);
-    }
-#endif
-    return err;
+    goto cleanup;
   }
 
   row_tmp = (unsigned char *)malloc((size_t)w * 4);
   if (row_tmp) {
     for (row = 0; row < h / 2; ++row) {
-      unsigned char *top = pixels + (size_t)row * (size_t)w * 4;
-      unsigned char *bot = pixels + (size_t)(h - 1 - row) * (size_t)w * 4;
+      top = pixels + (size_t)row * (size_t)w * 4;
+      bot = pixels + (size_t)(h - 1 - row) * (size_t)w * 4;
       memcpy(row_tmp, top, (size_t)w * 4);
       memcpy(top, bot, (size_t)w * 4);
       memcpy(bot, row_tmp, (size_t)w * 4);
     }
-    free(row_tmp);
   }
 
+  err = ui_visual_write_heatmap_to_disk(shot_path, pixels, w, h);
+  if (err != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
+cleanup:
+  if (row_tmp) {
+    free(row_tmp);
+  }
+  if (pixels) {
+    free(pixels);
+  }
 #if defined(_MSC_VER)
   if (env_val) {
     free(env_val);
   }
 #endif
-  err = ui_visual_write_heatmap_to_disk(shot_path, pixels, w, h);
-  if (err != UI_ERROR_NONE) {
-    free(pixels);
-    return err;
-  }
-  free(pixels);
-  return UI_ERROR_NONE;
+  return err;
 }
 
 /**
@@ -784,7 +749,8 @@ int example_auth_flow_main(void) {
 #endif
 #endif
   int exit_code = 0;
-  ui_error_t err;
+  ui_error_t err = UI_ERROR_NONE;
+  ui_error_t cleanup_err = UI_ERROR_NONE;
 
   printf("Starting Auth Flow Example...\n");
 
@@ -799,7 +765,8 @@ int example_auth_flow_main(void) {
   config.num_threads = 2;
   err = ui_engine_create(&config, &engine);
   if (err != UI_ERROR_NONE) {
-    return 1;
+    exit_code = 1;
+    goto cleanup;
   }
 
   /* Initialize Core Services */
@@ -1144,16 +1111,16 @@ err = ui_window_backend_linux_create(&backend);
         rctx.engine = engine;
 
         if (backend->set_on_resize_callback) {
-          backend->set_on_resize_callback(backend, window, on_resize_callback,
-                                          &rctx);
+          err = backend->set_on_resize_callback(backend, window,
+                                                on_resize_callback, &rctx);
         }
 
-        err = backend->show_window(backend, window);
+        if (err == UI_ERROR_NONE) {
+          err = backend->show_window(backend, window);
+        }
         if (err != UI_ERROR_NONE) {
-          err = ui_renderer_gles2_destroy(renderer);
-          if (err != UI_ERROR_NONE && exit_code == 0) {
-            exit_code = 1;
-          }
+          cleanup_err = ui_error_coalesce_destroy(
+              cleanup_err, ui_renderer_gles2_destroy(renderer));
           renderer = NULL;
         }
       }
@@ -1166,8 +1133,12 @@ err = ui_window_backend_linux_create(&backend);
     g_rctx = rctx;
     g_rctx.app_ctx = &g_app_ctx;
     if (backend->set_on_resize_callback) {
-      backend->set_on_resize_callback(backend, window, on_resize_callback,
-                                      &g_rctx);
+      err = backend->set_on_resize_callback(backend, window, on_resize_callback,
+                                            &g_rctx);
+      if (err != UI_ERROR_NONE) {
+        exit_code = 1;
+        goto cleanup;
+      }
     }
     emscripten_set_main_loop(main_loop_step, 0, 1);
 #else
@@ -1322,91 +1293,111 @@ err = ui_window_backend_linux_create(&backend);
 
 cleanup:
   if (app_ctx.layout_tree) {
-    err = ui_layout_tree_destroy(app_ctx.layout_tree);
-    if (err != UI_ERROR_NONE && exit_code == 0) {
-      exit_code = 1;
-    }
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, ui_layout_tree_destroy(app_ctx.layout_tree));
   }
   if (app_ctx.stylesheet) {
-    err = ui_css_stylesheet_destroy(app_ctx.stylesheet);
-    if (err != UI_ERROR_NONE && exit_code == 0) {
-      exit_code = 1;
-    }
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, ui_css_stylesheet_destroy(app_ctx.stylesheet));
   }
-  if (app_ctx.state.root) {
-    err = ui_dom_node_destroy(app_ctx.state.root);
-    if (err != UI_ERROR_NONE && exit_code == 0) {
-      exit_code = 1;
-    }
+  if (app_ctx.state.input_username) {
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, ui_input_base_destroy(app_ctx.state.input_username));
+  }
+  if (app_ctx.state.input_password) {
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, ui_input_base_destroy(app_ctx.state.input_password));
+  }
+  if (app_ctx.state.btn_submit) {
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, ui_button_base_destroy(app_ctx.state.btn_submit));
+  }
+  if (app_ctx.state.btn_logout) {
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, ui_button_base_destroy(app_ctx.state.btn_logout));
   }
   if (app_ctx.state.btn_theme) {
-    err = ui_button_base_destroy(app_ctx.state.btn_theme);
-    if (err != UI_ERROR_NONE && exit_code == 0) {
-      exit_code = 1;
-    }
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, ui_button_base_destroy(app_ctx.state.btn_theme));
   }
   if (app_ctx.state.btn_lang) {
-    err = ui_button_base_destroy(app_ctx.state.btn_lang);
-    if (err != UI_ERROR_NONE && exit_code == 0) {
-      exit_code = 1;
-    }
-  }
-  if (app_ctx.state.theme_manager) {
-    err = ui_theme_manager_destroy(app_ctx.state.theme_manager);
-    if (err != UI_ERROR_NONE && exit_code == 0) {
-      exit_code = 1;
-    }
-  }
-  if (app_ctx.state.i18n) {
-    err = ui_i18n_destroy(app_ctx.state.i18n);
-    if (err != UI_ERROR_NONE && exit_code == 0) {
-      exit_code = 1;
-    }
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, ui_button_base_destroy(app_ctx.state.btn_lang));
   }
   if (app_ctx.state.router) {
-    err = ui_router_destroy(app_ctx.state.router);
-    if (err != UI_ERROR_NONE && exit_code == 0) {
-      exit_code = 1;
-    }
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, ui_router_destroy(app_ctx.state.router));
+  }
+  if (app_ctx.state.router_outlet && !app_ctx.state.router_outlet->parent) {
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, ui_dom_node_destroy(app_ctx.state.router_outlet));
+  }
+  if (app_ctx.state.host_lang && !app_ctx.state.host_lang->parent) {
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, ui_dom_node_destroy(app_ctx.state.host_lang));
+  }
+  if (app_ctx.state.host_theme && !app_ctx.state.host_theme->parent) {
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, ui_dom_node_destroy(app_ctx.state.host_theme));
+  }
+  if (actions_container && !actions_container->parent) {
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, ui_dom_node_destroy(actions_container));
+  }
+  if (app_ctx.state.toolbar_title && !app_ctx.state.toolbar_title->parent) {
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, ui_dom_node_destroy(app_ctx.state.toolbar_title));
+  }
+  if (app_ctx.state.toolbar && !app_ctx.state.toolbar->parent) {
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, ui_dom_node_destroy(app_ctx.state.toolbar));
+  }
+  if (app_ctx.state.root) {
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, ui_dom_node_destroy(app_ctx.state.root));
+  }
+  if (app_ctx.state.theme_manager) {
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, ui_theme_manager_destroy(app_ctx.state.theme_manager));
+  }
+  if (app_ctx.state.i18n) {
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, ui_i18n_destroy(app_ctx.state.i18n));
   }
   if (app_ctx.state.arena) {
-    err = ui_arena_destroy(app_ctx.state.arena);
-    if (err != UI_ERROR_NONE && exit_code == 0) {
-      exit_code = 1;
-    }
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, ui_arena_destroy(app_ctx.state.arena));
   }
 
   if (renderer) {
-    err = ui_renderer_gles2_destroy(renderer);
-    if (err != UI_ERROR_NONE && exit_code == 0) {
-      exit_code = 1;
-    }
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, ui_renderer_gles2_destroy(renderer));
   }
   if (window && backend) {
-    err = backend->destroy_window(backend, window);
-    if (err != UI_ERROR_NONE && exit_code == 0) {
-      exit_code = 1;
-    }
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, backend->destroy_window(backend, window));
   }
   if (backend) {
 #if defined(__EMSCRIPTEN__)
-    err = ui_window_backend_web_destroy(backend);
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, ui_window_backend_web_destroy(backend));
 #elif defined(_WIN32) || defined(__CYGWIN__)
-    err = ui_window_backend_win32_destroy(backend);
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, ui_window_backend_win32_destroy(backend));
 #elif defined(__APPLE__)
-  err = ui_window_backend_macos_destroy(backend);
+  cleanup_err = ui_error_coalesce_destroy(
+      cleanup_err, ui_window_backend_macos_destroy(backend));
 #elif defined(__linux__) || defined(__unix__)
-  err = ui_window_backend_linux_destroy(backend);
+  cleanup_err = ui_error_coalesce_destroy(
+      cleanup_err, ui_window_backend_linux_destroy(backend));
 #endif
-    if (err != UI_ERROR_NONE && exit_code == 0) {
-      exit_code = 1;
-    }
   }
   if (engine) {
-    err = ui_engine_destroy(engine);
-    if (err != UI_ERROR_NONE && exit_code == 0) {
-      exit_code = 1;
-    }
+    cleanup_err =
+        ui_error_coalesce_destroy(cleanup_err, ui_engine_destroy(engine));
+  }
+  if (cleanup_err != UI_ERROR_NONE && exit_code == 0) {
+    exit_code = 1;
   }
 
   return exit_code;

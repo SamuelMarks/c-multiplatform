@@ -343,7 +343,8 @@ static int run_mock_tests(void) {
   }
   g_rating_mock_icon_destroy_fail = 0;
 
-  /* Trigger ui_rating_base_destroy failure inside create cleanup */
+  /* Trigger ui_rating_base_destroy failure inside create cleanup (primary OOM
+   * error preserved) */
   g_malloc_fail_countdown =
       2; /* Fails creating empty_icon after creating full_icon */
   g_rating_mock_icon_destroy_fail =
@@ -351,7 +352,7 @@ static int run_mock_tests(void) {
   rc = ui_rating_base_create(&rating, NULL);
   g_malloc_fail_countdown = -1;
   g_rating_mock_icon_destroy_fail = 0;
-  if (rc != UI_ERROR_UNKNOWN) {
+  if (rc != UI_ERROR_OUT_OF_MEMORY) {
     printf("Failed create cleanup icon destroy test, rc=%d\n", (int)rc);
     return 1;
   }

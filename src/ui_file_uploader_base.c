@@ -11,6 +11,7 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock I/O failure selector for file uploader tests. */
 extern int g_mock_io_fail;
 /** @cond */
 #define UI_FSEEK(f, o, w) (g_mock_io_fail == 1 ? -1 : fseek(f, o, w))
@@ -210,9 +211,11 @@ ui_error_t ui_file_uploader_destroy(struct ui_file_uploader_base *uploader) {
   return UI_ERROR_NONE;
 }
 
-/* \brief ui_error
+/**
+ * @brief ui_file_uploader_on_drag_enter.
+ * @param uploader Parameter uploader.
+ * @return Return value.
  */
-/** @brief ui_file_uploader_on_drag_enter function. */
 ui_error_t
 ui_file_uploader_on_drag_enter(struct ui_file_uploader_base *uploader) {
   if (uploader == NULL) {
@@ -234,9 +237,11 @@ ui_file_uploader_on_drag_enter(struct ui_file_uploader_base *uploader) {
   return UI_ERROR_NONE;
 }
 
-/* \brief ui_error
+/**
+ * @brief ui_file_uploader_on_drag_leave.
+ * @param uploader Parameter uploader.
+ * @return Return value.
  */
-/** @brief ui_file_uploader_on_drag_leave function. */
 ui_error_t
 ui_file_uploader_on_drag_leave(struct ui_file_uploader_base *uploader) {
   if (uploader == NULL) {
@@ -327,9 +332,11 @@ ui_error_t ui_file_uploader_drop_file(struct ui_file_uploader_base *uploader,
   return UI_ERROR_NONE;
 }
 
-/* \brief ui_error
+/**
+ * @brief ui_file_uploader_read_files.
+ * @param uploader Parameter uploader.
+ * @return Return value.
  */
-/** @brief ui_file_uploader_read_files function. */
 ui_error_t ui_file_uploader_read_files(struct ui_file_uploader_base *uploader) {
   int i;
   FILE *fp = NULL;
@@ -394,6 +401,9 @@ ui_error_t ui_file_uploader_read_files(struct ui_file_uploader_base *uploader) {
     if (f->file_size > 0) {
       read_bytes = UI_FREAD(f->data, 1, f->file_size, fp);
       if (read_bytes != f->file_size) {
+        C_MULTIPLATFORM_FREE(f->data);
+        f->data = NULL;
+        f->file_size = 0;
         rc = UI_ERROR_IO_FAILED;
         goto cleanup;
       }
@@ -430,9 +440,12 @@ cleanup:
   return rc;
 }
 
-/* \brief ui_error
+/**
+ * @brief ui_file_uploader_register_dropzone.
+ * @param uploader Parameter uploader.
+ * @param drag_ctx Parameter drag_ctx.
+ * @return Return value.
  */
-/** @brief ui_file_uploader_register_dropzone function. */
 ui_error_t
 ui_file_uploader_register_dropzone(struct ui_file_uploader_base *uploader,
                                    struct ui_drag_drop_context *drag_ctx) {

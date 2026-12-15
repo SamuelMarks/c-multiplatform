@@ -317,8 +317,8 @@ ui_css_parse_counter_action(const char *str,
     node = (struct ui_css_counter_action *)C_MULTIPLATFORM_MALLOC(
         sizeof(struct ui_css_counter_action));
     if (!node) {
-      ui_css_counter_action_destroy(head);
-      return UI_ERROR_OUT_OF_MEMORY;
+      rc = UI_ERROR_OUT_OF_MEMORY;
+      goto cleanup;
     }
 
     UI_STRNCPY(node->name, sizeof(node->name), ident, sizeof(node->name) - 1);
@@ -347,11 +347,19 @@ ui_css_parse_counter_action(const char *str,
     }
   }
 
-  if (!head)
-    return UI_ERROR_PARSE_FAILED; /* Empty string but not 'none' */
+  if (!head) {
+    rc = UI_ERROR_PARSE_FAILED; /* Empty string but not 'none' */
+    goto cleanup;
+  }
 
   *out_actions = head;
-  return UI_ERROR_NONE;
+  head = NULL;
+
+cleanup:
+  if (head) {
+    ui_css_counter_action_destroy(head);
+  }
+  return rc;
 }
 
 /* \brief ui_error

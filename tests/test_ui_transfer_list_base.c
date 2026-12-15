@@ -21,7 +21,7 @@ static ui_error_t mock_on_change(union ui_signal_payload new_value,
   void *unused_u = user_data;
   user_data = unused_u;
   if (new_value.ptr_val) {
-    free(new_value.ptr_val);
+    /* Borrowed transient payload freed by trigger_cva_change upon return. */
   }
   if (g_cb_change_fail) {
     return UI_ERROR_UNKNOWN;
@@ -154,8 +154,12 @@ TEST test_transfer_lifecycle_and_moves(void) {
   rc = cva.set_disabled_state(&list, 0);
   ASSERT_EQ(UI_ERROR_NONE, rc);
 
-  /* write_value */
-  pl = (struct ui_transfer_list_payload *)malloc(
+  /* Ensure both left_list and right_list are populated before write_value */
+  rc = ui_transfer_list_base_add_item(&list, 1, 4, NULL);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+
+  /* write_value replaces and frees existing left_list / right_list items */
+  pl = (struct ui_transfer_list_payload *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_transfer_list_payload));
   ASSERT(pl != NULL);
   pl->left_list = NULL;

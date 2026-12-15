@@ -63,11 +63,8 @@ struct ui_breadcrumb_segment {
   struct ui_dom_node *text_node; /**< text_node */
 };
 
-/**
- * @struct ui_breadcrumbs_base
- * @brief Internal representation of a breadcrumbs component.
- */
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Fault-injection selector for breadcrumbs unit tests. */
 int g_breadcrumbs_mock_fail = 0;
 
 /**
@@ -153,6 +150,7 @@ static ui_error_t mock_dom_node_remove_child(struct ui_dom_node *parent,
  */
 static ui_error_t mock_dom_node_destroy(struct ui_dom_node *node) {
   if (g_breadcrumbs_mock_fail == 4) {
+    ui_dom_node_destroy(node);
     return UI_ERROR_UNKNOWN;
   }
   return ui_dom_node_destroy(node);
@@ -168,6 +166,7 @@ static ui_error_t mock_dom_node_destroy(struct ui_dom_node *node) {
  */
 static ui_error_t mock_ui_component_destroy(struct ui_component *comp) {
   if (g_breadcrumbs_mock_fail == 5) {
+    ui_component_destroy(comp);
     return UI_ERROR_UNKNOWN;
   }
   return ui_component_destroy(comp);
@@ -355,6 +354,7 @@ ui_breadcrumbs_base_create(struct ui_router *router,
   if (rc != UI_ERROR_NONE) {
     goto cleanup;
   }
+  default_style = NULL;
 
   bc->component->shadow_root = bc->nav_node;
 
@@ -362,14 +362,33 @@ ui_breadcrumbs_base_create(struct ui_router *router,
   return UI_ERROR_NONE;
 
 cleanup:
+  if (default_style) {
+    rc =
+        ui_error_coalesce_destroy(rc, ui_css_stylesheet_destroy(default_style));
+  }
+  if (bc->ol_node && !bc->ol_node->parent) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(bc->ol_node));
+  }
   if (bc->nav_node) {
-    ui_dom_node_destroy(bc->nav_node);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(bc->nav_node));
   }
   if (bc->component) {
-    ui_component_destroy(bc->component);
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(bc->component));
   }
   C_MULTIPLATFORM_FREE(bc);
   return rc;
+}
+
+/**
+ * @brief Detaches a breadcrumb segment list item from its parent DOM node.
+ * @param parent Parent DOM node.
+ * @param child Segment `li` DOM node.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t
+breadcrumbs_detach_segment_destroy(struct ui_dom_node *parent,
+                                   struct ui_dom_node *child) {
+  return ui_dom_node_remove_child(parent, child);
 }
 
 /**
@@ -380,7 +399,6 @@ cleanup:
 static ui_error_t segments_free(struct ui_breadcrumbs_base *bc) {
   size_t i;
   ui_error_t rc = UI_ERROR_NONE;
-  ui_error_t tmp_rc;
   if (!bc->segments) {
     return UI_ERROR_NONE;
   }
@@ -394,27 +412,27 @@ static ui_error_t segments_free(struct ui_breadcrumbs_base *bc) {
       C_MULTIPLATFORM_FREE(bc->segments[i].path);
       bc->segments[i].path = NULL;
     }
-  }
-
-  for (i = 0; i < bc->segment_count; i++) {
-    /* If li_node exists and was appended to ol_node, we can just remove and
-       destroy it. ui_dom_node_destroy is recursive. If OOM happened
-       mid-creation, we might have unparented nodes. */
+    if (bc->segments[i].text_node && !bc->segments[i].text_node->parent) {
+      rc = ui_error_coalesce_destroy(
+          rc, ui_dom_node_destroy(bc->segments[i].text_node));
+      bc->segments[i].text_node = NULL;
+    }
+    if (bc->segments[i].a_node && !bc->segments[i].a_node->parent) {
+      rc = ui_error_coalesce_destroy(
+          rc, ui_dom_node_destroy(bc->segments[i].a_node));
+      bc->segments[i].a_node = NULL;
+    }
     if (bc->segments[i].li_node) {
       if (bc->segments[i].li_node->parent) {
-        tmp_rc = ui_dom_node_remove_child(bc->segments[i].li_node->parent,
-                                          bc->segments[i].li_node);
-        if (tmp_rc != UI_ERROR_NONE) {
-          C_MULTIPLATFORM_FREE(bc->segments);
-          bc->segments = NULL;
-          bc->segment_count = 0;
-          return tmp_rc;
-        }
+        rc = ui_error_coalesce_destroy(
+            rc, breadcrumbs_detach_segment_destroy(
+                    bc->segments[i].li_node->parent, bc->segments[i].li_node));
       }
-      tmp_rc = ui_dom_node_destroy(bc->segments[i].li_node);
-      if (tmp_rc != UI_ERROR_NONE && rc == UI_ERROR_NONE) {
-        rc = tmp_rc;
+      if (!bc->segments[i].li_node->parent) {
+        rc = ui_error_coalesce_destroy(
+            rc, ui_dom_node_destroy(bc->segments[i].li_node));
       }
+      bc->segments[i].li_node = NULL;
     }
   }
   C_MULTIPLATFORM_FREE(bc->segments);
@@ -435,12 +453,10 @@ ui_breadcrumbs_base_destroy(struct ui_breadcrumbs_base *breadcrumbs) {
     return UI_ERROR_NONE;
   }
 
-  rc = segments_free(breadcrumbs);
+  rc = ui_error_coalesce_destroy(rc, segments_free(breadcrumbs));
   if (breadcrumbs->component) {
-    ui_error_t rc_cleanup = ui_component_destroy(breadcrumbs->component);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(
+        rc, ui_component_destroy(breadcrumbs->component));
   }
   C_MULTIPLATFORM_FREE(breadcrumbs);
   return rc;
@@ -646,7 +662,7 @@ fail:
   }
   bc->segments = new_segments;
   bc->segment_count = (count < segment_capacity) ? count + 1 : count;
-  segments_free(bc);
+  rc = ui_error_coalesce_destroy(rc, segments_free(bc));
   return rc;
 }
 

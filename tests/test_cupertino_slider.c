@@ -123,12 +123,15 @@ TEST test_slider_lifecycle_and_cva(void) {
   rc = cva->set_disabled_state(cva->component, 1);
   ASSERT_EQ(UI_ERROR_NONE, rc);
 
-  /* Destroy slider2 with base == NULL */
+  /* Destroy slider2 with base == NULL (also exercises set_step failure path) */
   saved_base = slider2->base;
   slider2->base = NULL;
+  rc = cupertino_slider_set_step(slider2, 5.0f);
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
   rc = cupertino_slider_destroy(slider2);
   ASSERT_EQ(UI_ERROR_NONE, rc);
-  ui_slider_base_destroy(saved_base);
+  rc = ui_slider_base_destroy(saved_base);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
 
   /* Destroy */
   rc = cupertino_slider_destroy(NULL);
@@ -167,7 +170,7 @@ TEST test_slider_oom_mock(void) {
   /* Mock set_min failure + destroy failure */
   g_cupertino_slider_mock_destroy_fail = 1;
   rc = cupertino_slider_create(dummy_engine, 0.0f, 100.0f, &slider, NULL);
-  ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
   ASSERT_EQ(NULL, slider);
   g_cupertino_slider_mock_set_min_fail = 0;
   g_cupertino_slider_mock_destroy_fail = 0;
@@ -181,7 +184,7 @@ TEST test_slider_oom_mock(void) {
   /* Mock set_max failure + destroy failure */
   g_cupertino_slider_mock_destroy_fail = 1;
   rc = cupertino_slider_create(dummy_engine, 0.0f, 100.0f, &slider, NULL);
-  ASSERT_EQ(UI_ERROR_UNKNOWN, rc);
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
   ASSERT_EQ(NULL, slider);
   g_cupertino_slider_mock_set_max_fail = 0;
   g_cupertino_slider_mock_destroy_fail = 0;

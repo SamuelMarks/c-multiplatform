@@ -10,24 +10,31 @@
 #include <string.h>
 /* clang-format on */
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock failure selector for md3_fab_menu tests. */
 int g_md3_fab_menu_mock_fail = 0;
 
+/** @brief Mock wrapper for ui_component_create. */
 static ui_error_t mock_component_create(struct ui_component **out) {
   if (g_md3_fab_menu_mock_fail == 1)
     return UI_ERROR_UNKNOWN;
-  return ui_component_create(out);
+  return (ui_component_create)(out);
 }
+/** @brief Mock wrapper for ui_speed_dial_base_init. */
 static ui_error_t mock_speed_dial_base_init(struct ui_speed_dial_base *b,
                                             struct ui_component *c) {
   if (g_md3_fab_menu_mock_fail == 2)
     return UI_ERROR_UNKNOWN;
-  return ui_speed_dial_base_init(b, c);
+  return (ui_speed_dial_base_init)(b, c);
 }
+/** @brief Mock wrapper for ui_speed_dial_base_cleanup. */
 static ui_error_t mock_speed_dial_base_cleanup(struct ui_speed_dial_base *b) {
-  if (g_md3_fab_menu_mock_fail == 3)
+  if (g_md3_fab_menu_mock_fail == 3) {
+    (ui_speed_dial_base_cleanup)(b);
     return UI_ERROR_UNKNOWN;
-  return ui_speed_dial_base_cleanup(b);
+  }
+  return (ui_speed_dial_base_cleanup)(b);
 }
+/** @brief Mock wrapper for ui_component_destroy. */
 static ui_error_t mock_component_destroy(struct ui_component *c) {
   if (g_md3_fab_menu_mock_fail == 4) {
     (ui_component_destroy)(c);
@@ -35,20 +42,23 @@ static ui_error_t mock_component_destroy(struct ui_component *c) {
   }
   return (ui_component_destroy)(c);
 }
+/** @brief Mock wrapper for md3_fab_get_base. */
 static ui_error_t mock_md3_fab_get_base(struct md3_fab *f,
                                         struct ui_fab_base **out) {
   if (g_md3_fab_menu_mock_fail == 5)
     return UI_ERROR_UNKNOWN;
-  return md3_fab_get_base(f, out);
+  return (md3_fab_get_base)(f, out);
 }
+/** @brief Mock wrapper for ui_speed_dial_base_add_action. */
 static ui_error_t mock_speed_dial_base_add_action(struct ui_speed_dial_base *b,
                                                   int id,
                                                   struct ui_fab_base *fb) {
   if (g_md3_fab_menu_mock_fail == 6)
     return UI_ERROR_UNKNOWN;
-  return ui_speed_dial_base_add_action(b, id, fb);
+  return (ui_speed_dial_base_add_action)(b, id, fb);
 }
 
+/** @cond */
 #undef ui_component_create
 #define ui_component_create mock_component_create
 #undef ui_speed_dial_base_init
@@ -61,6 +71,7 @@ static ui_error_t mock_speed_dial_base_add_action(struct ui_speed_dial_base *b,
 #define md3_fab_get_base mock_md3_fab_get_base
 #undef ui_speed_dial_base_add_action
 #define ui_speed_dial_base_add_action mock_speed_dial_base_add_action
+/** @endcond */
 #endif
 
 /** @brief md3_fab_menu_action structure. */
@@ -81,12 +92,22 @@ struct md3_fab_menu {
   struct md3_fab_menu_action *actions;   /**< actions field. */
 };
 
+/**
+ * @brief Helper wrapper to clean up speed dial base for destroy coalescing.
+ * @param base Speed dial base pointer.
+ * @return UI_ERROR_NONE on success, or an error code.
+ */
+static ui_error_t
+speed_dial_base_cleanup_destroy(struct ui_speed_dial_base *base) {
+  return ui_speed_dial_base_cleanup(base);
+}
+
 /** @brief md3_fab_menu_create function. */
 ui_error_t md3_fab_menu_create(struct ui_engine *engine,
                                enum md3_fab_menu_direction direction,
                                struct md3_fab_menu **out_menu) {
-  struct md3_fab_menu *menu;
-  ui_error_t rc;
+  struct md3_fab_menu *menu = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_menu || direction >= MD3_FAB_MENU_DIRECTION_COUNT) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -101,38 +122,38 @@ ui_error_t md3_fab_menu_create(struct ui_engine *engine,
 
   rc = ui_component_create(&menu->component);
   if (rc != UI_ERROR_NONE) {
-    md3_fab_menu_destroy(menu);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_speed_dial_base_init(&menu->base, menu->component);
   if (rc != UI_ERROR_NONE) {
-    md3_fab_menu_destroy(menu);
-    return rc;
+    goto cleanup;
   }
 
   menu->direction = direction;
   *out_menu = menu;
-  return UI_ERROR_NONE;
+  menu = NULL;
+
+cleanup:
+  if (menu) {
+    md3_fab_menu_destroy(menu);
+  }
+  return rc;
 }
 
 /** @brief md3_fab_menu_destroy function. */
 ui_error_t md3_fab_menu_destroy(struct md3_fab_menu *menu) {
-  ui_error_t rc;
-  ui_error_t comp_rc;
-  struct md3_fab_menu_action *curr;
-  struct md3_fab_menu_action *next;
+  ui_error_t rc = UI_ERROR_NONE;
+  struct md3_fab_menu_action *curr = NULL;
+  struct md3_fab_menu_action *next = NULL;
 
   if (!menu) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  rc = ui_speed_dial_base_cleanup(&menu->base);
-  if (rc != UI_ERROR_NONE) {
-    goto cleanup;
-  }
+  rc = ui_error_coalesce_destroy(rc,
+                                 speed_dial_base_cleanup_destroy(&menu->base));
 
-cleanup:
   curr = menu->actions;
   while (curr) {
     next = curr->next;
@@ -144,10 +165,7 @@ cleanup:
   }
 
   if (menu->component) {
-    comp_rc = ui_component_destroy(menu->component);
-    if (comp_rc != UI_ERROR_NONE) {
-      rc = comp_rc;
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(menu->component));
   }
 
   C_MULTIPLATFORM_FREE(menu);
@@ -167,21 +185,16 @@ ui_error_t md3_fab_menu_set_primary_fab(struct md3_fab_menu *menu,
 /** @brief md3_fab_menu_add_action function. */
 ui_error_t md3_fab_menu_add_action(struct md3_fab_menu *menu, int id,
                                    struct md3_fab *fab, const char *label) {
-  struct md3_fab_menu_action *action;
-  struct ui_fab_base *fab_base;
-  ui_error_t rc;
-  size_t label_len;
+  struct md3_fab_menu_action *action = NULL;
+  struct ui_fab_base *fab_base = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
+  size_t label_len = 0;
 
   if (!menu || !fab) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   rc = md3_fab_get_base(fab, &fab_base);
-  if (rc != UI_ERROR_NONE) {
-    return rc;
-  }
-
-  rc = ui_speed_dial_base_add_action(&menu->base, id, fab_base);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
@@ -200,8 +213,8 @@ ui_error_t md3_fab_menu_add_action(struct md3_fab_menu *menu, int id,
     label_len = strlen(label);
     action->label = (char *)C_MULTIPLATFORM_MALLOC(label_len + 1);
     if (!action->label) {
-      C_MULTIPLATFORM_FREE(action);
-      return UI_ERROR_OUT_OF_MEMORY;
+      rc = UI_ERROR_OUT_OF_MEMORY;
+      goto cleanup;
     }
 #if defined(_MSC_VER)
     strcpy_s(action->label, label_len + 1, label);
@@ -210,10 +223,23 @@ ui_error_t md3_fab_menu_add_action(struct md3_fab_menu *menu, int id,
 #endif
   }
 
+  rc = ui_speed_dial_base_add_action(&menu->base, id, fab_base);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+
   action->next = menu->actions;
   menu->actions = action;
+  action = NULL;
 
-  return UI_ERROR_NONE;
+cleanup:
+  if (action) {
+    if (action->label) {
+      C_MULTIPLATFORM_FREE(action->label);
+    }
+    C_MULTIPLATFORM_FREE(action);
+  }
+  return rc;
 }
 
 /** @brief md3_fab_menu_get_base function. */

@@ -11,27 +11,41 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force segmented control base destroy failure. */
 int g_cupertino_segmented_control_mock_base_destroy_fail = 0;
+/** @brief Mock flag to force segmented button base destroy failure. */
 int g_cupertino_segmented_control_mock_button_destroy_fail = 0;
 
+/**
+ * @brief Mock wrapper for ui_segmented_control_base_destroy.
+ * @param control Base segmented control to destroy.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_ui_segmented_control_base_destroy(
     struct ui_segmented_control_base *control) {
   if (g_cupertino_segmented_control_mock_base_destroy_fail) {
+    (ui_segmented_control_base_destroy)(control);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_segmented_control_base_destroy(control);
+  return (ui_segmented_control_base_destroy)(control);
 }
 #undef ui_segmented_control_base_destroy
 /** @cond */
 #define ui_segmented_control_base_destroy mock_ui_segmented_control_base_destroy
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_segmented_button_base_destroy.
+ * @param btn Base segmented button to destroy.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_ui_segmented_button_base_destroy(struct ui_segmented_button_base *btn) {
   if (g_cupertino_segmented_control_mock_button_destroy_fail) {
+    (ui_segmented_button_base_destroy)(btn);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_segmented_button_base_destroy(btn);
+  return (ui_segmented_button_base_destroy)(btn);
 }
 #undef ui_segmented_button_base_destroy
 /** @cond */
@@ -72,8 +86,8 @@ cupertino_segmented_control_cva_set_disabled_state(void *component,
 ui_error_t cupertino_segmented_control_create(
     struct ui_engine *engine, struct cupertino_segmented_control **out_control,
     struct ui_control_value_accessor **out_cva) {
-  struct cupertino_segmented_control *control;
-  ui_error_t rc;
+  struct cupertino_segmented_control *control = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !out_control) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -93,10 +107,21 @@ ui_error_t cupertino_segmented_control_create(
   control->bg_color = UI_COLOR_ARGB(255, 0xE5, 0xE5, 0xEA);    /* SystemGray5 */
   control->thumb_color = UI_COLOR_ARGB(255, 0xFF, 0xFF, 0xFF); /* White */
 
+  control->segments =
+      (struct ui_segmented_button_base **)C_MULTIPLATFORM_MALLOC(
+          CUPERTINO_SEGMENTED_CONTROL_MAX_SEGMENTS *
+          sizeof(struct ui_segmented_button_base *));
+  if (!control->segments) {
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
+  }
+  memset(control->segments, 0,
+         CUPERTINO_SEGMENTED_CONTROL_MAX_SEGMENTS *
+             sizeof(struct ui_segmented_button_base *));
+
   rc = ui_segmented_control_base_create(&control->base, NULL);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(control);
-    return rc;
+    goto cleanup;
   }
 
   control->cva.component = control;
@@ -110,8 +135,16 @@ ui_error_t cupertino_segmented_control_create(
     *out_cva = &control->cva;
   }
   *out_control = control;
+  control = NULL;
 
-  return UI_ERROR_NONE;
+cleanup:
+  if (control) {
+    if (control->segments) {
+      C_MULTIPLATFORM_FREE(control->segments);
+    }
+    C_MULTIPLATFORM_FREE(control);
+  }
+  return rc;
 }
 
 /**
@@ -119,22 +152,33 @@ ui_error_t cupertino_segmented_control_create(
  */
 ui_error_t cupertino_segmented_control_destroy(
     struct cupertino_segmented_control *control) {
-  ui_error_t rc;
+  int i;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!control) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (control->base) {
-    rc = ui_segmented_control_base_destroy(control->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
+  if (control->segments) {
+    for (i = 0; i < control->segment_count; i++) {
+      if (control->segments[i]) {
+        rc = ui_error_coalesce_destroy(
+            rc, ui_segmented_button_base_destroy(control->segments[i]));
+        control->segments[i] = NULL;
+      }
     }
+    C_MULTIPLATFORM_FREE(control->segments);
+    control->segments = NULL;
+  }
+
+  if (control->base) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_segmented_control_base_destroy(control->base));
     control->base = NULL;
   }
 
   C_MULTIPLATFORM_FREE(control);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /**
@@ -143,36 +187,37 @@ ui_error_t cupertino_segmented_control_destroy(
 ui_error_t cupertino_segmented_control_add_segment(
     struct cupertino_segmented_control *control, const char *label,
     int *out_index) {
-  struct ui_segmented_button_base *btn;
-  ui_error_t rc;
+  struct ui_segmented_button_base *btn = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
-  if (!control || !label || !out_index ||
+  if (!control || !control->segments || !label || !out_index ||
       control->segment_count >= CUPERTINO_SEGMENTED_CONTROL_MAX_SEGMENTS) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   rc = ui_segmented_button_base_create(&btn);
   if (rc != UI_ERROR_NONE) {
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_segmented_control_base_append_segment(control->base, btn);
   if (rc != UI_ERROR_NONE) {
-    ui_error_t destroy_rc;
-    destroy_rc = ui_segmented_button_base_destroy(btn);
-    if (destroy_rc != UI_ERROR_NONE) {
-      /* Keep original error */
-    }
-    return rc;
+    goto cleanup;
   }
 
+  control->segments[control->segment_count] = btn;
+  btn = NULL;
   *out_index = control->segment_count++;
   if (control->selected_index < 0) {
     control->selected_index = 0;
     control->thumb_offset_x = 0.0f;
   }
 
-  return UI_ERROR_NONE;
+cleanup:
+  if (btn) {
+    rc = ui_error_coalesce_destroy(rc, ui_segmented_button_base_destroy(btn));
+  }
+  return rc;
 }
 
 /**

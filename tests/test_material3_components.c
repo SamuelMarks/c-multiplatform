@@ -450,6 +450,8 @@ TEST test_md3_checkbox_lifecycle(void) {
     cb->base = NULL;
     rc = md3_checkbox_get_checked(cb, &is_checked);
     ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+    rc = md3_checkbox_set_indeterminate(cb, 1);
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
     cb->base = saved_base;
   }
 
@@ -1440,6 +1442,8 @@ TEST test_md3_icon_button_lifecycle(void) {
   {
     struct md3_icon_button *no_icon = NULL;
     struct ui_button_base *saved_base = NULL;
+    struct ui_component *comp = NULL;
+    struct ui_dom_node *saved_root = NULL;
     rc = md3_icon_button_create(dummy_engine, MD3_ICON_BUTTON_STANDARD, NULL,
                                 &no_icon);
     ASSERT_EQ(UI_ERROR_NONE, rc);
@@ -1447,6 +1451,13 @@ TEST test_md3_icon_button_lifecycle(void) {
     ASSERT_EQ(UI_ERROR_NONE, rc);
     rc = md3_icon_button_set_selected(no_icon, 0);
     ASSERT_EQ(UI_ERROR_NONE, rc);
+    rc = ui_button_base_get_component(no_icon->base, &comp);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+    saved_root = comp->shadow_root;
+    comp->shadow_root = NULL;
+    rc = md3_icon_button_set_selected(no_icon, 1);
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+    comp->shadow_root = saved_root;
     saved_base = no_icon->base;
     no_icon->base = NULL;
     rc = md3_icon_button_set_selected(no_icon, 0);
@@ -1812,6 +1823,13 @@ TEST test_md3_slider_lifecycle(void) {
   ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
   rc = md3_slider_set_step(s, -1.0f);
   ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+  {
+    struct ui_slider_base *saved_base = s->base;
+    s->base = NULL;
+    rc = md3_slider_set_step(s, 2.0f);
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+    s->base = saved_base;
+  }
   rc = md3_slider_set_step(s, 2.0f);
   ASSERT_EQ(UI_ERROR_NONE, rc);
 
@@ -1963,8 +1981,13 @@ TEST test_md3_progress_lifecycle(void) {
     rc = md3_progress_create(dummy_engine, MD3_PROGRESS_LINEAR, &p2);
     ASSERT_EQ(UI_ERROR_NONE, rc);
     ASSERT(p2 != NULL);
-    ui_progress_base_destroy(p2->base);
+    rc = ui_progress_base_destroy(p2->base);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
     p2->base = NULL;
+    rc = md3_progress_set_determinate(p2, 50.0f, 0.0f, 100.0f);
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+    rc = md3_progress_set_indeterminate(p2);
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
     rc = md3_progress_destroy(p2);
     ASSERT_EQ(UI_ERROR_NONE, rc);
   }
@@ -2156,8 +2179,13 @@ TEST test_md3_divider_lifecycle(void) {
                             &div2);
     ASSERT_EQ(UI_ERROR_NONE, rc);
     ASSERT(div2 != NULL);
-    ui_divider_base_destroy(div2->base);
+    rc = ui_divider_base_destroy(div2->base);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
     div2->base = NULL;
+    rc = md3_divider_set_orientation(div2, UI_DIVIDER_ORIENTATION_VERTICAL);
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+    rc = md3_divider_set_inset(div2, 1);
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
     rc = md3_divider_destroy(div2);
     ASSERT_EQ(UI_ERROR_NONE, rc);
   }
@@ -2553,6 +2581,19 @@ TEST test_md3_navigation_lifecycle(void) {
   ASSERT_EQ(UI_ERROR_NONE, rc);
   rc = md3_navigation_bar_add_item(bar, "Search", NULL);
   ASSERT_EQ(UI_ERROR_NONE, rc);
+  {
+    int nav_i;
+    struct ui_bottom_nav_base *saved_nav_base = NULL;
+    for (nav_i = 0; nav_i < 8; nav_i++) {
+      rc = md3_navigation_bar_add_item(bar, "Extra", "star");
+      ASSERT_EQ(UI_ERROR_NONE, rc);
+    }
+    saved_nav_base = bar->base;
+    bar->base = NULL;
+    rc = md3_navigation_bar_add_item(bar, "FailAppend", NULL);
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+    bar->base = saved_nav_base;
+  }
 
   rc = md3_navigation_bar_set_selected(bar, 1);
   ASSERT_EQ(UI_ERROR_NONE, rc);
@@ -2649,6 +2690,13 @@ TEST test_md3_navigation_lifecycle(void) {
   rc = md3_navigation_drawer_create(dummy_engine, MD3_DRAWER_MODAL, &drawer);
   ASSERT_EQ(UI_ERROR_NONE, rc);
   ASSERT(drawer != NULL);
+  {
+    struct ui_sidenav_base *saved_base = drawer->base;
+    drawer->base = NULL;
+    rc = md3_navigation_drawer_set_open(drawer, 1);
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+    drawer->base = saved_base;
+  }
   rc = md3_navigation_drawer_set_open(drawer, 1);
   ASSERT_EQ(UI_ERROR_NONE, rc);
   ASSERT_EQ(1, drawer->is_open);
@@ -2797,6 +2845,13 @@ TEST test_md3_navigation_lifecycle(void) {
 
     rc = md3_tabs_set_selected(tabs, 1);
     ASSERT_EQ(UI_ERROR_NONE, rc);
+    {
+      struct ui_tabs_base *saved_tabs_base = tabs->base;
+      tabs->base = NULL;
+      rc = md3_tabs_set_selected(tabs, 0);
+      ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+      tabs->base = saved_tabs_base;
+    }
     rc = md3_tabs_get_selected(tabs, &idx);
     ASSERT_EQ(UI_ERROR_NONE, rc);
     ASSERT_EQ(1, idx);
@@ -2864,6 +2919,13 @@ TEST test_md3_overlay_lifecycle(void) {
   ASSERT_EQ(UI_ERROR_NONE, rc);
   rc = md3_dialog_set_open(dialog, 0);
   ASSERT_EQ(UI_ERROR_NONE, rc);
+  {
+    struct ui_dialog_base *saved_base = dialog->base;
+    dialog->base = NULL;
+    rc = md3_dialog_set_open(dialog, 1);
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+    dialog->base = saved_base;
+  }
   rc = md3_dialog_destroy(dialog);
   ASSERT_EQ(UI_ERROR_NONE, rc);
 
@@ -2898,6 +2960,13 @@ TEST test_md3_overlay_lifecycle(void) {
   ASSERT_EQ(UI_ERROR_NONE, rc);
   rc = md3_bottom_sheet_set_open(bottom_sheet, 0);
   ASSERT_EQ(UI_ERROR_NONE, rc);
+  {
+    struct ui_bottom_sheet_base *saved_base = bottom_sheet->base;
+    bottom_sheet->base = NULL;
+    rc = md3_bottom_sheet_set_open(bottom_sheet, 1);
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+    bottom_sheet->base = saved_base;
+  }
   rc = md3_bottom_sheet_destroy(bottom_sheet);
   ASSERT_EQ(UI_ERROR_NONE, rc);
 
@@ -2930,6 +2999,13 @@ TEST test_md3_overlay_lifecycle(void) {
   ASSERT_EQ(UI_ERROR_NONE, rc);
   rc = md3_side_sheet_set_open(side_sheet, 0);
   ASSERT_EQ(UI_ERROR_NONE, rc);
+  {
+    struct ui_side_sheet_base *saved_base = side_sheet->base;
+    side_sheet->base = NULL;
+    rc = md3_side_sheet_set_open(side_sheet, 1);
+    ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, rc);
+    side_sheet->base = saved_base;
+  }
   rc = md3_side_sheet_destroy(side_sheet);
   ASSERT_EQ(UI_ERROR_NONE, rc);
 

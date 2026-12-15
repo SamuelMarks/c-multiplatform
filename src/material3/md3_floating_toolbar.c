@@ -71,9 +71,10 @@ mock_md3_button_base_get_component(struct ui_button_base *btn,
 static ui_error_t
 mock_md3_floating_toolbar_base_destroy(struct ui_floating_toolbar_base *tb) {
   if (g_md3_floating_toolbar_destroy_mock_fail == 1) {
+    (ui_floating_toolbar_base_destroy)(tb);
     return UI_ERROR_UNKNOWN;
   }
-  return ui_floating_toolbar_base_destroy(tb);
+  return (ui_floating_toolbar_base_destroy)(tb);
 }
 #undef ui_floating_toolbar_base_destroy
 /** @cond */
@@ -120,6 +121,26 @@ static ui_error_t mock_md3_get_component(struct ui_floating_toolbar_base *tb,
 /** @cond */
 #define ui_floating_toolbar_base_get_component mock_md3_get_component
 /** @endcond */
+
+/**
+ * @brief Mock implementation of ui_floating_toolbar_base_set_fab_slot for
+ * failure testing.
+ * @param tb The floating toolbar base instance.
+ * @param fab_comp The FAB component pointer.
+ * @return UI_ERROR_UNKNOWN on injected mock failure, or result of
+ * ui_floating_toolbar_base_set_fab_slot.
+ */
+static ui_error_t mock_md3_set_fab_slot(struct ui_floating_toolbar_base *tb,
+                                        struct ui_component *fab_comp) {
+  if (g_md3_floating_toolbar_mock_fail == 3) {
+    return UI_ERROR_UNKNOWN;
+  }
+  return (ui_floating_toolbar_base_set_fab_slot)(tb, fab_comp);
+}
+#undef ui_floating_toolbar_base_set_fab_slot
+/** @cond */
+#define ui_floating_toolbar_base_set_fab_slot mock_md3_set_fab_slot
+/** @endcond */
 #endif
 
 /**
@@ -143,8 +164,7 @@ md3_floating_toolbar_create(struct ui_engine *engine,
                             struct md3_floating_toolbar **out_toolbar) {
   struct md3_floating_toolbar *tb = NULL;
   struct ui_component *comp = NULL;
-  ui_error_t rc;
-  ui_error_t rc_cleanup;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (engine == NULL || out_toolbar == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -163,8 +183,7 @@ md3_floating_toolbar_create(struct ui_engine *engine,
 
   rc = ui_floating_toolbar_base_create(&tb->base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(tb);
-    return rc;
+    goto cleanup;
   }
 
   rc = ui_floating_toolbar_base_set_orientation(tb->base, orientation);
@@ -193,31 +212,26 @@ md3_floating_toolbar_create(struct ui_engine *engine,
   }
 
   *out_toolbar = tb;
-  return UI_ERROR_NONE;
+  tb = NULL;
 
 cleanup:
-  rc_cleanup = ui_floating_toolbar_base_destroy(tb->base);
-  if (rc_cleanup != UI_ERROR_NONE) {
-    rc = rc_cleanup;
+  if (tb != NULL) {
+    rc = ui_error_coalesce_destroy(rc, md3_floating_toolbar_destroy(tb));
   }
-  C_MULTIPLATFORM_FREE(tb);
   return rc;
 }
 
 /** @brief md3_floating_toolbar_destroy function. */
 ui_error_t md3_floating_toolbar_destroy(struct md3_floating_toolbar *toolbar) {
   ui_error_t rc = UI_ERROR_NONE;
-  ui_error_t rc_cleanup;
 
   if (toolbar == NULL) {
     return UI_ERROR_NONE;
   }
 
   if (toolbar->base != NULL) {
-    rc_cleanup = ui_floating_toolbar_base_destroy(toolbar->base);
-    if (rc_cleanup != UI_ERROR_NONE) {
-      rc = rc_cleanup;
-    }
+    rc = ui_error_coalesce_destroy(
+        rc, ui_floating_toolbar_base_destroy(toolbar->base));
     toolbar->base = NULL;
   }
 
@@ -242,13 +256,12 @@ ui_error_t md3_floating_toolbar_set_fab(struct md3_floating_toolbar *toolbar,
                                         struct md3_fab *fab) {
   struct ui_button_base *btn = NULL;
   struct ui_component *fab_comp = NULL;
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (toolbar == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  toolbar->fab = fab;
   if (fab != NULL) {
     if (fab->base != NULL) {
       rc = ui_fab_base_get_main_button(fab->base, &btn);
@@ -264,25 +277,32 @@ ui_error_t md3_floating_toolbar_set_fab(struct md3_floating_toolbar *toolbar,
     }
   }
 
-  return ui_floating_toolbar_base_set_fab_slot(toolbar->base, fab_comp);
+  rc = ui_floating_toolbar_base_set_fab_slot(toolbar->base, fab_comp);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
+  toolbar->fab = fab;
+  return UI_ERROR_NONE;
 }
 
 /** @brief md3_floating_toolbar_toggle_expansion function. */
 ui_error_t
 md3_floating_toolbar_toggle_expansion(struct md3_floating_toolbar *toolbar) {
-  ui_error_t rc;
+  int next_expanded = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (toolbar == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  toolbar->is_expanded = !toolbar->is_expanded;
+  next_expanded = !toolbar->is_expanded;
   rc = ui_floating_toolbar_base_set_state(
-      toolbar->base, toolbar->is_expanded ? UI_FLOATING_TOOLBAR_EXPANDED
-                                          : UI_FLOATING_TOOLBAR_COLLAPSED);
+      toolbar->base, next_expanded ? UI_FLOATING_TOOLBAR_EXPANDED
+                                   : UI_FLOATING_TOOLBAR_COLLAPSED);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+  toolbar->is_expanded = next_expanded;
 
   return UI_ERROR_NONE;
 }

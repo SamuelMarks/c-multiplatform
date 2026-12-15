@@ -53,6 +53,7 @@ ui_error_t ui_css_parse_view_transition_name(
   {
     UI_STRNCPY(out_name->name, sizeof(out_name->name), str,
                sizeof(out_name->name) - 1);
+    out_name->name[sizeof(out_name->name) - 1] = '\0';
   }
 
   return UI_ERROR_NONE;
@@ -89,6 +90,7 @@ ui_error_t ui_css_parse_view_transition_class(
   char *next_token = NULL;
   struct ui_css_view_transition_class_name *head = NULL;
   struct ui_css_view_transition_class_name *tail = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!str || !out_class)
     return UI_ERROR_INVALID_ARGUMENT;
@@ -113,9 +115,8 @@ ui_error_t ui_css_parse_view_transition_class(
             sizeof(struct ui_css_view_transition_class_name));
 
     if (!node) {
-      out_class->names = head;
-      ui_css_view_transition_class_destroy(out_class);
-      return UI_ERROR_OUT_OF_MEMORY;
+      rc = UI_ERROR_OUT_OF_MEMORY;
+      goto cleanup;
     }
 
     UI_STRNCPY(node->name, sizeof(node->name), token, sizeof(node->name) - 1);
@@ -134,4 +135,9 @@ ui_error_t ui_css_parse_view_transition_class(
 
   out_class->names = head;
   return UI_ERROR_NONE;
+
+cleanup:
+  out_class->names = head;
+  ui_css_view_transition_class_destroy(out_class);
+  return rc;
 }

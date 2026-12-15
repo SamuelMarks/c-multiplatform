@@ -10,22 +10,36 @@
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
+/** @brief Mock flag to force progress base create failure. */
 int g_cupertino_indicator_mock_create_fail = 0;
+/** @brief Mock flag to force progress base destroy failure. */
 int g_cupertino_indicator_mock_destroy_fail = 0;
+/** @brief Mock flag to force progress base set_indeterminate failure. */
 int g_cupertino_indicator_mock_set_indet_fail = 0;
+/** @brief Mock flag to force progress base set_determinate failure. */
 int g_cupertino_indicator_mock_set_deter_fail = 0;
 
+/**
+ * @brief Mock wrapper for ui_progress_base_create.
+ * @param b Output progress base pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_progress_base_create(struct ui_progress_base **b) {
   if (g_cupertino_indicator_mock_create_fail) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
-  return ui_progress_base_create(b);
+  return (ui_progress_base_create)(b);
 }
 #undef ui_progress_base_create
 /** @cond */
 #define ui_progress_base_create mock_progress_base_create
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_progress_base_destroy.
+ * @param b Progress base pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_progress_base_destroy(struct ui_progress_base *b) {
   if (g_cupertino_indicator_mock_destroy_fail) {
     (ui_progress_base_destroy)(b);
@@ -38,25 +52,38 @@ static ui_error_t mock_progress_base_destroy(struct ui_progress_base *b) {
 #define ui_progress_base_destroy mock_progress_base_destroy
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_progress_base_set_indeterminate.
+ * @param b Progress base pointer.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t
 mock_progress_base_set_indeterminate(struct ui_progress_base *b) {
   if (g_cupertino_indicator_mock_set_indet_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_progress_base_set_indeterminate(b);
+  return (ui_progress_base_set_indeterminate)(b);
 }
 #undef ui_progress_base_set_indeterminate
 /** @cond */
 #define ui_progress_base_set_indeterminate mock_progress_base_set_indeterminate
 /** @endcond */
 
+/**
+ * @brief Mock wrapper for ui_progress_base_set_determinate.
+ * @param b Progress base pointer.
+ * @param v Progress value.
+ * @param mn Minimum bound.
+ * @param mx Maximum bound.
+ * @return UI_ERROR_NONE on success, or mocked error code.
+ */
 static ui_error_t mock_progress_base_set_determinate(struct ui_progress_base *b,
                                                      float v, float mn,
                                                      float mx) {
   if (g_cupertino_indicator_mock_set_deter_fail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  return ui_progress_base_set_determinate(b, v, mn, mx);
+  return (ui_progress_base_set_determinate)(b, v, mn, mx);
 }
 #undef ui_progress_base_set_determinate
 /** @cond */
@@ -85,8 +112,8 @@ ui_error_t
 cupertino_indicator_create(struct ui_engine *engine,
                            const struct cupertino_indicator_descriptor *desc,
                            struct cupertino_indicator **out_indicator) {
-  struct cupertino_indicator *ind;
-  ui_error_t rc;
+  struct cupertino_indicator *ind = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!engine || !desc || !out_indicator) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -107,57 +134,49 @@ cupertino_indicator_create(struct ui_engine *engine,
 
   rc = ui_progress_base_create(&ind->base);
   if (rc != UI_ERROR_NONE) {
-    C_MULTIPLATFORM_FREE(ind);
-    return rc;
+    goto cleanup;
   }
 
   if (desc->is_indeterminate) {
     rc = ui_progress_base_set_indeterminate(ind->base);
     if (rc != UI_ERROR_NONE) {
-      ui_error_t destroy_rc;
-      destroy_rc = ui_progress_base_destroy(ind->base);
-      if (destroy_rc != UI_ERROR_NONE) {
-        /* Keep original error */
-      }
-      C_MULTIPLATFORM_FREE(ind);
-      return rc;
+      goto cleanup;
     }
   } else {
     rc = ui_progress_base_set_determinate(ind->base, desc->initial_value, 0.0f,
                                           1.0f);
     if (rc != UI_ERROR_NONE) {
-      ui_error_t destroy_rc;
-      destroy_rc = ui_progress_base_destroy(ind->base);
-      if (destroy_rc != UI_ERROR_NONE) {
-        /* Keep original error */
-      }
-      C_MULTIPLATFORM_FREE(ind);
-      return rc;
+      goto cleanup;
     }
   }
 
   *out_indicator = ind;
   return cupertino_indicator_update_spokes(ind);
+
+cleanup:
+  if (ind->base) {
+    rc = ui_error_coalesce_destroy(rc, ui_progress_base_destroy(ind->base));
+  }
+  C_MULTIPLATFORM_FREE(ind);
+  return rc;
 }
 
 /** @brief cupertino_indicator_destroy function. */
 ui_error_t cupertino_indicator_destroy(struct cupertino_indicator *indicator) {
-  ui_error_t rc;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!indicator) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
   if (indicator->base) {
-    rc = ui_progress_base_destroy(indicator->base);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_progress_base_destroy(indicator->base));
     indicator->base = NULL;
   }
 
   C_MULTIPLATFORM_FREE(indicator);
-  return UI_ERROR_NONE;
+  return rc;
 }
 
 /** @brief cupertino_indicator_start function. */
@@ -241,14 +260,13 @@ ui_error_t cupertino_indicator_set_value(struct cupertino_indicator *indicator,
     value = 1.0f;
   }
 
-  indicator->value = value;
-
   if (indicator->base) {
     rc = ui_progress_base_set_determinate(indicator->base, value, 0.0f, 1.0f);
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
   }
+  indicator->value = value;
 
   return UI_ERROR_NONE;
 }

@@ -27,12 +27,13 @@ static ui_error_t dl_map_app_err(enum oauth2_app_error rc) {
 }
 
 ui_error_t ui_dl_list_create(struct ui_dl_list **out_dl) {
-  struct ui_dl_list *dl;
-  ui_error_t err;
+  struct ui_dl_list *dl = NULL;
+  ui_error_t err = UI_ERROR_NONE;
 
   if (out_dl == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
+  *out_dl = NULL;
 
   dl = (struct ui_dl_list *)malloc(sizeof(struct ui_dl_list));
   if (dl == NULL) {
@@ -43,49 +44,41 @@ ui_error_t ui_dl_list_create(struct ui_dl_list **out_dl) {
 
   err = ui_component_create(&dl->component);
   if (err != UI_ERROR_NONE) {
-    free(dl);
-    return err;
+    goto cleanup;
   }
 
   err = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &dl->dl_container);
   if (err != UI_ERROR_NONE) {
-    ui_component_destroy(dl->component);
-    free(dl);
-    return err;
+    goto cleanup;
   }
+  dl->component->shadow_root = dl->dl_container;
 
   err = ui_dom_node_set_tag_name(dl->dl_container, "dl");
   if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(dl->dl_container);
-    ui_component_destroy(dl->component);
-    free(dl);
-    return err;
+    goto cleanup;
   }
 
   err = ui_dom_node_set_attribute(dl->dl_container, "role", "list");
   if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(dl->dl_container);
-    ui_component_destroy(dl->component);
-    free(dl);
-    return err;
+    goto cleanup;
   }
 
   err = ui_dom_node_set_attribute(dl->dl_container, "class", "ui-dl-container");
   if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(dl->dl_container);
-    ui_component_destroy(dl->component);
-    free(dl);
-    return err;
+    goto cleanup;
   }
 
-  dl->component->shadow_root = dl->dl_container;
-
   *out_dl = dl;
-  return UI_ERROR_NONE;
+  dl = NULL;
+
+cleanup:
+  if (dl != NULL) {
+    err = ui_error_coalesce_destroy(err, ui_dl_list_destroy(dl));
+  }
+  return err;
 }
 
 ui_error_t ui_dl_list_destroy(struct ui_dl_list *dl) {
-  ui_error_t err;
   ui_error_t ret = UI_ERROR_NONE;
 
   if (dl == NULL) {
@@ -93,11 +86,9 @@ ui_error_t ui_dl_list_destroy(struct ui_dl_list *dl) {
   }
 
   if (dl->component != NULL) {
-    err = ui_component_destroy(dl->component);
-    if (err != UI_ERROR_NONE && ret == UI_ERROR_NONE) {
-      ret = err;
-    }
+    ret = ui_error_coalesce_destroy(ret, ui_component_destroy(dl->component));
     dl->component = NULL;
+    dl->dl_container = NULL;
   }
 
   free(dl);
@@ -146,15 +137,17 @@ ui_error_t ui_dl_list_clear(struct ui_dl_list *dl) {
 ui_error_t ui_dl_list_add_user(struct ui_dl_list *dl,
                                const struct oauth2_user *user,
                                ui_dl_list_click_fn on_click, void *user_data) {
-  struct ui_dl_item *item;
-  struct ui_dom_node *row_node;
-  struct ui_dom_node *dt_node;
-  struct ui_dom_node *dd_node;
-  struct ui_dom_node *dt_text;
-  struct ui_dom_node *dd_text;
+  struct ui_dl_item *item = NULL;
+  struct ui_dom_node *row_node = NULL;
+  struct ui_dom_node *dt_node = NULL;
+  struct ui_dom_node *dd_node = NULL;
+  struct ui_dom_node *dt_text = NULL;
+  struct ui_dom_node *dd_text = NULL;
+  struct ui_dom_node *saved_row = NULL;
+  struct ui_dom_node *saved_dt = NULL;
+  struct ui_dom_node *saved_dd = NULL;
   char title_buf[128];
-  enum oauth2_app_error app_rc;
-  ui_error_t err;
+  ui_error_t err = UI_ERROR_NONE;
 
   if (dl == NULL || user == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -166,21 +159,22 @@ ui_error_t ui_dl_list_add_user(struct ui_dl_list *dl,
 
   item = &dl->items[dl->count];
 
-  app_rc = oauth2_safe_strcpy(item->user_id, sizeof(item->user_id), user->id);
-  if (app_rc != OAUTH2_APP_OK) {
-    return dl_map_app_err(app_rc);
+  err = dl_map_app_err(
+      oauth2_safe_strcpy(item->user_id, sizeof(item->user_id), user->id));
+  if (err != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
-  app_rc = oauth2_safe_strcpy(item->username, sizeof(item->username),
-                              user->username);
-  if (app_rc != OAUTH2_APP_OK) {
-    return dl_map_app_err(app_rc);
+  err = dl_map_app_err(oauth2_safe_strcpy(
+      item->username, sizeof(item->username), user->username));
+  if (err != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
-  app_rc = oauth2_safe_strcpy(item->about_me, sizeof(item->about_me),
-                              user->about_me);
-  if (app_rc != OAUTH2_APP_OK) {
-    return dl_map_app_err(app_rc);
+  err = dl_map_app_err(oauth2_safe_strcpy(
+      item->about_me, sizeof(item->about_me), user->about_me));
+  if (err != UI_ERROR_NONE) {
+    goto cleanup;
   }
 
   item->role = user->role;
@@ -191,46 +185,37 @@ ui_error_t ui_dl_list_add_user(struct ui_dl_list *dl,
   /* Create wrapper row */
   err = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &row_node);
   if (err != UI_ERROR_NONE) {
-    return err;
+    goto cleanup;
   }
   err = ui_dom_node_set_tag_name(row_node, "div");
   if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(row_node);
-    return err;
+    goto cleanup;
   }
   err = ui_dom_node_set_attribute(row_node, "class", "ui-dl-row");
   if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(row_node);
-    return err;
+    goto cleanup;
   }
   err = ui_dom_node_set_attribute(row_node, "role", "listitem");
   if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(row_node);
-    return err;
+    goto cleanup;
   }
   err = ui_dom_node_set_attribute(row_node, "data-user-id", user->id);
   if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(row_node);
-    return err;
+    goto cleanup;
   }
 
   /* Create <dt> element */
   err = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &dt_node);
   if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(row_node);
-    return err;
+    goto cleanup;
   }
   err = ui_dom_node_set_tag_name(dt_node, "dt");
   if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(dt_node);
-    ui_dom_node_destroy(row_node);
-    return err;
+    goto cleanup;
   }
   err = ui_dom_node_set_attribute(dt_node, "class", "ui-dl-term");
   if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(dt_node);
-    ui_dom_node_destroy(row_node);
-    return err;
+    goto cleanup;
   }
 
 #if defined(_MSC_VER)
@@ -249,97 +234,90 @@ ui_error_t ui_dl_list_add_user(struct ui_dl_list *dl,
 
   err = ui_dom_node_create(UI_DOM_NODE_TYPE_TEXT, &dt_text);
   if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(dt_node);
-    ui_dom_node_destroy(row_node);
-    return err;
+    goto cleanup;
   }
   err = ui_dom_node_set_text_content(dt_text, title_buf);
   if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(dt_text);
-    ui_dom_node_destroy(dt_node);
-    ui_dom_node_destroy(row_node);
-    return err;
+    goto cleanup;
   }
   err = ui_dom_node_append_child(dt_node, dt_text);
   if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(dt_text);
-    ui_dom_node_destroy(dt_node);
-    ui_dom_node_destroy(row_node);
-    return err;
+    goto cleanup;
   }
+  dt_text = NULL;
 
   /* Create <dd> element */
   err = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &dd_node);
   if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(dt_node);
-    ui_dom_node_destroy(row_node);
-    return err;
+    goto cleanup;
   }
   err = ui_dom_node_set_tag_name(dd_node, "dd");
   if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(dd_node);
-    ui_dom_node_destroy(dt_node);
-    ui_dom_node_destroy(row_node);
-    return err;
+    goto cleanup;
   }
   err = ui_dom_node_set_attribute(dd_node, "class", "ui-dl-desc");
   if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(dd_node);
-    ui_dom_node_destroy(dt_node);
-    ui_dom_node_destroy(row_node);
-    return err;
+    goto cleanup;
   }
 
   err = ui_dom_node_create(UI_DOM_NODE_TYPE_TEXT, &dd_text);
   if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(dd_node);
-    ui_dom_node_destroy(dt_node);
-    ui_dom_node_destroy(row_node);
-    return err;
+    goto cleanup;
   }
   err = ui_dom_node_set_text_content(dd_text, user->about_me);
   if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(dd_text);
-    ui_dom_node_destroy(dd_node);
-    ui_dom_node_destroy(dt_node);
-    ui_dom_node_destroy(row_node);
-    return err;
+    goto cleanup;
   }
   err = ui_dom_node_append_child(dd_node, dd_text);
   if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(dd_text);
-    ui_dom_node_destroy(dd_node);
-    ui_dom_node_destroy(dt_node);
-    ui_dom_node_destroy(row_node);
-    return err;
+    goto cleanup;
   }
+  dd_text = NULL;
 
   /* Assemble row */
+  saved_dt = dt_node;
   err = ui_dom_node_append_child(row_node, dt_node);
   if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(dd_node);
-    ui_dom_node_destroy(dt_node);
-    ui_dom_node_destroy(row_node);
-    return err;
+    goto cleanup;
   }
+  dt_node = NULL;
+
+  saved_dd = dd_node;
   err = ui_dom_node_append_child(row_node, dd_node);
   if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(dd_node);
-    ui_dom_node_destroy(row_node);
-    return err;
+    goto cleanup;
   }
+  dd_node = NULL;
+
+  saved_row = row_node;
   err = ui_dom_node_append_child(dl->dl_container, row_node);
   if (err != UI_ERROR_NONE) {
-    ui_dom_node_destroy(row_node);
-    return err;
+    goto cleanup;
   }
+  row_node = NULL;
 
-  item->row_node = row_node;
-  item->dt_node = dt_node;
-  item->dd_node = dd_node;
+  item->row_node = saved_row;
+  item->dt_node = saved_dt;
+  item->dd_node = saved_dd;
   dl->count++;
 
-  return UI_ERROR_NONE;
+cleanup:
+  if (dd_text != NULL) {
+    err = ui_error_coalesce_destroy(err, ui_dom_node_destroy(dd_text));
+  }
+  if (dt_text != NULL) {
+    err = ui_error_coalesce_destroy(err, ui_dom_node_destroy(dt_text));
+  }
+  if (dd_node != NULL) {
+    err = ui_error_coalesce_destroy(err, ui_dom_node_destroy(dd_node));
+  }
+  if (dt_node != NULL) {
+    err = ui_error_coalesce_destroy(err, ui_dom_node_destroy(dt_node));
+  }
+  if (row_node != NULL) {
+    err = ui_error_coalesce_destroy(err, ui_dom_node_destroy(row_node));
+  }
+  return err;
 }
 
 ui_error_t ui_dl_list_set_selected(struct ui_dl_list *dl, const char *user_id) {

@@ -20,6 +20,9 @@
  */
 static sampler_error_t sampler_from_ui_error(ui_error_t u_rc,
                                              sampler_error_t fallback) {
+  if (u_rc == UI_ERROR_NONE) {
+    return SAMPLER_SUCCESS;
+  }
   return (u_rc == UI_ERROR_OUT_OF_MEMORY) ? SAMPLER_ERROR_OUT_OF_MEMORY
                                           : fallback;
 }
@@ -43,37 +46,38 @@ static sampler_error_t create_and_append_button(struct ui_engine *engine,
   struct ui_button_base *base = NULL;
   struct ui_component *comp = NULL;
   struct ui_dom_node *root = NULL;
-  ui_error_t u_rc;
+  sampler_error_t rc = SAMPLER_SUCCESS;
 
-  u_rc = md3_button_create(engine, variant, &btn);
-  if (u_rc != UI_ERROR_NONE) {
-    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_OUT_OF_MEMORY);
+  rc = sampler_from_ui_error(md3_button_create(engine, variant, &btn),
+                             SAMPLER_ERROR_OUT_OF_MEMORY);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
   }
 
-  u_rc = md3_button_set_text(btn, label);
-  if (u_rc != UI_ERROR_NONE) {
-    md3_button_destroy(btn);
-    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_STYLE_PROP_FAILED);
+  rc = sampler_from_ui_error(md3_button_set_text(btn, label),
+                             SAMPLER_ERROR_STYLE_PROP_FAILED);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
   }
 
   if (icon != NULL) {
-    u_rc = md3_button_set_icon(btn, icon);
-    if (u_rc != UI_ERROR_NONE) {
-      md3_button_destroy(btn);
-      return sampler_from_ui_error(u_rc, SAMPLER_ERROR_STYLE_PROP_FAILED);
+    rc = sampler_from_ui_error(md3_button_set_icon(btn, icon),
+                               SAMPLER_ERROR_STYLE_PROP_FAILED);
+    if (rc != SAMPLER_SUCCESS) {
+      goto cleanup;
     }
   }
 
-  u_rc = md3_button_get_base(btn, &base);
-  if (u_rc != UI_ERROR_NONE) {
-    md3_button_destroy(btn);
-    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  rc = sampler_from_ui_error(md3_button_get_base(btn, &base),
+                             SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
   }
   if (base != NULL) {
-    u_rc = ui_button_base_get_component(base, &comp);
-    if (u_rc != UI_ERROR_NONE) {
-      md3_button_destroy(btn);
-      return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
+    rc = sampler_from_ui_error(ui_button_base_get_component(base, &comp),
+                               SAMPLER_ERROR_DOM_ATTACH_FAILED);
+    if (rc != SAMPLER_SUCCESS) {
+      goto cleanup;
     }
     if (comp != NULL) {
       root = comp->shadow_root;
@@ -81,60 +85,105 @@ static sampler_error_t create_and_append_button(struct ui_engine *engine,
   }
 
   if (root == NULL) {
-    md3_button_destroy(btn);
-    return SAMPLER_ERROR_DOM_ATTACH_FAILED;
+    rc = SAMPLER_ERROR_DOM_ATTACH_FAILED;
+    goto cleanup;
   }
 
-  u_rc = ui_dom_node_append_child(container, root);
-  if (u_rc != UI_ERROR_NONE) {
-    md3_button_destroy(btn);
-    return sampler_from_ui_error(u_rc, SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  rc = sampler_from_ui_error(ui_dom_node_append_child(container, root),
+                             SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  if (rc != SAMPLER_SUCCESS) {
+    goto cleanup;
   }
+  comp->shadow_root = NULL;
 
-  /* Keep a reference if we need to clean it up, but for the sample we assume
-   * container cleanup handles children */
-  return SAMPLER_SUCCESS;
+cleanup:
+  if (btn != NULL) {
+    rc = sampler_error_coalesce_ui_destroy(rc, md3_button_destroy(btn),
+                                           SAMPLER_ERROR_DOM_ATTACH_FAILED);
+  }
+  return rc;
 }
 
+/**
+ * @brief Renders the Filled Button sample.
+ * @param engine UI engine instance.
+ * @param container Parent DOM container node.
+ * @return SAMPLER_SUCCESS on success, or an error code.
+ */
 sampler_error_t sample_filled_button(struct ui_engine *engine,
                                      struct ui_dom_node *container) {
   return create_and_append_button(engine, container, MD3_BUTTON_FILLED,
                                   "Filled", NULL);
 }
 
+/**
+ * @brief Renders the Elevated Button sample.
+ * @param engine UI engine instance.
+ * @param container Parent DOM container node.
+ * @return SAMPLER_SUCCESS on success, or an error code.
+ */
 sampler_error_t sample_elevated_button(struct ui_engine *engine,
                                        struct ui_dom_node *container) {
   return create_and_append_button(engine, container, MD3_BUTTON_ELEVATED,
                                   "Elevated", NULL);
 }
 
+/**
+ * @brief Renders the Filled Tonal Button sample.
+ * @param engine UI engine instance.
+ * @param container Parent DOM container node.
+ * @return SAMPLER_SUCCESS on success, or an error code.
+ */
 sampler_error_t sample_filled_tonal_button(struct ui_engine *engine,
                                            struct ui_dom_node *container) {
   return create_and_append_button(engine, container, MD3_BUTTON_FILLED_TONAL,
                                   "Tonal", NULL);
 }
 
+/**
+ * @brief Renders the Outlined Button sample.
+ * @param engine UI engine instance.
+ * @param container Parent DOM container node.
+ * @return SAMPLER_SUCCESS on success, or an error code.
+ */
 sampler_error_t sample_outlined_button(struct ui_engine *engine,
                                        struct ui_dom_node *container) {
   return create_and_append_button(engine, container, MD3_BUTTON_OUTLINED,
                                   "Outlined", NULL);
 }
 
+/**
+ * @brief Renders the Text Button sample.
+ * @param engine UI engine instance.
+ * @param container Parent DOM container node.
+ * @return SAMPLER_SUCCESS on success, or an error code.
+ */
 sampler_error_t sample_text_button(struct ui_engine *engine,
                                    struct ui_dom_node *container) {
   return create_and_append_button(engine, container, MD3_BUTTON_TEXT, "Text",
                                   NULL);
 }
 
+/**
+ * @brief Renders the Button with Icon sample.
+ * @param engine UI engine instance.
+ * @param container Parent DOM container node.
+ * @return SAMPLER_SUCCESS on success, or an error code.
+ */
 sampler_error_t sample_button_with_icon(struct ui_engine *engine,
                                         struct ui_dom_node *container) {
   return create_and_append_button(engine, container, MD3_BUTTON_FILLED,
                                   "Icon Button", "add");
 }
 
+/**
+ * @brief Renders the Animated Shape Button sample.
+ * @param engine UI engine instance.
+ * @param container Parent DOM container node.
+ * @return SAMPLER_SUCCESS on success, or an error code.
+ */
 sampler_error_t sample_button_animated_shape(struct ui_engine *engine,
                                              struct ui_dom_node *container) {
-  /* No explicit animated shape variant in md3_button yet, map to filled */
   return create_and_append_button(engine, container, MD3_BUTTON_FILLED,
                                   "Animated Shape", NULL);
 }

@@ -184,6 +184,7 @@ GdipGetFontCollectionFamilyList(GpFontCollection *fontCollection, INT numSought,
 GpStatus WINGDIPAPI GdipCreateFont(const GpFontFamily *fontFamily, float emSize,
                                    INT style, int unit, GpFont **font);
 GpStatus WINGDIPAPI GdipDeleteFont(GpFont *font);
+GpStatus WINGDIPAPI GdipDeleteFontFamily(GpFontFamily *FontFamily);
 GpStatus WINGDIPAPI GdipDrawString(GpGraphics *graphics, const WCHAR *string,
                                    INT length, const GpFont *font,
                                    const GpRectF *layoutRect,
@@ -273,8 +274,12 @@ static ui_error_t gdiplus_begin_frame(void *ctx, int width, int height) {
     if (width > 0 && height > 0) {
       if (GdipCreateBitmapFromScan0(width, height, 0, PixelFormat32bppARGB,
                                     NULL, &gctx->offscreen_bitmap) == Ok) {
-        GdipGetImageGraphicsContext((GpImage *)gctx->offscreen_bitmap,
-                                    &gctx->graphics);
+        if (GdipGetImageGraphicsContext((GpImage *)gctx->offscreen_bitmap,
+                                        &gctx->graphics) != Ok) {
+          GdipDisposeImage((GpImage *)gctx->offscreen_bitmap);
+          gctx->offscreen_bitmap = NULL;
+          gctx->graphics = NULL;
+        }
       }
     }
     gctx->current_width = width;
@@ -356,6 +361,8 @@ static ui_error_t gdiplus_draw_text(void *ctx, const char *text,
   WCHAR *wtext = NULL;
   struct ui_color text_color;
   float scale_factor;
+  ARGB argb = 0;
+  ui_error_t rc = UI_ERROR_NONE;
 
   if (!gctx || !gctx->graphics || !text || !f || !r)
     return UI_ERROR_INVALID_ARGUMENT;
@@ -364,7 +371,9 @@ static ui_error_t gdiplus_draw_text(void *ctx, const char *text,
   scale_factor = gctx->scale_factor > 0.0f ? gctx->scale_factor : 1.0f;
 
   /* Get TTF font data */
-  ui_font_get_data((struct ui_font *)f, &font_data, &font_size_bytes);
+  rc = ui_font_get_data((struct ui_font *)f, &font_data, &font_size_bytes);
+  if (rc != UI_ERROR_NONE)
+    return rc;
   if (!font_data || font_size_bytes == 0)
     return UI_ERROR_INVALID_ARGUMENT;
 
@@ -373,43 +382,41 @@ static ui_error_t gdiplus_draw_text(void *ctx, const char *text,
   if (text_len <= 0)
     return UI_ERROR_INVALID_ARGUMENT;
   wtext = (WCHAR *)C_MULTIPLATFORM_MALLOC((size_t)text_len * sizeof(WCHAR));
-  if (!wtext)
-    return UI_ERROR_INVALID_ARGUMENT;
+  if (!wtext) {
+    rc = UI_ERROR_OUT_OF_MEMORY;
+    goto cleanup;
+  }
   MultiByteToWideChar(CP_UTF8, 0, text, -1, wtext, text_len);
 
   /* Load font from memory */
   if (GdipNewPrivateFontCollection(&collection) != Ok) {
-    C_MULTIPLATFORM_FREE(wtext);
-    return UI_ERROR_INVALID_ARGUMENT;
+    rc = UI_ERROR_INVALID_ARGUMENT;
+    goto cleanup;
   }
 
   if (GdipPrivateAddMemoryFont(collection, font_data, (INT)font_size_bytes) !=
       Ok) {
-    GdipDeletePrivateFontCollection(&collection);
-    C_MULTIPLATFORM_FREE(wtext);
-    return UI_ERROR_INVALID_ARGUMENT;
+    rc = UI_ERROR_INVALID_ARGUMENT;
+    goto cleanup;
   }
 
   if (GdipGetFontCollectionFamilyCount(collection, &numFound) != Ok ||
       numFound == 0) {
-    GdipDeletePrivateFontCollection(&collection);
-    C_MULTIPLATFORM_FREE(wtext);
-    return UI_ERROR_INVALID_ARGUMENT;
+    rc = UI_ERROR_INVALID_ARGUMENT;
+    goto cleanup;
   }
 
   if (GdipGetFontCollectionFamilyList(collection, 1, &family, &numFound) !=
           Ok ||
       numFound == 0) {
-    GdipDeletePrivateFontCollection(&collection);
-    C_MULTIPLATFORM_FREE(wtext);
-    return UI_ERROR_INVALID_ARGUMENT;
+    rc = UI_ERROR_INVALID_ARGUMENT;
+    goto cleanup;
   }
 
   /* Create font using height of rect as emSize scaled by scale_factor */
   if (GdipCreateFont(family, r->height * scale_factor, 0, 2, &font) != Ok) {
-    GdipDeletePrivateFontCollection(&collection);
-    C_MULTIPLATFORM_FREE(wtext);
-    return UI_ERROR_INVALID_ARGUMENT;
+    rc = UI_ERROR_INVALID_ARGUMENT;
+    goto cleanup;
   }
 
   rect.X = r->x * scale_factor;
@@ -417,21 +424,32 @@ static ui_error_t gdiplus_draw_text(void *ctx, const char *text,
   rect.Width = r->width * scale_factor;
   rect.Height = r->height * scale_factor;
 
-  {
-    ARGB argb = 0;
-    ui_error_t c_rc = ui_color_to_argb(&text_color, &argb);
-    if (c_rc == UI_ERROR_NONE && GdipCreateSolidFill(argb, &brush) == Ok) {
-      GdipDrawString(gctx->graphics, wtext, text_len - 1, font, &rect, NULL,
-                     (GpBrush *)brush);
-      GdipDeleteBrush((GpBrush *)brush);
-    }
+  rc = ui_color_to_argb(&text_color, &argb);
+  if (rc != UI_ERROR_NONE) {
+    goto cleanup;
+  }
+  if (GdipCreateSolidFill(argb, &brush) == Ok) {
+    GdipDrawString(gctx->graphics, wtext, text_len - 1, font, &rect, NULL,
+                   (GpBrush *)brush);
   }
 
-  GdipDeleteFont(font);
-  GdipDeletePrivateFontCollection(&collection);
-  C_MULTIPLATFORM_FREE(wtext);
-
-  return UI_ERROR_NONE;
+cleanup:
+  if (brush) {
+    GdipDeleteBrush((GpBrush *)brush);
+  }
+  if (font) {
+    GdipDeleteFont(font);
+  }
+  if (family) {
+    GdipDeleteFontFamily(family);
+  }
+  if (collection) {
+    GdipDeletePrivateFontCollection(&collection);
+  }
+  if (wtext) {
+    C_MULTIPLATFORM_FREE(wtext);
+  }
+  return rc;
 }
 
 /**
@@ -488,24 +506,28 @@ static ui_error_t gdiplus_draw_gradient(void *ctx, const struct ui_rect *r,
       colors = (ARGB *)C_MULTIPLATFORM_MALLOC(sizeof(ARGB) * (size_t)count);
       positions =
           (float *)C_MULTIPLATFORM_MALLOC(sizeof(float) * (size_t)count);
-      if (colors && positions) {
-        for (i = 0; i < count; ++i) {
-          ui_error_t col_rc = ui_css_color_to_argb(
-              &gradient->data.linear_gradient.stops[i].color, &colors[i]);
-          if (col_rc != UI_ERROR_NONE) {
-            colors[i] = 0xFF000000;
-          }
-          /* Approximate positions */
-          positions[i] = (float)i / (float)(count - 1);
-        }
-        GdipSetLinePresetBlend(brush, colors, positions, count);
-        GdipFillRectangle(gctx->graphics, (GpBrush *)brush, r->x, r->y,
-                          r->width, r->height);
+      if (!colors || !positions) {
+        if (colors)
+          C_MULTIPLATFORM_FREE(colors);
+        if (positions)
+          C_MULTIPLATFORM_FREE(positions);
+        GdipDeleteBrush((GpBrush *)brush);
+        return UI_ERROR_OUT_OF_MEMORY;
       }
-      if (colors)
-        C_MULTIPLATFORM_FREE(colors);
-      if (positions)
-        C_MULTIPLATFORM_FREE(positions);
+      for (i = 0; i < count; ++i) {
+        ui_error_t col_rc = ui_css_color_to_argb(
+            &gradient->data.linear_gradient.stops[i].color, &colors[i]);
+        if (col_rc != UI_ERROR_NONE) {
+          colors[i] = 0xFF000000;
+        }
+        /* Approximate positions */
+        positions[i] = (float)i / (float)(count - 1);
+      }
+      GdipSetLinePresetBlend(brush, colors, positions, count);
+      GdipFillRectangle(gctx->graphics, (GpBrush *)brush, r->x, r->y, r->width,
+                        r->height);
+      C_MULTIPLATFORM_FREE(colors);
+      C_MULTIPLATFORM_FREE(positions);
       GdipDeleteBrush((GpBrush *)brush);
     }
     return UI_ERROR_NONE;
@@ -535,7 +557,16 @@ static ui_error_t gdiplus_draw_gradient(void *ctx, const struct ui_rect *r,
         colors = (ARGB *)C_MULTIPLATFORM_MALLOC(sizeof(ARGB) * (size_t)count);
         positions =
             (float *)C_MULTIPLATFORM_MALLOC(sizeof(float) * (size_t)count);
-        if (colors && positions) {
+        if (!colors || !positions) {
+          if (colors)
+            C_MULTIPLATFORM_FREE(colors);
+          if (positions)
+            C_MULTIPLATFORM_FREE(positions);
+          GdipDeleteBrush((GpBrush *)brush);
+          GdipDeletePath(path);
+          return UI_ERROR_OUT_OF_MEMORY;
+        }
+        {
           GpPointF center;
 
           center.X = r->x + r->width / 2.0f;
@@ -559,10 +590,8 @@ static ui_error_t gdiplus_draw_gradient(void *ctx, const struct ui_rect *r,
           GdipFillRectangle(gctx->graphics, (GpBrush *)brush, r->x, r->y,
                             r->width, r->height);
         }
-        if (colors)
-          C_MULTIPLATFORM_FREE(colors);
-        if (positions)
-          C_MULTIPLATFORM_FREE(positions);
+        C_MULTIPLATFORM_FREE(colors);
+        C_MULTIPLATFORM_FREE(positions);
         GdipDeleteBrush((GpBrush *)brush);
       }
       GdipDeletePath(path);
@@ -791,7 +820,7 @@ ui_error_t ui_renderer_gdiplus_init(struct ui_renderer *renderer) {
       sizeof(struct gdiplus_context));
   if (!gctx) {
     GdiplusShutdown(token);
-    return UI_ERROR_INVALID_ARGUMENT;
+    return UI_ERROR_OUT_OF_MEMORY;
   }
 
   gctx->token = token;
