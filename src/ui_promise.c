@@ -88,7 +88,7 @@ static ui_error_t promise_chained_destroy(struct ui_promise *chained) {
   return ui_promise_destroy(chained);
 }
 
-/**
+/*
  * @brief Destroys a promise and frees its resources.
  *
  * @param promise The promise to destroy.
@@ -264,7 +264,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Adds callbacks to be executed when the promise is settled.
  *
  * @param promise The promise.

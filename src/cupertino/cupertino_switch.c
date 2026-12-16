@@ -11,7 +11,12 @@
 #include <string.h>
 /* clang-format on */
 
-/** @brief cupertino_switch_cva_write_value function. */
+/**
+ * @brief cupertino_switch_cva_write_value function.
+ * @param component Parameter `component`.
+ * @param value Parameter `value`.
+ * @return Result of `cupertino_switch_cva_write_value` (`ui_error_t`).
+ */
 static ui_error_t
 cupertino_switch_cva_write_value(void *component,
                                  union ui_signal_payload value) {
@@ -25,7 +30,12 @@ cupertino_switch_cva_write_value(void *component,
   return cupertino_switch_set_checked(sw, value.bool_val ? 1 : 0);
 }
 
-/** @brief cupertino_switch_cva_set_disabled_state function. */
+/**
+ * @brief cupertino_switch_cva_set_disabled_state function.
+ * @param component Parameter `component`.
+ * @param is_disabled Parameter `is_disabled`.
+ * @return Result of `cupertino_switch_cva_set_disabled_state` (`ui_error_t`).
+ */
 static ui_error_t
 cupertino_switch_cva_set_disabled_state(void *component,
                                         ui_bool_t is_disabled) {

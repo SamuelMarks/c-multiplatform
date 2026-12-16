@@ -261,6 +261,17 @@ TEST test_effect_arena_and_oom(void) {
   ASSERT_EQ(UI_ERROR_NONE, ui_reactor_destroy(reactor));
   ASSERT_EQ(UI_ERROR_NONE, ui_arena_destroy(arena));
   ASSERT_EQ(UI_ERROR_NONE, ui_signal_shutdown_default_graph());
+
+  /* Heap reactor wake failure after schedule succeeds */
+  ASSERT_EQ(UI_ERROR_NONE, ui_reactor_create(&reactor));
+  g_effect_mock_wake_fail = 1;
+  ASSERT_EQ(UI_ERROR_IO_FAILED,
+            ui_effect_create(NULL, tracked_effect_cb, &ctx, reactor, &eff));
+  g_effect_mock_wake_fail = 0;
+  ASSERT_EQ(NULL, eff);
+  ASSERT_EQ(UI_ERROR_NONE, ui_reactor_poll(reactor, 0));
+  ASSERT_EQ(UI_ERROR_NONE, ui_reactor_destroy(reactor));
+  ASSERT_EQ(UI_ERROR_NONE, ui_signal_shutdown_default_graph());
 #endif
 
   /* Arena sync cleanup-registration OOM (eff->cfc_eff != NULL branch) */

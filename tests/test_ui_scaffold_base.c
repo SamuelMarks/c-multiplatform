@@ -161,6 +161,7 @@ static ui_error_t test_scaffold_base(void) {
  */
 static ui_error_t test_scaffold_base_extra(void) {
   struct ui_scaffold_base *scaffold = NULL;
+  struct ui_component *empty_comp = NULL;
   ui_error_t err = UI_ERROR_NONE;
 
   err = ui_scaffold_base_create(NULL);
@@ -178,12 +179,22 @@ static ui_error_t test_scaffold_base_extra(void) {
     return err;
   }
 
+  err = ui_component_create(&empty_comp);
+  if (err != UI_ERROR_NONE) {
+    return err;
+  }
+
   err = ui_scaffold_base_set_top_bar(NULL, NULL);
   if (err != UI_ERROR_INVALID_ARGUMENT) {
     return UI_ERROR_UNKNOWN;
   }
 
   err = ui_scaffold_base_set_top_bar(scaffold, NULL);
+  if (err != UI_ERROR_INVALID_ARGUMENT) {
+    return UI_ERROR_UNKNOWN;
+  }
+
+  err = ui_scaffold_base_set_top_bar(scaffold, empty_comp);
   if (err != UI_ERROR_INVALID_ARGUMENT) {
     return UI_ERROR_UNKNOWN;
   }
@@ -196,6 +207,16 @@ static ui_error_t test_scaffold_base_extra(void) {
   err = ui_scaffold_base_set_main_content(scaffold, NULL);
   if (err != UI_ERROR_INVALID_ARGUMENT) {
     return UI_ERROR_UNKNOWN;
+  }
+
+  err = ui_scaffold_base_set_main_content(scaffold, empty_comp);
+  if (err != UI_ERROR_INVALID_ARGUMENT) {
+    return UI_ERROR_UNKNOWN;
+  }
+
+  err = ui_component_destroy(empty_comp);
+  if (err != UI_ERROR_NONE) {
+    return err;
   }
 
   err = ui_scaffold_base_bind_data(NULL, NULL);

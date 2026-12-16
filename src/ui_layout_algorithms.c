@@ -254,12 +254,6 @@ struct ui_flex_line {
  * \param[in] available_width The width available for this flex container.
  * \return UI_ERROR_NONE on success.
  */
-/**
- * @brief layout_flex.
- * @param node Parameter node.
- * @param available_width Parameter available_width.
- * @return Return value.
- */
 static ui_error_t layout_flex(struct ui_layout_node *node,
                               float available_width) {
   struct ui_layout_node *child;

@@ -874,6 +874,14 @@ static void test_missing_branches(void) {
     val_ext = NULL;
   }
   rc = ui_css_parse_value_ext("env(safe-area-inset-top", &val_ext);
+#ifdef UI_TEST_MOCK_ALLOC
+  g_malloc_fail_countdown = 0;
+  rc = ui_css_parse_value_ext("env(safe-area-inset-top)", &val_ext);
+  g_malloc_fail_countdown = -1;
+  g_malloc_fail_countdown = 1;
+  rc = ui_css_parse_value_ext("env(safe-area-inset-top)", &val_ext);
+  g_malloc_fail_countdown = -1;
+#endif
 
   rc = ui_css_parse_color("#12Z", &color);
   rc = ui_css_parse_color("#123Z", &color);
@@ -945,6 +953,7 @@ static void test_missing_branches(void) {
 
   /* clip path and shape outside paren_start < paren_end (false) */
   rc = ui_css_parse_clip_path("circle)(", &clip);
+  rc = ui_css_parse_clip_path(")circle(", &clip);
   rc = ui_css_parse_shape_outside("circle)(", &shape);
 
   /* clip path long url */

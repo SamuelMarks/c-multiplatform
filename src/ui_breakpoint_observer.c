@@ -105,7 +105,7 @@ static ui_error_t evaluate_breakpoints(struct ui_breakpoint_observer *observer,
   return rc;
 }
 
-/**
+/*
  * @brief ui_breakpoint_observer_create.
  * @param window_manager Parameter window_manager.
  * @param out_observer Parameter out_observer.
@@ -164,7 +164,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief ui_breakpoint_observer_destroy.
  * @param observer Parameter observer.
  * @return Return value.
@@ -195,7 +195,7 @@ ui_breakpoint_observer_destroy(struct ui_breakpoint_observer *observer) {
   return rc;
 }
 
-/**
+/*
  * @brief ui_breakpoint_observer_get_signal.
  * @param observer Parameter observer.
  * @param breakpoint Parameter breakpoint.
@@ -214,7 +214,7 @@ ui_breakpoint_observer_get_signal(struct ui_breakpoint_observer *observer,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_breakpoint_observer_tick.
  * @param observer Parameter observer.
  * @param current_width Parameter current_width.

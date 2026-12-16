@@ -8,6 +8,8 @@ extern int g_malloc_fail_countdown;
 
 #if defined(_MSC_VER)
 #define NUM_FORMAT "%I64d"
+#elif defined(__LP64__) || defined(_LP64)
+#define NUM_FORMAT "%ld"
 #else
 #define NUM_FORMAT "%lld"
 #endif

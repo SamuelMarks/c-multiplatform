@@ -128,7 +128,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Creates the specification selector screen.
  *
  * @param engine UI engine instance.
@@ -345,7 +345,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Retrieves the root DOM node of the specification screen.
  *
  * @param screen Specification screen instance.
@@ -363,7 +363,7 @@ sampler_error_t sampler_specification_screen_get_root(
   return SAMPLER_SUCCESS;
 }
 
-/**
+/*
  * @brief Destroys the specification screen and all owned widgets and DOM nodes.
  *
  * @param screen Pointer to screen pointer (set to NULL on completion).

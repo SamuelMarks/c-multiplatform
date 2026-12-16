@@ -31,7 +31,7 @@ struct ui_focus_manager {
   size_t traps_capacity; /**< Allocated capacity of the traps stack. */
 };
 
-/**
+/*
  * @brief Creates a focus manager.
  * @param[out] out_manager Pointer to store the created focus manager.
  * @return UI_ERROR_NONE on success, or an appropriate error code.
@@ -58,7 +58,7 @@ ui_error_t ui_focus_manager_create(struct ui_focus_manager **out_manager) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Destroys a focus manager.
  * @param[in,out] manager The focus manager to destroy.
  * @return UI_ERROR_NONE on success, or an appropriate error code.
@@ -74,7 +74,7 @@ ui_error_t ui_focus_manager_destroy(struct ui_focus_manager *manager) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Requests focus for a specific DOM node.
  * @param[in,out] manager The focus manager.
  * @param[in] node The node to focus.
@@ -89,7 +89,7 @@ ui_error_t ui_focus_manager_request_focus(struct ui_focus_manager *manager,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Gets the currently focused DOM node.
  * @param[in] manager The focus manager.
  * @param[out] out_node Pointer to store the focused node.
@@ -169,7 +169,7 @@ static ui_error_t gather_focusable_nodes(struct ui_dom_node *root,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Advances focus sequentially (e.g., via Tab key).
  * @param[in,out] manager The focus manager.
  * @param[in] root The root DOM node to search within.
@@ -339,7 +339,7 @@ static float calc_focus_distance(struct ui_layout_node *a,
   return dy * dy + dx * dx * 4.0f;
 }
 
-/**
+/*
  * @brief Navigates focus spatially (e.g., via arrow keys).
  * @param[in,out] manager The focus manager.
  * @param[in] layout_root The root layout node to search within.
@@ -430,7 +430,7 @@ ui_error_t ui_focus_manager_navigate(struct ui_focus_manager *manager,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Pushes a new focus trap onto the focus manager.
  * @param[in,out] manager The focus manager.
  * @param[in] trap_root The root node of the trap.
@@ -474,7 +474,7 @@ ui_error_t ui_focus_manager_push_trap(struct ui_focus_manager *manager,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Pops the current focus trap from the focus manager.
  * @param[in,out] manager The focus manager.
  * @return UI_ERROR_NONE on success, or an appropriate error code.

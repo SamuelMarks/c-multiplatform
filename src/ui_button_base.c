@@ -54,12 +54,6 @@ static ui_error_t mock_ui_dom_node_set_attribute(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_set_attribute mock_ui_dom_node_set_attribute
 /** @endcond */
-
-/**
- * @brief mock_ui_ripple_config_init.
- * @param config Parameter config.
- * @return Return value.
- */
 static ui_error_t mock_ui_ripple_config_init(struct ui_ripple_config *config) {
   if (g_button_mock_fail == 81) {
     return UI_ERROR_UNKNOWN;
@@ -69,13 +63,6 @@ static ui_error_t mock_ui_ripple_config_init(struct ui_ripple_config *config) {
 /** @cond */
 #define ui_ripple_config_init mock_ui_ripple_config_init
 /** @endcond */
-
-/**
- * @brief mock_ui_component_set_default_style.
- * @param comp Parameter comp.
- * @param style Parameter style.
- * @return Return value.
- */
 static ui_error_t
 mock_ui_component_set_default_style(struct ui_component *comp,
                                     struct ui_css_stylesheet *style) {
@@ -87,13 +74,6 @@ mock_ui_component_set_default_style(struct ui_component *comp,
 /** @cond */
 #define ui_component_set_default_style mock_ui_component_set_default_style
 /** @endcond */
-
-/**
- * @brief mock_ui_dom_node_remove_attribute.
- * @param node Parameter node.
- * @param name Parameter name.
- * @return Return value.
- */
 static ui_error_t mock_ui_dom_node_remove_attribute(struct ui_dom_node *node,
                                                     const char *name) {
   if (g_button_mock_fail == 195) {
@@ -104,15 +84,6 @@ static ui_error_t mock_ui_dom_node_remove_attribute(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_remove_attribute mock_ui_dom_node_remove_attribute
 /** @endcond */
-
-/**
- * @brief mock_ui_gesture_recognizer_process_event.
- * @param recognizer Parameter recognizer.
- * @param event Parameter event.
- * @param timestamp_ms Parameter timestamp_ms.
- * @param out_event Parameter out_event.
- * @return Return value.
- */
 static ui_error_t mock_ui_gesture_recognizer_process_event(
     struct ui_gesture_recognizer *recognizer, const struct ui_event *event,
     double timestamp_ms, struct ui_gesture_event *out_event) {
@@ -146,13 +117,6 @@ static ui_error_t mock_ui_ripple_start(struct ui_ripple_config *config, float x,
 /** @cond */
 #define ui_ripple_start mock_ui_ripple_start
 /** @endcond */
-
-/**
- * @brief mock_ui_dom_node_create.
- * @param type Parameter type.
- * @param node Parameter node.
- * @return Return value.
- */
 static ui_error_t mock_ui_dom_node_create(enum ui_dom_node_type type,
                                           struct ui_dom_node **node) {
   if (g_button_mock_fail == 310) {
@@ -163,13 +127,6 @@ static ui_error_t mock_ui_dom_node_create(enum ui_dom_node_type type,
 /** @cond */
 #define ui_dom_node_create mock_ui_dom_node_create
 /** @endcond */
-
-/**
- * @brief mock_ui_dom_node_append_child.
- * @param parent Parameter parent.
- * @param child Parameter child.
- * @return Return value.
- */
 static ui_error_t mock_ui_dom_node_append_child(struct ui_dom_node *parent,
                                                 struct ui_dom_node *child) {
   if (g_button_mock_fail == 311) {
@@ -180,13 +137,6 @@ static ui_error_t mock_ui_dom_node_append_child(struct ui_dom_node *parent,
 /** @cond */
 #define ui_dom_node_append_child mock_ui_dom_node_append_child
 /** @endcond */
-
-/**
- * @brief mock_ui_dom_node_set_tag_name.
- * @param node Parameter node.
- * @param tag Parameter tag.
- * @return Return value.
- */
 static ui_error_t mock_ui_dom_node_set_tag_name(struct ui_dom_node *node,
                                                 const char *tag) {
   if (g_button_mock_fail == 312) {
@@ -217,7 +167,7 @@ struct ui_button_base {
   struct ui_ripple_state ripple_state;   /**< ripple_state */
 };
 
-/**
+/*
  * @brief ui_button_base_create.
  * @param out_button Parameter out_button.
  * @return Return value.
@@ -310,7 +260,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief ui_button_base_destroy.
  * @param button Parameter button.
  * @return Return value.
@@ -333,7 +283,7 @@ ui_error_t ui_button_base_destroy(struct ui_button_base *button) {
   return rc;
 }
 
-/**
+/*
  * @brief ui_button_base_set_disabled.
  * @param button Parameter button.
  * @param disabled Parameter disabled.
@@ -390,7 +340,7 @@ ui_error_t ui_button_base_set_disabled(struct ui_button_base *button,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_button_base_set_on_click.
  * @param button Parameter button.
  * @param on_click Parameter on_click.
@@ -410,7 +360,7 @@ ui_error_t ui_button_base_set_on_click(struct ui_button_base *button,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_button_base_process_event.
  * @param button Parameter button.
  * @param event Parameter event.
@@ -461,7 +411,7 @@ ui_error_t ui_button_base_process_event(struct ui_button_base *button,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_button_base_get_component.
  * @param button Parameter button.
  * @param out_component Parameter out_component.
@@ -511,7 +461,7 @@ ui_error_t ui_button_base_set_text(struct ui_button_base *button,
   return ui_dom_node_set_text_content(text_node, text);
 }
 
-/**
+/*
  * @brief ui_button_base_bind_disabled.
  * @param widget Parameter widget.
  * @param disabled_signal Parameter disabled_signal.
@@ -526,7 +476,7 @@ ui_error_t ui_button_base_bind_disabled(struct ui_button_base *widget,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_button_base_bind_text.
  * @param widget Parameter widget.
  * @param text_signal Parameter text_signal.
@@ -541,7 +491,7 @@ ui_error_t ui_button_base_bind_text(struct ui_button_base *widget,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_button_base_get_ripple_state.
  * @param button Parameter button.
  * @param out_state Parameter out_state.

@@ -39,7 +39,6 @@ mock_ui_bottom_nav_base_create(struct ui_bottom_nav_base **out_nav) {
 /** @cond */
 #define ui_bottom_nav_base_create mock_ui_bottom_nav_base_create
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_bottom_nav_base_destroy.
  * @param nav Bottom nav base pointer.
@@ -47,17 +46,16 @@ mock_ui_bottom_nav_base_create(struct ui_bottom_nav_base **out_nav) {
  */
 static ui_error_t
 mock_ui_bottom_nav_base_destroy(struct ui_bottom_nav_base *nav) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_cupertino_tab_bar_mock_base_destroy_fail) {
-    (ui_bottom_nav_base_destroy)(nav);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_bottom_nav_base_destroy)(nav);
+  return ui_error_coalesce_destroy(mock_rc, (ui_bottom_nav_base_destroy)(nav));
 }
 #undef ui_bottom_nav_base_destroy
 /** @cond */
 #define ui_bottom_nav_base_destroy mock_ui_bottom_nav_base_destroy
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_bottom_nav_base_append_item.
  * @param nav Bottom nav base pointer.
@@ -76,7 +74,6 @@ mock_ui_bottom_nav_base_append_item(struct ui_bottom_nav_base *nav,
 /** @cond */
 #define ui_bottom_nav_base_append_item mock_ui_bottom_nav_base_append_item
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_bottom_nav_item_base_create.
  * @param out_item Output bottom nav item base pointer.
@@ -93,7 +90,6 @@ mock_ui_bottom_nav_item_base_create(struct ui_bottom_nav_item_base **out_item) {
 /** @cond */
 #define ui_bottom_nav_item_base_create mock_ui_bottom_nav_item_base_create
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_bottom_nav_item_base_destroy.
  * @param item Bottom nav item base pointer.
@@ -101,17 +97,17 @@ mock_ui_bottom_nav_item_base_create(struct ui_bottom_nav_item_base **out_item) {
  */
 static ui_error_t
 mock_ui_bottom_nav_item_base_destroy(struct ui_bottom_nav_item_base *item) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_cupertino_tab_bar_mock_item_destroy_fail) {
-    (ui_bottom_nav_item_base_destroy)(item);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_bottom_nav_item_base_destroy)(item);
+  return ui_error_coalesce_destroy(mock_rc,
+                                   (ui_bottom_nav_item_base_destroy)(item));
 }
 #undef ui_bottom_nav_item_base_destroy
 /** @cond */
 #define ui_bottom_nav_item_base_destroy mock_ui_bottom_nav_item_base_destroy
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_bottom_nav_item_base_set_active.
  * @param item Bottom nav item base pointer.

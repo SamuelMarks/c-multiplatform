@@ -6,6 +6,7 @@
 #include "ui_date_range_picker_base.h"
 #include "ui_internal_mem.h"
 #include <string.h>
+/* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
 /** @brief Mock failure selector for date range picker tests. */
@@ -37,18 +38,17 @@ static ui_error_t mock_drp_calendar_days_in_month(int year, int month,
 /** @cond */
 #define ui_calendar_days_in_month mock_drp_calendar_days_in_month
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_component_destroy.
  * @param comp Component to destroy.
  * @return UI_ERROR_NONE or simulated failure.
  */
 static ui_error_t mock_drp_component_destroy(struct ui_component *comp) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_date_range_picker_mock_fail == 3) {
-    (ui_component_destroy)(comp);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(comp);
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 #undef ui_component_destroy
 /** @cond */
@@ -56,7 +56,6 @@ static ui_error_t mock_drp_component_destroy(struct ui_component *comp) {
 /** @endcond */
 
 #endif
-/* clang-format on */
 
 /**
  * @struct ui_date_range_picker_base
@@ -86,7 +85,7 @@ struct ui_date_range_picker_base {
   void *on_change_user_data; /**< on_change_user_data */
 };
 
-/**
+/*
  * @brief ui_date_compare.
  * @param a Parameter a.
  * @param b Parameter b.
@@ -123,7 +122,7 @@ ui_error_t ui_date_compare(const struct ui_date *a, const struct ui_date *b,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_date_is_valid.
  * @param date Parameter date.
  * @param out_is_valid Parameter out_is_valid.
@@ -163,7 +162,7 @@ ui_error_t ui_date_is_valid(const struct ui_date *date,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_date_range_picker_base_create.
  * @param out_picker Parameter out_picker.
  * @return Return value.
@@ -199,7 +198,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief ui_date_range_picker_base_destroy.
  * @param picker Parameter picker.
  * @return Return value.
@@ -218,7 +217,7 @@ ui_date_range_picker_base_destroy(struct ui_date_range_picker_base *picker) {
   return rc;
 }
 
-/**
+/*
  * @brief ui_date_range_picker_base_set_disable_predicate.
  * @param picker Parameter picker.
  * @param predicate Parameter predicate.
@@ -236,7 +235,7 @@ ui_error_t ui_date_range_picker_base_set_disable_predicate(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_date_range_picker_base_set_on_change.
  * @param picker Parameter picker.
  * @param on_change Parameter on_change.
@@ -311,7 +310,7 @@ static ui_error_t check_range_validity(struct ui_date_range_picker_base *picker,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_date_range_picker_base_select_date.
  * @param picker Parameter picker.
  * @param date Parameter date.
@@ -388,7 +387,7 @@ ui_date_range_picker_base_select_date(struct ui_date_range_picker_base *picker,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_date_range_picker_base_set_hover_date.
  * @param picker Parameter picker.
  * @param date Parameter date.
@@ -418,7 +417,7 @@ ui_error_t ui_date_range_picker_base_set_hover_date(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_date_range_picker_base_get_state.
  * @param picker Parameter picker.
  * @param out_state Parameter out_state.
@@ -434,7 +433,7 @@ ui_error_t ui_date_range_picker_base_get_state(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_date_range_picker_base_get_range.
  * @param picker Parameter picker.
  * @param out_range Parameter out_range.
@@ -471,7 +470,7 @@ ui_error_t ui_date_range_picker_base_get_range(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_date_range_picker_base_clear.
  * @param picker Parameter picker.
  * @return Return value.

@@ -45,13 +45,6 @@ mock_select_dom_node_remove_attribute(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_remove_attribute mock_select_dom_node_remove_attribute
 /** @endcond */
-
-/**
- * @brief mock_select_dom_node_append_child.
- * @param parent Parameter parent.
- * @param child Parameter child.
- * @return Return value.
- */
 static ui_error_t mock_select_dom_node_append_child(struct ui_dom_node *parent,
                                                     struct ui_dom_node *child) {
   if (g_select_base_mock_append_child_fail > 0) {
@@ -66,13 +59,6 @@ static ui_error_t mock_select_dom_node_append_child(struct ui_dom_node *parent,
 /** @cond */
 #define ui_dom_node_append_child mock_select_dom_node_append_child
 /** @endcond */
-
-/**
- * @brief mock_select_component_set_default_style.
- * @param comp Parameter comp.
- * @param sheet Parameter sheet.
- * @return Return value.
- */
 static ui_error_t
 mock_select_component_set_default_style(struct ui_component *comp,
                                         struct ui_css_stylesheet *sheet) {
@@ -86,40 +72,28 @@ mock_select_component_set_default_style(struct ui_component *comp,
 /** @cond */
 #define ui_component_set_default_style mock_select_component_set_default_style
 /** @endcond */
-
-/**
- * @brief Mock wrapper for ui_gesture_recognizer_destroy supporting fault
- * injection.
- * @param recognizer Parameter recognizer.
- * @return Return value.
- */
 static ui_error_t mock_select_gesture_recognizer_destroy(
     struct ui_gesture_recognizer *recognizer) {
-  ui_error_t rc = (ui_gesture_recognizer_destroy)(recognizer);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_select_base_mock_gesture_destroy_fail) {
     g_select_base_mock_gesture_destroy_fail = 0;
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc,
+                                   (ui_gesture_recognizer_destroy)(recognizer));
 }
 #undef ui_gesture_recognizer_destroy
 /** @cond */
 #define ui_gesture_recognizer_destroy mock_select_gesture_recognizer_destroy
 /** @endcond */
-
-/**
- * @brief Mock wrapper for ui_component_destroy supporting fault injection.
- * @param component Parameter component.
- * @return Return value.
- */
 static ui_error_t
 mock_select_component_destroy(struct ui_component *component) {
-  ui_error_t rc = (ui_component_destroy)(component);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_select_base_mock_comp_destroy_fail) {
     g_select_base_mock_comp_destroy_fail = 0;
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(component));
 }
 #undef ui_component_destroy
 /** @cond */
@@ -179,11 +153,6 @@ struct ui_select_base {
  * \param select The select base component.
  * \return UI_ERROR_NONE on success, or an error code.
  */
-/**
- * @brief update_dom_state.
- * @param select Parameter select.
- * @return Return value.
- */
 static ui_error_t update_dom_state(struct ui_select_base *select) {
   ui_error_t rc;
 
@@ -213,15 +182,15 @@ static ui_error_t update_dom_state(struct ui_select_base *select) {
     {
       ui_error_t set_rc4 = ui_dom_node_set_attribute(
           select->component->shadow_root, "aria-disabled", "true");
-#ifdef UI_TEST_MOCK_ALLOC
-      if (g_malloc_fail_countdown == 0) {
-        set_rc4 = UI_ERROR_OUT_OF_MEMORY;
-        g_malloc_fail_countdown = -1;
-      }
-#endif
       if (set_rc4 != UI_ERROR_NONE) {
         return set_rc4;
       }
+#ifdef UI_TEST_MOCK_ALLOC
+      if (g_malloc_fail_countdown == 0) {
+        g_malloc_fail_countdown = -1;
+        return UI_ERROR_OUT_OF_MEMORY;
+      }
+#endif
     }
   } else {
     rc = ui_dom_node_remove_attribute(select->component->shadow_root,
@@ -238,7 +207,7 @@ static ui_error_t update_dom_state(struct ui_select_base *select) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Creates a new select base component.
  * @param out_select Pointer to store the created component.
  * @return UI_ERROR_NONE on success, or an error code.
@@ -332,7 +301,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a select base component and any owned CVA wrapper.
  * @param select The select base component to destroy.
  * @return UI_ERROR_NONE on success, or the first teardown error code.
@@ -360,7 +329,7 @@ ui_error_t ui_select_base_destroy(struct ui_select_base *select) {
   return rc;
 }
 
-/**
+/*
  * \brief Sets the disabled state of the select.
  * \param select The select component.
  * \param disabled The disabled state (1 for disabled, 0 for enabled).
@@ -383,7 +352,7 @@ ui_error_t ui_select_base_set_disabled(struct ui_select_base *select,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Sets the item count of the select.
  * \param select The select component.
  * \param num_items The number of items.
@@ -408,7 +377,7 @@ ui_error_t ui_select_base_set_item_count(struct ui_select_base *select,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Sets whether the select is open.
  * \param select The select component.
  * \param is_open 1 to open, 0 to close.
@@ -450,7 +419,7 @@ ui_error_t ui_select_base_set_open(struct ui_select_base *select, int is_open) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Checks if the select is open.
  * \param select The select component.
  * \param out_is_open Pointer to store the result.
@@ -464,7 +433,7 @@ ui_error_t ui_select_base_is_open(const struct ui_select_base *select,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Sets the highlighted index.
  * \param select The select component.
  * \param index The index to highlight.
@@ -485,7 +454,7 @@ ui_error_t ui_select_base_set_highlighted_index(struct ui_select_base *select,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Gets the highlighted index.
  * \param select The select component.
  * \param out_index Pointer to store the index.
@@ -500,7 +469,7 @@ ui_select_base_get_highlighted_index(const struct ui_select_base *select,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Sets the selected index.
  * \param select The select component.
  * \param index The selected index.
@@ -547,7 +516,7 @@ ui_error_t ui_select_base_set_selected_index(struct ui_select_base *select,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Gets the selected index.
  * \param select The select component.
  * \param out_index Pointer to store the index.
@@ -562,7 +531,7 @@ ui_select_base_get_selected_index(const struct ui_select_base *select,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets the on change callback, freeing any previously owned CVA wrapper.
  * @param select The select component.
  * @param on_change The callback function.
@@ -584,7 +553,7 @@ ui_error_t ui_select_base_set_on_change(struct ui_select_base *select,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Sets the on open change callback.
  * \param select The select component.
  * \param on_open_change The callback.
@@ -602,7 +571,7 @@ ui_select_base_set_on_open_change(struct ui_select_base *select,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Processes an event for the select.
  * \param select The select component.
  * \param event The event to process.
@@ -672,12 +641,6 @@ ui_error_t ui_select_base_process_event(struct ui_select_base *select,
  * \param value The value to write.
  * \return UI_ERROR_NONE on success.
  */
-/**
- * @brief select_cva_write_value.
- * @param component Parameter component.
- * @param value Parameter value.
- * @return Return value.
- */
 static ui_error_t select_cva_write_value(void *component,
                                          union ui_signal_payload value) {
   struct ui_select_base *select = (struct ui_select_base *)component;
@@ -700,13 +663,6 @@ struct select_cva_wrapper {
  * \param index The new index.
  * \param user_data User data containing the wrapper.
  * \return UI_ERROR_NONE on success.
- */
-/**
- * @brief select_on_change_wrapper.
- * @param select Parameter select.
- * @param index Parameter index.
- * @param user_data Parameter user_data.
- * @return Return value.
  */
 static ui_error_t select_on_change_wrapper(struct ui_select_base *select,
                                            int index, void *user_data) {
@@ -759,13 +715,6 @@ static ui_error_t select_cva_register_on_change(
  * \param user_data User data for the callback.
  * \return UI_ERROR_NONE on success.
  */
-/**
- * @brief select_cva_register_on_touched.
- * @param component Parameter component.
- * @param callback Parameter callback.
- * @param user_data Parameter user_data.
- * @return Return value.
- */
 static ui_error_t select_cva_register_on_touched(void *component,
                                                  ui_error_t (*callback)(void *),
                                                  void *user_data) {
@@ -785,19 +734,13 @@ static ui_error_t select_cva_register_on_touched(void *component,
  * \param is_disabled The disabled state.
  * \return UI_ERROR_NONE on success.
  */
-/**
- * @brief select_cva_set_disabled_state.
- * @param component Parameter component.
- * @param is_disabled Parameter is_disabled.
- * @return Return value.
- */
 static ui_error_t select_cva_set_disabled_state(void *component,
                                                 ui_bool_t is_disabled) {
   return ui_select_base_set_disabled((struct ui_select_base *)component,
                                      is_disabled);
 }
 
-/**
+/*
  * \brief Gets the Control Value Accessor for the select.
  * \param select The select component.
  * \param out_cva Pointer to store the CVA.
@@ -814,7 +757,7 @@ ui_error_t ui_select_base_get_cva(struct ui_select_base *select,
   out_cva->set_disabled_state = select_cva_set_disabled_state;
   return UI_ERROR_NONE;
 }
-/**
+/*
  * \brief Gets the base component for the select.
  * \param select The select component.
  * \param out_component Pointer to store the component.
@@ -828,7 +771,7 @@ ui_error_t ui_select_base_get_component(struct ui_select_base *select,
   *out_component = select->component;
   return UI_ERROR_NONE;
 }
-/**
+/*
  * \brief Adds an option to the select.
  * \param select The select component.
  * \param label The option label.
@@ -888,10 +831,10 @@ ui_error_t ui_select_base_add_option(struct ui_select_base *select,
   return UI_ERROR_NONE;
 
 cleanup:
-  if (text_node && !text_node->parent) {
+  if (text_node) {
     rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(text_node));
   }
-  if (option_node && !option_node->parent) {
+  if (option_node) {
     rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(option_node));
   }
   return rc;

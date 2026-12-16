@@ -12,7 +12,7 @@
 
 #if defined(_WIN32) || defined(_WIN64)
 
-/**
+/*
  * @brief Loads a native Windows system font matching family, weight, and style.
  * @param[in,out] manager Font manager receiving the loaded font.
  * @param[in] family_name Requested font family or CSS generic name.

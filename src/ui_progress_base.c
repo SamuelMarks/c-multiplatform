@@ -54,7 +54,6 @@ mock_progress_dom_node_remove_attribute(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_remove_attribute mock_progress_dom_node_remove_attribute
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_dom_node_set_attribute for error injection.
  * @param node Target DOM node.
@@ -103,37 +102,35 @@ static ui_error_t mock_progress_dom_node_set_attribute(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_set_attribute mock_progress_dom_node_set_attribute
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_dom_node_destroy for error injection.
  * @param node Target DOM node.
  * @return Error code.
  */
 static ui_error_t mock_progress_dom_node_destroy(struct ui_dom_node *node) {
-  ui_error_t rc = (ui_dom_node_destroy)(node);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_progress_mock_destroy_node_fail > 0) {
     g_progress_mock_destroy_node_fail--;
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_dom_node_destroy)(node));
 }
 #undef ui_dom_node_destroy
 /** @cond */
 #define ui_dom_node_destroy mock_progress_dom_node_destroy
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_component_destroy for error injection.
  * @param comp Target UI component.
  * @return Error code.
  */
 static ui_error_t mock_progress_component_destroy(struct ui_component *comp) {
-  ui_error_t rc = (ui_component_destroy)(comp);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_progress_mock_destroy_comp_fail > 0) {
     g_progress_mock_destroy_comp_fail--;
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 #undef ui_component_destroy
 /** @cond */
@@ -291,7 +288,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a progress component.
  * @param progress The progress component to destroy.
  * @return UI_ERROR_NONE on success, or the first teardown error code.
@@ -376,7 +373,7 @@ ui_error_t ui_progress_base_get_component(struct ui_progress_base *progress,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Gets the current normalized percentage [0.0, 1.0].
  * @param progress The progress component.
  * @param out_percentage Pointer to receive the normalized percentage.

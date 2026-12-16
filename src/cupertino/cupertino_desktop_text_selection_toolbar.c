@@ -18,7 +18,16 @@ int g_cupertino_desktop_text_mock_recompute_fail = 0;
 int g_cupertino_desktop_text_mock_test_helpers = 0;
 #endif
 
-/** @brief cupertino_desktop_add_item function. */
+/**
+ * @brief cupertino_desktop_add_item function.
+ * @param toolbar Parameter `toolbar`.
+ * @param title Parameter `title`.
+ * @param shortcut Parameter `shortcut`.
+ * @param action_id Parameter `action_id`.
+ * @param has_separator Parameter `has_separator`.
+ * @param is_disabled Parameter `is_disabled`.
+ * @return Result of `cupertino_desktop_add_item` (`ui_error_t`).
+ */
 static ui_error_t cupertino_desktop_add_item(
     struct cupertino_desktop_text_selection_toolbar *toolbar, const char *title,
     const char *shortcut, int action_id, int has_separator, int is_disabled) {
@@ -60,7 +69,11 @@ static ui_error_t cupertino_desktop_add_item(
   toolbar->item_count++;
   return UI_ERROR_NONE;
 }
-/** @brief cupertino_desktop_recompute_bounds function. */
+/**
+ * @brief cupertino_desktop_recompute_bounds function.
+ * @param toolbar Parameter `toolbar`.
+ * @return Result of `cupertino_desktop_recompute_bounds` (`ui_error_t`).
+ */
 static ui_error_t cupertino_desktop_recompute_bounds(
     struct cupertino_desktop_text_selection_toolbar *toolbar) {
   size_t i;

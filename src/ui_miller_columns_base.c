@@ -22,11 +22,11 @@ int g_miller_columns_mock_fail = 0;
  * @return Return value.
  */
 static ui_error_t mock_miller_signal_destroy(ui_signal_t *sig) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_miller_columns_mock_fail == 1) {
-    (ui_signal_destroy)(sig);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_signal_destroy)(sig);
+  return ui_error_coalesce_destroy(mock_rc, (ui_signal_destroy)(sig));
 }
 #undef ui_signal_destroy
 /** @cond */
@@ -37,7 +37,6 @@ static ui_error_t mock_miller_signal_destroy(ui_signal_t *sig) {
 /** @cond */
 #define UI_MILLER_MAX_DEPTH 32
 /** @endcond */
-
 /**
  * @struct ui_miller_columns_base
  * @brief State and tree context for a Miller Columns navigation widget.
@@ -70,7 +69,7 @@ static ui_error_t topology_equality(union ui_signal_payload a,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Creates a new Miller columns base widget.
  * @param[in,out] arena The memory arena.
  * @param[in] tree_model The hierarchical tree model.
@@ -127,7 +126,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a Miller columns base widget.
  * @param[in,out] miller The widget to destroy.
  * @return UI_ERROR_NONE on success, or the first teardown error code.
@@ -149,7 +148,7 @@ ui_miller_columns_base_destroy(struct ui_miller_columns_base *miller) {
   return rc;
 }
 
-/**
+/*
  * @brief Selects an item in a specific column, dynamically spawning child
  * columns if necessary.
  * @param[in,out] miller The Miller columns widget.
@@ -203,7 +202,7 @@ ui_miller_columns_base_select_item(struct ui_miller_columns_base *miller,
   return ui_signal_set(miller->topology_changed_signal, payload);
 }
 
-/**
+/*
  * @brief Navigates focus to the column on the left (parent level).
  * @param[in,out] miller The Miller columns widget.
  * @return UI_ERROR_NONE on success.
@@ -222,7 +221,7 @@ ui_miller_columns_base_navigate_left(struct ui_miller_columns_base *miller) {
   return UI_ERROR_OUT_OF_BOUNDS;
 }
 
-/**
+/*
  * @brief Navigates focus to the column on the right (child level).
  * @param[in,out] miller The Miller columns widget.
  * @return UI_ERROR_NONE on success.
@@ -243,7 +242,7 @@ ui_miller_columns_base_navigate_right(struct ui_miller_columns_base *miller) {
   return UI_ERROR_OUT_OF_BOUNDS;
 }
 
-/**
+/*
  * @brief Gets the current number of active columns.
  * @param[in] miller The Miller columns widget.
  * @param[out] out_count Pointer to store the column count.
@@ -258,7 +257,7 @@ ui_error_t ui_miller_columns_base_get_column_count(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Gets the reactive signal that emits when the column topology changes.
  * @param[in,out] miller The Miller columns widget.
  * @param[out] out_signal Pointer to store the signal.

@@ -138,7 +138,7 @@ static ui_error_t ui_css_parse_value_internal(const char **p_str,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_css_parse_value.
  * @param str Parameter str.
  * @param out_value Parameter out_value.
@@ -300,7 +300,7 @@ static ui_error_t create_value_ext_env(const char *name,
 
 cleanup:
   if (fallback) {
-    ui_css_value_ext_destroy(fallback);
+    rc = ui_error_coalesce_destroy(rc, ui_css_value_ext_destroy(fallback));
   }
   if (env_ref) {
     C_MULTIPLATFORM_FREE(env_ref);
@@ -318,9 +318,7 @@ static ui_error_t math_node_destroy(struct ui_css_math_expr *math) {
   if (!math)
     return UI_ERROR_NONE;
 
-  if (math->left) {
-    rc = ui_error_coalesce_destroy(rc, ui_css_value_ext_destroy(math->left));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_css_value_ext_destroy(math->left));
   if (math->right) {
     rc = ui_error_coalesce_destroy(rc, ui_css_value_ext_destroy(math->right));
   }
@@ -331,9 +329,7 @@ static ui_error_t math_node_destroy(struct ui_css_math_expr *math) {
   while (math->next) {
     struct ui_css_math_expr *next = math->next;
     math->next = next->next;
-    if (next->left) {
-      rc = ui_error_coalesce_destroy(rc, ui_css_value_ext_destroy(next->left));
-    }
+    rc = ui_error_coalesce_destroy(rc, ui_css_value_ext_destroy(next->left));
     if (next->right) {
       rc = ui_error_coalesce_destroy(rc, ui_css_value_ext_destroy(next->right));
     }
@@ -346,7 +342,7 @@ static ui_error_t math_node_destroy(struct ui_css_math_expr *math) {
   return rc;
 }
 
-/**
+/*
  * @brief ui_css_value_ext_destroy.
  * @param val Parameter val.
  * @return Return value.
@@ -830,7 +826,7 @@ static ui_error_t parse_expression(const char **p_str,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_css_parse_value_ext.
  * @param str Parameter str.
  * @param out_value Parameter out_value.
@@ -909,7 +905,7 @@ static ui_error_t parse_hex_color(const char *str,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_css_parse_color.
  * @param str Parameter str.
  * @param out_color Parameter out_color.

@@ -45,7 +45,7 @@ static ui_error_t skip_whitespace(const char **p_str) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_css_parse_offset_path.
  * @param str Parameter str.
  * @param out_path Parameter out_path.
@@ -130,7 +130,7 @@ ui_error_t ui_css_parse_offset_path(const char *str,
   return UI_ERROR_PARSE_FAILED;
 }
 
-/**
+/*
  * @brief ui_css_parse_offset_distance.
  * @param str Parameter str.
  * @param out_distance Parameter out_distance.

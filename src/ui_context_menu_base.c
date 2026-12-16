@@ -18,11 +18,11 @@ int g_context_menu_mock_fail = 0;
  * @return Return value.
  */
 static ui_error_t mock_context_menu_menu_destroy(struct ui_menu_base *menu) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_context_menu_mock_fail == 1) {
-    (ui_menu_base_destroy)(menu);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_menu_base_destroy)(menu);
+  return ui_error_coalesce_destroy(mock_rc, (ui_menu_base_destroy)(menu));
 }
 #undef ui_menu_base_destroy
 /** @cond */
@@ -40,7 +40,7 @@ struct ui_context_menu_base {
   struct ui_computed *animating_signal; /**< animating_signal */
 };
 
-/**
+/*
  * @brief ui_context_menu_base_create.
  * @param out_menu Parameter out_menu.
  * @return Return value.
@@ -73,7 +73,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief ui_context_menu_base_destroy.
  * @param menu Parameter menu.
  * @return Return value.
@@ -90,7 +90,7 @@ ui_error_t ui_context_menu_base_destroy(struct ui_context_menu_base *menu) {
   return rc;
 }
 
-/**
+/*
  * @brief ui_context_menu_base_get_menu.
  * @param menu Parameter menu.
  * @param out_menu Parameter out_menu.
@@ -105,7 +105,7 @@ ui_error_t ui_context_menu_base_get_menu(struct ui_context_menu_base *menu,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_context_menu_base_open_at.
  * @param menu Parameter menu.
  * @param director Parameter director.
@@ -149,7 +149,7 @@ ui_error_t ui_context_menu_base_open_at(struct ui_context_menu_base *menu,
   return ui_menu_base_open_at(menu->menu, director, clamped_x, clamped_y);
 }
 
-/**
+/*
  * @brief ui_context_menu_base_bind_open.
  * @param widget Parameter widget.
  * @param open_signal Parameter open_signal.
@@ -164,7 +164,7 @@ ui_error_t ui_context_menu_base_bind_open(struct ui_context_menu_base *widget,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_context_menu_base_get_animating_signal.
  * @param widget Parameter widget.
  * @param out_animating Parameter out_animating.

@@ -46,7 +46,7 @@ ui_error_t md3_state_layer_get_opacity(enum md3_state_layer_type type,
   }
 }
 
-/**
+/*
  * @brief Blends a content state layer over a base color.
  *
  * @param base_color The underlying container or surface color.

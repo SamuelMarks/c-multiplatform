@@ -460,7 +460,7 @@ ui_error_t ui_transfer_list_base_move_all(struct ui_transfer_list_base *list,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Cleans up resources allocated by the transfer list.
  *
  * @param list Pointer to the transfer list struct.

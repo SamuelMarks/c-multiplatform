@@ -18,6 +18,11 @@ ui_error_t md2_color_palette_init_light(struct md2_color_palette *out_palette) {
   if (out_palette == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
+#ifdef UI_TEST_MOCK_ALLOC
+  if (g_md2_theme_mock_color_init_fail) {
+    return UI_ERROR_UNKNOWN;
+  }
+#endif
 
   out_palette->primary = 0xFF6200EE;
   out_palette->primary_variant = 0xFF3700B3;
@@ -40,6 +45,11 @@ ui_error_t md2_color_palette_init_dark(struct md2_color_palette *out_palette) {
   if (out_palette == NULL) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
+#ifdef UI_TEST_MOCK_ALLOC
+  if (g_md2_theme_mock_color_init_fail) {
+    return UI_ERROR_UNKNOWN;
+  }
+#endif
 
   out_palette->primary = 0xFFBB86FC;
   out_palette->primary_variant = 0xFF3700B3;
@@ -173,15 +183,7 @@ ui_error_t md2_theme_init_light(struct md2_theme *out_theme) {
   out_theme->is_dark = 0;
   out_theme->font_scale = 1.0f;
 
-#ifdef UI_TEST_MOCK_ALLOC
-  if (g_md2_theme_mock_color_init_fail) {
-    rc = UI_ERROR_UNKNOWN;
-  } else {
-#endif
-    rc = md2_color_palette_init_light(&out_theme->colors);
-#ifdef UI_TEST_MOCK_ALLOC
-  }
-#endif
+  rc = md2_color_palette_init_light(&out_theme->colors);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
@@ -200,15 +202,7 @@ ui_error_t md2_theme_init_dark(struct md2_theme *out_theme) {
   out_theme->is_dark = 1;
   out_theme->font_scale = 1.0f;
 
-#ifdef UI_TEST_MOCK_ALLOC
-  if (g_md2_theme_mock_color_init_fail) {
-    rc = UI_ERROR_UNKNOWN;
-  } else {
-#endif
-    rc = md2_color_palette_init_dark(&out_theme->colors);
-#ifdef UI_TEST_MOCK_ALLOC
-  }
-#endif
+  rc = md2_color_palette_init_dark(&out_theme->colors);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }

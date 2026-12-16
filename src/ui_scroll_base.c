@@ -39,7 +39,6 @@ static ui_error_t mock_scroll_set_style(struct ui_component *comp,
 /** @cond */
 #define ui_component_set_default_style mock_scroll_set_style
 /** @endcond */
-
 /**
  * @brief mock_scroll_gesture_destroy.
  * @param recognizer Recognizer.
@@ -47,28 +46,28 @@ static ui_error_t mock_scroll_set_style(struct ui_component *comp,
  */
 static ui_error_t
 mock_scroll_gesture_destroy(struct ui_gesture_recognizer *recognizer) {
-  ui_error_t rc = (ui_gesture_recognizer_destroy)(recognizer);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_scroll_mock_gesture_destroy_fail != 0) {
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc,
+                                   (ui_gesture_recognizer_destroy)(recognizer));
 }
 #undef ui_gesture_recognizer_destroy
 /** @cond */
 #define ui_gesture_recognizer_destroy mock_scroll_gesture_destroy
 /** @endcond */
-
 /**
  * @brief mock_scroll_comp_destroy.
  * @param comp Component.
  * @return Return value.
  */
 static ui_error_t mock_scroll_comp_destroy(struct ui_component *comp) {
-  ui_error_t rc = (ui_component_destroy)(comp);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_scroll_mock_comp_destroy_fail != 0) {
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 #undef ui_component_destroy
 /** @cond */
@@ -118,14 +117,9 @@ struct ui_scroll_base {
 };
 
 /**
- * \brief Updates DOM state to reflect the scroll position.
- *
+ * @brief Updates DOM state to reflect the scroll position.
  * \param scroll The scroll area component.
- */
-/**
- * @brief update_dom_state.
- * @param scroll Parameter scroll.
- * @return Return value.
+ * @return Result of `update_dom_state` (`ui_error_t`).
  */
 static ui_error_t update_dom_state(struct ui_scroll_base *scroll) {
 #ifdef UI_TEST_MOCK_ALLOC
@@ -144,7 +138,7 @@ static ui_error_t update_dom_state(struct ui_scroll_base *scroll) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Creates a new unstyled scroll area base component.
  *
  * \param out_scroll Pointer to receive the allocated scroll base.
@@ -234,7 +228,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * \brief Destroys a scroll area component.
  *
  * \param scroll The scroll area to destroy.
@@ -250,22 +244,18 @@ ui_error_t ui_scroll_base_destroy(struct ui_scroll_base *scroll) {
   scroll->user_data = NULL;
   scroll->data_signal = NULL;
 
-  if (scroll->gesture_recognizer) {
-    rc = ui_error_coalesce_destroy(
-        rc, ui_gesture_recognizer_destroy(scroll->gesture_recognizer));
-    scroll->gesture_recognizer = NULL;
-  }
+  rc = ui_error_coalesce_destroy(
+      rc, ui_gesture_recognizer_destroy(scroll->gesture_recognizer));
+  scroll->gesture_recognizer = NULL;
 
-  if (scroll->component) {
-    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(scroll->component));
-    scroll->component = NULL;
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_component_destroy(scroll->component));
+  scroll->component = NULL;
 
   C_MULTIPLATFORM_FREE(scroll);
   return rc;
 }
 
-/**
+/*
  * \brief Sets the scroll position.
  *
  * \param scroll The scroll area.
@@ -322,7 +312,7 @@ ui_error_t ui_scroll_base_set_scroll_pos(struct ui_scroll_base *scroll, float x,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Gets the horizontal scroll position.
  *
  * \param scroll The scroll area.
@@ -337,7 +327,7 @@ ui_error_t ui_scroll_base_get_scroll_x(const struct ui_scroll_base *scroll,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Gets the vertical scroll position.
  *
  * \param scroll The scroll area.
@@ -352,7 +342,7 @@ ui_error_t ui_scroll_base_get_scroll_y(const struct ui_scroll_base *scroll,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Sets the content dimensions for overflow calculations.
  *
  * \param scroll The scroll area.
@@ -372,7 +362,7 @@ ui_error_t ui_scroll_base_set_content_size(struct ui_scroll_base *scroll,
                                        scroll->scroll_y);
 }
 
-/**
+/*
  * \brief Sets the viewport dimensions for overflow calculations.
  *
  * \param scroll The scroll area.
@@ -392,7 +382,7 @@ ui_error_t ui_scroll_base_set_viewport_size(struct ui_scroll_base *scroll,
                                        scroll->scroll_y);
 }
 
-/**
+/*
  * \brief Sets the change handler for the scroll area.
  *
  * \param scroll The scroll area.
@@ -412,7 +402,7 @@ ui_error_t ui_scroll_base_set_on_change(struct ui_scroll_base *scroll,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Processes an incoming input event to trigger scrolling (e.g., mouse
  * wheel, touch drag).
  *
@@ -439,7 +429,7 @@ ui_error_t ui_scroll_base_process_event(struct ui_scroll_base *scroll,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Gets the underlying component instance for style injection and DOM
  * mounting.
  *
@@ -456,7 +446,7 @@ ui_error_t ui_scroll_base_get_component(struct ui_scroll_base *scroll,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Binds the data property.
  *
  * \param widget The scroll area component.

@@ -41,13 +41,6 @@ static ui_error_t mock_layout_flex(struct ui_layout_node *node,
 /** @cond */
 #define layout_flex mock_layout_flex
 /** @endcond */
-
-/**
- * @brief mock_layout_block.
- * @param node Parameter node.
- * @param available_width Parameter available_width.
- * @return Return value.
- */
 static ui_error_t mock_layout_block(struct ui_layout_node *node,
                                     float available_width) {
   if (g_layout_compute_mock_fail == 2) {
@@ -114,7 +107,7 @@ ui_error_t ui_layout_solve_viewport(struct ui_layout_node *root,
   return ui_layout_compute(root, window_width, window_height);
 }
 
-/**
+/*
  * @brief Checks the computed layout tree for bounding box violations.
  * @param[in] node The layout node to check recursively.
  * @return UI_ERROR_NONE if valid, UI_ERROR_LAYOUT_VIOLATION if elements
@@ -180,7 +173,7 @@ ui_error_t ui_layout_sanity_check(const struct ui_layout_node *node) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Computes layout for a node based on its display properties.
  * @param[in,out] node The layout node.
  * @param[in] available_width The available width.

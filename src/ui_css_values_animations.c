@@ -6,7 +6,7 @@
 #include "ui_error.h"
 /* clang-format on */
 
-/**
+/*
  * @brief Parses a CSS transition property value.
  * @param str The string to parse.
  * @param out_transitions Pointer to receive the parsed transition linked list.
@@ -180,7 +180,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief ui_css_animation_destroy.
  * @param animations Parameter animations.
  * @return Return value.
@@ -194,7 +194,7 @@ ui_error_t ui_css_animation_destroy(struct ui_css_animation *animations) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_css_parse_animation.
  * @param str Parameter str.
  * @param out_animations Parameter out_animations.

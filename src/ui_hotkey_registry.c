@@ -40,7 +40,7 @@ struct ui_hotkey_registry {
   int next_id;                              /**< next_id */
 };
 
-/**
+/*
  * @brief Creates a new hotkey registry.
  * @param[out] out_registry Pointer to store the created registry.
  * @return UI_ERROR_NONE on success.
@@ -68,7 +68,7 @@ ui_error_t ui_hotkey_registry_create(struct ui_hotkey_registry **out_registry) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Destroys a hotkey registry.
  * @param[in,out] registry The registry to destroy.
  * @return UI_ERROR_NONE on success.
@@ -81,7 +81,7 @@ ui_error_t ui_hotkey_registry_destroy(struct ui_hotkey_registry *registry) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Registers a new hotkey callback for a specific key chord.
  * @param[in,out] registry The hotkey registry.
  * @param[in] chord The key chord to trigger the callback.
@@ -116,7 +116,7 @@ ui_error_t ui_hotkey_registry_register(struct ui_hotkey_registry *registry,
   return UI_ERROR_OUT_OF_BOUNDS;
 }
 
-/**
+/*
  * @brief Unregisters a hotkey by its ID.
  * @param[in,out] registry The hotkey registry.
  * @param[in] id The ID of the hotkey to unregister.
@@ -141,7 +141,7 @@ ui_error_t ui_hotkey_registry_unregister(struct ui_hotkey_registry *registry,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Processes an incoming UI event and triggers matching hotkeys.
  * @param[in,out] registry The hotkey registry.
  * @param[in] event The UI event to evaluate.

@@ -22,7 +22,7 @@ struct ui_preferences {
   struct ui_execution_context *ctx; /**< Optional execution context. */
 };
 
-/**
+/*
  * @brief Opens a preferences & encrypted secret datastore with an explicit
  * persistence backend.
  *
@@ -96,7 +96,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Creates a new preferences manager backed by `cfc_preferences_t`.
  *
  * @param pool Non-NULL thread pool for background operations.
@@ -123,7 +123,7 @@ ui_error_t ui_preferences_create(struct ui_thread_pool *pool,
                                           NULL, UI_TRUE, NULL, out_prefs);
 }
 
-/**
+/*
  * @brief Explicitly flushes all in-memory preferences and secrets to storage.
  *
  * @param prefs Non-NULL preferences manager.
@@ -133,7 +133,7 @@ ui_error_t ui_preferences_flush(struct ui_preferences *prefs) {
   return ui_error_map_cfc(cfc_preferences_flush(prefs ? prefs->cfc : NULL));
 }
 
-/**
+/*
  * @brief Flushes unpersisted changes, destroys owned signals, scrubs secrets,
  * and frees `prefs`.
  *
@@ -156,7 +156,7 @@ ui_error_t ui_preferences_destroy(struct ui_preferences *prefs) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets a string value for `key`.
  *
  * @param prefs Non-NULL preferences manager.
@@ -170,7 +170,7 @@ ui_error_t ui_preferences_set_string(struct ui_preferences *prefs,
       cfc_preferences_set_string(prefs ? prefs->cfc : NULL, key, value));
 }
 
-/**
+/*
  * @brief Gets a heap-allocated string value for `key`.
  *
  * @param prefs Non-NULL preferences manager.
@@ -184,7 +184,7 @@ ui_error_t ui_preferences_get_string(struct ui_preferences *prefs,
       cfc_preferences_get_string(prefs ? prefs->cfc : NULL, key, out_value));
 }
 
-/**
+/*
  * @brief Stores a signed 32-bit integer preference under `key`.
  *
  * @param prefs Non-NULL preferences manager.
@@ -198,7 +198,7 @@ ui_error_t ui_preferences_set_int32(struct ui_preferences *prefs,
                                                     key, (int32_t)value));
 }
 
-/**
+/*
  * @brief Reads a signed 32-bit integer preference stored under `key`.
  *
  * @param prefs Non-NULL preferences manager.
@@ -222,7 +222,7 @@ ui_error_t ui_preferences_get_int32(const struct ui_preferences *prefs,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Stores a signed 64-bit integer preference under `key`.
  *
  * @param prefs Non-NULL preferences manager.
@@ -236,7 +236,7 @@ ui_error_t ui_preferences_set_int64(struct ui_preferences *prefs,
                                                     key, (int64_t)value));
 }
 
-/**
+/*
  * @brief Reads a signed 64-bit integer preference stored under `key`.
  *
  * @param prefs Non-NULL preferences manager.
@@ -260,7 +260,7 @@ ui_error_t ui_preferences_get_int64(const struct ui_preferences *prefs,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Stores a double-precision float preference under `key`.
  *
  * @param prefs Non-NULL preferences manager.
@@ -274,7 +274,7 @@ ui_error_t ui_preferences_set_float64(struct ui_preferences *prefs,
       cfc_preferences_set_float64(prefs ? prefs->cfc : NULL, key, value));
 }
 
-/**
+/*
  * @brief Reads a double-precision float preference stored under `key`.
  *
  * @param prefs Non-NULL preferences manager.
@@ -288,7 +288,7 @@ ui_error_t ui_preferences_get_float64(const struct ui_preferences *prefs,
       cfc_preferences_get_float64(prefs ? prefs->cfc : NULL, key, out_value));
 }
 
-/**
+/*
  * @brief Stores a boolean preference (`UI_TRUE` / `UI_FALSE`) under `key`.
  *
  * @param prefs Non-NULL preferences manager.
@@ -303,7 +303,7 @@ ui_error_t ui_preferences_set_bool(struct ui_preferences *prefs,
                                (value != UI_FALSE) ? CFC_TRUE : CFC_FALSE));
 }
 
-/**
+/*
  * @brief Reads a boolean preference stored under `key`.
  *
  * @param prefs Non-NULL preferences manager.
@@ -327,7 +327,7 @@ ui_error_t ui_preferences_get_bool(const struct ui_preferences *prefs,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Stores a binary byte buffer under `key`.
  *
  * @param prefs Non-NULL preferences manager.
@@ -343,7 +343,7 @@ ui_error_t ui_preferences_set_binary(struct ui_preferences *prefs,
       cfc_preferences_set_binary(prefs ? prefs->cfc : NULL, key, data, length));
 }
 
-/**
+/*
  * @brief Reads a heap-allocated copy of a binary blob stored under `key`.
  *
  * @param prefs Non-NULL preferences manager.
@@ -383,7 +383,7 @@ ui_error_t ui_preferences_has_key(const struct ui_preferences *prefs,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Removes `key` from `prefs`, resetting any active `observe_key` signal.
  *
  * @param prefs Non-NULL preferences manager.
@@ -396,7 +396,7 @@ ui_error_t ui_preferences_remove_key(struct ui_preferences *prefs,
       cfc_preferences_remove_key(prefs ? prefs->cfc : NULL, key));
 }
 
-/**
+/*
  * @brief Removes every entry from `prefs`, resetting all `observe_key` signals.
  *
  * @param prefs Non-NULL preferences manager.
@@ -406,7 +406,7 @@ ui_error_t ui_preferences_clear_all(struct ui_preferences *prefs) {
   return ui_error_map_cfc(cfc_preferences_clear_all(prefs ? prefs->cfc : NULL));
 }
 
-/**
+/*
  * @brief Creates a `ui_signal_t *` wrapper observing live mutations to `key`.
  *
  * @param arena Optional arena owning the returned `ui_signal_t` wrapper.
@@ -457,7 +457,7 @@ ui_error_t ui_preferences_observe_key(struct ui_arena *arena,
   return ui_signal_wrap_borrowed_cfc(arena, cfc_sig, type, out_signal);
 }
 
-/**
+/*
  * @brief Configures an explicit 32-byte master encryption key for secrets.
  *
  * @param prefs Non-NULL preferences manager.
@@ -472,7 +472,7 @@ ui_error_t ui_preferences_set_encryption_key(struct ui_preferences *prefs,
       prefs ? prefs->cfc : NULL, key, key_len));
 }
 
-/**
+/*
  * @brief Encrypts `plaintext` using ChaCha20-HMAC-SHA256 and stores under
  * `key`.
  *
@@ -487,7 +487,7 @@ ui_error_t ui_preferences_set_secret(struct ui_preferences *prefs,
       cfc_preferences_set_secret(prefs ? prefs->cfc : NULL, key, plaintext));
 }
 
-/**
+/*
  * @brief Authenticates and decrypts a secret stored under `key`.
  *
  * @param prefs Non-NULL preferences manager.
@@ -502,7 +502,7 @@ ui_error_t ui_preferences_get_secret(const struct ui_preferences *prefs,
                                                      key, out_plaintext));
 }
 
-/**
+/*
  * @brief Scrubs `len` bytes at `buf` with zeroes using a volatile write
  * barrier.
  *
@@ -524,7 +524,7 @@ static ui_error_t ui_prefs_resolve_promise_destroy(struct ui_promise *promise) {
   return ui_promise_resolve(promise, NULL);
 }
 
-/**
+/*
  * @brief Saves binary data to storage and resolves `*out_promise`.
  *
  * @param prefs Non-NULL preferences manager.

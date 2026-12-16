@@ -44,7 +44,6 @@ static ui_error_t mock_tabs_dom_node_append_child(struct ui_dom_node *parent,
 /** @cond */
 #define ui_dom_node_append_child mock_tabs_dom_node_append_child
 /** @endcond */
-
 /**
  * @brief mock_tabs_component_set_default_style.
  * @param comp Component.
@@ -62,39 +61,36 @@ mock_tabs_component_set_default_style(struct ui_component *comp,
 /** @cond */
 #define ui_component_set_default_style mock_tabs_component_set_default_style
 /** @endcond */
-
 /**
  * @brief mock_tabs_dom_node_destroy.
  * @param node Node.
  * @return Return value.
  */
 static ui_error_t mock_tabs_dom_node_destroy(struct ui_dom_node *node) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_tabs_mock_fail == 2) {
-    (ui_dom_node_destroy)(node);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_dom_node_destroy)(node);
+  return ui_error_coalesce_destroy(mock_rc, (ui_dom_node_destroy)(node));
 }
 /** @cond */
 #define ui_dom_node_destroy mock_tabs_dom_node_destroy
 /** @endcond */
-
 /**
  * @brief mock_tabs_component_destroy.
  * @param comp Component.
  * @return Return value.
  */
 static ui_error_t mock_tabs_component_destroy(struct ui_component *comp) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_tabs_mock_fail == 3) {
-    (ui_component_destroy)(comp);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(comp);
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 /** @cond */
 #define ui_component_destroy mock_tabs_component_destroy
 /** @endcond */
-
 /**
  * @brief mock_tabs_dom_node_set_attribute.
  * @param node Node.
@@ -116,7 +112,6 @@ static ui_error_t mock_tabs_dom_node_set_attribute(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_set_attribute mock_tabs_dom_node_set_attribute
 /** @endcond */
-
 /**
  * @brief mock_tabs_dom_node_remove_attribute.
  * @param node Node.
@@ -320,9 +315,7 @@ ui_error_t ui_tabs_base_destroy(struct ui_tabs_base *tabs) {
 
   if (tabs->tabs) {
     for (i = 0; i < tabs->tab_count; i++) {
-      if (tabs->tabs[i].id) {
-        C_MULTIPLATFORM_FREE(tabs->tabs[i].id);
-      }
+      C_MULTIPLATFORM_FREE(tabs->tabs[i].id);
     }
     C_MULTIPLATFORM_FREE(tabs->tabs);
   }
@@ -492,9 +485,7 @@ ui_error_t ui_tabs_base_add_tab(struct ui_tabs_base *tabs, const char *tab_id,
   return UI_ERROR_NONE;
 
 cleanup:
-  if (dup_id) {
-    C_MULTIPLATFORM_FREE(dup_id);
-  }
+  C_MULTIPLATFORM_FREE(dup_id);
   return rc;
 }
 

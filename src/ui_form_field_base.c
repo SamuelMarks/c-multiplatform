@@ -45,7 +45,6 @@ static ui_error_t mock_dom_node_append_child(struct ui_dom_node *parent,
 /** @cond */
 #define ui_dom_node_append_child mock_dom_node_append_child
 /** @endcond */
-
 /**
  * @brief Fault-injection wrapper for ui_dom_node_remove_attribute.
  * @param[in,out] node Target DOM node.
@@ -67,7 +66,6 @@ static ui_error_t mock_dom_node_remove_attribute(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_remove_attribute mock_dom_node_remove_attribute
 /** @endcond */
-
 /**
  * @brief Fault-injection wrapper for ui_component_set_default_style.
  * @param[in,out] component Target component.
@@ -90,7 +88,6 @@ mock_component_set_default_style(struct ui_component *component,
 /** @cond */
 #define ui_component_set_default_style mock_component_set_default_style
 /** @endcond */
-
 /**
  * @brief Fault-injection wrapper for ui_form_control_get_errors_signal.
  * @param[in,out] control Form control instance.
@@ -255,7 +252,7 @@ static ui_error_t form_field_orphan_node_destroy(struct ui_dom_node *node) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Creates a new form field base component.
  * @param[out] out_field Pointer to store the created component.
  * @return UI_ERROR_NONE on success.
@@ -459,7 +456,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a form field base component.
  * @param[in,out] field The component to destroy.
  * @return UI_ERROR_NONE on success.
@@ -492,7 +489,7 @@ ui_error_t ui_form_field_base_destroy(struct ui_form_field_base *field) {
   return rc;
 }
 
-/**
+/*
  * @brief Sets the label text for the form field.
  * @param[in,out] field The form field.
  * @param[in] label The label text.
@@ -530,7 +527,7 @@ ui_error_t ui_form_field_base_set_label(struct ui_form_field_base *field,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets the hint text for the form field.
  * @param[in,out] field The form field.
  * @param[in] hint The hint text.
@@ -568,7 +565,7 @@ ui_error_t ui_form_field_base_set_hint(struct ui_form_field_base *field,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets the error message for the form field.
  * @param[in,out] field The form field.
  * @param[in] error_msg The error message.
@@ -607,7 +604,7 @@ ui_error_t ui_form_field_base_set_error(struct ui_form_field_base *field,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Mounts a prefix component within the form field.
  * @param[in,out] field The form field.
  * @param[in,out] prefix The prefix component.
@@ -624,7 +621,7 @@ ui_error_t ui_form_field_base_set_prefix(struct ui_form_field_base *field,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Mounts a suffix component within the form field.
  * @param[in,out] field The form field.
  * @param[in,out] suffix The suffix component.
@@ -641,7 +638,7 @@ ui_error_t ui_form_field_base_set_suffix(struct ui_form_field_base *field,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Mounts a control component within the form field.
  * @param[in,out] field The form field.
  * @param[in,out] control The control component.
@@ -658,7 +655,7 @@ ui_error_t ui_form_field_base_set_control(struct ui_form_field_base *field,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets the focused visual state of the form field.
  * @param[in,out] field The form field.
  * @param[in] is_focused Non-zero if focused.
@@ -676,7 +673,7 @@ ui_error_t ui_form_field_base_set_focused(struct ui_form_field_base *field,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets whether the form field has a value (for styling labels).
  * @param[in,out] field The form field.
  * @param[in] has_value Non-zero if a value is present.
@@ -694,7 +691,7 @@ ui_error_t ui_form_field_base_set_has_value(struct ui_form_field_base *field,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Gets the underlying generic component for the form field.
  * @param[in,out] field The form field.
  * @param[out] out_component Pointer to store the component.
@@ -740,7 +737,7 @@ static ui_error_t error_effect_runner(void *user_data) {
   return ui_form_field_base_set_error(data->field, (const char *)val.ptr_val);
 }
 
-/**
+/*
  * @brief Binds a logical form control to this visual field base.
  * @param[in,out] field The visual form field.
  * @param[in,out] form_control The logical form control.
@@ -792,13 +789,11 @@ ui_form_field_base_bind_form_control(struct ui_form_field_base *field,
   return UI_ERROR_NONE;
 
 cleanup:
-  if (arena) {
-    rc = ui_error_coalesce_destroy(rc, ui_arena_destroy(arena));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_arena_destroy(arena));
   return rc;
 }
 
-/**
+/*
  * @brief Binds arbitrary data to the form field.
  * @param[in,out] widget The form field.
  * @param[in,out] signal The data signal.

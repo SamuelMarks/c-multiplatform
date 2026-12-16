@@ -34,7 +34,7 @@ struct ui_side_sheet_base {
   void *on_close_user_data;          /**< on_close_user_data */
 };
 
-/**
+/*
  * \brief Creates a side sheet base component.
  * \param out_sheet Pointer to store the component.
  * \return UI_ERROR_NONE on success.
@@ -70,7 +70,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * \brief Destroys a side sheet base component.
  * \param sheet The component to destroy.
  * \return UI_ERROR_NONE on success.
@@ -85,15 +85,13 @@ ui_error_t ui_side_sheet_base_destroy(struct ui_side_sheet_base *sheet) {
   sheet->content_component = NULL;
   sheet->director = NULL;
   sheet->open_signal = NULL;
-  if (sheet->component) {
-    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(sheet->component));
-    sheet->component = NULL;
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_component_destroy(sheet->component));
+  sheet->component = NULL;
   C_MULTIPLATFORM_FREE(sheet);
   return rc;
 }
 
-/**
+/*
  * \brief Sets the content component of the side sheet.
  * \param sheet The side sheet component.
  * \param content The content component.
@@ -109,7 +107,7 @@ ui_error_t ui_side_sheet_base_set_content(struct ui_side_sheet_base *sheet,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Sets the edge of the side sheet.
  * \param sheet The side sheet component.
  * \param edge The edge.
@@ -124,7 +122,7 @@ ui_error_t ui_side_sheet_base_set_edge(struct ui_side_sheet_base *sheet,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Sets the mode of the side sheet.
  * \param sheet The side sheet component.
  * \param mode The mode.
@@ -139,7 +137,7 @@ ui_error_t ui_side_sheet_base_set_mode(struct ui_side_sheet_base *sheet,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Sets whether the side sheet is open.
  * \param sheet The side sheet component.
  * \param is_open 1 to open, 0 to close.
@@ -165,7 +163,7 @@ ui_error_t ui_side_sheet_base_set_open(struct ui_side_sheet_base *sheet,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Checks if the side sheet is open.
  * \param sheet The side sheet component.
  * \param out_is_open Pointer to store the result.
@@ -180,7 +178,7 @@ ui_error_t ui_side_sheet_base_is_open(const struct ui_side_sheet_base *sheet,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Sets the overlay director.
  * \param sheet The side sheet component.
  * \param director The overlay director.
@@ -196,7 +194,7 @@ ui_side_sheet_base_set_overlay_director(struct ui_side_sheet_base *sheet,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Sets the on close callback.
  * \param sheet The side sheet component.
  * \param on_close The callback function.
@@ -214,7 +212,7 @@ ui_error_t ui_side_sheet_base_set_on_close(struct ui_side_sheet_base *sheet,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Processes an event for the side sheet.
  * \param sheet The side sheet component.
  * \param event The event to process.
@@ -245,7 +243,7 @@ ui_error_t ui_side_sheet_base_process_event(struct ui_side_sheet_base *sheet,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Gets the base component for the side sheet.
  * \param sheet The side sheet component.
  * \param out_component Pointer to store the component.
@@ -261,7 +259,7 @@ ui_side_sheet_base_get_component(struct ui_side_sheet_base *sheet,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Binds the open state to a signal.
  * \param sheet The side sheet component.
  * \param open_signal The signal to bind.

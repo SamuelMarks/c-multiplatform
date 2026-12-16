@@ -34,24 +34,22 @@ static ui_error_t mock_toolbar_base_create(struct ui_toolbar_base **out_base) {
 /** @cond */
 #define ui_toolbar_base_create mock_toolbar_base_create
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_toolbar_base_destroy.
  * @param base Toolbar base pointer.
  * @return UI_ERROR_NONE or mocked error.
  */
 static ui_error_t mock_toolbar_base_destroy(struct ui_toolbar_base *base) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_cupertino_toolbar_mock_destroy_fail) {
-    (ui_toolbar_base_destroy)(base);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_toolbar_base_destroy)(base);
+  return ui_error_coalesce_destroy(mock_rc, (ui_toolbar_base_destroy)(base));
 }
 #undef ui_toolbar_base_destroy
 /** @cond */
 #define ui_toolbar_base_destroy mock_toolbar_base_destroy
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_toolbar_base_set_title.
  * @param base Toolbar base pointer.
@@ -69,7 +67,6 @@ static ui_error_t mock_toolbar_base_set_title(struct ui_toolbar_base *base,
 /** @cond */
 #define ui_toolbar_base_set_title mock_toolbar_base_set_title
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_toolbar_base_set_mode.
  * @param base Toolbar base pointer.

@@ -130,7 +130,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Mounts a dynamic runtime schema snippet into an existing DOM tree.
  *
  * @param snippet_json Serialized JSON widget node snippet.

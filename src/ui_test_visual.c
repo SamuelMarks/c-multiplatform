@@ -142,7 +142,7 @@ static ui_error_t calculate_delta_e(unsigned char r1, unsigned char g1,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Performs a fuzzy match between two images.
  * @param[in] img_a Pixel data for image A (RGBA).
  * @param[in] img_b Pixel data for image B (RGBA).
@@ -226,7 +226,7 @@ ui_error_t ui_visual_fuzzy_match(const unsigned char *img_a,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Generates a visual diff heatmap between two images.
  * @param[in] img_a Pixel data for image A (RGBA).
  * @param[in] img_b Pixel data for image B (RGBA).
@@ -310,7 +310,7 @@ static void log_stbi_write_c_file(void *context, void *data, int size) {
   fwrite(data, 1, (size_t)size, f);
 }
 
-/**
+/*
  * @brief Writes a heatmap pixel buffer to disk as a PNG.
  * @param[in] filepath The path to write to.
  * @param[in] heatmap_data The heatmap pixels (RGBA).

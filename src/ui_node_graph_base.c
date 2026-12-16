@@ -35,22 +35,19 @@ static ui_error_t mock_node_graph_matrix_init(struct ui_dom_matrix *matrix) {
 /** @cond */
 #define ui_dom_matrix_init_identity mock_node_graph_matrix_init
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_signal_destroy supporting fault injection.
  * @param signal Signal to destroy.
  * @return UI_ERROR_UNKNOWN when fault-injected, else real destructor status.
  */
 static ui_error_t mock_node_graph_signal_destroy(ui_signal_t *signal) {
-  ui_error_t rc = (ui_signal_destroy)(signal);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_node_graph_signal_destroy_mock_fail == 1) {
-    return UI_ERROR_UNKNOWN;
-  }
-  if (g_node_graph_signal_destroy_mock_fail == 2) {
+    mock_rc = UI_ERROR_UNKNOWN;
+  } else if (g_node_graph_signal_destroy_mock_fail == 2) {
     g_node_graph_signal_destroy_mock_fail = 1;
-    return rc;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_signal_destroy)(signal));
 }
 #undef ui_signal_destroy
 /** @cond */
@@ -144,7 +141,7 @@ static ui_error_t update_camera_matrix(struct ui_node_graph_base *graph) {
   return ui_signal_set(graph->camera_signal, payload);
 }
 
-/**
+/*
  * @brief Creates a new node graph widget.
  * @param[in,out] arena Memory arena.
  * @param[in] camera_config Initial configuration for the camera.
@@ -213,7 +210,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a node graph widget.
  * @param[in,out] graph The node graph widget to destroy.
  * @return UI_ERROR_NONE on success, or the first teardown error code.
@@ -235,7 +232,7 @@ ui_error_t ui_node_graph_base_destroy(struct ui_node_graph_base *graph) {
   return rc;
 }
 
-/**
+/*
  * @brief Pans the camera view.
  * @param[in,out] graph The node graph widget.
  * @param[in] delta_x X pan delta.
@@ -266,7 +263,7 @@ ui_error_t ui_node_graph_base_pan(struct ui_node_graph_base *graph,
   return update_camera_matrix(graph);
 }
 
-/**
+/*
  * @brief Zooms the camera view, optionally towards a specific focal point.
  * @param[in,out] graph The node graph widget.
  * @param[in] zoom The new zoom level.
@@ -303,7 +300,7 @@ ui_error_t ui_node_graph_base_zoom(struct ui_node_graph_base *graph, float zoom,
   return update_camera_matrix(graph);
 }
 
-/**
+/*
  * @brief Gets the signal for camera transformation updates.
  * @param[in,out] graph The node graph widget.
  * @param[out] out_signal Pointer to store the camera signal.
@@ -318,7 +315,7 @@ ui_node_graph_base_get_camera_signal(struct ui_node_graph_base *graph,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Converts screen coordinates to graph coordinates.
  * @param[in] graph The node graph widget.
  * @param[in] screen_point The point in screen space.
@@ -344,7 +341,7 @@ ui_node_graph_base_screen_to_graph(const struct ui_node_graph_base *graph,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Adds a new connection to the node graph.
  * @param[in,out] graph The node graph widget.
  * @param[in] connection The connection structure to add.
@@ -368,7 +365,7 @@ ui_error_t ui_node_graph_base_add_connection(
   return ui_signal_set(graph->topology_signal, payload);
 }
 
-/**
+/*
  * @brief Sets or updates the active marquee selection rectangle.
  * @param[in,out] graph The node graph widget.
  * @param[in] selection_rect The bounding box for the selection marquee.
@@ -393,7 +390,7 @@ ui_error_t ui_node_graph_base_set_marquee_selection(
   return ui_signal_set(graph->topology_signal, payload);
 }
 
-/**
+/*
  * @brief Gets the signal emitted when node connections or selections change.
  * @param[in,out] graph The node graph widget.
  * @param[out] out_signal Pointer to store the topology signal.

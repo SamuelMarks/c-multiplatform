@@ -34,7 +34,7 @@ static ui_error_t skip_whitespace(const char **p_str) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_css_parse_overflow.
  * @param str Parameter str.
  * @param out_overflow Parameter out_overflow.
@@ -153,7 +153,7 @@ ui_css_parse_block_ellipsis(const char *str,
   return UI_ERROR_PARSE_FAILED;
 }
 
-/**
+/*
  * @brief ui_css_parse_line_clamp.
  * @param str Parameter str.
  * @param out_clamp Parameter out_clamp.
@@ -190,7 +190,7 @@ ui_error_t ui_css_parse_line_clamp(const char *str,
   return UI_ERROR_PARSE_FAILED;
 }
 
-/**
+/*
  * @brief ui_css_parse_max_lines.
  * @param str Parameter str.
  * @param out_max_lines Parameter out_max_lines.

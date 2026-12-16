@@ -125,7 +125,7 @@ static ui_error_t chips_cva_set_disabled_state(void *component,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_chips_base_create.
  * @param out_chips Parameter out_chips.
  * @param out_cva Parameter out_cva.
@@ -155,7 +155,7 @@ ui_error_t ui_chips_base_create(struct ui_chips_base **out_chips,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_chips_base_destroy.
  * @param chips Parameter chips.
  * @return Return value.
@@ -175,7 +175,7 @@ ui_error_t ui_chips_base_destroy(struct ui_chips_base *chips) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_chips_base_add.
  * @param chips Parameter chips.
  * @param token Parameter token.
@@ -214,7 +214,7 @@ ui_error_t ui_chips_base_add(struct ui_chips_base *chips, const char *token) {
   return trigger_cva_change(chips);
 }
 
-/**
+/*
  * @brief ui_chips_base_remove.
  * @param chips Parameter chips.
  * @param index Parameter index.
@@ -236,7 +236,7 @@ ui_error_t ui_chips_base_remove(struct ui_chips_base *chips, size_t index) {
   return trigger_cva_change(chips);
 }
 
-/**
+/*
  * @brief ui_chips_base_remove_last.
  * @param chips Parameter chips.
  * @return Return value.
@@ -251,7 +251,7 @@ ui_error_t ui_chips_base_remove_last(struct ui_chips_base *chips) {
   return ui_chips_base_remove(chips, chips->count - 1);
 }
 
-/**
+/*
  * @brief ui_chips_base_get_count.
  * @param chips Parameter chips.
  * @param out_count Parameter out_count.
@@ -266,7 +266,7 @@ ui_error_t ui_chips_base_get_count(const struct ui_chips_base *chips,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_chips_base_get_token.
  * @param chips Parameter chips.
  * @param index Parameter index.
@@ -285,7 +285,7 @@ ui_error_t ui_chips_base_get_token(const struct ui_chips_base *chips,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_chips_base_handle_backspace.
  * @param chips Parameter chips.
  * @param current_input Parameter current_input.

@@ -13,7 +13,7 @@
 #include "c89stringutils_string_extras.h"
 /* clang-format on */
 
-/**
+/*
  * @brief ui_coerce_string_to_bool.
  * @param str Parameter str.
  * @param out_val Parameter out_val.
@@ -39,7 +39,7 @@ ui_error_t ui_coerce_string_to_bool(const char *str, int *out_val) {
   return UI_ERROR_INVALID_ARGUMENT;
 }
 
-/**
+/*
  * @brief ui_coerce_string_to_int.
  * @param str Parameter str.
  * @param out_val Parameter out_val.
@@ -62,7 +62,7 @@ ui_error_t ui_coerce_string_to_int(const char *str, int *out_val) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_coerce_string_to_float.
  * @param str Parameter str.
  * @param out_val Parameter out_val.
@@ -107,7 +107,7 @@ static ui_error_t hex_char_to_int(char c, int *out_val) {
   return UI_ERROR_INVALID_ARGUMENT;
 }
 
-/**
+/*
  * @brief Safely parses a string into an ARGB color value.
  * @param str The string to parse.
  * @param out_color Pointer to receive the parsed ARGB color.
@@ -290,7 +290,7 @@ ui_error_t ui_coerce_string_to_color(const char *str, ui_color_t *out_color) {
   return UI_ERROR_INVALID_ARGUMENT;
 }
 
-/**
+/*
  * @brief ui_safe_string_copy.
  * @param dest Parameter dest.
  * @param dest_size Parameter dest_size.
@@ -318,7 +318,7 @@ ui_error_t ui_safe_string_copy(char *dest, size_t dest_size, const char *src) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_safe_string_format.
  * @param dest Parameter dest.
  * @param dest_size Parameter dest_size.

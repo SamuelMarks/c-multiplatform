@@ -16,7 +16,8 @@ int main(void) {
 
   /* Since the backends are currently stubs, we expect UI_ERROR_UNKNOWN
      until they are fully implemented, or UI_ERROR_NONE if we implemented it. */
-  if (err != UI_ERROR_UNKNOWN && err != UI_ERROR_NONE) {
+  if (err != UI_ERROR_UNKNOWN && err != UI_ERROR_UNSUPPORTED &&
+      err != UI_ERROR_NONE) {
     return 1;
   }
 

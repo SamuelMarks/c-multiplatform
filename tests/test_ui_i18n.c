@@ -139,8 +139,10 @@ TEST test_i18n_invalid_args_and_oom(void) {
   ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
             ui_i18n_format_date(i18n, -1.0e25, "%Y", buf, sizeof(buf)));
   {
-    volatile double zero_d = 0.0;
-    double nan_d = zero_d / zero_d;
+    volatile double zero_num = 0.0;
+    volatile double zero_den = 0.0;
+    double nan_d = zero_num;
+    nan_d = nan_d / zero_den;
     ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
               ui_i18n_format_date(i18n, nan_d, "%Y", buf, sizeof(buf)));
   }

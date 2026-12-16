@@ -52,7 +52,6 @@ mock_wm_component_set_default_style(struct ui_component *comp,
 /** @cond */
 #define ui_component_set_default_style mock_wm_component_set_default_style
 /** @endcond */
-
 /**
  * @brief Mock for ui_dom_node_destroy in window manager tests.
  * @param[in,out] node The DOM node to destroy.
@@ -60,16 +59,15 @@ mock_wm_component_set_default_style(struct ui_component *comp,
  * triggered.
  */
 static ui_error_t mock_wm_dom_node_destroy(struct ui_dom_node *node) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_wm_mock_fail == 2) {
-    (ui_dom_node_destroy)(node);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_dom_node_destroy)(node);
+  return ui_error_coalesce_destroy(mock_rc, (ui_dom_node_destroy)(node));
 }
 /** @cond */
 #define ui_dom_node_destroy mock_wm_dom_node_destroy
 /** @endcond */
-
 /**
  * @brief Mock for ui_component_destroy in window manager tests.
  * @param[in,out] comp The component to destroy.
@@ -77,11 +75,11 @@ static ui_error_t mock_wm_dom_node_destroy(struct ui_dom_node *node) {
  * triggered.
  */
 static ui_error_t mock_wm_component_destroy(struct ui_component *comp) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_wm_mock_fail == 3) {
-    (ui_component_destroy)(comp);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(comp);
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 /** @cond */
 #define ui_component_destroy mock_wm_component_destroy

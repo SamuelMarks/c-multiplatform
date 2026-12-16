@@ -104,7 +104,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Renders the Filled Button sample.
  * @param engine UI engine instance.
  * @param container Parent DOM container node.
@@ -116,7 +116,7 @@ sampler_error_t sample_filled_button(struct ui_engine *engine,
                                   "Filled", NULL);
 }
 
-/**
+/*
  * @brief Renders the Elevated Button sample.
  * @param engine UI engine instance.
  * @param container Parent DOM container node.
@@ -128,7 +128,7 @@ sampler_error_t sample_elevated_button(struct ui_engine *engine,
                                   "Elevated", NULL);
 }
 
-/**
+/*
  * @brief Renders the Filled Tonal Button sample.
  * @param engine UI engine instance.
  * @param container Parent DOM container node.
@@ -140,7 +140,7 @@ sampler_error_t sample_filled_tonal_button(struct ui_engine *engine,
                                   "Tonal", NULL);
 }
 
-/**
+/*
  * @brief Renders the Outlined Button sample.
  * @param engine UI engine instance.
  * @param container Parent DOM container node.
@@ -152,7 +152,7 @@ sampler_error_t sample_outlined_button(struct ui_engine *engine,
                                   "Outlined", NULL);
 }
 
-/**
+/*
  * @brief Renders the Text Button sample.
  * @param engine UI engine instance.
  * @param container Parent DOM container node.
@@ -164,7 +164,7 @@ sampler_error_t sample_text_button(struct ui_engine *engine,
                                   NULL);
 }
 
-/**
+/*
  * @brief Renders the Button with Icon sample.
  * @param engine UI engine instance.
  * @param container Parent DOM container node.
@@ -176,7 +176,7 @@ sampler_error_t sample_button_with_icon(struct ui_engine *engine,
                                   "Icon Button", "add");
 }
 
-/**
+/*
  * @brief Renders the Animated Shape Button sample.
  * @param engine UI engine instance.
  * @param container Parent DOM container node.

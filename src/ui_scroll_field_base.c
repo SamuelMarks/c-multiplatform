@@ -40,7 +40,6 @@ static ui_error_t mock_scroll_field_append_child(struct ui_dom_node *parent,
 /** @cond */
 #define ui_dom_node_append_child mock_scroll_field_append_child
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_dom_node_destroy for failure testing.
  * @param n DOM node to destroy.
@@ -48,17 +47,16 @@ static ui_error_t mock_scroll_field_append_child(struct ui_dom_node *parent,
  * ui_dom_node_destroy.
  */
 static ui_error_t mock_scroll_field_dom_destroy(struct ui_dom_node *n) {
-  ui_error_t rc = (ui_dom_node_destroy)(n);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_scroll_field_destroy_mock_fail == 1) {
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_dom_node_destroy)(n));
 }
 #undef ui_dom_node_destroy
 /** @cond */
 #define ui_dom_node_destroy mock_scroll_field_dom_destroy
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_component_destroy for failure testing.
  * @param c Component to destroy.
@@ -66,11 +64,11 @@ static ui_error_t mock_scroll_field_dom_destroy(struct ui_dom_node *n) {
  * ui_component_destroy.
  */
 static ui_error_t mock_scroll_field_comp_destroy(struct ui_component *c) {
-  ui_error_t rc = (ui_component_destroy)(c);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_scroll_field_destroy_mock_fail == 2) {
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(c));
 }
 #undef ui_component_destroy
 /** @cond */

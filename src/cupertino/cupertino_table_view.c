@@ -20,11 +20,11 @@ int g_cupertino_table_view_mock_list_base_destroy_fail = 0;
  * @return UI_ERROR_NONE or mocked error.
  */
 static ui_error_t mock_ui_list_base_destroy(struct ui_list_base *list) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_cupertino_table_view_mock_list_base_destroy_fail) {
-    (ui_list_base_destroy)(list);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_list_base_destroy)(list);
+  return ui_error_coalesce_destroy(mock_rc, (ui_list_base_destroy)(list));
 }
 #undef ui_list_base_destroy
 /** @cond */

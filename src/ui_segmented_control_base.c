@@ -49,18 +49,11 @@ struct ui_segmented_button_base {
 };
 
 /**
- * \brief Triggers the CVA change callback.
- *
- * \param control The segmented control.
- * \param active_button The button that triggered the change.
- * \return UI_ERROR_NONE on success, or an appropriate error code.
+ * @brief Triggers the CVA change callback for the segmented control.
+ * @param control The segmented control.
+ * @return UI_ERROR_NONE on success, or an appropriate error code.
  */
 static ui_error_t
-/**
- * @brief trigger_cva_change.
- * @param control Parameter control.
- * @return Return value.
- */
 trigger_cva_change(struct ui_segmented_control_base *control) {
   if (control->cva_on_change) {
     union ui_signal_payload payload;
@@ -86,11 +79,6 @@ trigger_cva_change(struct ui_segmented_control_base *control) {
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
 static ui_error_t
-/**
- * @brief trigger_cva_touched.
- * @param control Parameter control.
- * @return Return value.
- */
 trigger_cva_touched(struct ui_segmented_control_base *control) {
   if (control->cva_on_touched) {
     return control->cva_on_touched(control->cva_on_touched_user_data);
@@ -104,12 +92,6 @@ trigger_cva_touched(struct ui_segmented_control_base *control) {
  * \param component The segmented control component.
  * \param value The new value (int index).
  * \return UI_ERROR_NONE on success, or an appropriate error code.
- */
-/**
- * @brief segmented_cva_write_value.
- * @param component Parameter component.
- * @param value Parameter value.
- * @return Return value.
  */
 static ui_error_t segmented_cva_write_value(void *component,
                                             union ui_signal_payload value) {
@@ -138,13 +120,6 @@ static ui_error_t segmented_cva_write_value(void *component,
  * \param user_data Opaque user data.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
-/**
- * @brief segmented_cva_register_on_change.
- * @param component Parameter component.
- * @param callback Parameter callback.
- * @param user_data Parameter user_data.
- * @return Return value.
- */
 static ui_error_t segmented_cva_register_on_change(
     void *component,
     ui_error_t (*callback)(union ui_signal_payload new_value, void *user_data),
@@ -166,13 +141,6 @@ static ui_error_t segmented_cva_register_on_change(
  * \param user_data Opaque user data.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
-/**
- * @brief segmented_cva_register_on_touched.
- * @param component Parameter component.
- * @param callback Parameter callback.
- * @param user_data Parameter user_data.
- * @return Return value.
- */
 static ui_error_t segmented_cva_register_on_touched(
     void *component, ui_error_t (*callback)(void *user_data), void *user_data) {
   struct ui_segmented_control_base *control =
@@ -191,12 +159,6 @@ static ui_error_t segmented_cva_register_on_touched(
  * \param is_disabled The disabled state.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
-/**
- * @brief segmented_cva_set_disabled_state.
- * @param component Parameter component.
- * @param is_disabled Parameter is_disabled.
- * @return Return value.
- */
 static ui_error_t segmented_cva_set_disabled_state(void *component,
                                                    int is_disabled) {
   struct ui_segmented_control_base *control =
@@ -207,7 +169,7 @@ static ui_error_t segmented_cva_set_disabled_state(void *component,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Creates a new unstyled segmented control component.
  *
  * \param out_control Pointer to receive the allocated control base.
@@ -254,7 +216,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * \brief Destroys a segmented control component.
  *
  * \param control The control to destroy.
@@ -276,10 +238,8 @@ ui_segmented_control_base_destroy(struct ui_segmented_control_base *control) {
 
   if (control->buttons) {
     for (i = 0; i < control->button_count; ++i) {
-      if (control->buttons[i] && control->buttons[i]->parent == control) {
-        control->buttons[i]->parent = NULL;
-        control->buttons[i]->index = -1;
-      }
+      control->buttons[i]->parent = NULL;
+      control->buttons[i]->index = -1;
     }
     C_MULTIPLATFORM_FREE(control->buttons);
     control->buttons = NULL;
@@ -296,7 +256,7 @@ ui_segmented_control_base_destroy(struct ui_segmented_control_base *control) {
   return rc;
 }
 
-/**
+/*
  * \brief Gets the underlying component for the segmented control.
  *
  * \param control The control.
@@ -313,7 +273,7 @@ ui_error_t ui_segmented_control_base_get_component(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Sets the selection mode (single vs multi).
  *
  * \param control The control.
@@ -330,7 +290,7 @@ ui_segmented_control_base_set_mode(struct ui_segmented_control_base *control,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Gets the current selection mode.
  *
  * \param control The control.
@@ -347,7 +307,7 @@ ui_segmented_control_base_get_mode(struct ui_segmented_control_base *control,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Appends a segment button to the control.
  *
  * \param control The control.
@@ -384,7 +344,7 @@ ui_error_t ui_segmented_control_base_append_segment(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Creates a new unstyled segmented button component.
  *
  * \param out_button Pointer to receive the allocated button base.
@@ -420,7 +380,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * \brief Destroys a segmented button component.
  *
  * \param button The button to destroy.
@@ -434,7 +394,7 @@ ui_segmented_button_base_destroy(struct ui_segmented_button_base *button) {
     return UI_ERROR_NONE;
   }
 
-  if (button->parent && button->parent->buttons) {
+  if (button->parent) {
     struct ui_segmented_control_base *parent = button->parent;
     int i;
     for (i = 0; i < parent->button_count; ++i) {
@@ -442,9 +402,7 @@ ui_segmented_button_base_destroy(struct ui_segmented_button_base *button) {
         int k;
         for (k = i; k < parent->button_count - 1; ++k) {
           parent->buttons[k] = parent->buttons[k + 1];
-          if (parent->buttons[k]) {
-            parent->buttons[k]->index = k;
-          }
+          parent->buttons[k]->index = k;
         }
         parent->button_count--;
         break;
@@ -462,7 +420,7 @@ ui_segmented_button_base_destroy(struct ui_segmented_button_base *button) {
   return rc;
 }
 
-/**
+/*
  * \brief Gets the underlying component for the segmented button.
  *
  * \param button The button.
@@ -479,7 +437,7 @@ ui_segmented_button_base_get_component(struct ui_segmented_button_base *button,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Sets the selected state of the button.
  *
  * \param button The button.
@@ -522,7 +480,7 @@ ui_segmented_button_base_set_selected(struct ui_segmented_button_base *button,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Gets the selected state of the button.
  *
  * \param button The button.

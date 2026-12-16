@@ -495,6 +495,22 @@ static ui_error_t run_oom_tests_form_field_base(void) {
     g_form_field_mock_fail = -1;
     assert(rc == UI_ERROR_UNKNOWN);
 
+    /* Fail update_dom_state when label/hint/error are NULL */
+    g_form_field_mock_fail = 0;
+    rc = ui_form_field_base_set_label(mock_field, NULL);
+    g_form_field_mock_fail = -1;
+    assert(rc == UI_ERROR_UNKNOWN);
+
+    g_form_field_mock_fail = 0;
+    rc = ui_form_field_base_set_hint(mock_field, NULL);
+    g_form_field_mock_fail = -1;
+    assert(rc == UI_ERROR_UNKNOWN);
+
+    g_form_field_mock_fail = 0;
+    rc = ui_form_field_base_set_error(mock_field, NULL);
+    g_form_field_mock_fail = -1;
+    assert(rc == UI_ERROR_UNKNOWN);
+
     /* Fail ui_form_control_get_errors_signal in bind_form_control */
     g_form_field_mock_err_sig_fail = 1;
     rc = ui_form_field_base_bind_form_control(mock_field, control, reactor);

@@ -9,7 +9,7 @@
 #include "ui_internal_mem.h"
 /* clang-format on */
 
-/**
+/*
  * @brief Creates a new text layout instance.
  * @param[out] out_layout Pointer to store the created layout.
  * @return UI_ERROR_NONE on success.
@@ -37,7 +37,7 @@ ui_error_t ui_text_layout_create(struct ui_text_layout **out_layout) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Destroys a text layout instance.
  * @param[in,out] layout The text layout to destroy.
  * @return UI_ERROR_NONE on success.
@@ -233,7 +233,7 @@ static ui_error_t shape_codepoint_glyph(struct ui_text_layout *layout,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Shapes text into positioned glyphs.
  * @param[in,out] layout The text layout.
  * @param[in] font The font to use for shaping.
@@ -329,7 +329,7 @@ ui_error_t ui_text_layout_shape(struct ui_text_layout *layout,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Retrieves the array of positioned glyphs.
  * @param[in] layout The text layout.
  * @param[out] out_glyphs Pointer to store the glyphs array.
@@ -350,7 +350,7 @@ ui_text_layout_get_glyphs(struct ui_text_layout *layout,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Retrieves the bounding box of the layout.
  * @param[in] layout The text layout.
  * @param[out] out_width Pointer to store the width of the bounds.

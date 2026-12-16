@@ -52,6 +52,10 @@ static int run_normal_tests(void) {
   if (retrieved_btn != main_btn)
     return 1;
 
+  /* Re-setting the exact same main button must be an idempotent no-op */
+  if (ui_fab_base_set_main_button(fab, main_btn) != UI_ERROR_NONE)
+    return 1;
+
   /* Replace main button */
   ui_button_base_create(&main_btn);
   ui_fab_base_set_main_button(

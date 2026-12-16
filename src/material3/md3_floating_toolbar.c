@@ -39,7 +39,6 @@ mock_md3_fab_base_get_main_button(const struct ui_fab_base *fab,
 /** @cond */
 #define ui_fab_base_get_main_button mock_md3_fab_base_get_main_button
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_button_base_get_component for failure
  * testing.
@@ -60,7 +59,6 @@ mock_md3_button_base_get_component(struct ui_button_base *btn,
 /** @cond */
 #define ui_button_base_get_component mock_md3_button_base_get_component
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_floating_toolbar_base_destroy for failure
  * testing.
@@ -70,17 +68,17 @@ mock_md3_button_base_get_component(struct ui_button_base *btn,
  */
 static ui_error_t
 mock_md3_floating_toolbar_base_destroy(struct ui_floating_toolbar_base *tb) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_floating_toolbar_destroy_mock_fail == 1) {
-    (ui_floating_toolbar_base_destroy)(tb);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_floating_toolbar_base_destroy)(tb);
+  return ui_error_coalesce_destroy(mock_rc,
+                                   (ui_floating_toolbar_base_destroy)(tb));
 }
 #undef ui_floating_toolbar_base_destroy
 /** @cond */
 #define ui_floating_toolbar_base_destroy mock_md3_floating_toolbar_base_destroy
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_floating_toolbar_base_set_orientation for
  * failure testing.
@@ -101,7 +99,6 @@ mock_md3_set_orientation(struct ui_floating_toolbar_base *tb,
 /** @cond */
 #define ui_floating_toolbar_base_set_orientation mock_md3_set_orientation
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_floating_toolbar_base_get_component for
  * failure testing.
@@ -121,7 +118,6 @@ static ui_error_t mock_md3_get_component(struct ui_floating_toolbar_base *tb,
 /** @cond */
 #define ui_floating_toolbar_base_get_component mock_md3_get_component
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_floating_toolbar_base_set_fab_slot for
  * failure testing.

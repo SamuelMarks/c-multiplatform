@@ -53,6 +53,10 @@ struct ui_dynamic_context {
 
 /**
  * @brief Duplicates a string using the context's arena or heap fallback.
+ * @param ctx Parameter `ctx`.
+ * @param src Parameter `src`.
+ * @param out_str Parameter `out_str`.
+ * @return Result of `ctx_strdup` (`ui_error_t`).
  */
 static ui_error_t ctx_strdup(struct ui_dynamic_context *ctx, const char *src,
                              char **out_str) {
@@ -84,7 +88,7 @@ static ui_error_t ctx_strdup(struct ui_dynamic_context *ctx, const char *src,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Creates a new dynamic data context.
  *
  * @param arena The memory arena to allocate from.
@@ -249,7 +253,7 @@ ui_error_t ui_dynamic_context_get_signal(const struct ui_dynamic_context *ctx,
   return UI_ERROR_NOT_FOUND;
 }
 
-/**
+/*
  * @brief Registers a form group into the dynamic context.
  *
  * @param ctx The dynamic context.
@@ -421,7 +425,7 @@ ui_error_t ui_dynamic_context_get_computed(const struct ui_dynamic_context *ctx,
   return UI_ERROR_NOT_FOUND;
 }
 
-/**
+/*
  * @brief Resolves a form control by path (e.g. "user.email").
  *
  * @param ctx The dynamic context.
@@ -486,7 +490,7 @@ ui_dynamic_context_resolve_form_control(const struct ui_dynamic_context *ctx,
   return UI_ERROR_NOT_FOUND;
 }
 
-/**
+/*
  * @brief Resolves a signal by path, supporting global "app.<name>" routing.
  *
  * @param ctx The dynamic context.

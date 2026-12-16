@@ -37,7 +37,7 @@ static ui_error_t skip_whitespace(const char **p_str) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Parses scrollbar width value.
  * @param str Parameter str.
  * @param out_width Parameter out_width.
@@ -70,7 +70,7 @@ ui_css_parse_scrollbar_width(const char *str,
   return UI_ERROR_PARSE_FAILED;
 }
 
-/**
+/*
  * @brief Parses scrollbar color value.
  * @param str Parameter str.
  * @param out_color Parameter out_color.

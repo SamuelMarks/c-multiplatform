@@ -37,7 +37,6 @@ mock_md3_top_app_bar_base_create(struct ui_arena *arena,
 /** @cond */
 #define ui_top_app_bar_base_create mock_md3_top_app_bar_base_create
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_top_app_bar_base_destroy for failure
  * testing.
@@ -47,17 +46,17 @@ mock_md3_top_app_bar_base_create(struct ui_arena *arena,
  */
 static ui_error_t
 mock_md3_top_app_bar_base_destroy(struct ui_top_app_bar_base *base) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_top_app_bar_destroy_mock_fail == 1) {
-    (ui_top_app_bar_base_destroy)(base);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_top_app_bar_base_destroy)(base);
+  return ui_error_coalesce_destroy(mock_rc,
+                                   (ui_top_app_bar_base_destroy)(base));
 }
 #undef ui_top_app_bar_base_destroy
 /** @cond */
 #define ui_top_app_bar_base_destroy mock_md3_top_app_bar_base_destroy
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_arena_destroy for failure testing.
  * @param arena The arena instance.
@@ -65,17 +64,16 @@ mock_md3_top_app_bar_base_destroy(struct ui_top_app_bar_base *base) {
  * ui_arena_destroy.
  */
 static ui_error_t mock_md3_top_app_bar_arena_destroy(struct ui_arena *arena) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_top_app_bar_destroy_mock_fail == 2) {
-    (ui_arena_destroy)(arena);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_arena_destroy)(arena);
+  return ui_error_coalesce_destroy(mock_rc, (ui_arena_destroy)(arena));
 }
 #undef ui_arena_destroy
 /** @cond */
 #define ui_arena_destroy mock_md3_top_app_bar_arena_destroy
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_arena_alloc for failure testing.
  * @param arena The arena instance.
@@ -250,9 +248,7 @@ ui_error_t md3_top_app_bar_create(struct ui_engine *engine,
   return UI_ERROR_NONE;
 
 cleanup:
-  if (bar) {
-    rc = ui_error_coalesce_destroy(rc, md3_top_app_bar_destroy(bar));
-  }
+  rc = ui_error_coalesce_destroy(rc, md3_top_app_bar_destroy(bar));
   return rc;
 }
 

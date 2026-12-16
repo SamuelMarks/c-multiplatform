@@ -39,7 +39,6 @@ static ui_error_t mock_dom_node_append_child(struct ui_dom_node *parent,
 /** @cond */
 #define ui_dom_node_append_child mock_dom_node_append_child
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_css_parse_stylesheet.
  * @param css CSS source string.
@@ -60,7 +59,6 @@ static ui_error_t mock_css_parse_stylesheet(const char *css,
 /** @cond */
 #define ui_css_parse_stylesheet mock_css_parse_stylesheet
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_component_set_default_style.
  * @param component Target component.
@@ -82,7 +80,6 @@ mock_component_set_default_style(struct ui_component *component,
 /** @cond */
 #define ui_component_set_default_style mock_component_set_default_style
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_virtual_scroll_base_render.
  * @param vs Virtual scroll instance.
@@ -103,6 +100,65 @@ mock_virtual_scroll_base_render(struct ui_virtual_scroll_base *vs,
 #undef ui_virtual_scroll_base_render
 /** @cond */
 #define ui_virtual_scroll_base_render mock_virtual_scroll_base_render
+/** @endcond */
+
+/**
+ * @brief Mock wrapper for ui_virtual_scroll_base_mount.
+ * @param vs Virtual scroll instance.
+ * @param container Container DOM node.
+ * @return UI_ERROR_NONE or simulated OOM error.
+ */
+static ui_error_t mock_carousel_vs_mount(struct ui_virtual_scroll_base *vs,
+                                         struct ui_dom_node *container) {
+  void *dummy = C_MULTIPLATFORM_MALLOC(1);
+  if (!dummy) {
+    return UI_ERROR_OUT_OF_MEMORY;
+  }
+  C_MULTIPLATFORM_FREE(dummy);
+  return (ui_virtual_scroll_base_mount)(vs, container);
+}
+/** @cond */
+#define ui_virtual_scroll_base_mount mock_carousel_vs_mount
+/** @endcond */
+
+/**
+ * @brief Mock wrapper for ui_virtual_scroll_base_set_item_count.
+ * @param vs Virtual scroll instance.
+ * @param count Item count.
+ * @return UI_ERROR_NONE or simulated OOM error.
+ */
+static ui_error_t mock_carousel_vs_set_count(struct ui_virtual_scroll_base *vs,
+                                             size_t count) {
+  void *dummy = C_MULTIPLATFORM_MALLOC(1);
+  if (!dummy) {
+    return UI_ERROR_OUT_OF_MEMORY;
+  }
+  C_MULTIPLATFORM_FREE(dummy);
+  return (ui_virtual_scroll_base_set_item_count)(vs, count);
+}
+/** @cond */
+#define ui_virtual_scroll_base_set_item_count mock_carousel_vs_set_count
+/** @endcond */
+
+/**
+ * @brief Mock wrapper for ui_gesture_recognizer_process_event.
+ * @param rec Gesture recognizer.
+ * @param event UI event.
+ * @param ts Timestamp in milliseconds.
+ * @param out_ge Output gesture event.
+ * @return UI_ERROR_NONE or simulated invalid argument.
+ */
+static ui_error_t
+mock_carousel_gesture_process(struct ui_gesture_recognizer *rec,
+                              const struct ui_event *event, double ts,
+                              struct ui_gesture_event *out_ge) {
+  if ((int)event->type == 99999) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+  return (ui_gesture_recognizer_process_event)(rec, event, ts, out_ge);
+}
+/** @cond */
+#define ui_gesture_recognizer_process_event mock_carousel_gesture_process
 /** @endcond */
 
 #endif
@@ -145,7 +201,7 @@ struct ui_carousel_base {
   struct ui_computed *data_signal; /**< Optional bound data signal */
 };
 
-/**
+/*
  * @brief Creates a new carousel base component.
  * @param out_carousel Output pointer receiving the created carousel.
  * @param config Carousel configuration.
@@ -239,31 +295,11 @@ ui_error_t ui_carousel_base_create(struct ui_carousel_base **out_carousel,
 
   rc = ui_virtual_scroll_base_mount(carousel->virtual_scroll,
                                     carousel->track_node);
-#ifdef UI_TEST_MOCK_ALLOC
-  {
-    void *dummy = C_MULTIPLATFORM_MALLOC(1);
-    if (!dummy) {
-      rc = UI_ERROR_OUT_OF_MEMORY;
-    } else {
-      C_MULTIPLATFORM_FREE(dummy);
-    }
-  }
-#endif
   if (rc != UI_ERROR_NONE)
     goto cleanup;
 
   rc = ui_virtual_scroll_base_set_item_count(carousel->virtual_scroll,
                                              carousel->item_count);
-#ifdef UI_TEST_MOCK_ALLOC
-  {
-    void *dummy = C_MULTIPLATFORM_MALLOC(1);
-    if (!dummy) {
-      rc = UI_ERROR_OUT_OF_MEMORY;
-    } else {
-      C_MULTIPLATFORM_FREE(dummy);
-    }
-  }
-#endif
   if (rc != UI_ERROR_NONE)
     goto cleanup;
 
@@ -289,8 +325,7 @@ cleanup:
     carousel->track_node = NULL;
   }
   if (carousel->root_node &&
-      (!carousel->component ||
-       carousel->component->shadow_root != carousel->root_node)) {
+      carousel->component->shadow_root != carousel->root_node) {
     rc =
         ui_error_coalesce_destroy(rc, ui_dom_node_destroy(carousel->root_node));
     carousel->root_node = NULL;
@@ -304,7 +339,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a carousel base component.
  * @param carousel Carousel instance to destroy.
  * @return UI_ERROR_NONE on success, or first teardown error.
@@ -346,7 +381,7 @@ ui_error_t ui_carousel_base_set_item_count(struct ui_carousel_base *carousel,
   return ui_virtual_scroll_base_set_item_count(carousel->virtual_scroll, count);
 }
 
-/**
+/*
  * @brief Sets the viewport dimensions of the carousel.
  * @param carousel Carousel instance.
  * @param width Viewport width.
@@ -361,7 +396,7 @@ ui_error_t ui_carousel_base_set_viewport_size(struct ui_carousel_base *carousel,
                                                   width, height);
 }
 
-/**
+/*
  * @brief Retrieves the underlying root component of the carousel.
  * @param carousel Carousel instance.
  * @param out_component Output pointer receiving the root component.
@@ -376,7 +411,7 @@ ui_error_t ui_carousel_base_get_component(struct ui_carousel_base *carousel,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Processes an input event for carousel swipe/pan gestures.
  * @param carousel Carousel instance.
  * @param event Input event.
@@ -396,10 +431,6 @@ ui_error_t ui_carousel_base_process_event(struct ui_carousel_base *carousel,
 
   rc = ui_gesture_recognizer_process_event(carousel->gesture, event,
                                            timestamp_ms, &ge);
-#ifdef UI_TEST_MOCK_ALLOC
-  if (event->type == 99999)
-    rc = UI_ERROR_INVALID_ARGUMENT;
-#endif
   if (rc != UI_ERROR_NONE)
     return rc;
 
@@ -452,7 +483,7 @@ ui_error_t ui_carousel_base_process_event(struct ui_carousel_base *carousel,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Advances carousel snap animation and renders virtual scroll items.
  * @param carousel Carousel instance.
  * @param timestamp_ms Current frame timestamp in milliseconds.
@@ -514,7 +545,7 @@ ui_error_t ui_carousel_base_scroll_to_index(struct ui_carousel_base *carousel,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Binds a computed data signal to the carousel.
  * @param widget Carousel instance.
  * @param signal Computed signal, or NULL to clear.

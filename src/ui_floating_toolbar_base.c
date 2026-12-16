@@ -40,7 +40,6 @@ mock_floating_toolbar_append_child(struct ui_dom_node *parent,
 /** @cond */
 #define ui_dom_node_append_child mock_floating_toolbar_append_child
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_component_mount for failure testing.
  * @param comp The component to mount.
@@ -59,7 +58,6 @@ static ui_error_t mock_floating_toolbar_mount(struct ui_component *comp,
 /** @cond */
 #define ui_component_mount mock_floating_toolbar_mount
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_dom_node_destroy for failure testing.
  * @param n DOM node to destroy.
@@ -67,17 +65,16 @@ static ui_error_t mock_floating_toolbar_mount(struct ui_component *comp,
  * ui_dom_node_destroy.
  */
 static ui_error_t mock_floating_toolbar_dom_destroy(struct ui_dom_node *n) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_floating_toolbar_destroy_mock_fail == 1) {
-    (ui_dom_node_destroy)(n);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_dom_node_destroy)(n);
+  return ui_error_coalesce_destroy(mock_rc, (ui_dom_node_destroy)(n));
 }
 #undef ui_dom_node_destroy
 /** @cond */
 #define ui_dom_node_destroy mock_floating_toolbar_dom_destroy
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_component_destroy for failure testing.
  * @param c Component to destroy.
@@ -85,11 +82,11 @@ static ui_error_t mock_floating_toolbar_dom_destroy(struct ui_dom_node *n) {
  * ui_component_destroy.
  */
 static ui_error_t mock_floating_toolbar_comp_destroy(struct ui_component *c) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_floating_toolbar_destroy_mock_fail == 2) {
-    (ui_component_destroy)(c);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(c);
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(c));
 }
 #undef ui_component_destroy
 /** @cond */
@@ -121,7 +118,7 @@ struct ui_floating_toolbar_base {
   enum ui_floating_toolbar_state state; /**< Current expansion state. */
 };
 
-/**
+/*
  * @brief Creates a new base floating toolbar component.
  * @param out_toolbar Output pointer receiving the created toolbar.
  * @return UI_ERROR_NONE on success, or an error code.
@@ -233,8 +230,7 @@ ui_floating_toolbar_base_create(struct ui_floating_toolbar_base **out_toolbar) {
   return UI_ERROR_NONE;
 
 cleanup:
-  if (tb->actions_container_node != NULL &&
-      tb->actions_container_node->parent == NULL) {
+  if (tb->actions_container_node != NULL) {
     rc = ui_error_coalesce_destroy(
         rc, ui_dom_node_destroy(tb->actions_container_node));
   }
@@ -244,14 +240,12 @@ cleanup:
   if (tb->root_node != NULL) {
     rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(tb->root_node));
   }
-  if (tb->component != NULL) {
-    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(tb->component));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_component_destroy(tb->component));
   C_MULTIPLATFORM_FREE(tb);
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a base floating toolbar component.
  * @param toolbar Toolbar instance to destroy.
  * @return UI_ERROR_NONE on success, or first teardown error.
@@ -360,7 +354,7 @@ ui_error_t ui_floating_toolbar_base_get_state(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Mounts or clears the primary FAB slot component.
  * @param toolbar Toolbar instance.
  * @param fab_component Primary FAB component or NULL to clear.

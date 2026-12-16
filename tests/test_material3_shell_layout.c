@@ -1253,6 +1253,9 @@ TEST test_md3_shell_layout_oom_alloc(void) {
   g_malloc_fail_countdown = 0;
   rc = md3_page_indicator_create(dummy_engine, 3, &pi);
   ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
+  g_malloc_fail_countdown = 1;
+  rc = md3_page_indicator_create(dummy_engine, 3, &pi);
+  ASSERT_EQ(UI_ERROR_OUT_OF_MEMORY, rc);
   g_malloc_fail_countdown = -1;
 #endif
   PASS();

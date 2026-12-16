@@ -20,11 +20,11 @@ int g_menubar_mock_fail = 0;
  * @return UI_ERROR_UNKNOWN when fault-injected, else real destructor status.
  */
 static ui_error_t mock_menubar_component_destroy(struct ui_component *comp) {
-  ui_error_t rc = (ui_component_destroy)(comp);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_menubar_mock_fail == 1) {
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 #undef ui_component_destroy
 /** @cond */
@@ -67,7 +67,7 @@ menubar_detach_children_destroy(struct ui_dom_node *container) {
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a base menubar component after detaching borrowed item shadow
  * roots.
  *

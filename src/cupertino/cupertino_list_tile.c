@@ -31,18 +31,17 @@ mock_list_item_base_create(struct ui_list_item_base **out_base) {
 /** @cond */
 #define ui_list_item_base_create mock_list_item_base_create
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_list_item_base_destroy.
  * @param base List item base pointer.
  * @return UI_ERROR_NONE or mocked error.
  */
 static ui_error_t mock_list_item_base_destroy(struct ui_list_item_base *base) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_cupertino_list_tile_mock_destroy_fail) {
-    (ui_list_item_base_destroy)(base);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_list_item_base_destroy)(base);
+  return ui_error_coalesce_destroy(mock_rc, (ui_list_item_base_destroy)(base));
 }
 #undef ui_list_item_base_destroy
 /** @cond */

@@ -31,6 +31,11 @@ typedef ui_int64 oauth2_int64_t;
 #define OAUTH2_FMT_I64 "%I64d"
 /** @brief Unsigned 64-bit printf format specifier. */
 #define OAUTH2_FMT_U64 "%I64u"
+#elif defined(__LP64__) || defined(_LP64)
+/** @brief Signed 64-bit printf format specifier. */
+#define OAUTH2_FMT_I64 "%ld"
+/** @brief Unsigned 64-bit printf format specifier. */
+#define OAUTH2_FMT_U64 "%lu"
 #else
 /** @brief Signed 64-bit printf format specifier. */
 #define OAUTH2_FMT_I64 "%lld"

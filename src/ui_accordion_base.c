@@ -7,6 +7,8 @@
 #include "ui_accordion_base.h"
 #include "ui_internal_mem.h"
 #include <stddef.h>
+/* clang-format on */
+
 #ifdef UI_TEST_MOCK_ALLOC
 int g_accordion_mock_fail = 0;
 /**
@@ -16,8 +18,10 @@ int g_accordion_mock_fail = 0;
  * @param u Parameter u.
  * @return UI_ERROR_NONE on success.
  */
-static ui_error_t mock_set_on_toggle(struct ui_disclosure_base *d, ui_disclosure_on_toggle_t f, void *u) {
-  if (g_accordion_mock_fail == 1) return UI_ERROR_UNKNOWN;
+static ui_error_t mock_set_on_toggle(struct ui_disclosure_base *d,
+                                     ui_disclosure_on_toggle_t f, void *u) {
+  if (g_accordion_mock_fail == 1)
+    return UI_ERROR_UNKNOWN;
   return (ui_disclosure_base_set_on_toggle)(d, f, u);
 }
 /**
@@ -27,7 +31,8 @@ static ui_error_t mock_set_on_toggle(struct ui_disclosure_base *d, ui_disclosure
  * @return UI_ERROR_NONE on success.
  */
 static ui_error_t mock_is_expanded(struct ui_disclosure_base *d, int *out) {
-  if (g_accordion_mock_fail == 2) return UI_ERROR_UNKNOWN;
+  if (g_accordion_mock_fail == 2)
+    return UI_ERROR_UNKNOWN;
   return (ui_disclosure_base_is_expanded)(d, out);
 }
 /**
@@ -37,7 +42,8 @@ static ui_error_t mock_is_expanded(struct ui_disclosure_base *d, int *out) {
  * @return UI_ERROR_NONE on success.
  */
 static ui_error_t mock_set_expanded(struct ui_disclosure_base *d, int val) {
-  if (g_accordion_mock_fail == 3) return UI_ERROR_UNKNOWN;
+  if (g_accordion_mock_fail == 3)
+    return UI_ERROR_UNKNOWN;
   return (ui_disclosure_base_set_expanded)(d, val);
 }
 /** @cond */
@@ -50,7 +56,6 @@ static ui_error_t mock_set_expanded(struct ui_disclosure_base *d, int val) {
 #define ui_disclosure_base_set_expanded mock_set_expanded
 /** @endcond */
 #endif
-/* clang-format on */
 
 /**
  * @struct ui_accordion_base
@@ -126,7 +131,7 @@ on_child_disclosure_toggle(struct ui_disclosure_base *disclosure,
   return rc;
 }
 
-/**
+/*
  * @brief ui_accordion_base_create.
  * @param out_accordion Parameter out_accordion.
  * @return UI_ERROR_NONE on success.
@@ -166,7 +171,7 @@ accordion_unhook_disclosure_destroy(struct ui_disclosure_base *disclosure) {
   return ui_disclosure_base_set_on_toggle(disclosure, NULL, NULL);
 }
 
-/**
+/*
  * @brief ui_accordion_base_destroy.
  * @param accordion Parameter accordion.
  * @return UI_ERROR_NONE on success.
@@ -189,7 +194,7 @@ ui_error_t ui_accordion_base_destroy(struct ui_accordion_base *accordion) {
   return rc;
 }
 
-/**
+/*
  * @brief ui_accordion_base_add_disclosure.
  * @param accordion Parameter accordion.
  * @param disclosure Parameter disclosure.
@@ -200,7 +205,6 @@ ui_accordion_base_add_disclosure(struct ui_accordion_base *accordion,
                                  struct ui_disclosure_base *disclosure) {
   size_t i;
   int check_expanded = 0;
-  int appended = 0;
   int toggle_hooked = 0;
   ui_error_t rc = UI_ERROR_NONE;
 
@@ -228,7 +232,6 @@ ui_accordion_base_add_disclosure(struct ui_accordion_base *accordion,
   }
 
   accordion->disclosures[accordion->count++] = disclosure;
-  appended = 1;
 
   rc = ui_disclosure_base_set_on_toggle(disclosure, on_child_disclosure_toggle,
                                         accordion);
@@ -255,16 +258,14 @@ cleanup:
     rc = ui_error_coalesce_destroy(
         rc, accordion_unhook_disclosure_destroy(disclosure));
   }
-  if (appended) {
-    if (accordion->active_disclosure == disclosure) {
-      accordion->active_disclosure = NULL;
-    }
-    accordion->count--;
+  if (accordion->active_disclosure == disclosure) {
+    accordion->active_disclosure = NULL;
   }
+  accordion->count--;
   return rc;
 }
 
-/**
+/*
  * @brief ui_accordion_base_remove_disclosure.
  * @param accordion Parameter accordion.
  * @param disclosure Parameter disclosure.
@@ -309,7 +310,7 @@ ui_accordion_base_remove_disclosure(struct ui_accordion_base *accordion,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_accordion_base_set_active.
  * @param accordion Parameter accordion.
  * @param disclosure Parameter disclosure.
@@ -352,7 +353,7 @@ ui_error_t ui_accordion_base_set_active(struct ui_accordion_base *accordion,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_accordion_base_get_active.
  * @param accordion Parameter accordion.
  * @param out_active Parameter out_active.
@@ -368,7 +369,7 @@ ui_accordion_base_get_active(const struct ui_accordion_base *accordion,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_accordion_base_set_on_change.
  * @param accordion Parameter accordion.
  * @param on_change Parameter on_change.
@@ -386,7 +387,7 @@ ui_error_t ui_accordion_base_set_on_change(struct ui_accordion_base *accordion,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_accordion_base_bind_data.
  * @param widget Parameter widget.
  * @param signal Parameter signal.

@@ -78,7 +78,7 @@ static ui_error_t ui_bidi_restore_dom_destroy(struct ui_dom_node *node,
   return ui_bidi_apply_dom_direction(node, prev_dir);
 }
 
-/**
+/*
  * @brief Sets the global bidirectional text and CSS logical layout direction.
  *
  * @param direction Active direction (`UI_BIDI_DIR_LTR` or `UI_BIDI_DIR_RTL`).
@@ -96,28 +96,27 @@ ui_error_t ui_bidi_set_direction(enum ui_bidi_direction direction) {
   if (g_ui_bidi_root_node != NULL) {
     rc = ui_bidi_apply_dom_direction(g_ui_bidi_root_node, direction);
     if (rc != UI_ERROR_NONE) {
-      goto cleanup;
+      g_ui_bidi_dir = prev_dir;
+      return ui_error_coalesce_destroy(
+          rc, ui_bidi_restore_dom_destroy(g_ui_bidi_root_node, prev_dir));
     }
   }
 #if defined(__EMSCRIPTEN__)
   rc = ui_web_bridge_set_style(0, "dir",
                                direction == UI_BIDI_DIR_RTL ? "rtl" : "ltr");
   if (rc != UI_ERROR_NONE) {
-    goto cleanup;
+    g_ui_bidi_dir = prev_dir;
+    if (g_ui_bidi_root_node != NULL) {
+      rc = ui_error_coalesce_destroy(
+          rc, ui_bidi_restore_dom_destroy(g_ui_bidi_root_node, prev_dir));
+    }
+    return rc;
   }
 #endif
   return UI_ERROR_NONE;
-
-cleanup:
-  g_ui_bidi_dir = prev_dir;
-  if (g_ui_bidi_root_node != NULL) {
-    rc = ui_error_coalesce_destroy(
-        rc, ui_bidi_restore_dom_destroy(g_ui_bidi_root_node, prev_dir));
-  }
-  return rc;
 }
 
-/**
+/*
  * @brief Gets the current global bidirectional text direction.
  *
  * @param out_dir Non-NULL output pointer receiving current direction.
@@ -131,7 +130,7 @@ ui_error_t ui_bidi_get_direction(enum ui_bidi_direction *out_dir) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Maps active global bidirectional direction to CSS logical direction.
  *
  * @param out_css_dir Non-NULL output pointer receiving CSS direction.
@@ -146,7 +145,7 @@ ui_error_t ui_bidi_get_css_direction(enum ui_css_direction *out_css_dir) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Binds or unbinds the root DOM element synchronized with BIDI state.
  *
  * @param root_node Root DOM element to synchronize, or NULL to unbind.
@@ -170,7 +169,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Connects a boolean RTL `cfc_signal_t` reactively to `ui_bidi_manager`.
  *
  * @param rtl_signal Non-NULL `CFC_SIGNAL_TYPE_BOOL` signal handle.
@@ -203,7 +202,7 @@ ui_error_t ui_bidi_connect_rtl_signal(cfc_signal_t *rtl_signal,
                                             out_effect));
 }
 
-/**
+/*
  * @brief Normalizes horizontal arrow keys in RTL layout mode.
  *
  * @param key Input key code.

@@ -9,7 +9,11 @@
 #include <string.h>
 /* clang-format on */
 
-/** @brief cupertino_scrollbar_recalculate_geometry function. */
+/**
+ * @brief cupertino_scrollbar_recalculate_geometry function.
+ * @param scrollbar Parameter `scrollbar`.
+ * @return Result of `cupertino_scrollbar_recalculate_geometry` (`ui_error_t`).
+ */
 static ui_error_t cupertino_scrollbar_recalculate_geometry(
     struct cupertino_scrollbar *scrollbar) {
   float track_h;

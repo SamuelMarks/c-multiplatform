@@ -263,7 +263,7 @@ ui_error_t ui_arena_get_cfc(struct ui_arena *arena,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Registers a LIFO cleanup callback executed when the arena is reset or
  * destroyed.
  *

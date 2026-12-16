@@ -56,7 +56,7 @@ static const char *const g_role_names[MD3_TYPESCALE_ROLE_COUNT] = {
     "title-small",     "body-large",     "body-medium",   "body-small",
     "label-large",     "label-medium",   "label-small"};
 
-/**
+/*
  * @brief Retrieves typography metrics for a role.
  *
  * @param role Typography scale role.

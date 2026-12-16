@@ -40,7 +40,6 @@ static ui_error_t mock_button_base_create(struct ui_button_base **out_base) {
 /** @cond */
 #define ui_button_base_create mock_button_base_create
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_button_base_set_text.
  * @param button Button base pointer.
@@ -58,21 +57,18 @@ static ui_error_t mock_button_base_set_text(struct ui_button_base *button,
 /** @cond */
 #define ui_button_base_set_text mock_button_base_set_text
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_button_base_destroy.
  * @param button Button base pointer.
  * @return UI_ERROR_NONE on success, or mocked error code.
  */
 static ui_error_t mock_button_base_destroy(struct ui_button_base *button) {
-  if (button == g_cupertino_apple_pay_last_created_base) {
-    g_cupertino_apple_pay_last_created_base = NULL;
-  }
+  ui_error_t mock_rc = UI_ERROR_NONE;
+  g_cupertino_apple_pay_last_created_base = NULL;
   if (g_cupertino_apple_pay_mock_base_destroy_fail) {
-    (ui_button_base_destroy)(button);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_button_base_destroy)(button);
+  return ui_error_coalesce_destroy(mock_rc, (ui_button_base_destroy)(button));
 }
 #undef ui_button_base_destroy
 /** @cond */
@@ -80,7 +76,11 @@ static ui_error_t mock_button_base_destroy(struct ui_button_base *button) {
 /** @endcond */
 #endif
 
-/** @brief get_apple_pay_label function. */
+/**
+ * @brief get_apple_pay_label function.
+ * @param type Parameter `type`.
+ * @return Result of `get_apple_pay_label` (`const char *`).
+ */
 static const char *get_apple_pay_label(enum cupertino_apple_pay_type type) {
   switch (type) {
   case CUPERTINO_APPLE_PAY_PLAIN:
@@ -110,7 +110,11 @@ static const char *get_apple_pay_label(enum cupertino_apple_pay_type type) {
   }
 }
 
-/** @brief get_apple_id_label function. */
+/**
+ * @brief get_apple_id_label function.
+ * @param type Parameter `type`.
+ * @return Result of `get_apple_id_label` (`const char *`).
+ */
 static const char *
 get_apple_id_label(enum cupertino_apple_id_button_type type) {
   switch (type) {
@@ -154,7 +158,14 @@ test_cupertino_get_apple_id_label(enum cupertino_apple_id_button_type type) {
 }
 #endif
 
-/** @brief apply_style_colors function. */
+/**
+ * @brief apply_style_colors function.
+ * @param style Parameter `style`.
+ * @param out_bg Parameter `out_bg`.
+ * @param out_fg Parameter `out_fg`.
+ * @param out_border Parameter `out_border`.
+ * @return Result of `apply_style_colors` (`ui_error_t`).
+ */
 static ui_error_t apply_style_colors(enum cupertino_apple_pay_style style,
                                      ui_color_t *out_bg, ui_color_t *out_fg,
                                      ui_color_t *out_border) {

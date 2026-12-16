@@ -30,12 +30,6 @@ static ui_error_t mock_portal_dom_node_remove_child(struct ui_dom_node *parent,
 /** @cond */
 #define ui_dom_node_remove_child mock_portal_dom_node_remove_child
 /** @endcond */
-
-/**
- * @brief mock_portal_dom_node_destroy.
- * @param node Parameter node.
- * @return Return value.
- */
 static ui_error_t mock_portal_dom_node_destroy(struct ui_dom_node *node) {
   if (g_portal_mock_fail == 2) {
     return ui_error_coalesce_destroy(UI_ERROR_UNKNOWN,
@@ -47,13 +41,6 @@ static ui_error_t mock_portal_dom_node_destroy(struct ui_dom_node *node) {
 /** @cond */
 #define ui_dom_node_destroy mock_portal_dom_node_destroy
 /** @endcond */
-
-/**
- * @brief mock_portal_dom_node_append_child.
- * @param parent Parameter parent.
- * @param child Parameter child.
- * @return Return value.
- */
 static ui_error_t mock_portal_dom_node_append_child(struct ui_dom_node *parent,
                                                     struct ui_dom_node *child) {
   if (g_portal_mock_fail == 3) {
@@ -77,7 +64,7 @@ struct ui_portal {
   struct ui_dom_node *content_node; /**< The current content node portaled. */
 };
 
-/**
+/*
  * @brief Creates a new portal anchored to a specific physical target node.
  * @param[out] out_portal Pointer to store the created portal.
  * @param[in,out] physical_target The destination node in the DOM tree.
@@ -114,7 +101,7 @@ static ui_error_t portal_detach_node_destroy(struct ui_dom_node *parent,
   return ui_dom_node_remove_child(parent, child);
 }
 
-/**
+/*
  * @brief Destroys a portal and unmounts its content.
  * @param[in,out] portal The portal to destroy.
  * @return UI_ERROR_NONE on success.
@@ -142,7 +129,7 @@ ui_error_t ui_portal_destroy(struct ui_portal *portal) {
   return rc;
 }
 
-/**
+/*
  * @brief Sets the content node to be portaled to the target.
  * @param[in,out] portal The portal.
  * @param[in,out] content_node The DOM node to portal.
@@ -189,7 +176,7 @@ ui_error_t ui_portal_set_content(struct ui_portal *portal,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Gets the current content node portaled by this portal.
  * @param[in] portal The portal.
  * @param[out] out_content Pointer to store the content node.

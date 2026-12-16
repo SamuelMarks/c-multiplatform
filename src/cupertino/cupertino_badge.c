@@ -48,7 +48,6 @@ mock_cupertino_get_system_color(enum cupertino_system_color color, int is_dark,
 /** @cond */
 #define cupertino_get_system_color mock_cupertino_get_system_color
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_badge_base_create.
  * @param out_badge Output badge base pointer.
@@ -64,7 +63,6 @@ static ui_error_t mock_badge_base_create(struct ui_badge_base **out_badge) {
 /** @cond */
 #define ui_badge_base_create mock_badge_base_create
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_badge_base_set_text.
  * @param badge Badge base pointer.
@@ -82,7 +80,6 @@ static ui_error_t mock_badge_base_set_text(struct ui_badge_base *badge,
 /** @cond */
 #define ui_badge_base_set_text mock_badge_base_set_text
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_badge_base_set_value.
  * @param badge Badge base pointer.
@@ -101,7 +98,6 @@ static ui_error_t mock_badge_base_set_value(struct ui_badge_base *badge,
 /** @cond */
 #define ui_badge_base_set_value mock_badge_base_set_value
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_badge_base_set_hidden.
  * @param badge Badge base pointer.
@@ -119,18 +115,17 @@ static ui_error_t mock_badge_base_set_hidden(struct ui_badge_base *badge,
 /** @cond */
 #define ui_badge_base_set_hidden mock_badge_base_set_hidden
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_badge_base_destroy.
  * @param badge Badge base pointer.
  * @return UI_ERROR_NONE on success, or mocked error code.
  */
 static ui_error_t mock_badge_base_destroy(struct ui_badge_base *badge) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_cupertino_badge_mock_destroy_fail) {
-    (ui_badge_base_destroy)(badge);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_badge_base_destroy)(badge);
+  return ui_error_coalesce_destroy(mock_rc, (ui_badge_base_destroy)(badge));
 }
 #undef ui_badge_base_destroy
 /** @cond */
@@ -138,7 +133,11 @@ static ui_error_t mock_badge_base_destroy(struct ui_badge_base *badge) {
 /** @endcond */
 #endif
 
-/** @brief cupertino_badge_calculate_layout function. */
+/**
+ * @brief cupertino_badge_calculate_layout function.
+ * @param badge Parameter `badge`.
+ * @return Result of `cupertino_badge_calculate_layout` (`ui_error_t`).
+ */
 static ui_error_t
 cupertino_badge_calculate_layout(struct cupertino_badge *badge) {
   size_t len;

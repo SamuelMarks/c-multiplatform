@@ -63,7 +63,7 @@ struct ui_gesture_recognizer {
   float last_rotation;    /**< last_rotation */
 };
 
-/**
+/*
  * @brief Creates a new gesture recognizer.
  * @param[out] out_recognizer Pointer to store the created recognizer.
  * @return UI_ERROR_NONE on success.
@@ -101,7 +101,7 @@ ui_gesture_recognizer_create(struct ui_gesture_recognizer **out_recognizer) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Destroys a gesture recognizer.
  * @param[in,out] recognizer The recognizer to destroy.
  * @return UI_ERROR_NONE on success.
@@ -119,11 +119,6 @@ ui_gesture_recognizer_destroy(struct ui_gesture_recognizer *recognizer) {
  * @brief Resets the internal state of the gesture recognizer.
  * @param[in,out] r The recognizer to reset.
  * @return UI_ERROR_NONE on success.
- */
-/**
- * @brief ui_gesture_reset.
- * @param r Parameter r.
- * @return Return value.
  */
 static ui_error_t ui_gesture_reset(struct ui_gesture_recognizer *r) {
   r->is_tracking = 0;
@@ -147,11 +142,11 @@ int g_gesture_mock_fail = 0;
  * @return Return value.
  */
 static ui_error_t mock_gesture_reset(struct ui_gesture_recognizer *r) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_gesture_mock_fail == 1) {
-    (ui_gesture_reset)(r);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_gesture_reset)(r);
+  return ui_error_coalesce_destroy(mock_rc, (ui_gesture_reset)(r));
 }
 #undef ui_gesture_reset
 /** @cond */
@@ -159,17 +154,10 @@ static ui_error_t mock_gesture_reset(struct ui_gesture_recognizer *r) {
 /** @endcond */
 #endif
 
-/**
- * @brief Processes a pointer event and updates gesture state.
- * @param[in,out] r The gesture recognizer.
- * @param[in] event The pointer event to process.
- * @param[in] timestamp_ms The timestamp of the event.
- * @param[out] out_gesture_event Pointer to store any recognized gesture event.
- * @return UI_ERROR_NONE on success.
- */
 ui_error_t ui_gesture_recognizer_process_event(
-    struct ui_gesture_recognizer *r, const struct ui_event *event,
+    struct ui_gesture_recognizer *recognizer, const struct ui_event *event,
     double timestamp_ms, struct ui_gesture_event *out_gesture_event) {
+  struct ui_gesture_recognizer *r = recognizer;
   int current_x = 0;
   int current_y = 0;
   int is_down = 0;
@@ -417,18 +405,11 @@ ui_error_t ui_gesture_recognizer_process_event(
   return UI_ERROR_NONE;
 }
 
-/**
- * @brief Updates the gesture recognizer (e.g., checking timeouts for long
- * press).
- * @param[in,out] r The gesture recognizer.
- * @param[in] timestamp_ms The current timestamp.
- * @param[out] out_gesture_event Pointer to store any recognized gesture event.
- * @return UI_ERROR_NONE on success.
- */
 ui_error_t
-ui_gesture_recognizer_update(struct ui_gesture_recognizer *r,
+ui_gesture_recognizer_update(struct ui_gesture_recognizer *recognizer,
                              double timestamp_ms,
                              struct ui_gesture_event *out_gesture_event) {
+  struct ui_gesture_recognizer *r = recognizer;
   if (!r || !out_gesture_event) {
     return UI_ERROR_INVALID_ARGUMENT;
   }

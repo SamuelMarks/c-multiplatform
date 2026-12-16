@@ -34,7 +34,8 @@ __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 #include "ui_window_backend_linux.h"
 #endif
 
-#if !defined(_MSC_VER)
+#if !defined(_WIN32) && !defined(__CYGWIN__) && !defined(_MSC_VER) &&          \
+    !defined(__WATCOMC__)
 #include <sys/time.h>
 #include <sys/types.h>
 #include <unistd.h>
@@ -901,7 +902,9 @@ int main(int argc, char **argv) {
   float window_height = 650.0f;
   struct oauth2_render_context rctx;
   enum oauth2_app_error app_rc = OAUTH2_APP_OK;
+  enum oauth2_app_error cleanup_app_rc = OAUTH2_APP_OK;
   ui_error_t err = UI_ERROR_NONE;
+  ui_error_t cleanup_err = UI_ERROR_NONE;
   int i;
 
   /* Initialize core application state */
@@ -1029,6 +1032,14 @@ err = ui_window_backend_macos_create(&backend);
 #elif defined(__linux__) || defined(__unix__)
 err = ui_window_backend_linux_create(&backend);
 #endif
+  if (err != UI_ERROR_NONE) {
+    if (err == UI_ERROR_OUT_OF_MEMORY) {
+      exit_code = 1;
+      goto cleanup;
+    }
+    backend = NULL;
+    err = UI_ERROR_NONE;
+  }
 
 #if defined(_WIN32) || defined(__CYGWIN__)
 #if defined(_MSC_VER)
@@ -1055,9 +1066,25 @@ err = ui_window_backend_linux_create(&backend);
   if (backend != NULL) {
     err =
         backend->create_window(backend, "OAuth2 Sync Flow", 900, 650, &window);
-    if (err == UI_ERROR_NONE && window != NULL) {
+    if (err != UI_ERROR_NONE) {
+      if (err == UI_ERROR_OUT_OF_MEMORY) {
+        exit_code = 1;
+        goto cleanup;
+      }
+      window = NULL;
+      err = UI_ERROR_NONE;
+    }
+    if (window != NULL) {
       err = ui_renderer_gles2_create(&renderer);
-      if (err == UI_ERROR_NONE && renderer != NULL) {
+      if (err != UI_ERROR_NONE) {
+        if (err == UI_ERROR_OUT_OF_MEMORY) {
+          exit_code = 1;
+          goto cleanup;
+        }
+        renderer = NULL;
+        err = UI_ERROR_NONE;
+      }
+      if (renderer != NULL) {
         err = renderer->init(renderer, backend, window);
         if (err != UI_ERROR_NONE) {
           fprintf(stderr, "Failed to init renderer: %d\n", (int)err);
@@ -1066,6 +1093,7 @@ err = ui_window_backend_linux_create(&backend);
             exit_code = 1;
           }
           renderer = NULL;
+          err = UI_ERROR_NONE;
         }
       }
       if (renderer != NULL) {
@@ -1083,11 +1111,13 @@ err = ui_window_backend_linux_create(&backend);
               backend, window, oauth2_on_resize_callback, &rctx);
           if (err != UI_ERROR_NONE) {
             fprintf(stderr, "Failed to set resize callback: %d\n", (int)err);
+            err = UI_ERROR_NONE;
           }
         }
         err = backend->show_window(backend, window);
         if (err != UI_ERROR_NONE) {
           fprintf(stderr, "Failed to show window: %d\n", (int)err);
+          err = UI_ERROR_NONE;
         }
       }
     }
@@ -1154,6 +1184,11 @@ err = ui_window_backend_linux_create(&backend);
                                (float)event.event_data.mouse.x,
                                (float)event.event_data.mouse.y,
                                &click_needs_layout);
+            if (err != UI_ERROR_NONE) {
+              exit_code = 1;
+              running = 0;
+              break;
+            }
             if (click_needs_layout) {
               needs_layout = 1;
             }
@@ -1333,72 +1368,98 @@ err = ui_window_backend_linux_create(&backend);
       }
 #endif
     }
+  } else {
+    err = ui_layout_tree_generate(root, stylesheet, &layout_tree);
+    if (err != UI_ERROR_NONE) {
+      exit_code = 1;
+      goto cleanup;
+    }
+    err = ui_layout_solve_viewport(layout_tree, window_width, window_height);
+    if (err != UI_ERROR_NONE) {
+      exit_code = 1;
+      goto cleanup;
+    }
+    err = ui_engine_tick(engine);
+    if (err != UI_ERROR_NONE) {
+      exit_code = 1;
+      goto cleanup;
+    }
   }
 
 cleanup:
   if (layout_tree != NULL) {
-    err = ui_error_coalesce_destroy(err, ui_layout_tree_destroy(layout_tree));
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, ui_layout_tree_destroy(layout_tree));
     layout_tree = NULL;
   }
   if (router_outlet != NULL) {
-    err = ui_error_coalesce_destroy(err,
-                                    clear_dom_children_destroy(router_outlet));
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, clear_dom_children_destroy(router_outlet));
     if (router_outlet->parent == NULL) {
-      err = ui_error_coalesce_destroy(err, ui_dom_node_destroy(router_outlet));
+      cleanup_err = ui_error_coalesce_destroy(
+          cleanup_err, ui_dom_node_destroy(router_outlet));
       router_outlet = NULL;
     }
   }
   if (stylesheet != NULL) {
-    err = ui_error_coalesce_destroy(err, ui_css_stylesheet_destroy(stylesheet));
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, ui_css_stylesheet_destroy(stylesheet));
     stylesheet = NULL;
   }
   if (root != NULL) {
-    err = ui_error_coalesce_destroy(err, ui_dom_node_destroy(root));
+    cleanup_err =
+        ui_error_coalesce_destroy(cleanup_err, ui_dom_node_destroy(root));
     root = NULL;
   }
   if (renderer != NULL) {
-    err = ui_error_coalesce_destroy(err, ui_renderer_gles2_destroy(renderer));
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, ui_renderer_gles2_destroy(renderer));
     renderer = NULL;
   }
   if (backend != NULL && window != NULL) {
-    err =
-        ui_error_coalesce_destroy(err, window_handle_destroy(backend, window));
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, window_handle_destroy(backend, window));
     window = NULL;
   }
   if (backend != NULL) {
 #if defined(__EMSCRIPTEN__)
-    err =
-        ui_error_coalesce_destroy(err, ui_window_backend_web_destroy(backend));
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, ui_window_backend_web_destroy(backend));
 #elif defined(_WIN32) || defined(__CYGWIN__)
-    err = ui_error_coalesce_destroy(err,
-                                    ui_window_backend_win32_destroy(backend));
+    cleanup_err = ui_error_coalesce_destroy(
+        cleanup_err, ui_window_backend_win32_destroy(backend));
 #elif defined(__APPLE__)
-  err =
-      ui_error_coalesce_destroy(err, ui_window_backend_macos_destroy(backend));
+  cleanup_err = ui_error_coalesce_destroy(
+      cleanup_err, ui_window_backend_macos_destroy(backend));
 #elif defined(__linux__) || defined(__unix__)
-  err =
-      ui_error_coalesce_destroy(err, ui_window_backend_linux_destroy(backend));
+  cleanup_err = ui_error_coalesce_destroy(
+      cleanup_err, ui_window_backend_linux_destroy(backend));
 #endif
     backend = NULL;
   }
 
   if (router != NULL) {
-    err = ui_error_coalesce_destroy(err, ui_router_destroy(router));
+    cleanup_err =
+        ui_error_coalesce_destroy(cleanup_err, ui_router_destroy(router));
     router = NULL;
   }
   if (arena != NULL) {
-    err = ui_error_coalesce_destroy(err, ui_arena_destroy(arena));
+    cleanup_err =
+        ui_error_coalesce_destroy(cleanup_err, ui_arena_destroy(arena));
     arena = NULL;
   }
   if (engine != NULL) {
-    err = ui_error_coalesce_destroy(err, ui_engine_destroy(engine));
+    cleanup_err =
+        ui_error_coalesce_destroy(cleanup_err, ui_engine_destroy(engine));
     engine = NULL;
   }
   if (state != NULL) {
-    app_rc = oauth2_error_coalesce_destroy(app_rc, app_state_destroy(state));
+    cleanup_app_rc =
+        oauth2_error_coalesce_destroy(cleanup_app_rc, app_state_destroy(state));
     state = NULL;
   }
-  if ((err != UI_ERROR_NONE || app_rc != OAUTH2_APP_OK) && exit_code == 0) {
+  if ((cleanup_err != UI_ERROR_NONE || cleanup_app_rc != OAUTH2_APP_OK) &&
+      exit_code == 0) {
     exit_code = 1;
   }
 

@@ -39,7 +39,6 @@ mock_ui_top_app_bar_base_create(struct ui_arena *arena,
 /** @cond */
 #define ui_top_app_bar_base_create mock_ui_top_app_bar_base_create
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_top_app_bar_base_destroy.
  * @param base Top app bar base pointer.
@@ -47,17 +46,17 @@ mock_ui_top_app_bar_base_create(struct ui_arena *arena,
  */
 static ui_error_t
 mock_ui_top_app_bar_base_destroy(struct ui_top_app_bar_base *base) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_cupertino_nav_bar_mock_base_destroy_fail) {
-    (ui_top_app_bar_base_destroy)(base);
-    return UI_ERROR_INVALID_ARGUMENT;
+    mock_rc = UI_ERROR_INVALID_ARGUMENT;
   }
-  return (ui_top_app_bar_base_destroy)(base);
+  return ui_error_coalesce_destroy(mock_rc,
+                                   (ui_top_app_bar_base_destroy)(base));
 }
 #undef ui_top_app_bar_base_destroy
 /** @cond */
 #define ui_top_app_bar_base_destroy mock_ui_top_app_bar_base_destroy
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_top_app_bar_base_handle_scroll.
  * @param base Top app bar base pointer.
@@ -77,18 +76,17 @@ mock_ui_top_app_bar_base_handle_scroll(struct ui_top_app_bar_base *base,
 /** @cond */
 #define ui_top_app_bar_base_handle_scroll mock_ui_top_app_bar_base_handle_scroll
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_arena_destroy.
  * @param arena Arena pointer.
  * @return UI_ERROR_NONE on success, or mocked error code.
  */
 static ui_error_t mock_ui_arena_destroy(struct ui_arena *arena) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_cupertino_nav_bar_mock_arena_destroy_fail) {
-    (ui_arena_destroy)(arena);
-    return UI_ERROR_INVALID_ARGUMENT;
+    mock_rc = UI_ERROR_INVALID_ARGUMENT;
   }
-  return (ui_arena_destroy)(arena);
+  return ui_error_coalesce_destroy(mock_rc, (ui_arena_destroy)(arena));
 }
 #undef ui_arena_destroy
 /** @cond */
@@ -104,7 +102,11 @@ static ui_error_t mock_ui_arena_destroy(struct ui_arena *arena) {
 /** @brief CUPERTINO_NAV_BAR_PROMPT_HEIGHT macro definition. */
 #define CUPERTINO_NAV_BAR_PROMPT_HEIGHT 24.0f
 
-/** @brief cupertino_nav_bar_compute_base_collapsed function. */
+/**
+ * @brief cupertino_nav_bar_compute_base_collapsed function.
+ * @param bar Parameter `bar`.
+ * @return Result of `cupertino_nav_bar_compute_base_collapsed` (`float`).
+ */
 static float
 cupertino_nav_bar_compute_base_collapsed(const struct cupertino_nav_bar *bar) {
   float h;
@@ -118,7 +120,11 @@ cupertino_nav_bar_compute_base_collapsed(const struct cupertino_nav_bar *bar) {
   return h;
 }
 
-/** @brief cupertino_nav_bar_compute_base_expanded function. */
+/**
+ * @brief cupertino_nav_bar_compute_base_expanded function.
+ * @param bar Parameter `bar`.
+ * @return Result of `cupertino_nav_bar_compute_base_expanded` (`float`).
+ */
 static float
 cupertino_nav_bar_compute_base_expanded(const struct cupertino_nav_bar *bar) {
   float h;
@@ -132,7 +138,11 @@ cupertino_nav_bar_compute_base_expanded(const struct cupertino_nav_bar *bar) {
   return h;
 }
 
-/** @brief cupertino_nav_bar_update_metrics function. */
+/**
+ * @brief cupertino_nav_bar_update_metrics function.
+ * @param bar Parameter `bar`.
+ * @return Result of `cupertino_nav_bar_update_metrics` (`ui_error_t`).
+ */
 static ui_error_t
 cupertino_nav_bar_update_metrics(struct cupertino_nav_bar *bar) {
   float collapsed;

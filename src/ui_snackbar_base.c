@@ -68,7 +68,6 @@ mock_snackbar_dom_node_append_child(struct ui_dom_node *parent,
 /** @cond */
 #define ui_dom_node_append_child mock_snackbar_dom_node_append_child
 /** @endcond */
-
 /**
  * @brief mock_snackbar_component_set_default_style.
  * @param comp Component.
@@ -86,55 +85,51 @@ mock_snackbar_component_set_default_style(struct ui_component *comp,
 /** @cond */
 #define ui_component_set_default_style mock_snackbar_component_set_default_style
 /** @endcond */
-
 /**
  * @brief mock_snackbar_dom_node_destroy.
  * @param node Node.
  * @return Return value.
  */
 static ui_error_t mock_snackbar_dom_node_destroy(struct ui_dom_node *node) {
-  ui_error_t rc = (ui_dom_node_destroy)(node);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_snackbar_mock_fail == 2) {
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_dom_node_destroy)(node));
 }
 /** @cond */
 #define ui_dom_node_destroy mock_snackbar_dom_node_destroy
 /** @endcond */
-
 /**
  * @brief mock_snackbar_component_destroy.
  * @param comp Component.
  * @return Return value.
  */
 static ui_error_t mock_snackbar_component_destroy(struct ui_component *comp) {
-  ui_error_t rc = (ui_component_destroy)(comp);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_snackbar_mock_fail == 3) {
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 /** @cond */
 #define ui_component_destroy mock_snackbar_component_destroy
 /** @endcond */
-
 /**
  * @brief mock_snackbar_ring_buffer_destroy.
  * @param rb Ring buffer.
  * @return Return value.
  */
 static ui_error_t mock_snackbar_ring_buffer_destroy(struct ui_ring_buffer *rb) {
-  ui_error_t rc = (ui_ring_buffer_destroy)(rb);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_snackbar_mock_fail == 4) {
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_ring_buffer_destroy)(rb));
 }
 /** @cond */
 #define ui_ring_buffer_destroy mock_snackbar_ring_buffer_destroy
 /** @endcond */
-
 /**
  * @brief mock_snackbar_dom_node_set_text_content.
  * @param node Node.
@@ -159,7 +154,6 @@ mock_snackbar_dom_node_set_text_content(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_set_text_content mock_snackbar_dom_node_set_text_content
 /** @endcond */
-
 /**
  * @brief mock_snackbar_dom_node_set_attribute.
  * @param node Node.
@@ -178,7 +172,6 @@ static ui_error_t mock_snackbar_dom_node_set_attribute(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_set_attribute mock_snackbar_dom_node_set_attribute
 /** @endcond */
-
 /**
  * @brief mock_snackbar_overlay_director_mount_component.
  * @param director Director.
@@ -303,7 +296,7 @@ struct ui_snackbar_base {
   struct ui_computed *animating_signal; /**< animating_signal */
 };
 
-/**
+/*
  * \brief Creates a new snackbar base component.
  * \param timer The timer instance.
  * \param director The overlay director.
@@ -505,7 +498,7 @@ snackbar_unmount_overlay_destroy(struct ui_overlay_director *director,
   return ui_overlay_director_unmount(director, handle);
 }
 
-/**
+/*
  * \brief Destroys a snackbar base component.
  * \param snackbar The component to destroy.
  * \return UI_ERROR_NONE on success.
@@ -547,7 +540,7 @@ ui_error_t ui_snackbar_base_destroy(struct ui_snackbar_base *snackbar) {
   return rc;
 }
 
-/**
+/*
  * \brief Enqueues a new snackbar message.
  * \param snackbar The snackbar component.
  * \param config The configuration for the message.
@@ -602,7 +595,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * \brief Dismisses the currently active snackbar message.
  * \param snackbar The snackbar component.
  * \return UI_ERROR_NONE on success.
@@ -635,7 +628,7 @@ ui_error_t ui_snackbar_base_dismiss_current(struct ui_snackbar_base *snackbar) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Ticks the snackbar base component.
  * \param snackbar The component to tick.
  * \return UI_ERROR_NONE on success.
@@ -709,7 +702,7 @@ ui_error_t ui_snackbar_base_tick(struct ui_snackbar_base *snackbar) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Processes an event.
  * \param snackbar The component.
  * \param event The event.
@@ -763,7 +756,7 @@ ui_error_t ui_snackbar_base_process_event(struct ui_snackbar_base *snackbar,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Binds the open state to a signal.
  * \param widget The snackbar component.
  * \param open_signal The signal to bind.
@@ -778,7 +771,7 @@ ui_error_t ui_snackbar_base_bind_open(struct ui_snackbar_base *widget,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Gets the animating signal.
  * \param widget The snackbar component.
  * \param out_animating Pointer to store the computed signal.

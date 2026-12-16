@@ -34,7 +34,6 @@ static ui_error_t mock_button_base_set_text(struct ui_button_base *b,
 /** @cond */
 #define ui_button_base_set_text mock_button_base_set_text
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_button_base_set_disabled.
  * @param b Button base pointer.
@@ -52,18 +51,17 @@ static ui_error_t mock_button_base_set_disabled(struct ui_button_base *b,
 /** @cond */
 #define ui_button_base_set_disabled mock_button_base_set_disabled
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_button_base_destroy.
  * @param b Button base pointer.
  * @return UI_ERROR_NONE on success, or mocked error code.
  */
 static ui_error_t mock_button_base_destroy(struct ui_button_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_cupertino_button_mock_destroy_fail) {
-    (ui_button_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_button_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc, (ui_button_base_destroy)(b));
 }
 #undef ui_button_base_destroy
 /** @cond */

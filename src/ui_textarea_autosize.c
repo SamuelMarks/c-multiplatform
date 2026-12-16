@@ -7,7 +7,7 @@
 #include "ui_textarea_autosize.h"
 /* clang-format on */
 
-/**
+/*
  * @brief Initialize textarea autosize configuration with defaults.
  * @param out_config Pointer to the configuration to initialize.
  * @return UI_ERROR_NONE on success, or an error code on failure.
@@ -31,7 +31,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Calculate the resulting height and state of the textarea.
  * @param config Pointer to the configuration.
  * @param num_lines The number of lines of text.

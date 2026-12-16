@@ -49,17 +49,16 @@ int g_cupertino_form_mock_row_destroy_fail = 0;
  * @return UI_ERROR_NONE on success, or mocked error code.
  */
 static ui_error_t mock_card_base_destroy(struct ui_card_base *card) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_cupertino_form_mock_card_destroy_fail) {
-    (ui_card_base_destroy)(card);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_card_base_destroy)(card);
+  return ui_error_coalesce_destroy(mock_rc, (ui_card_base_destroy)(card));
 }
 #undef ui_card_base_destroy
 /** @cond */
 #define ui_card_base_destroy mock_card_base_destroy
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_card_base_set_title.
  * @param card Card base pointer.
@@ -77,7 +76,6 @@ static ui_error_t mock_card_base_set_title(struct ui_card_base *card,
 /** @cond */
 #define ui_card_base_set_title mock_card_base_set_title
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_card_base_set_subtitle.
  * @param card Card base pointer.
@@ -95,24 +93,22 @@ static ui_error_t mock_card_base_set_subtitle(struct ui_card_base *card,
 /** @cond */
 #define ui_card_base_set_subtitle mock_card_base_set_subtitle
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_form_field_base_destroy.
  * @param f Form field base pointer.
  * @return UI_ERROR_NONE on success, or mocked error code.
  */
 static ui_error_t mock_form_field_base_destroy(struct ui_form_field_base *f) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_cupertino_form_mock_field_destroy_fail) {
-    (ui_form_field_base_destroy)(f);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_form_field_base_destroy)(f);
+  return ui_error_coalesce_destroy(mock_rc, (ui_form_field_base_destroy)(f));
 }
 #undef ui_form_field_base_destroy
 /** @cond */
 #define ui_form_field_base_destroy mock_form_field_base_destroy
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_form_field_base_set_label.
  * @param f Form field base pointer.
@@ -130,7 +126,6 @@ static ui_error_t mock_form_field_base_set_label(struct ui_form_field_base *f,
 /** @cond */
 #define ui_form_field_base_set_label mock_form_field_base_set_label
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_form_field_base_set_hint.
  * @param f Form field base pointer.
@@ -148,7 +143,6 @@ static ui_error_t mock_form_field_base_set_hint(struct ui_form_field_base *f,
 /** @cond */
 #define ui_form_field_base_set_hint mock_form_field_base_set_hint
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_form_field_base_set_error.
  * @param f Form field base pointer.
@@ -166,7 +160,6 @@ static ui_error_t mock_form_field_base_set_error(struct ui_form_field_base *f,
 /** @cond */
 #define ui_form_field_base_set_error mock_form_field_base_set_error
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_form_field_base_bind_form_control.
  * @param f Form field base pointer.
@@ -188,7 +181,6 @@ mock_form_field_base_bind_form_control(struct ui_form_field_base *f,
 #define ui_form_field_base_bind_form_control                                   \
   mock_form_field_base_bind_form_control
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_form_field_base_set_has_value.
  * @param f Form field base pointer.
@@ -207,7 +199,6 @@ mock_form_field_base_set_has_value(struct ui_form_field_base *f,
 /** @cond */
 #define ui_form_field_base_set_has_value mock_form_field_base_set_has_value
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_input_base_get_component.
  * @param i Input base pointer.
@@ -226,7 +217,6 @@ mock_input_base_get_component(struct ui_input_base *i,
 /** @cond */
 #define ui_input_base_get_component mock_input_base_get_component
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_input_base_set_text.
  * @param i Input base pointer.
@@ -244,7 +234,6 @@ static ui_error_t mock_input_base_set_text(struct ui_input_base *i,
 /** @cond */
 #define ui_input_base_set_text mock_input_base_set_text
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_input_base_set_placeholder.
  * @param i Input base pointer.
@@ -262,24 +251,22 @@ static ui_error_t mock_input_base_set_placeholder(struct ui_input_base *i,
 /** @cond */
 #define ui_input_base_set_placeholder mock_input_base_set_placeholder
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_input_base_destroy.
  * @param i Input base pointer.
  * @return UI_ERROR_NONE on success, or mocked error code.
  */
 static ui_error_t mock_input_base_destroy(struct ui_input_base *i) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_cupertino_form_mock_input_destroy_fail) {
-    (ui_input_base_destroy)(i);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_input_base_destroy)(i);
+  return ui_error_coalesce_destroy(mock_rc, (ui_input_base_destroy)(i));
 }
 #undef ui_input_base_destroy
 /** @cond */
 #define ui_input_base_destroy mock_input_base_destroy
 /** @endcond */
-
 /** @brief Mock flag to force input base create failure. */
 int g_cupertino_form_mock_input_create_fail = 0;
 /**
@@ -297,7 +284,6 @@ static ui_error_t mock_input_base_create(struct ui_input_base **out_input) {
 /** @cond */
 #define ui_input_base_create mock_input_base_create
 /** @endcond */
-
 /** @brief Mock flag to force form field base set_control failure. */
 int g_cupertino_form_mock_field_set_control_fail = 0;
 /**
@@ -332,7 +318,12 @@ static ui_error_t rollback_input_text_destroy(struct ui_input_base *input,
   return ui_input_base_set_text(input, text);
 }
 
-/** @brief write_copied_string function. */
+/**
+ * @brief write_copied_string function.
+ * @param dst Parameter `dst`.
+ * @param sz Parameter `sz`.
+ * @param src Parameter `src`.
+ */
 static void write_copied_string(char *dst, size_t sz, const char *src) {
 #if defined(_MSC_VER)
   strcpy_s(dst, sz, src);
@@ -344,7 +335,12 @@ static void write_copied_string(char *dst, size_t sz, const char *src) {
 
 /* --- CVA Helper Callbacks for Cupertino Text Form Field Row --- */
 
-/** @brief cupertino_text_form_field_cva_write_value function. */
+/**
+ * @brief cupertino_text_form_field_cva_write_value function.
+ * @param component Parameter `component`.
+ * @param value Parameter `value`.
+ * @return Result of `cupertino_text_form_field_cva_write_value` (`ui_error_t`).
+ */
 static ui_error_t
 cupertino_text_form_field_cva_write_value(void *component,
                                           union ui_signal_payload value) {
@@ -360,7 +356,13 @@ cupertino_text_form_field_cva_write_value(void *component,
   return cupertino_text_form_field_row_set_text(field_row, str ? str : "");
 }
 
-/** @brief cupertino_text_form_field_cva_set_disabled_state function. */
+/**
+ * @brief cupertino_text_form_field_cva_set_disabled_state function.
+ * @param component Parameter `component`.
+ * @param is_disabled Parameter `is_disabled`.
+ * @return Result of `cupertino_text_form_field_cva_set_disabled_state`
+ * (`ui_error_t`).
+ */
 static ui_error_t
 cupertino_text_form_field_cva_set_disabled_state(void *component,
                                                  ui_bool_t is_disabled) {

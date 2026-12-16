@@ -25,7 +25,7 @@ struct ui_grid_list_base {
   struct ui_computed *data_signal; /**< data_signal */
 };
 
-/**
+/*
  * @brief Creates a new grid list base widget.
  * @param[out] out_grid_list Pointer to store the created grid list.
  * @param[in] columns The number of columns in the grid.
@@ -57,7 +57,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a grid list base widget.
  * @param[in,out] grid_list The grid list to destroy.
  * @return UI_ERROR_NONE on success.
@@ -73,7 +73,7 @@ ui_error_t ui_grid_list_base_destroy(struct ui_grid_list_base *grid_list) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets the number of columns in the grid list.
  * @param[in,out] grid_list The grid list widget.
  * @param[in] columns The new number of columns.
@@ -88,7 +88,7 @@ ui_error_t ui_grid_list_base_set_columns(struct ui_grid_list_base *grid_list,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Gets the number of columns in the grid list.
  * @param[in] grid_list The grid list widget.
  * @param[out] out_columns Pointer to store the column count.
@@ -104,7 +104,7 @@ ui_grid_list_base_get_columns(const struct ui_grid_list_base *grid_list,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Adds an item to the grid list with specified span.
  * @param[in,out] grid_list The grid list widget.
  * @param[in] rowspan The row span of the item.
@@ -151,7 +151,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Gets the number of items in the grid list.
  * @param[in] grid_list The grid list widget.
  * @param[out] out_count Pointer to store the item count.
@@ -167,7 +167,7 @@ ui_grid_list_base_get_item_count(const struct ui_grid_list_base *grid_list,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Gets a specific item from the grid list by index.
  * @param[in] grid_list The grid list widget.
  * @param[in] index The index of the item.
@@ -188,7 +188,7 @@ ui_grid_list_base_get_item(const struct ui_grid_list_base *grid_list,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Calculates the total number of rows required by the grid list.
  * @param[in] grid_list The grid list widget.
  * @param[out] out_rows Pointer to store the calculated row count.
@@ -271,7 +271,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Binds arbitrary computed data to the grid list.
  * @param[in,out] widget The grid list widget.
  * @param[in,out] signal The computed data signal.

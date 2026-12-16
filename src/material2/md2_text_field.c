@@ -52,9 +52,7 @@ ui_error_t md2_text_field_destroy(struct md2_text_field *field) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (field->base != NULL) {
-    rc = ui_error_coalesce_destroy(rc, ui_form_field_base_destroy(field->base));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_form_field_base_destroy(field->base));
   C_MULTIPLATFORM_FREE(field);
   return rc;
 }

@@ -24,11 +24,11 @@ int g_rating_mock_icon_destroy_fail = 0;
  * @return Return value.
  */
 static ui_error_t mock_rating_icon_base_destroy(struct ui_icon_base *icon) {
-  ui_error_t rc = (ui_icon_base_destroy)(icon);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_rating_mock_icon_destroy_fail != 0) {
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_icon_base_destroy)(icon));
 }
 #undef ui_icon_base_destroy
 /** @cond */
@@ -63,11 +63,6 @@ struct ui_rating_base {
  * \param rating The rating component.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
-/**
- * @brief trigger_cva_change.
- * @param rating Parameter rating.
- * @return Return value.
- */
 static ui_error_t trigger_cva_change(struct ui_rating_base *rating) {
   if (rating->cva_on_change) {
     union ui_signal_payload payload;
@@ -83,11 +78,6 @@ static ui_error_t trigger_cva_change(struct ui_rating_base *rating) {
  * \param rating The rating component.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
-/**
- * @brief trigger_cva_touched.
- * @param rating Parameter rating.
- * @return Return value.
- */
 static ui_error_t trigger_cva_touched(struct ui_rating_base *rating) {
   if (rating->cva_on_touched) {
     return rating->cva_on_touched(rating->cva_on_touched_user_data);
@@ -101,12 +91,6 @@ static ui_error_t trigger_cva_touched(struct ui_rating_base *rating) {
  * \param component The rating component.
  * \param value The payload containing the float value.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
- */
-/**
- * @brief rating_cva_write_value.
- * @param component Parameter component.
- * @param value Parameter value.
- * @return Return value.
  */
 static ui_error_t rating_cva_write_value(void *component,
                                          union ui_signal_payload value) {
@@ -126,13 +110,6 @@ static ui_error_t rating_cva_write_value(void *component,
  * \param callback The callback.
  * \param user_data Opaque user data.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
- */
-/**
- * @brief rating_cva_register_on_change.
- * @param component Parameter component.
- * @param callback Parameter callback.
- * @param user_data Parameter user_data.
- * @return Return value.
  */
 static ui_error_t rating_cva_register_on_change(
     void *component,
@@ -154,13 +131,6 @@ static ui_error_t rating_cva_register_on_change(
  * \param user_data Opaque user data.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
-/**
- * @brief rating_cva_register_on_touched.
- * @param component Parameter component.
- * @param callback Parameter callback.
- * @param user_data Parameter user_data.
- * @return Return value.
- */
 static ui_error_t rating_cva_register_on_touched(
     void *component, ui_error_t (*callback)(void *user_data), void *user_data) {
   struct ui_rating_base *rating = (struct ui_rating_base *)component;
@@ -178,12 +148,6 @@ static ui_error_t rating_cva_register_on_touched(
  * \param is_disabled The disabled state.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
-/**
- * @brief rating_cva_set_disabled_state.
- * @param component Parameter component.
- * @param is_disabled Parameter is_disabled.
- * @return Return value.
- */
 static ui_error_t rating_cva_set_disabled_state(void *component,
                                                 int is_disabled) {
   struct ui_rating_base *rating = (struct ui_rating_base *)component;
@@ -193,7 +157,7 @@ static ui_error_t rating_cva_set_disabled_state(void *component,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Creates a new unstyled rating component.
  *
  * \param out_rating Pointer to receive the allocated rating base.
@@ -251,7 +215,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a rating component and frees all resources.
  *
  * @param rating The rating component to destroy.
@@ -287,7 +251,7 @@ ui_error_t ui_rating_base_destroy(struct ui_rating_base *rating) {
   return rc;
 }
 
-/**
+/*
  * \brief Sets the maximum rating bound (number of items/stars).
  *
  * \param rating The rating component.
@@ -307,7 +271,7 @@ ui_error_t ui_rating_base_set_max(struct ui_rating_base *rating,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Gets the maximum rating bound.
  *
  * \param rating The rating component.
@@ -324,7 +288,7 @@ ui_error_t ui_rating_base_get_max(const struct ui_rating_base *rating,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Sets the current fractional rating value.
  *
  * The value will be clamped between 0.0 and max_rating.
@@ -364,7 +328,7 @@ ui_error_t ui_rating_base_set_value(struct ui_rating_base *rating,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Gets the current fractional rating value.
  *
  * \param rating The rating component.
@@ -381,7 +345,7 @@ ui_error_t ui_rating_base_get_value(const struct ui_rating_base *rating,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Gets the fraction to render for a given item index based on the
  * current rating.
  *
@@ -418,7 +382,7 @@ ui_error_t ui_rating_base_get_item_fraction(const struct ui_rating_base *rating,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Retrieves the icon component used to represent a fully filled rating
  * item.
  *
@@ -439,7 +403,7 @@ ui_error_t ui_rating_base_get_full_icon(struct ui_rating_base *rating,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Retrieves the icon component used to represent a partially filled
  * (half) rating item.
  *
@@ -460,7 +424,7 @@ ui_error_t ui_rating_base_get_half_icon(struct ui_rating_base *rating,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Retrieves the icon component used to represent an empty rating item.
  *
  * The returned icon is owned by the rating component and can be modified

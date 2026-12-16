@@ -67,6 +67,10 @@ static int test_mask_formatting(void) {
   rc = ui_input_mask_bind(mask, input);
   if (rc != UI_ERROR_NONE)
     return 1;
+  /* Re-binding to the same input exercises prev_input == input branch */
+  rc = ui_input_mask_bind(mask, input);
+  if (rc != UI_ERROR_NONE)
+    return 1;
 
   if (ui_input_mask_set_pattern(NULL, "") != UI_ERROR_INVALID_ARGUMENT)
     return 1;
@@ -239,6 +243,10 @@ static int test_mask_mock_failures(void) {
   g_input_mask_mock_fail = 0;
 
   /* Bind properly, then re-bind to a second distinct input */
+  rc = ui_input_mask_bind(mask, input);
+  if (rc != UI_ERROR_NONE)
+    return 1;
+  /* Re-binding to the same input exercises prev_input == input branch */
   rc = ui_input_mask_bind(mask, input);
   if (rc != UI_ERROR_NONE)
     return 1;

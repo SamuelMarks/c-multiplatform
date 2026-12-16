@@ -80,7 +80,7 @@ static ui_error_t allocate_chunk(struct ui_pool *pool) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Creates a new memory pool.
  * @param[in] element_size The size in bytes of each element.
  * @param[in] chunk_capacity The number of elements allocated per chunk.
@@ -122,7 +122,7 @@ ui_error_t ui_pool_create(size_t element_size, size_t chunk_capacity,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Destroys a memory pool and frees all its chunks.
  * @param[in,out] pool The pool to destroy.
  * @return UI_ERROR_NONE on success.
@@ -146,7 +146,7 @@ ui_error_t ui_pool_destroy(struct ui_pool *pool) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Allocates an element from the pool.
  * @param[in,out] pool The pool.
  * @param[out] out_ptr Pointer to store the allocated element address.
@@ -173,7 +173,7 @@ ui_error_t ui_pool_alloc(struct ui_pool *pool, void **out_ptr) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Frees an element back to the pool.
  * @param[in,out] pool The pool.
  * @param[in] ptr The pointer to free.
@@ -194,7 +194,7 @@ ui_error_t ui_pool_free(struct ui_pool *pool, void *ptr) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Retrieves current metrics for the memory pool.
  * @param[in] pool The pool.
  * @param[out] out_free_count Pointer to store the number of currently free

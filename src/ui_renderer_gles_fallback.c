@@ -261,7 +261,7 @@ static ui_error_t gles_fallback_read_pixels(void *ctx,
  */
 static ui_error_t
 fallback_backend_inner_destroy(struct ui_renderer_backend *backend) {
-  if (backend && backend->destroy) {
+  if (backend->destroy) {
     return backend->destroy(backend);
   }
   return UI_ERROR_NONE;
@@ -311,7 +311,7 @@ create_gles2_backend(struct ui_renderer_backend **out_backend) {
   return ui_renderer_gles2_create(out_backend);
 }
 
-/**
+/*
  * @brief ui_renderer_gles_fallback_init.
  * @param renderer Parameter renderer.
  * @return Return value.
@@ -367,10 +367,7 @@ try_gl1:
   return UI_ERROR_NONE;
 
 cleanup:
-  if (backend) {
-    err =
-        ui_error_coalesce_destroy(err, fallback_backend_inner_destroy(backend));
-    C_MULTIPLATFORM_FREE(backend);
-  }
+  err = ui_error_coalesce_destroy(err, fallback_backend_inner_destroy(backend));
+  C_MULTIPLATFORM_FREE(backend);
   return err;
 }

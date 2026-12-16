@@ -55,28 +55,39 @@ int g_mock_gl_fail_countdown = -1;
 static unsigned int mock_id_counter = 1;
 
 /**
- * @def UI_SHOULD_FAIL_MOCK_GL
  * @brief Checks and decrements the mock GL call failure countdown.
+ * @return UI_ERROR_UNKNOWN when the current GL call should fail, or
+ * UI_ERROR_NONE otherwise.
  */
-#define UI_SHOULD_FAIL_MOCK_GL()                                               \
-  (g_mock_gl_fail_countdown < 0                                                \
-       ? 0                                                                     \
-       : (g_mock_gl_fail_countdown == 0 ? (g_mock_gl_fail_countdown = -1, 1)   \
-                                        : (g_mock_gl_fail_countdown--, 0)))
+static ui_error_t ui_check_mock_gl_fail(void) {
+  if (g_mock_gl_fail_countdown < 0) {
+    return UI_ERROR_NONE;
+  }
+  if (g_mock_gl_fail_countdown == 0) {
+    g_mock_gl_fail_countdown = -1;
+    return UI_ERROR_UNKNOWN;
+  }
+  g_mock_gl_fail_countdown--;
+  return UI_ERROR_NONE;
+}
 
 /**
  * @brief Mocks glCreateShader.
  * @param type The shader type.
- * @return The mocked shader ID.
+ * @param out_id Output pointer receiving the mocked shader ID.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_UNKNOWN when mocked to fail.
  */
-static unsigned int mock_glCreateShader_impl(int type) {
+static ui_error_t mock_gl_create_shader(int type, unsigned int *out_id) {
   int unused_type;
+  ui_error_t rc;
   unused_type = type;
   type = unused_type;
-  if (UI_SHOULD_FAIL_MOCK_GL()) {
-    return 0;
+  rc = ui_check_mock_gl_fail();
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
-  return mock_id_counter++;
+  *out_id = mock_id_counter++;
+  return UI_ERROR_NONE;
 }
 
 /**
@@ -101,10 +112,7 @@ static ui_error_t mock_glShaderSource(unsigned int shader, int count,
   string = unused_string;
   unused_length = length;
   length = unused_length;
-  if (UI_SHOULD_FAIL_MOCK_GL()) {
-    return UI_ERROR_UNKNOWN;
-  }
-  return UI_ERROR_NONE;
+  return ui_check_mock_gl_fail();
 }
 
 /**
@@ -116,10 +124,7 @@ static ui_error_t mock_glCompileShader(unsigned int shader) {
   unsigned int unused_shader;
   unused_shader = shader;
   shader = unused_shader;
-  if (UI_SHOULD_FAIL_MOCK_GL()) {
-    return UI_ERROR_UNKNOWN;
-  }
-  return UI_ERROR_NONE;
+  return ui_check_mock_gl_fail();
 }
 
 /**
@@ -132,10 +137,12 @@ static ui_error_t mock_glCompileShader(unsigned int shader) {
 static ui_error_t mock_glGetShaderiv(unsigned int shader, int pname,
                                      int *params) {
   int unused_pname;
+  ui_error_t rc;
   unused_pname = pname;
   pname = unused_pname;
-  if (UI_SHOULD_FAIL_MOCK_GL()) {
-    return UI_ERROR_UNKNOWN;
+  rc = ui_check_mock_gl_fail();
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
   *params = (g_mock_shader_fail == (int)shader) ? 0 : 1;
   return UI_ERROR_NONE;
@@ -143,13 +150,17 @@ static ui_error_t mock_glGetShaderiv(unsigned int shader, int pname,
 
 /**
  * @brief Mocks glCreateProgram.
- * @return The mocked program ID.
+ * @param out_id Output pointer receiving the mocked program ID.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_UNKNOWN when mocked to fail.
  */
-static unsigned int mock_glCreateProgram_impl(void) {
-  if (UI_SHOULD_FAIL_MOCK_GL()) {
-    return 0;
+static ui_error_t mock_gl_create_program(unsigned int *out_id) {
+  ui_error_t rc;
+  rc = ui_check_mock_gl_fail();
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
-  return mock_id_counter++;
+  *out_id = mock_id_counter++;
+  return UI_ERROR_NONE;
 }
 
 /**
@@ -166,10 +177,7 @@ static ui_error_t mock_glAttachShader(unsigned int program,
   program = unused_prog;
   unused_shdr = shader;
   shader = unused_shdr;
-  if (UI_SHOULD_FAIL_MOCK_GL()) {
-    return UI_ERROR_UNKNOWN;
-  }
-  return UI_ERROR_NONE;
+  return ui_check_mock_gl_fail();
 }
 
 /**
@@ -181,10 +189,7 @@ static ui_error_t mock_glLinkProgram(unsigned int program) {
   unsigned int unused_prog;
   unused_prog = program;
   program = unused_prog;
-  if (UI_SHOULD_FAIL_MOCK_GL()) {
-    return UI_ERROR_UNKNOWN;
-  }
-  return UI_ERROR_NONE;
+  return ui_check_mock_gl_fail();
 }
 
 /**
@@ -198,12 +203,14 @@ static ui_error_t mock_glGetProgramiv(unsigned int program, int pname,
                                       int *params) {
   unsigned int unused_prog;
   int unused_pname;
+  ui_error_t rc;
   unused_prog = program;
   program = unused_prog;
   unused_pname = pname;
   pname = unused_pname;
-  if (UI_SHOULD_FAIL_MOCK_GL()) {
-    return UI_ERROR_UNKNOWN;
+  rc = ui_check_mock_gl_fail();
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
   *params = g_mock_program_fail ? 0 : 1;
   return UI_ERROR_NONE;
@@ -318,11 +325,11 @@ static ui_error_t mock_glUniform1f(int location, float v0) {
 }
 
 /** @cond */
-#define UI_GL_CREATE_SHADER mock_glCreateShader_impl
+#define UI_GL_CREATE_SHADER mock_gl_create_shader
 #define UI_GL_SHADER_SOURCE mock_glShaderSource
 #define UI_GL_COMPILE_SHADER mock_glCompileShader
 #define UI_GL_GET_SHADERIV mock_glGetShaderiv
-#define UI_GL_CREATE_PROGRAM mock_glCreateProgram_impl
+#define UI_GL_CREATE_PROGRAM mock_gl_create_program
 #define UI_GL_ATTACH_SHADER mock_glAttachShader
 #define UI_GL_LINK_PROGRAM mock_glLinkProgram
 #define UI_GL_GET_PROGRAMIV mock_glGetProgramiv
@@ -335,6 +342,34 @@ static ui_error_t mock_glUniform1f(int location, float v0) {
 /** @endcond */
 #else
 /* Standard GLES2 wrappers returning ui_error_t for uniform error checking */
+/**
+ * @brief Wraps glCreateShader.
+ * @param type Shader stage enum.
+ * @param out_id Output shader handle.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_UNKNOWN on failure.
+ */
+static ui_error_t gles_create_shader(int type, unsigned int *out_id) {
+  unsigned int id = glCreateShader((GLenum)type);
+  if (id == 0) {
+    return UI_ERROR_UNKNOWN;
+  }
+  *out_id = id;
+  return UI_ERROR_NONE;
+}
+
+/**
+ * @brief Wraps glCreateProgram.
+ * @param out_id Output program handle.
+ * @return UI_ERROR_NONE on success, or UI_ERROR_UNKNOWN on failure.
+ */
+static ui_error_t gles_create_program(unsigned int *out_id) {
+  unsigned int id = glCreateProgram();
+  if (id == 0) {
+    return UI_ERROR_UNKNOWN;
+  }
+  *out_id = id;
+  return UI_ERROR_NONE;
+}
 /**
  * @brief Wraps glShaderSource.
  * @param shader Shader handle.
@@ -469,11 +504,11 @@ static ui_error_t gles_uniform1f(int location, float v0) {
 }
 
 /** @cond */
-#define UI_GL_CREATE_SHADER glCreateShader
+#define UI_GL_CREATE_SHADER gles_create_shader
 #define UI_GL_SHADER_SOURCE gles_shader_source
 #define UI_GL_COMPILE_SHADER gles_compile_shader
 #define UI_GL_GET_SHADERIV gles_get_shaderiv
-#define UI_GL_CREATE_PROGRAM glCreateProgram
+#define UI_GL_CREATE_PROGRAM gles_create_program
 #define UI_GL_ATTACH_SHADER gles_attach_shader
 #define UI_GL_LINK_PROGRAM gles_link_program
 #define UI_GL_GET_PROGRAMIV gles_get_programiv
@@ -506,7 +541,7 @@ struct ui_shader_manager {
       *head; /**< Head of the linked list caching shader entries. */
 };
 
-/**
+/*
  * @brief Creates a new shader manager.
  * @param[out] out_manager Pointer to store the manager.
  * @return UI_ERROR_NONE on success.
@@ -530,7 +565,7 @@ ui_error_t ui_shader_manager_create(struct ui_shader_manager **out_manager) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Destroys a shader manager.
  * @param[in,out] manager The manager to destroy.
  * @return UI_ERROR_NONE on success.
@@ -557,7 +592,7 @@ ui_error_t ui_shader_manager_destroy(struct ui_shader_manager *manager) {
   return rc;
 }
 
-/**
+/*
  * @brief Gets or compiles a shader program.
  * @param[in,out] manager The shader manager.
  * @param[in] name The name of the shader.
@@ -595,9 +630,8 @@ ui_error_t ui_shader_manager_get_program(struct ui_shader_manager *manager,
   }
 
   /* Compile vertex shader */
-  vertex_shader = UI_GL_CREATE_SHADER(GL_VERTEX_SHADER);
-  if (vertex_shader == 0) {
-    rc = UI_ERROR_UNKNOWN;
+  rc = UI_GL_CREATE_SHADER(GL_VERTEX_SHADER, &vertex_shader);
+  if (rc != UI_ERROR_NONE) {
     goto cleanup;
   }
   rc = UI_GL_SHADER_SOURCE(vertex_shader, 1, &vertex_source, NULL);
@@ -619,9 +653,8 @@ ui_error_t ui_shader_manager_get_program(struct ui_shader_manager *manager,
   }
 
   /* Compile fragment shader */
-  fragment_shader = UI_GL_CREATE_SHADER(GL_FRAGMENT_SHADER);
-  if (fragment_shader == 0) {
-    rc = UI_ERROR_UNKNOWN;
+  rc = UI_GL_CREATE_SHADER(GL_FRAGMENT_SHADER, &fragment_shader);
+  if (rc != UI_ERROR_NONE) {
     goto cleanup;
   }
   rc = UI_GL_SHADER_SOURCE(fragment_shader, 1, &fragment_source, NULL);
@@ -643,9 +676,8 @@ ui_error_t ui_shader_manager_get_program(struct ui_shader_manager *manager,
   }
 
   /* Link program */
-  program_id = UI_GL_CREATE_PROGRAM();
-  if (program_id == 0) {
-    rc = UI_ERROR_UNKNOWN;
+  rc = UI_GL_CREATE_PROGRAM(&program_id);
+  if (rc != UI_ERROR_NONE) {
     goto cleanup;
   }
   rc = UI_GL_ATTACH_SHADER(program_id, vertex_shader);
@@ -702,7 +734,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Sets a uniform matrix for a shader.
  * @param[in,out] manager The shader manager.
  * @param[in] program_id The program ID.
@@ -723,7 +755,7 @@ ui_error_t ui_shader_manager_set_uniform_matrix(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets a uniform color for a shader.
  * @param[in,out] manager The shader manager.
  * @param[in] program_id The program ID.
@@ -747,7 +779,7 @@ ui_error_t ui_shader_manager_set_uniform_color(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets a uniform float for a shader.
  * @param[in,out] manager The shader manager.
  * @param[in] program_id The program ID.

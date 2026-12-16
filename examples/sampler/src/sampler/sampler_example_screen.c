@@ -86,7 +86,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Creates an interactive example canvas screen.
  *
  * @param engine UI engine instance.
@@ -176,7 +176,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Retrieves the root DOM node of the example screen.
  *
  * @param screen Example screen instance.
@@ -194,7 +194,7 @@ sampler_example_screen_get_root(const struct sampler_example_screen *screen,
   return SAMPLER_SUCCESS;
 }
 
-/**
+/*
  * @brief Destroys the example screen and all owned DOM nodes.
  *
  * @param screen Pointer to screen pointer (set to NULL on completion).

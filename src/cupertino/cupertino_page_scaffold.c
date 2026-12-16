@@ -35,7 +35,6 @@ mock_scaffold_base_create(struct ui_scaffold_base **out_base) {
 /** @cond */
 #define ui_scaffold_base_create mock_scaffold_base_create
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_scaffold_base_set_top_bar.
  * @param base Scaffold base pointer.
@@ -53,7 +52,6 @@ static ui_error_t mock_scaffold_base_set_top_bar(struct ui_scaffold_base *base,
 /** @cond */
 #define ui_scaffold_base_set_top_bar mock_scaffold_base_set_top_bar
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_scaffold_base_set_main_content.
  * @param base Scaffold base pointer.
@@ -72,18 +70,17 @@ mock_scaffold_base_set_main_content(struct ui_scaffold_base *base,
 /** @cond */
 #define ui_scaffold_base_set_main_content mock_scaffold_base_set_main_content
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_scaffold_base_destroy.
  * @param base Scaffold base pointer.
  * @return UI_ERROR_NONE on success, or mocked error code.
  */
 static ui_error_t mock_scaffold_base_destroy(struct ui_scaffold_base *base) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_cupertino_page_scaffold_mock_destroy_fail) {
-    (ui_scaffold_base_destroy)(base);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_scaffold_base_destroy)(base);
+  return ui_error_coalesce_destroy(mock_rc, (ui_scaffold_base_destroy)(base));
 }
 #undef ui_scaffold_base_destroy
 /** @cond */

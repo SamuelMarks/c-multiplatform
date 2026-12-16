@@ -195,7 +195,10 @@ static void *mock_CGLGetCurrentContext(void) {
 #endif
 #endif
 
-/** @brief mock_glCreateProgram function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glCreateProgram`.
+ * @return Mock GL result (`unsigned int`).
+ */
 static unsigned int mock_glCreateProgram(void) {
 #ifdef UI_TEST_MOCK_ALLOC
   if (g_mock_gles2_create_program_fail) {
@@ -205,7 +208,11 @@ static unsigned int mock_glCreateProgram(void) {
   return 1;
 }
 
-/** @brief mock_glCreateShader function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glCreateShader`.
+ * @param type Parameter `type`.
+ * @return Mock GL result (`unsigned int`).
+ */
 static unsigned int mock_glCreateShader(unsigned int type) {
   unsigned int unused = type;
   type = unused;
@@ -222,20 +229,32 @@ static unsigned int mock_glCreateShader(unsigned int type) {
   return 1;
 }
 
-/** @brief mock_glAttachShader function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glAttachShader`.
+ * @param p Parameter `p`.
+ * @param s Parameter `s`.
+ */
 static void mock_glAttachShader(unsigned int p, unsigned int s) {
   unsigned int u1 = p, u2 = s;
   p = u1;
   s = u2;
 }
 
-/** @brief mock_glLinkProgram function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glLinkProgram`.
+ * @param p Parameter `p`.
+ */
 static void mock_glLinkProgram(unsigned int p) {
   unsigned int u = p;
   p = u;
 }
 
-/** @brief mock_glGetProgramiv function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glGetProgramiv`.
+ * @param p Parameter `p`.
+ * @param pn Parameter `pn`.
+ * @param r Parameter `r`.
+ */
 static void mock_glGetProgramiv(unsigned int p, unsigned int pn, int *r) {
   unsigned int up = p, upn = pn;
   p = up;
@@ -249,13 +268,21 @@ static void mock_glGetProgramiv(unsigned int p, unsigned int pn, int *r) {
   *r = 1;
 }
 
-/** @brief mock_glDeleteShader function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glDeleteShader`.
+ * @param s Parameter `s`.
+ */
 static void mock_glDeleteShader(unsigned int s) {
   unsigned int u = s;
   s = u;
 }
 
-/** @brief mock_glGetAttribLocation function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glGetAttribLocation`.
+ * @param p Parameter `p`.
+ * @param n Parameter `n`.
+ * @return Mock GL result (`int`).
+ */
 static int mock_glGetAttribLocation(unsigned int p, const char *n) {
   unsigned int u = p;
   const char *un = n;
@@ -264,7 +291,12 @@ static int mock_glGetAttribLocation(unsigned int p, const char *n) {
   return 1;
 }
 
-/** @brief mock_glGetUniformLocation function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glGetUniformLocation`.
+ * @param p Parameter `p`.
+ * @param n Parameter `n`.
+ * @return Mock GL result (`int`).
+ */
 static int mock_glGetUniformLocation(unsigned int p, const char *n) {
   unsigned int u = p;
   const char *un = n;
@@ -273,20 +305,31 @@ static int mock_glGetUniformLocation(unsigned int p, const char *n) {
   return 1;
 }
 
-/** @brief mock_glGenBuffers function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glGenBuffers`.
+ * @param n Parameter `n`.
+ * @param b Parameter `b`.
+ */
 static void mock_glGenBuffers(int n, unsigned int *b) {
   int un = n;
   n = un;
   *b = 1;
 }
 
-/** @brief mock_glDeleteProgram function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glDeleteProgram`.
+ * @param p Parameter `p`.
+ */
 static void mock_glDeleteProgram(unsigned int p) {
   unsigned int u = p;
   p = u;
 }
 
-/** @brief mock_glDeleteBuffers function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glDeleteBuffers`.
+ * @param n Parameter `n`.
+ * @param b Parameter `b`.
+ */
 static void mock_glDeleteBuffers(int n, const unsigned int *b) {
   int un = n;
   const unsigned int *ub = b;
@@ -294,13 +337,21 @@ static void mock_glDeleteBuffers(int n, const unsigned int *b) {
   b = ub;
 }
 
-/** @brief mock_glUseProgram function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glUseProgram`.
+ * @param p Parameter `p`.
+ */
 static void mock_glUseProgram(unsigned int p) {
   unsigned int u = p;
   p = u;
 }
 
-/** @brief mock_glUniform2f function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glUniform2f`.
+ * @param l Parameter `l`.
+ * @param v0 Parameter `v0`.
+ * @param v1 Parameter `v1`.
+ */
 static void mock_glUniform2f(int l, float v0, float v1) {
   int ul = l;
   float uv0 = v0, uv1 = v1;
@@ -309,14 +360,24 @@ static void mock_glUniform2f(int l, float v0, float v1) {
   v1 = uv1;
 }
 
-/** @brief mock_glBindBuffer function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glBindBuffer`.
+ * @param t Parameter `t`.
+ * @param b Parameter `b`.
+ */
 static void mock_glBindBuffer(unsigned int t, unsigned int b) {
   unsigned int ut = t, ub = b;
   t = ut;
   b = ub;
 }
 
-/** @brief mock_glBufferData function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glBufferData`.
+ * @param t Parameter `t`.
+ * @param s Parameter `s`.
+ * @param d Parameter `d`.
+ * @param u Parameter `u`.
+ */
 static void mock_glBufferData(unsigned int t, GLsizeiptr s, const void *d,
                               unsigned int u) {
   unsigned int ut = t, uu = u;
@@ -328,13 +389,24 @@ static void mock_glBufferData(unsigned int t, GLsizeiptr s, const void *d,
   d = ud;
 }
 
-/** @brief mock_glEnableVertexAttribArray function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glEnableVertexAttribArray`.
+ * @param i Parameter `i`.
+ */
 static void mock_glEnableVertexAttribArray(unsigned int i) {
   unsigned int ui = i;
   i = ui;
 }
 
-/** @brief mock_glVertexAttribPointer function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glVertexAttribPointer`.
+ * @param i Parameter `i`.
+ * @param s Parameter `s`.
+ * @param t Parameter `t`.
+ * @param n Parameter `n`.
+ * @param st Parameter `st`.
+ * @param p Parameter `p`.
+ */
 static void mock_glVertexAttribPointer(unsigned int i, int s, unsigned int t,
                                        unsigned char n, int st,
                                        const void *p) {
@@ -350,7 +422,13 @@ static void mock_glVertexAttribPointer(unsigned int i, int s, unsigned int t,
   p = up;
 }
 
-/** @brief mock_glDrawElements function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glDrawElements`.
+ * @param m Parameter `m`.
+ * @param c Parameter `c`.
+ * @param t Parameter `t`.
+ * @param p Parameter `p`.
+ */
 static void mock_glDrawElements(unsigned int m, int c, unsigned int t,
                                 const void *p) {
   unsigned int um = m, ut = t;
@@ -362,13 +440,22 @@ static void mock_glDrawElements(unsigned int m, int c, unsigned int t,
   p = up;
 }
 
-/** @brief mock_glDisableVertexAttribArray function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glDisableVertexAttribArray`.
+ * @param i Parameter `i`.
+ */
 static void mock_glDisableVertexAttribArray(unsigned int i) {
   unsigned int ui = i;
   i = ui;
 }
 
-/** @brief mock_glShaderSource function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glShaderSource`.
+ * @param s Parameter `s`.
+ * @param c Parameter `c`.
+ * @param str Parameter `str`.
+ * @param l Parameter `l`.
+ */
 static void mock_glShaderSource(unsigned int s, int c,
                                 const char *const *str, const int *l) {
   unsigned int us = s;
@@ -381,13 +468,21 @@ static void mock_glShaderSource(unsigned int s, int c,
   l = ul;
 }
 
-/** @brief mock_glCompileShader function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glCompileShader`.
+ * @param s Parameter `s`.
+ */
 static void mock_glCompileShader(unsigned int s) {
   unsigned int us = s;
   s = us;
 }
 
-/** @brief mock_glGetShaderiv function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glGetShaderiv`.
+ * @param s Parameter `s`.
+ * @param p Parameter `p`.
+ * @param r Parameter `r`.
+ */
 static void mock_glGetShaderiv(unsigned int s, unsigned int p, int *r) {
   unsigned int us = s, up = p;
   s = us;
@@ -401,7 +496,13 @@ static void mock_glGetShaderiv(unsigned int s, unsigned int p, int *r) {
   *r = 1;
 }
 
-/** @brief mock_glViewport function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glViewport`.
+ * @param x Parameter `x`.
+ * @param y Parameter `y`.
+ * @param w Parameter `w`.
+ * @param h Parameter `h`.
+ */
 static void mock_glViewport(int x, int y, int w, int h) {
   int ux = x, uy = y, uw = w, uh = h;
   x = ux;
@@ -410,7 +511,13 @@ static void mock_glViewport(int x, int y, int w, int h) {
   h = uh;
 }
 
-/** @brief mock_glClearColor function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glClearColor`.
+ * @param r Parameter `r`.
+ * @param g Parameter `g`.
+ * @param b Parameter `b`.
+ * @param a Parameter `a`.
+ */
 static void mock_glClearColor(float r, float g, float b, float a) {
   float ur = r, ug = g, ub = b, ua = a;
   r = ur;
@@ -419,13 +526,25 @@ static void mock_glClearColor(float r, float g, float b, float a) {
   a = ua;
 }
 
-/** @brief mock_glClear function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glClear`.
+ * @param m Parameter `m`.
+ */
 static void mock_glClear(unsigned int m) {
   unsigned int um = m;
   m = um;
 }
 
-/** @brief mock_glReadPixels function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glReadPixels`.
+ * @param x Parameter `x`.
+ * @param y Parameter `y`.
+ * @param w Parameter `w`.
+ * @param h Parameter `h`.
+ * @param f Parameter `f`.
+ * @param t Parameter `t`.
+ * @param d Parameter `d`.
+ */
 static void mock_glReadPixels(int x, int y, int w, int h, unsigned int f,
                               unsigned int t, void *d) {
   int ux = x, uy = y, uw = w, uh = h;
@@ -645,13 +764,6 @@ static const char *fragment_shader_source = "#ifdef GL_ES\n"
  * \param out_shader Pointer to receive the shader ID.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
-/**
- * @brief compile_shader.
- * @param type Parameter type.
- * @param source Parameter source.
- * @param out_shader Parameter out_shader.
- * @return Return value.
- */
 static ui_error_t compile_shader(unsigned int type, const char *source,
                                  unsigned int *out_shader) {
   unsigned int shader;
@@ -693,11 +805,6 @@ static ui_error_t compile_shader(unsigned int type, const char *source,
  *
  * \param backend The renderer backend.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
- */
-/**
- * @brief gles2_flush.
- * @param backend Parameter backend.
- * @return Return value.
  */
 static ui_error_t gles2_flush(struct ui_renderer_backend *backend) {
   struct gles2_renderer_data *data;
@@ -774,15 +881,6 @@ static ui_error_t gles2_flush(struct ui_renderer_backend *backend) {
  * \param index_count Number of indices.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
-/**
- * @brief gles2_draw_triangles.
- * @param backend Parameter backend.
- * @param vertices Parameter vertices.
- * @param vertex_count Parameter vertex_count.
- * @param indices Parameter indices.
- * @param index_count Parameter index_count.
- * @return Return value.
- */
 static ui_error_t gles2_draw_triangles(struct ui_renderer_backend *backend,
                                        const struct ui_vertex *vertices,
                                        int vertex_count,
@@ -837,16 +935,6 @@ static ui_error_t gles2_draw_triangles(struct ui_renderer_backend *backend,
  * \param color Fill color.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
-/**
- * @brief gles2_draw_rect.
- * @param backend Parameter backend.
- * @param x Parameter x.
- * @param y Parameter y.
- * @param width Parameter width.
- * @param height Parameter height.
- * @param color Parameter color.
- * @return Return value.
- */
 static ui_error_t gles2_draw_rect(struct ui_renderer_backend *backend, float x,
                                   float y, float width, float height,
                                   struct ui_color color) {
@@ -896,17 +984,6 @@ static ui_error_t gles2_draw_rect(struct ui_renderer_backend *backend, float x,
  * \param color Border color.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
-/**
- * @brief gles2_draw_border.
- * @param backend Parameter backend.
- * @param x Parameter x.
- * @param y Parameter y.
- * @param width Parameter width.
- * @param height Parameter height.
- * @param thickness Parameter thickness.
- * @param color Parameter color.
- * @return Return value.
- */
 static ui_error_t gles2_draw_border(struct ui_renderer_backend *backend,
                                     float x, float y, float width, float height,
                                     float thickness, struct ui_color color) {
@@ -942,13 +1019,6 @@ static ui_error_t gles2_draw_border(struct ui_renderer_backend *backend,
  * \param window_backend The window backend.
  * \param window The window instance.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
- */
-/**
- * @brief gles2_init.
- * @param backend Parameter backend.
- * @param window_backend Parameter window_backend.
- * @param window Parameter window.
- * @return Return value.
  */
 static ui_error_t gles2_init(struct ui_renderer_backend *backend,
                              struct ui_window_backend *window_backend,
@@ -1052,18 +1122,16 @@ cleanup:
   if (fs) {
     glDeleteShader(fs);
   }
-  if (data) {
-    if (data->program) {
+  if (data->program) {
 #if (defined(_WIN32) || defined(__CYGWIN__)) && !defined(HAS_GLES2_MOCK)
-      if (glDeleteProgram) {
-        glDeleteProgram(data->program);
-      }
-#else
+    if (glDeleteProgram) {
       glDeleteProgram(data->program);
-#endif
     }
-    C_MULTIPLATFORM_FREE(data);
+#else
+    glDeleteProgram(data->program);
+#endif
   }
+  C_MULTIPLATFORM_FREE(data);
   return rc;
 }
 
@@ -1072,11 +1140,6 @@ cleanup:
  *
  * \param backend The renderer backend.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
- */
-/**
- * @brief gles2_destroy.
- * @param backend Parameter backend.
- * @return Return value.
  */
 static ui_error_t gles2_destroy(struct ui_renderer_backend *backend) {
   struct gles2_renderer_data *data;
@@ -1127,15 +1190,6 @@ static ui_error_t gles2_destroy(struct ui_renderer_backend *backend) {
  * \param height Viewport height.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
-/**
- * @brief gles2_set_viewport.
- * @param backend Parameter backend.
- * @param x Parameter x.
- * @param y Parameter y.
- * @param width Parameter width.
- * @param height Parameter height.
- * @return Return value.
- */
 static ui_error_t gles2_set_viewport(struct ui_renderer_backend *backend, int x,
                                      int y, int width, int height) {
   struct gles2_renderer_data *data;
@@ -1157,12 +1211,6 @@ static ui_error_t gles2_set_viewport(struct ui_renderer_backend *backend, int x,
  * \param backend The renderer backend.
  * \param color The clear color.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
- */
-/**
- * @brief gles2_clear.
- * @param backend Parameter backend.
- * @param color Parameter color.
- * @return Return value.
  */
 static ui_error_t gles2_clear(struct ui_renderer_backend *backend,
                               struct ui_color color) {
@@ -1195,15 +1243,6 @@ struct gles2_texture {
  * \param height Height.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
-/**
- * @brief gles2_push_clip.
- * @param backend Parameter backend.
- * @param x Parameter x.
- * @param y Parameter y.
- * @param width Parameter width.
- * @param height Parameter height.
- * @return Return value.
- */
 static ui_error_t gles2_push_clip(struct ui_renderer_backend *backend, float x,
                                   float y, float width, float height) {
   ui_error_t rc;
@@ -1233,11 +1272,6 @@ static ui_error_t gles2_push_clip(struct ui_renderer_backend *backend, float x,
  * \param backend The renderer backend.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
-/**
- * @brief gles2_pop_clip.
- * @param backend Parameter backend.
- * @return Return value.
- */
 static ui_error_t gles2_pop_clip(struct ui_renderer_backend *backend) {
   ui_error_t rc;
   if (!backend || !backend->user_data)
@@ -1259,15 +1293,6 @@ static ui_error_t gles2_pop_clip(struct ui_renderer_backend *backend) {
  * \param indices Array of indices defining triangles.
  * \param index_count Number of indices.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
- */
-/**
- * @brief gles2_push_stencil_clip.
- * @param backend Parameter backend.
- * @param vertices Parameter vertices.
- * @param vertex_count Parameter vertex_count.
- * @param indices Parameter indices.
- * @param index_count Parameter index_count.
- * @return Return value.
  */
 static ui_error_t gles2_push_stencil_clip(struct ui_renderer_backend *backend,
                                           const struct ui_vertex *vertices,
@@ -1304,11 +1329,6 @@ static ui_error_t gles2_push_stencil_clip(struct ui_renderer_backend *backend,
  * \param backend The renderer backend.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
-/**
- * @brief gles2_pop_stencil_clip.
- * @param backend Parameter backend.
- * @return Return value.
- */
 static ui_error_t gles2_pop_stencil_clip(struct ui_renderer_backend *backend) {
   ui_error_t rc;
   if (!backend || !backend->user_data)
@@ -1329,14 +1349,6 @@ static ui_error_t gles2_pop_stencil_clip(struct ui_renderer_backend *backend) {
  * \param height Texture height.
  * \param out_texture_handle Pointer to receive the texture handle.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
- */
-/**
- * @brief gles2_create_texture.
- * @param backend Parameter backend.
- * @param width Parameter width.
- * @param height Parameter height.
- * @param out_texture_handle Parameter out_texture_handle.
- * @return Return value.
  */
 static ui_error_t gles2_create_texture(struct ui_renderer_backend *backend,
                                        int width, int height,
@@ -1368,12 +1380,6 @@ static ui_error_t gles2_create_texture(struct ui_renderer_backend *backend,
  * \param texture_handle The texture handle to destroy.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
-/**
- * @brief gles2_destroy_texture.
- * @param backend Parameter backend.
- * @param texture_handle Parameter texture_handle.
- * @return Return value.
- */
 static ui_error_t gles2_destroy_texture(struct ui_renderer_backend *backend,
                                         void *texture_handle) {
   if (!backend || !texture_handle) {
@@ -1389,12 +1395,6 @@ static ui_error_t gles2_destroy_texture(struct ui_renderer_backend *backend,
  * \param backend The renderer backend.
  * \param texture_handle The texture handle, or NULL for screen.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
- */
-/**
- * @brief gles2_set_render_target.
- * @param backend Parameter backend.
- * @param texture_handle Parameter texture_handle.
- * @return Return value.
  */
 static ui_error_t gles2_set_render_target(struct ui_renderer_backend *backend,
                                           void *texture_handle) {
@@ -1419,17 +1419,6 @@ static ui_error_t gles2_set_render_target(struct ui_renderer_backend *backend,
  * \param opacity Alpha opacity modifier.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
-/**
- * @brief gles2_draw_texture.
- * @param backend Parameter backend.
- * @param texture_handle Parameter texture_handle.
- * @param x Parameter x.
- * @param y Parameter y.
- * @param width Parameter width.
- * @param height Parameter height.
- * @param opacity Parameter opacity.
- * @return Return value.
- */
 static ui_error_t gles2_draw_texture(struct ui_renderer_backend *backend,
                                      void *texture_handle, float x, float y,
                                      float width, float height, float opacity) {
@@ -1450,7 +1439,17 @@ static ui_error_t gles2_draw_texture(struct ui_renderer_backend *backend,
   return gles2_draw_rect(backend, x, y, width, height, color);
 }
 
-/** @brief gles2_draw_text function. */
+/**
+ * @brief gles2_draw_text function.
+ * @param backend Parameter `backend`.
+ * @param text Parameter `text`.
+ * @param f Parameter `f`.
+ * @param x Parameter `x`.
+ * @param y Parameter `y`.
+ * @param font_size Parameter `font_size`.
+ * @param color Parameter `color`.
+ * @return Result of `gles2_draw_text` (`ui_error_t`).
+ */
 static ui_error_t gles2_draw_text(struct ui_renderer_backend *backend,
                                   const char *text, const struct ui_font *f,
                                   float x, float y, float font_size,
@@ -1503,14 +1502,6 @@ static ui_error_t gles2_draw_text(struct ui_renderer_backend *backend,
  * \param out_rgba_buffer Pre-allocated buffer to receive RGBA pixels.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
-/**
- * @brief gles2_read_pixels.
- * @param backend Parameter backend.
- * @param width Parameter width.
- * @param height Parameter height.
- * @param out_rgba_buffer Parameter out_rgba_buffer.
- * @return Return value.
- */
 static ui_error_t gles2_read_pixels(struct ui_renderer_backend *backend,
                                     int width, int height,
                                     unsigned char *out_rgba_buffer) {
@@ -1522,7 +1513,7 @@ static ui_error_t gles2_read_pixels(struct ui_renderer_backend *backend,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Creates a GLES 2.0 / WebGL 1.0 renderer backend.
  *
  * \param out_backend Pointer to receive the allocated backend.
@@ -1565,7 +1556,7 @@ ui_error_t ui_renderer_gles2_create(struct ui_renderer_backend **out_backend) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Destroys a GLES 2.0 renderer backend.
  *
  * \param backend The backend to destroy.

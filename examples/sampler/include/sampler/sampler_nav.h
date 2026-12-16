@@ -18,10 +18,15 @@ extern "C" {
 
 struct sampler_nav;
 
+/** @brief Route path for the top-level specification selector screen. */
 #define SAMPLER_ROUTE_SPECIFICATION "specification"
+/** @brief Route path for the Material Design 2 catalog home screen. */
 #define SAMPLER_ROUTE_MATERIAL2 "material"
+/** @brief Route path for the Material Design 3 catalog home screen. */
 #define SAMPLER_ROUTE_MATERIAL3 "material3"
+/** @brief Route prefix for Material 3 component detail screens. */
 #define SAMPLER_ROUTE_COMPONENT_PREFIX "material3/component/"
+/** @brief Route prefix for Material 3 interactive example screens. */
 #define SAMPLER_ROUTE_EXAMPLE_PREFIX "material3/example/"
 
 /**

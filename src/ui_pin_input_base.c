@@ -24,24 +24,17 @@ int g_pin_input_mock_set_style_fail = 0;
  */
 static ui_error_t
 mock_pin_input_component_destroy(struct ui_component *component) {
-  ui_error_t rc = (ui_component_destroy)(component);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_pin_input_mock_comp_destroy_fail) {
     g_pin_input_mock_comp_destroy_fail = 0;
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(component));
 }
 #undef ui_component_destroy
 /** @cond */
 #define ui_component_destroy mock_pin_input_component_destroy
 /** @endcond */
-
-/**
- * @brief mock_pin_input_component_set_default_style.
- * @param comp Parameter comp.
- * @param sheet Parameter sheet.
- * @return Return value.
- */
 static ui_error_t
 mock_pin_input_component_set_default_style(struct ui_component *comp,
                                            struct ui_css_stylesheet *sheet) {
@@ -202,7 +195,7 @@ static ui_error_t pin_input_cva_set_disabled_state(void *component,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Creates a new PIN input base widget.
  * @param[out] out_pin_input Pointer to store the created widget.
  * @param[in] length The number of characters in the PIN.
@@ -296,7 +289,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a PIN input base widget.
  * @param[in,out] pin_input The widget to destroy.
  * @return UI_ERROR_NONE on success, or the first teardown error code.
@@ -323,7 +316,7 @@ ui_error_t ui_pin_input_base_destroy(struct ui_pin_input_base *pin_input) {
   return rc;
 }
 
-/**
+/*
  * @brief Gets the underlying DOM component for the PIN input.
  * @param[in,out] pin_input The PIN input widget.
  * @param[out] out_component Pointer to store the DOM component.
@@ -342,7 +335,7 @@ ui_pin_input_base_get_component(struct ui_pin_input_base *pin_input,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Handles input of a single character at a specific index.
  * @param[in,out] pin_input The PIN input widget.
  * @param[in] index The zero-based index of the input box.
@@ -376,7 +369,7 @@ ui_error_t ui_pin_input_base_on_input(struct ui_pin_input_base *pin_input,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Handles backspace/deletion at a specific index.
  * @param[in,out] pin_input The PIN input widget.
  * @param[in] index The zero-based index of the input box.
@@ -409,7 +402,7 @@ ui_error_t ui_pin_input_base_on_backspace(struct ui_pin_input_base *pin_input,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Handles pasting a string into the PIN input.
  * @param[in,out] pin_input The PIN input widget.
  * @param[in] pasted_text The text string pasted by the user.

@@ -132,7 +132,7 @@ EM_JS(int, fs_write_file_js,
       })
 #endif
 
-/**
+/*
  * @brief ui_fs_read_file.
  * @param path Parameter path.
  * @param out_data Parameter out_data.
@@ -218,7 +218,7 @@ ui_error_t ui_fs_read_file(const char *path, void **out_data,
 #endif
 }
 
-/**
+/*
  * @brief ui_fs_write_file.
  * @param path Parameter path.
  * @param data Parameter data.
@@ -274,7 +274,7 @@ EM_JS(int, fs_opfs_write_sync_js,
       })
 #endif
 
-/**
+/*
  * @brief ui_fs_write_file_opfs_sync.
  * @param path Parameter path.
  * @param data Parameter data.

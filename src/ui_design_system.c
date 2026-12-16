@@ -51,7 +51,7 @@ static ui_error_t ui_design_system_strdup(const char *src, char **out_str) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Registers a design system implementation with the global registry.
  *
  * @param name Unique name identifier for the design system.

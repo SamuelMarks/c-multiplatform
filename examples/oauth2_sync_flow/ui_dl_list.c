@@ -1,6 +1,6 @@
 /**
  * @file ui_dl_list.c
- * @brief Implementation of the <dl> description list component.
+ * @brief Implementation of the `<dl>` description list component.
  */
 
 /* clang-format off */

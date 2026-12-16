@@ -794,7 +794,7 @@ static const struct ui_renderer_vtable gdiplus_vtable = {
     gdiplus_set_blend_mode, gdiplus_set_shadow, gdiplus_read_pixels,
     gdiplus_destroy};
 
-/**
+/*
  * @brief Initializes the Windows GDI+ native renderer backend.
  * @param renderer Parameter renderer.
  * @return Return value.
@@ -849,7 +849,7 @@ ui_error_t ui_renderer_native_init(struct ui_renderer *renderer) {
   return ui_renderer_gdiplus_init(renderer);
 }
 #else
-/**
+/*
  * @brief Initializes the Windows GDI+ native renderer backend stub on
  * non-Windows.
  *

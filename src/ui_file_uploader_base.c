@@ -125,7 +125,7 @@ ui_file_uploader_cva_set_disabled_state(void *component,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_file_uploader_init.
  * @param uploader Parameter uploader.
  * @param max_files Parameter max_files.
@@ -187,7 +187,7 @@ ui_error_t ui_file_uploader_init(struct ui_file_uploader_base *uploader,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_file_uploader_destroy.
  * @param uploader Parameter uploader.
  * @return Return value.
@@ -211,7 +211,7 @@ ui_error_t ui_file_uploader_destroy(struct ui_file_uploader_base *uploader) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_file_uploader_on_drag_enter.
  * @param uploader Parameter uploader.
  * @return Return value.
@@ -237,7 +237,7 @@ ui_file_uploader_on_drag_enter(struct ui_file_uploader_base *uploader) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_file_uploader_on_drag_leave.
  * @param uploader Parameter uploader.
  * @return Return value.
@@ -254,7 +254,7 @@ ui_file_uploader_on_drag_leave(struct ui_file_uploader_base *uploader) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_file_uploader_drop_file.
  * @param uploader Parameter uploader.
  * @param file_path Parameter file_path.
@@ -332,7 +332,7 @@ ui_error_t ui_file_uploader_drop_file(struct ui_file_uploader_base *uploader,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_file_uploader_read_files.
  * @param uploader Parameter uploader.
  * @return Return value.
@@ -440,7 +440,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief ui_file_uploader_register_dropzone.
  * @param uploader Parameter uploader.
  * @param drag_ctx Parameter drag_ctx.

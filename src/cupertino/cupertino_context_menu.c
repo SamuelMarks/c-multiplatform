@@ -35,7 +35,6 @@ mock_context_menu_base_create(struct ui_context_menu_base **out_base) {
 /** @cond */
 #define ui_context_menu_base_create mock_context_menu_base_create
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_context_menu_base_destroy.
  * @param base Context menu base pointer.
@@ -43,17 +42,17 @@ mock_context_menu_base_create(struct ui_context_menu_base **out_base) {
  */
 static ui_error_t
 mock_context_menu_base_destroy(struct ui_context_menu_base *base) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_cupertino_context_menu_mock_destroy_fail) {
-    (ui_context_menu_base_destroy)(base);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_context_menu_base_destroy)(base);
+  return ui_error_coalesce_destroy(mock_rc,
+                                   (ui_context_menu_base_destroy)(base));
 }
 #undef ui_context_menu_base_destroy
 /** @cond */
 #define ui_context_menu_base_destroy mock_context_menu_base_destroy
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_context_menu_base_open_at.
  * @param base Context menu base pointer.

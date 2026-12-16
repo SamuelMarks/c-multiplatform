@@ -39,7 +39,6 @@ static ui_error_t mock_ptr_dom_node_create(enum ui_dom_node_type type,
 /** @cond */
 #define ui_dom_node_create mock_ptr_dom_node_create
 /** @endcond */
-
 /** @brief Fault-injection countdown for set_attribute. */
 int g_ptr_mock_set_attr_fail = 0;
 /** @brief Fault-injection countdown for set_tag_name. */
@@ -79,7 +78,6 @@ static ui_error_t mock_ptr_gesture_recognizer_process_event(
 #define ui_gesture_recognizer_process_event                                    \
   mock_ptr_gesture_recognizer_process_event
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_dom_node_set_attribute for error injection.
  * @param node Target node.
@@ -100,7 +98,6 @@ static ui_error_t mock_ptr_dom_node_set_attribute(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_set_attribute mock_ptr_dom_node_set_attribute
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_dom_node_set_tag_name for error injection.
  * @param node Target node.
@@ -119,7 +116,6 @@ static ui_error_t mock_ptr_dom_node_set_tag_name(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_set_tag_name mock_ptr_dom_node_set_tag_name
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_gesture_recognizer_create for error
  * injection.
@@ -138,7 +134,6 @@ mock_ptr_gesture_recognizer_create(struct ui_gesture_recognizer **out_rec) {
 /** @cond */
 #define ui_gesture_recognizer_create mock_ptr_gesture_recognizer_create
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_gesture_recognizer_destroy for error
  * injection.
@@ -147,48 +142,47 @@ mock_ptr_gesture_recognizer_create(struct ui_gesture_recognizer **out_rec) {
  */
 static ui_error_t
 mock_ptr_gesture_recognizer_destroy(struct ui_gesture_recognizer *rec) {
-  ui_error_t rc = (ui_gesture_recognizer_destroy)(rec);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_ptr_mock_destroy_gesture_fail > 0) {
     g_ptr_mock_destroy_gesture_fail--;
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc,
+                                   (ui_gesture_recognizer_destroy)(rec));
 }
 #undef ui_gesture_recognizer_destroy
 /** @cond */
 #define ui_gesture_recognizer_destroy mock_ptr_gesture_recognizer_destroy
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_dom_node_destroy for error injection.
  * @param node Node to destroy.
  * @return Error code.
  */
 static ui_error_t mock_ptr_dom_node_destroy(struct ui_dom_node *node) {
-  ui_error_t rc = (ui_dom_node_destroy)(node);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_ptr_mock_destroy_node_fail > 0) {
     g_ptr_mock_destroy_node_fail--;
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_dom_node_destroy)(node));
 }
 #undef ui_dom_node_destroy
 /** @cond */
 #define ui_dom_node_destroy mock_ptr_dom_node_destroy
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_component_destroy for error injection.
  * @param comp Component to destroy.
  * @return Error code.
  */
 static ui_error_t mock_ptr_component_destroy(struct ui_component *comp) {
-  ui_error_t rc = (ui_component_destroy)(comp);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_ptr_mock_destroy_comp_fail > 0) {
     g_ptr_mock_destroy_comp_fail--;
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 #undef ui_component_destroy
 /** @cond */
@@ -235,11 +229,6 @@ struct ui_pull_to_refresh_base {
  *
  * \param ptr The component.
  * \return UI_ERROR_NONE on success.
- */
-/**
- * @brief update_dom_state.
- * @param ptr Parameter ptr.
- * @return Return value.
  */
 static ui_error_t update_dom_state(struct ui_pull_to_refresh_base *ptr) {
   char buf[64];
@@ -360,7 +349,7 @@ ui_pull_to_refresh_base_create(struct ui_pull_to_refresh_base **out_ptr) {
   ptr = NULL;
 
 cleanup:
-  if (root_node && !root_node->parent) {
+  if (root_node) {
     rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
   }
   if (ptr) {
@@ -369,7 +358,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a pull-to-refresh base component after detaching caller-owned
  * child shadow roots.
  *
@@ -406,7 +395,7 @@ ui_pull_to_refresh_base_destroy(struct ui_pull_to_refresh_base *ptr) {
   return rc;
 }
 
-/**
+/*
  * \brief Sets the callback for when the refresh action is fully triggered.
  *
  * \param ptr The component.
@@ -425,7 +414,7 @@ ui_error_t ui_pull_to_refresh_base_set_on_refresh(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Marks the refresh as complete.
  *
  * \param ptr The component.
@@ -446,7 +435,7 @@ ui_pull_to_refresh_base_complete(struct ui_pull_to_refresh_base *ptr) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Gets the current state of the pull-to-refresh mechanism.
  *
  * \param ptr The component.
@@ -463,7 +452,7 @@ ui_pull_to_refresh_base_get_state(const struct ui_pull_to_refresh_base *ptr,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Gets the current pull progress (0.0 to 1.0+).
  *
  * \param ptr The component.
@@ -480,7 +469,7 @@ ui_pull_to_refresh_base_get_progress(const struct ui_pull_to_refresh_base *ptr,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Processes an incoming input event (gesture/pan tracking).
  *
  * \param ptr The component.
@@ -567,7 +556,7 @@ ui_pull_to_refresh_base_process_event(struct ui_pull_to_refresh_base *ptr,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Integrates physics and timers (springing back, state transitions).
  *
  * \param ptr The component.
@@ -619,7 +608,7 @@ ui_error_t ui_pull_to_refresh_base_on_tick(struct ui_pull_to_refresh_base *ptr,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Retrieves the underlying container component.
  *
  * \param ptr The component.
@@ -636,7 +625,7 @@ ui_pull_to_refresh_base_get_component(struct ui_pull_to_refresh_base *ptr,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets the spinner component that visually represents the progress,
  * detaching any previously attached spinner shadow root first.
  *
@@ -653,7 +642,7 @@ ui_pull_to_refresh_base_set_spinner(struct ui_pull_to_refresh_base *ptr,
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (ptr->spinner_node && ptr->component && ptr->component->shadow_root &&
+  if (ptr->spinner_node &&
       ptr->spinner_node->parent == ptr->component->shadow_root) {
     rc = ui_error_coalesce_destroy(
         rc, ptr_detach_child_node_destroy(ptr->component->shadow_root,
@@ -661,8 +650,7 @@ ui_pull_to_refresh_base_set_spinner(struct ui_pull_to_refresh_base *ptr,
   }
   ptr->spinner_node = NULL;
   ptr->spinner_comp = spinner_comp;
-  if (spinner_comp && spinner_comp->shadow_root && ptr->component &&
-      ptr->component->shadow_root) {
+  if (spinner_comp && spinner_comp->shadow_root) {
     ptr->spinner_node = spinner_comp->shadow_root;
     return ui_error_coalesce_destroy(
         rc, ui_dom_node_append_child(ptr->component->shadow_root,
@@ -671,7 +659,7 @@ ui_pull_to_refresh_base_set_spinner(struct ui_pull_to_refresh_base *ptr,
   return rc;
 }
 
-/**
+/*
  * \brief Binds the refreshing state to a signal.
  *
  * \param widget The widget.
@@ -688,7 +676,7 @@ ui_pull_to_refresh_base_bind_refreshing(struct ui_pull_to_refresh_base *widget,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Retrieves the computed signal indicating if the widget is refreshing.
  *
  * \param widget The widget.

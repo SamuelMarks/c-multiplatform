@@ -44,7 +44,6 @@ static ui_error_t mock_ui_font_manager_find_font(struct ui_font_manager *m,
 /** @cond */
 #define ui_font_manager_find_font mock_ui_font_manager_find_font
 /** @endcond */
-
 /**
  * @brief Mock ui_text_layout_shape for unit tests.
  * @param layout Text layout.
@@ -78,7 +77,6 @@ static ui_error_t mock_ui_text_layout_shape(struct ui_text_layout *layout,
 /** @cond */
 #define ui_text_layout_shape mock_ui_text_layout_shape
 /** @endcond */
-
 /**
  * @brief Mock ui_text_layout_get_bounds for unit tests.
  * @param layout Text layout.
@@ -109,7 +107,6 @@ static ui_error_t mock_ui_text_layout_get_bounds(struct ui_text_layout *layout,
 /** @cond */
 #define ui_text_layout_get_bounds mock_ui_text_layout_get_bounds
 /** @endcond */
-
 /**
  * @brief Mock ui_font_get_vmetrics for unit tests.
  * @param font Font handle.
@@ -136,41 +133,38 @@ static ui_error_t mock_ui_font_get_vmetrics(struct ui_font *font, float size,
 /** @cond */
 #define ui_font_get_vmetrics mock_ui_font_get_vmetrics
 /** @endcond */
-
 /**
  * @brief mock_text_node_dom_node_destroy.
  * @param node Node.
  * @return Return value.
  */
 static ui_error_t mock_text_node_dom_node_destroy(struct ui_dom_node *node) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_text_node_mock_fail == 1 || g_text_node_mock_fail == 9 ||
       g_text_node_mock_fail == 11) {
-    (ui_dom_node_destroy)(node);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_dom_node_destroy)(node);
+  return ui_error_coalesce_destroy(mock_rc, (ui_dom_node_destroy)(node));
 }
 /** @cond */
 #define ui_dom_node_destroy mock_text_node_dom_node_destroy
 /** @endcond */
-
 /**
  * @brief mock_text_node_component_destroy.
  * @param comp Component.
  * @return Return value.
  */
 static ui_error_t mock_text_node_component_destroy(struct ui_component *comp) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_text_node_mock_fail == 2 || g_text_node_mock_fail == 10 ||
       g_text_node_mock_fail == 12) {
-    (ui_component_destroy)(comp);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(comp);
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 /** @cond */
 #define ui_component_destroy mock_text_node_component_destroy
 /** @endcond */
-
 /**
  * @brief mock_text_node_text_layout_destroy.
  * @param layout Layout.
@@ -178,16 +172,15 @@ static ui_error_t mock_text_node_component_destroy(struct ui_component *comp) {
  */
 static ui_error_t
 mock_text_node_text_layout_destroy(struct ui_text_layout *layout) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_text_node_mock_fail == 3) {
-    (ui_text_layout_destroy)(layout);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_text_layout_destroy)(layout);
+  return ui_error_coalesce_destroy(mock_rc, (ui_text_layout_destroy)(layout));
 }
 /** @cond */
 #define ui_text_layout_destroy mock_text_node_text_layout_destroy
 /** @endcond */
-
 /**
  * @brief mock_text_node_text_layout_create.
  * @param out_layout Output pointer.
@@ -204,7 +197,6 @@ mock_text_node_text_layout_create(struct ui_text_layout **out_layout) {
 /** @cond */
 #define ui_text_layout_create mock_text_node_text_layout_create
 /** @endcond */
-
 /**
  * @brief mock_text_node_dom_node_set_tag_name.
  * @param node Node.
@@ -222,7 +214,6 @@ static ui_error_t mock_text_node_dom_node_set_tag_name(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_set_tag_name mock_text_node_dom_node_set_tag_name
 /** @endcond */
-
 /**
  * @brief mock_text_node_dom_node_append_child.
  * @param parent Parent.

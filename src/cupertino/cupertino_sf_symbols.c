@@ -41,7 +41,11 @@ static const float s_weight_multipliers[CUPERTINO_SYMBOL_WEIGHT_COUNT] = {
     2.00f  /* Black */
 };
 
-/** @brief evaluate_symbol_layers function. */
+/**
+ * @brief evaluate_symbol_layers function.
+ * @param sym Parameter `sym`.
+ * @return Result of `evaluate_symbol_layers` (`ui_error_t`).
+ */
 static ui_error_t evaluate_symbol_layers(struct cupertino_symbol *sym) {
   float base_thickness;
   int i;

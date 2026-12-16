@@ -42,7 +42,7 @@ static ui_error_t type_equality(union ui_signal_payload a,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_compositor_material_base_create.
  * @param arena Parameter arena.
  * @param config Parameter config.
@@ -86,7 +86,7 @@ ui_error_t ui_compositor_material_base_create(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_compositor_material_base_destroy.
  * @param material Parameter material.
  * @return Return value.
@@ -108,7 +108,7 @@ ui_error_t ui_compositor_material_base_destroy(
   return rc;
 }
 
-/**
+/*
  * @brief ui_compositor_material_base_set_type.
  * @param material Parameter material.
  * @param type Parameter type.
@@ -129,7 +129,7 @@ ui_error_t ui_compositor_material_base_set_type(
   return ui_signal_set(material->type_signal, payload);
 }
 
-/**
+/*
  * @brief ui_compositor_material_base_set_fallback_mode.
  * @param material Parameter material.
  * @param fallback_mode Parameter fallback_mode.
@@ -145,7 +145,7 @@ ui_error_t ui_compositor_material_base_set_fallback_mode(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_compositor_material_base_set_opacity.
  * @param material Parameter material.
  * @param opacity Parameter opacity.
@@ -167,7 +167,7 @@ ui_error_t ui_compositor_material_base_set_opacity(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_compositor_material_base_get_type_signal.
  * @param material Parameter material.
  * @param out_signal Parameter out_signal.

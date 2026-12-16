@@ -134,6 +134,10 @@ int main(void) {
     if (err != UI_ERROR_NONE) {
       return 1;
     }
+    err = ui_compositor_material_base_destroy(material);
+    if (err != UI_ERROR_NONE) {
+      return 1;
+    }
 
     {
       ui_error_t rc_cleanup = ui_arena_destroy(arena);

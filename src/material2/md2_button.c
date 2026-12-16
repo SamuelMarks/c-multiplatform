@@ -18,7 +18,10 @@ struct md2_button {
   enum md2_button_variant variant; /**< variant field. */
 };
 
-/** @brief write_uppercase function. */
+/**
+ * @brief write_uppercase function.
+ * @param str Parameter `str`.
+ */
 static void write_uppercase(char *str) {
   while (*str) {
     *str = (char)toupper((unsigned char)*str);

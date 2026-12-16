@@ -35,7 +35,6 @@ static ui_error_t mock_meter_dom_node_set_tag_name(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_set_tag_name mock_meter_dom_node_set_tag_name
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_dom_node_set_attribute supporting fault injection.
  *
@@ -61,7 +60,7 @@ static ui_error_t mock_meter_dom_node_set_attribute(struct ui_dom_node *node,
 /** @endcond */
 #endif
 
-/**
+/*
  * @brief Destroys a base meter component.
  *
  * @param meter The meter component to destroy.

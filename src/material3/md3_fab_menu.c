@@ -28,19 +28,19 @@ static ui_error_t mock_speed_dial_base_init(struct ui_speed_dial_base *b,
 }
 /** @brief Mock wrapper for ui_speed_dial_base_cleanup. */
 static ui_error_t mock_speed_dial_base_cleanup(struct ui_speed_dial_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_fab_menu_mock_fail == 3) {
-    (ui_speed_dial_base_cleanup)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_speed_dial_base_cleanup)(b);
+  return ui_error_coalesce_destroy(mock_rc, (ui_speed_dial_base_cleanup)(b));
 }
 /** @brief Mock wrapper for ui_component_destroy. */
 static ui_error_t mock_component_destroy(struct ui_component *c) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_fab_menu_mock_fail == 4) {
-    (ui_component_destroy)(c);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(c);
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(c));
 }
 /** @brief Mock wrapper for md3_fab_get_base. */
 static ui_error_t mock_md3_fab_get_base(struct md3_fab *f,

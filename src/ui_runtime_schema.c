@@ -371,7 +371,7 @@ static ui_error_t validate_node_object(const JSON_Object *node_obj) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Validates a JSON schema string against strict schema rules.
  *
  * @param json_str The JSON string to validate.

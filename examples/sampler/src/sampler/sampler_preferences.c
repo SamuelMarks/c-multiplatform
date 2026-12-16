@@ -133,7 +133,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Creates an in-memory preferences store with default theme settings.
  *
  * @param out_prefs Pointer receiving the allocated preferences handle.
@@ -170,7 +170,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Creates a file-backed preferences store, loading existing settings if
  * present.
  *
@@ -223,7 +223,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a preferences store and frees all owned memory.
  *
  * @param prefs Pointer to preferences pointer (set to NULL on completion).
@@ -245,7 +245,7 @@ sampler_preferences_destroy(struct sampler_preferences **prefs) {
   return SAMPLER_SUCCESS;
 }
 
-/**
+/*
  * @brief Saves a pinned favorite route to preferences.
  *
  * @param prefs Preferences store.
@@ -278,7 +278,7 @@ sampler_preferences_save_favorite_route(struct sampler_preferences *prefs,
   return SAMPLER_SUCCESS;
 }
 
-/**
+/*
  * @brief Retrieves the currently pinned favorite route if set.
  *
  * @param prefs Preferences store.
@@ -314,7 +314,7 @@ sampler_preferences_get_favorite_route(const struct sampler_preferences *prefs,
   return SAMPLER_SUCCESS;
 }
 
-/**
+/*
  * @brief Clears any saved favorite route from preferences.
  *
  * @param prefs Preferences store.
@@ -332,7 +332,7 @@ sampler_preferences_clear_favorite_route(struct sampler_preferences *prefs) {
   return sampler_preferences_write_file_internal(prefs);
 }
 
-/**
+/*
  * @brief Saves theme settings to preferences.
  *
  * @param prefs Preferences store.
@@ -362,7 +362,7 @@ sampler_preferences_save_theme(struct sampler_preferences *prefs,
   return SAMPLER_SUCCESS;
 }
 
-/**
+/*
  * @brief Retrieves saved theme settings (or default theme if none saved).
  *
  * @param prefs Preferences store.

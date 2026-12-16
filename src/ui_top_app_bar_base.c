@@ -44,7 +44,6 @@ static ui_error_t mock_bar_signal_create(
 /** @cond */
 #define ui_signal_create mock_bar_signal_create
 /** @endcond */
-
 /**
  * @brief Mock ui_signal_get for unit tests.
  * @param signal Signal handle.
@@ -68,7 +67,6 @@ static ui_error_t mock_bar_signal_get(ui_signal_t *signal,
 /** @cond */
 #define ui_signal_get mock_bar_signal_get
 /** @endcond */
-
 /**
  * @brief Mock ui_signal_set for unit tests.
  * @param signal Signal handle.

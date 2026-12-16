@@ -25,7 +25,7 @@ struct ui_icon_base {
   struct ui_signal *name_signal; /**< name_signal */
 };
 
-/**
+/*
  * @brief Creates a new icon base component.
  * @param[out] out_icon Pointer to store the created icon.
  * @return UI_ERROR_NONE on success.
@@ -55,7 +55,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys an icon base component.
  * @param[in,out] icon The icon to destroy.
  * @return UI_ERROR_NONE on success.
@@ -71,7 +71,7 @@ ui_error_t ui_icon_base_destroy(struct ui_icon_base *icon) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets the icon to use a font glyph.
  * @param[in,out] icon The icon widget.
  * @param[in] font The font containing the glyph.
@@ -118,7 +118,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Sets the icon to use an SVG path.
  * @param[in,out] icon The icon widget.
  * @param[in] svg_path_data The raw SVG path data.
@@ -163,7 +163,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Retrieves the underlying type of the icon.
  * @param[in] icon The icon widget.
  * @param[out] out_type Pointer to store the icon type.
@@ -178,7 +178,7 @@ ui_error_t ui_icon_base_get_type(const struct ui_icon_base *icon,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Retrieves the raw data (glyph code or SVG path) for the icon.
  * @param[in] icon The icon widget.
  * @param[out] out_data Pointer to store the data string.
@@ -193,7 +193,7 @@ ui_error_t ui_icon_base_get_data(const struct ui_icon_base *icon,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Binds the name of the icon to a reactive signal.
  * @param[in,out] widget The icon widget.
  * @param[in,out] signal The signal providing the icon name.

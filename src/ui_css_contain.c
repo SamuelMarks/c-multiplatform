@@ -51,7 +51,7 @@ static ui_error_t skip_whitespace(const char **p_str) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_css_parse_contain.
  * @param str Parameter str.
  * @param out_flags Parameter out_flags.

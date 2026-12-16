@@ -193,7 +193,7 @@ static ui_error_t android_set_on_dpi_change_callback(
     return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_window_backend_android_create.
  * @param out_backend Parameter out_backend.
  * @return Return value.
@@ -247,7 +247,7 @@ ui_error_t ui_window_backend_android_destroy(struct ui_window_backend* backend) 
 #include <stddef.h>
 /* clang-format on */
 
-/**
+/*
  * @brief ui_window_backend_android_create.
  * @param out_backend Parameter out_backend.
  * @return Return value.

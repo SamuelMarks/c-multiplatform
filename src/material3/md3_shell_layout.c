@@ -46,11 +46,11 @@ mock_progress_base_set_indeterminate(struct ui_progress_base *b) {
  * @return ui_error_t result code.
  */
 static ui_error_t mock_progress_base_destroy(struct ui_progress_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_shell_layout_mock_fail == 3) {
-    (ui_progress_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_progress_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc, (ui_progress_base_destroy)(b));
 }
 
 /**
@@ -85,11 +85,11 @@ static ui_error_t mock_stepper_base_set_mode(struct ui_stepper_base *b,
  * @return ui_error_t result code.
  */
 static ui_error_t mock_stepper_base_destroy(struct ui_stepper_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_shell_layout_mock_fail == 6) {
-    (ui_stepper_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_stepper_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc, (ui_stepper_base_destroy)(b));
 }
 
 /**
@@ -196,11 +196,11 @@ static ui_error_t mock_scaffold_base_create(struct ui_scaffold_base **out) {
  * @return ui_error_t result code.
  */
 static ui_error_t mock_scaffold_base_destroy(struct ui_scaffold_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_shell_layout_mock_fail == 13) {
-    (ui_scaffold_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_scaffold_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc, (ui_scaffold_base_destroy)(b));
 }
 
 /**
@@ -269,11 +269,12 @@ mock_canonical_layout_base_create(struct ui_arena *a,
  */
 static ui_error_t
 mock_canonical_layout_base_destroy(struct ui_canonical_layout_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_shell_layout_mock_fail == 18) {
-    (ui_canonical_layout_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_canonical_layout_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc,
+                                   (ui_canonical_layout_base_destroy)(b));
 }
 
 /**
@@ -282,11 +283,11 @@ mock_canonical_layout_base_destroy(struct ui_canonical_layout_base *b) {
  * @return ui_error_t result code.
  */
 static ui_error_t mock_arena_destroy(struct ui_arena *a) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_shell_layout_mock_fail == 19) {
-    (ui_arena_destroy)(a);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_arena_destroy)(a);
+  return ui_error_coalesce_destroy(mock_rc, (ui_arena_destroy)(a));
 }
 
 /**
@@ -370,11 +371,11 @@ mock_breadcrumbs_base_create(struct ui_router *r,
  * @return ui_error_t result code.
  */
 static ui_error_t mock_breadcrumbs_base_destroy(struct ui_breadcrumbs_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_shell_layout_mock_fail == 25) {
-    (ui_breadcrumbs_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_breadcrumbs_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc, (ui_breadcrumbs_base_destroy)(b));
 }
 
 /**
@@ -407,6 +408,18 @@ mock_breadcrumbs_base_simulate_click(struct ui_breadcrumbs_base *b,
 }
 
 /**
+ * @brief Mock helper clearing and destroying a page control's shadow root.
+ * @param pc Page control instance.
+ * @return ui_error_t result code.
+ */
+static ui_error_t
+mock_page_control_clear_sr_destroy(struct ui_page_control_base *pc) {
+  struct ui_dom_node *sr = pc->base.shadow_root;
+  pc->base.shadow_root = NULL;
+  return ui_dom_node_destroy(sr);
+}
+
+/**
  * @brief Mock for ui_page_control_base_create.
  * @param out Output page control pointer.
  * @return ui_error_t result code.
@@ -418,12 +431,14 @@ mock_page_control_base_create(struct ui_page_control_base **out) {
     return UI_ERROR_UNKNOWN;
   }
   rc = ui_page_control_base_create(out);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
   if (g_md3_shell_layout_mock_fail == 33 ||
       g_md3_shell_layout_mock_fail == 34) {
-    ui_dom_node_destroy((*out)->base.shadow_root);
-    (*out)->base.shadow_root = NULL;
+    return mock_page_control_clear_sr_destroy(*out);
   }
-  return rc;
+  return UI_ERROR_NONE;
 }
 
 /**
@@ -466,11 +481,11 @@ mock_page_control_base_set_current_page(struct ui_page_control_base *b, int p) {
  * @return ui_error_t result code.
  */
 static ui_error_t mock_dom_node_destroy(struct ui_dom_node *n) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_shell_layout_mock_fail == 31) {
-    (ui_dom_node_destroy)(n);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_dom_node_destroy)(n);
+  return ui_error_coalesce_destroy(mock_rc, (ui_dom_node_destroy)(n));
 }
 
 /** @cond */
@@ -1023,8 +1038,9 @@ ui_error_t md3_scaffold_set_top_bar(struct md3_scaffold *scaffold,
   scaffold->top_bar = top_bar;
 
 cleanup:
-  if (created_shadow && top_bar->shadow_root) {
-    ui_dom_node_destroy(top_bar->shadow_root);
+  if (created_shadow) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_dom_node_destroy(top_bar->shadow_root));
     top_bar->shadow_root = NULL;
   }
   return rc;
@@ -1078,8 +1094,9 @@ ui_error_t md3_scaffold_set_main_content(struct md3_scaffold *scaffold,
   scaffold->main_content = content;
 
 cleanup:
-  if (created_shadow && content->shadow_root) {
-    ui_dom_node_destroy(content->shadow_root);
+  if (created_shadow) {
+    rc = ui_error_coalesce_destroy(rc,
+                                   ui_dom_node_destroy(content->shadow_root));
     content->shadow_root = NULL;
   }
   return rc;

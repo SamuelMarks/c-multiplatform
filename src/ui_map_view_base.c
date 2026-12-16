@@ -56,7 +56,7 @@ struct ui_map_view_base {
   size_t next_marker_id;               /**< Next marker ID to issue */
 };
 
-/**
+/*
  * @brief Creates a new map view base widget.
  * @param[out] out_map Pointer to store the created map view.
  * @return UI_ERROR_NONE on success, or a corresponding error code.
@@ -114,7 +114,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a map view base widget.
  * @param[in,out] map The map view to destroy.
  * @return UI_ERROR_NONE on success, or the first teardown error code.
@@ -139,7 +139,7 @@ ui_error_t ui_map_view_base_destroy(struct ui_map_view_base *map) {
   return rc;
 }
 
-/**
+/*
  * @brief Binds the center coordinate to a reactive signal.
  * @param[in,out] map The map view widget.
  * @param[in,out] signal The signal representing the center coordinate.
@@ -154,7 +154,7 @@ ui_error_t ui_map_view_base_bind_center(struct ui_map_view_base *map,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Binds the zoom level to a reactive signal.
  * @param[in,out] map The map view widget.
  * @param[in,out] signal The signal representing the zoom level.
@@ -169,7 +169,7 @@ ui_error_t ui_map_view_base_bind_zoom(struct ui_map_view_base *map,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Binds the rotation angle to a reactive signal.
  * @param[in,out] map The map view widget.
  * @param[in,out] signal The signal representing the rotation angle.
@@ -275,7 +275,7 @@ static double calc_mercator_y_to_lat(double y) {
   return (180.0 / M_PI) * atan(0.5 * (exp(n) - exp(-n)));
 }
 
-/**
+/*
  * @brief Handles a panning interaction, updating the map center.
  * @param[in,out] map The map view widget.
  * @param[in] delta_x Pan delta on the X axis in pixels.
@@ -313,7 +313,7 @@ ui_error_t ui_map_view_base_handle_pan(struct ui_map_view_base *map,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Handles a pinch interaction, updating the zoom level.
  * @param[in,out] map The map view widget.
  * @param[in] scale The pinch scale multiplier.
@@ -341,7 +341,7 @@ ui_error_t ui_map_view_base_handle_pinch(struct ui_map_view_base *map,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Handles a rotation interaction.
  * @param[in,out] map The map view widget.
  * @param[in] angle The rotation angle in radians.
@@ -366,7 +366,7 @@ ui_error_t ui_map_view_base_handle_rotate(struct ui_map_view_base *map,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Projects a geographic coordinate to pixel coordinates relative to the
  * map center.
  * @param[in] map The map view widget.
@@ -403,7 +403,7 @@ ui_error_t ui_map_view_base_project(struct ui_map_view_base *map,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Unprojects pixel coordinates back to a geographic coordinate.
  * @param[in] map The map view widget.
  * @param[in] x The X pixel coordinate relative to the map center.
@@ -440,7 +440,7 @@ ui_error_t ui_map_view_base_unproject(struct ui_map_view_base *map, double x,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets the callback for requesting map tiles.
  * @param[in,out] map The map view widget.
  * @param[in] cb The tile request callback.
@@ -458,7 +458,7 @@ ui_error_t ui_map_view_base_set_tile_provider(struct ui_map_view_base *map,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Adds a geographic marker to the map.
  * @param[in,out] map The map view widget.
  * @param[in] marker The marker data.
@@ -495,7 +495,7 @@ ui_error_t ui_map_view_base_add_marker(struct ui_map_view_base *map,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Removes a geographic marker from the map by its ID.
  * @param[in,out] map The map view widget.
  * @param[in] id The internal ID of the marker to remove.
@@ -521,7 +521,7 @@ ui_error_t ui_map_view_base_remove_marker(struct ui_map_view_base *map,
   return UI_ERROR_NOT_FOUND;
 }
 
-/**
+/*
  * @brief Gets the current projected pixel position of a marker.
  * @param[in] map The map view widget.
  * @param[in] id The internal ID of the marker.

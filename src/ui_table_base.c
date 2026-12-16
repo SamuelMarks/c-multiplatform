@@ -38,23 +38,21 @@ static ui_error_t mock_ui_dom_node_append_child(struct ui_dom_node *parent,
 /** @cond */
 #define ui_dom_node_append_child mock_ui_dom_node_append_child
 /** @endcond */
-
 /**
  * @brief mock_table_dom_node_destroy.
  * @param node Node to destroy.
  * @return Return value.
  */
 static ui_error_t mock_table_dom_node_destroy(struct ui_dom_node *node) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_table_mock_fail == 1) {
-    (ui_dom_node_destroy)(node);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_dom_node_destroy)(node);
+  return ui_error_coalesce_destroy(mock_rc, (ui_dom_node_destroy)(node));
 }
 /** @cond */
 #define ui_dom_node_destroy mock_table_dom_node_destroy
 /** @endcond */
-
 /**
  * @brief mock_table_dom_node_set_attribute.
  * @param node Node pointer.
@@ -76,7 +74,6 @@ static ui_error_t mock_table_dom_node_set_attribute(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_set_attribute mock_table_dom_node_set_attribute
 /** @endcond */
-
 /**
  * @brief mock_table_selection_model_is_selected.
  * @param model Selection model.
@@ -119,7 +116,7 @@ struct ui_table_base {
   struct ui_computed *data_signal; /**< Bound data signal. */
 };
 
-/**
+/*
  * @brief Creates a new table base component.
  * @param[out] out_table Pointer to store the created table.
  * @param[in] model The table data model.
@@ -189,7 +186,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a table base component.
  * @param[in,out] table The table to destroy.
  * @return UI_ERROR_NONE on success.
@@ -201,10 +198,8 @@ ui_error_t ui_table_base_destroy(struct ui_table_base *table) {
     return UI_ERROR_NONE;
 
   table->data_signal = NULL;
-  if (table->selection_model) {
-    rc = ui_error_coalesce_destroy(
-        rc, ui_selection_model_destroy(table->selection_model));
-  }
+  rc = ui_error_coalesce_destroy(
+      rc, ui_selection_model_destroy(table->selection_model));
   if (table->col_configs) {
     C_MULTIPLATFORM_FREE(table->col_configs);
   }
@@ -212,7 +207,7 @@ ui_error_t ui_table_base_destroy(struct ui_table_base *table) {
   return rc;
 }
 
-/**
+/*
  * @brief Retrieves the selection model of the table.
  * @param[in,out] table The table.
  * @param[out] out_model Pointer to store the selection model.
@@ -227,7 +222,7 @@ ui_table_base_get_selection_model(struct ui_table_base *table,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets the configuration for a specific column.
  * @param[in,out] table The table.
  * @param[in] col_index The index of the column to configure.
@@ -246,7 +241,7 @@ ui_table_base_set_column_config(struct ui_table_base *table, size_t col_index,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets the active sort configuration for the table.
  * @param[in,out] table The table.
  * @param[in] config The sort configuration.
@@ -265,7 +260,7 @@ ui_table_base_set_sort_config(struct ui_table_base *table,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets the pagination configuration for the table.
  * @param[in,out] table The table.
  * @param[in] config The pagination configuration.
@@ -296,7 +291,7 @@ static const char *get_aria_sort_string(enum ui_table_sort_direction dir) {
   }
 }
 
-/**
+/*
  * @brief Renders the table into a DOM container.
  * @param[in,out] table The table widget.
  * @param[in,out] container The DOM node to render into.
@@ -519,13 +514,11 @@ cleanup:
   if (thead && !thead->parent) {
     rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(thead));
   }
-  if (table_root && !table_root->parent) {
-    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(table_root));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(table_root));
   return rc;
 }
 
-/**
+/*
  * @brief Binds a reactive data signal to the table.
  * @param[in,out] widget The table widget.
  * @param[in,out] signal The data signal.

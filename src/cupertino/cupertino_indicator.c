@@ -34,24 +34,22 @@ static ui_error_t mock_progress_base_create(struct ui_progress_base **b) {
 /** @cond */
 #define ui_progress_base_create mock_progress_base_create
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_progress_base_destroy.
  * @param b Progress base pointer.
  * @return UI_ERROR_NONE on success, or mocked error code.
  */
 static ui_error_t mock_progress_base_destroy(struct ui_progress_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_cupertino_indicator_mock_destroy_fail) {
-    (ui_progress_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_progress_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc, (ui_progress_base_destroy)(b));
 }
 #undef ui_progress_base_destroy
 /** @cond */
 #define ui_progress_base_destroy mock_progress_base_destroy
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_progress_base_set_indeterminate.
  * @param b Progress base pointer.
@@ -68,7 +66,6 @@ mock_progress_base_set_indeterminate(struct ui_progress_base *b) {
 /** @cond */
 #define ui_progress_base_set_indeterminate mock_progress_base_set_indeterminate
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_progress_base_set_determinate.
  * @param b Progress base pointer.
@@ -91,7 +88,11 @@ static ui_error_t mock_progress_base_set_determinate(struct ui_progress_base *b,
 /** @endcond */
 #endif
 
-/** @brief cupertino_indicator_update_spokes function. */
+/**
+ * @brief cupertino_indicator_update_spokes function.
+ * @param indicator Parameter `indicator`.
+ * @return Result of `cupertino_indicator_update_spokes` (`ui_error_t`).
+ */
 static ui_error_t
 cupertino_indicator_update_spokes(struct cupertino_indicator *indicator) {
   int i;

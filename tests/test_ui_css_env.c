@@ -50,6 +50,11 @@ static int test_env_manager(void) {
   if (rc != UI_ERROR_NONE)
     return 1;
 
+  /* Re-setting the exact same pointer must succeed without destroying it */
+  rc = ui_css_env_manager_set(manager, "safe-area-inset-top", value);
+  if (rc != UI_ERROR_NONE)
+    return 1;
+
   rc = ui_css_parse_value_ext("15px", &value2);
   if (rc != UI_ERROR_NONE)
     return 1;

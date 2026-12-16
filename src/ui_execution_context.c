@@ -113,7 +113,7 @@ static CFC_NO_DISCARD cfc_error_e ui_exec_ctx_cfc_dispatch_cb(
   return ui_error_to_cfc(ui_exec_ctx_enqueue(ctx, NULL, task, task_arg));
 }
 
-/**
+/*
  * @brief Creates a new execution context.
  * @param[out] out_ctx Pointer to store the created context.
  * @return UI_ERROR_NONE on success, or an appropriate error code.
@@ -137,7 +137,7 @@ ui_error_t ui_execution_context_create(struct ui_execution_context **out_ctx) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Destroys an execution context.
  * @param[in,out] ctx The context to destroy.
  * @return UI_ERROR_NONE on success, or an appropriate error code.
@@ -151,7 +151,7 @@ ui_error_t ui_execution_context_destroy(struct ui_execution_context *ctx) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Schedules a callback in the execution context.
  * @param[in,out] ctx The execution context.
  * @param[in] callback The callback function to schedule.
@@ -168,7 +168,7 @@ ui_error_t ui_execution_context_schedule(struct ui_execution_context *ctx,
   return ui_exec_ctx_enqueue(ctx, callback, NULL, user_data);
 }
 
-/**
+/*
  * @brief Ticks the execution context, running scheduled tasks queued prior to
  * this tick.
  * @param[in,out] ctx The execution context.
@@ -215,7 +215,7 @@ ui_error_t ui_execution_context_tick(struct ui_execution_context *ctx) {
   return tick_rc;
 }
 
-/**
+/*
  * @brief Cancels pending tasks in the execution context.
  * @param[in,out] ctx The execution context.
  * @return UI_ERROR_NONE on success, or an appropriate error code.
@@ -230,7 +230,7 @@ ui_error_t ui_execution_context_cancel(struct ui_execution_context *ctx) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets the current execution context for the thread.
  * @param[in,out] ctx The context to set as current.
  * @return UI_ERROR_NONE on success, or an appropriate error code.
@@ -240,7 +240,7 @@ ui_error_t ui_execution_context_set_current(struct ui_execution_context *ctx) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Gets the current execution context for the thread.
  * @param[out] out_ctx Pointer to store the current execution context.
  * @return UI_ERROR_NONE on success, or an appropriate error code.
@@ -256,7 +256,7 @@ ui_execution_context_get_current(struct ui_execution_context **out_ctx) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Registers an optional UI dirty-mark callback invoked whenever a task
  * is scheduled onto the execution context.
  *

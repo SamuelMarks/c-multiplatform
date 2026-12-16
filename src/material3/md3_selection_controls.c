@@ -30,7 +30,6 @@ mock_md3_spin_button_base_set_step(struct ui_spin_button_base *spin_button,
 /** @cond */
 #define ui_spin_button_base_set_step mock_md3_spin_button_base_set_step
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_select_base_get_cva.
  * @param sel Select base instance.
@@ -50,7 +49,6 @@ mock_md3_select_base_get_cva(struct ui_select_base *sel,
 /** @cond */
 #define ui_select_base_get_cva mock_md3_select_base_get_cva
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_select_base_set_item_count.
  * @param sel Select base instance.
@@ -69,7 +67,6 @@ mock_md3_select_base_set_item_count(struct ui_select_base *sel, int num_items) {
 /** @cond */
 #define ui_select_base_set_item_count mock_md3_select_base_set_item_count
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_rating_base_set_max.
  * @param rating Rating base instance.
@@ -88,7 +85,6 @@ static ui_error_t mock_md3_rating_base_set_max(struct ui_rating_base *rating,
 /** @cond */
 #define ui_rating_base_set_max mock_md3_rating_base_set_max
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_spin_button_base_set_value.
  * @param spin_button Spin button base instance.
@@ -154,9 +150,7 @@ ui_error_t md3_autocomplete_create(struct ui_engine *engine,
   return UI_ERROR_NONE;
 
 cleanup:
-  if (auto_c) {
-    md3_autocomplete_destroy(auto_c);
-  }
+  rc = ui_error_coalesce_destroy(rc, md3_autocomplete_destroy(auto_c));
   return rc;
 }
 
@@ -275,9 +269,7 @@ ui_error_t md3_select_create(struct ui_engine *engine,
   return UI_ERROR_NONE;
 
 cleanup:
-  if (sel) {
-    md3_select_destroy(sel);
-  }
+  rc = ui_error_coalesce_destroy(rc, md3_select_destroy(sel));
   return rc;
 }
 
@@ -452,9 +444,7 @@ ui_error_t md3_pin_input_create(struct ui_engine *engine, int length,
   return UI_ERROR_NONE;
 
 cleanup:
-  if (pin) {
-    md3_pin_input_destroy(pin);
-  }
+  rc = ui_error_coalesce_destroy(rc, md3_pin_input_destroy(pin));
   return rc;
 }
 
@@ -625,9 +615,7 @@ ui_error_t md3_rating_create(struct ui_engine *engine, int max_rating,
   return UI_ERROR_NONE;
 
 cleanup:
-  if (rating) {
-    md3_rating_destroy(rating);
-  }
+  rc = ui_error_coalesce_destroy(rc, md3_rating_destroy(rating));
   return rc;
 }
 
@@ -768,9 +756,7 @@ ui_error_t md3_spin_button_create(struct ui_engine *engine, double min,
   return UI_ERROR_NONE;
 
 cleanup:
-  if (spin) {
-    md3_spin_button_destroy(spin);
-  }
+  rc = ui_error_coalesce_destroy(rc, md3_spin_button_destroy(spin));
   return rc;
 }
 

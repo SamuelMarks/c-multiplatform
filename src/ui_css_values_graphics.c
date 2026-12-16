@@ -25,7 +25,7 @@ static void write_srgb_color(struct ui_css_color *out_color, float r, float g,
   out_color->components[3] = 1.0f;
 }
 
-/**
+/*
  * @brief Parses a CSS image (url, gradients).
  * @param[in] str The CSS string to parse.
  * @param[out] out_image Pointer to the output image structure.
@@ -132,7 +132,7 @@ static void parse_geometry_box(const char *str,
     *out_box = UI_CSS_GEOMETRY_BOX_NONE;
 }
 
-/**
+/*
  * @brief Parses a CSS clip-path string.
  * @param[in] str The CSS string to parse.
  * @param[out] out_clip_path Pointer to the output clip-path structure.
@@ -193,7 +193,7 @@ ui_error_t ui_css_parse_clip_path(const char *str,
   if (out_clip_path->shape.type != UI_CSS_BASIC_SHAPE_NONE) {
     const char *paren_start = strchr(str, '(');
     const char *paren_end = strrchr(str, ')');
-    if (paren_start && paren_end && paren_end > paren_start) {
+    if (paren_end && paren_end > paren_start) {
       size_t len = (size_t)(paren_end - paren_start) - 1;
       if (len < sizeof(out_clip_path->shape.arguments)) {
         UI_STRNCPY(out_clip_path->shape.arguments, len + 1, paren_start + 1,
@@ -211,7 +211,7 @@ ui_error_t ui_css_parse_clip_path(const char *str,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Parses a CSS mask string.
  * @param[in] str The CSS string to parse.
  * @param[out] out_mask Pointer to the output mask layer structure.
@@ -287,7 +287,7 @@ ui_error_t ui_css_parse_mask(const char *str,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Destroys a CSS transform structure and frees memory.
  * @param[in,out] transform Pointer to the CSS transform to destroy.
  * @return UI_ERROR_NONE on success.

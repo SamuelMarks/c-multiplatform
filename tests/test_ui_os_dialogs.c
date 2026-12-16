@@ -12,6 +12,9 @@
 extern ui_error_t run_os_dialogs_coverage(void);
 
 extern int g_malloc_fail_countdown;
+#ifdef UI_TEST_MOCK_ALLOC
+extern int g_os_dialogs_mock_fail;
+#endif
 
 static int test_os_dialogs(void) {
   struct ui_file_uploader_base uploader;
@@ -86,7 +89,6 @@ static int test_os_dialogs(void) {
 
 #ifdef UI_TEST_MOCK_ALLOC
   {
-    extern int g_os_dialogs_mock_fail;
     g_os_dialogs_mock_fail = 1;
     if (ui_os_dialog_open_file_picker_async(&uploader, NULL, reactor, pool) !=
         UI_ERROR_UNKNOWN)
@@ -144,7 +146,8 @@ static int test_os_file_completion(void) {
   }
 
   /* Task with null uploader */
-  task = malloc(sizeof(struct ui_os_file_task));
+  task = (struct ui_os_file_task *)C_MULTIPLATFORM_MALLOC(
+      sizeof(struct ui_os_file_task));
   task->uploader = NULL;
   task->result_path[0] = 'a';
   task->result_path[1] = '\0';
@@ -153,7 +156,8 @@ static int test_os_file_completion(void) {
     return 1;
   }
 
-  task = malloc(sizeof(struct ui_os_file_task));
+  task = (struct ui_os_file_task *)C_MULTIPLATFORM_MALLOC(
+      sizeof(struct ui_os_file_task));
   task->uploader = &uploader;
   task->result_path[0] = '\0';
   if (ui_os_file_completion(task) != UI_ERROR_NONE) {
@@ -161,7 +165,8 @@ static int test_os_file_completion(void) {
     return 1;
   }
 
-  task = malloc(sizeof(struct ui_os_file_task));
+  task = (struct ui_os_file_task *)C_MULTIPLATFORM_MALLOC(
+      sizeof(struct ui_os_file_task));
   task->uploader = &uploader;
   UI_STRCPY(task->result_path, sizeof(task->result_path), "mock_path.txt");
   if (ui_os_file_completion(task) != UI_ERROR_NONE) {
@@ -170,7 +175,8 @@ static int test_os_file_completion(void) {
   }
 
   /* Trigger drop_file failure: fill uploader to max_files first */
-  task = malloc(sizeof(struct ui_os_file_task));
+  task = (struct ui_os_file_task *)C_MULTIPLATFORM_MALLOC(
+      sizeof(struct ui_os_file_task));
   task->uploader = &uploader;
   UI_STRCPY(task->result_path, sizeof(task->result_path), "mock_path.txt");
   if (ui_os_file_completion(task) == UI_ERROR_NONE) {
@@ -186,7 +192,8 @@ static int test_os_file_completion(void) {
   {
     struct ui_file_uploader_base uploader2;
     ui_file_uploader_init(&uploader2, 2, 0, 0, 100, 100, NULL);
-    task = malloc(sizeof(struct ui_os_file_task));
+    task = (struct ui_os_file_task *)C_MULTIPLATFORM_MALLOC(
+        sizeof(struct ui_os_file_task));
     task->uploader = &uploader2;
     UI_STRCPY(task->result_path, sizeof(task->result_path),
               "non_existent_file_to_fail_read.txt");
@@ -204,7 +211,8 @@ static int test_os_file_completion(void) {
     ui_file_uploader_init(&uploader3, 1, 0, 0, 100, 100, NULL);
     /* Fill to max */
     ui_file_uploader_drop_file(&uploader3, "non_existent_file_xyz_999.txt");
-    task = malloc(sizeof(struct ui_os_file_task));
+    task = (struct ui_os_file_task *)C_MULTIPLATFORM_MALLOC(
+        sizeof(struct ui_os_file_task));
     task->uploader = &uploader3;
     UI_STRCPY(task->result_path, sizeof(task->result_path),
               "non_existent_file_xyz_999.txt");
@@ -227,6 +235,13 @@ int main(void) {
 
 #ifdef UI_TEST_MOCK_ALLOC
   {
+    g_malloc_fail_countdown = 0;
+    if (run_os_dialogs_coverage() != UI_ERROR_NONE)
+      return 1;
+    g_malloc_fail_countdown = 1;
+    if (run_os_dialogs_coverage() != UI_ERROR_NONE)
+      return 1;
+    g_malloc_fail_countdown = -1;
     if (run_os_dialogs_coverage() != UI_ERROR_NONE)
       return 1;
   }

@@ -20,15 +20,15 @@ int g_ssb_mock_signal_destroy_fail = 0;
  * @return Return value.
  */
 static ui_error_t mock_ssb_signal_destroy(struct ui_signal *sig) {
-  ui_error_t rc = (ui_signal_destroy)(sig);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_ssb_mock_signal_destroy_fail != 0) {
     if (g_ssb_mock_signal_destroy_fail > 1) {
       g_ssb_mock_signal_destroy_fail--;
     } else {
-      return UI_ERROR_UNKNOWN;
+      mock_rc = UI_ERROR_UNKNOWN;
     }
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_signal_destroy)(sig));
 }
 #undef ui_signal_destroy
 /** @cond */
@@ -44,7 +44,6 @@ static ui_error_t mock_ssb_signal_destroy(struct ui_signal *sig) {
 /** @cond */
 #define UI_SYNTAX_MAX_FOLDS 256
 /** @endcond */
-
 /**
  * @struct ui_syntax_surface_base
  * \brief ui_syntax_surface_base structure.
@@ -70,13 +69,6 @@ struct ui_syntax_surface_base {
  * \param b Second payload.
  * \param out_equal Pointer to store the result.
  * \return UI_ERROR_NONE on success.
- */
-/**
- * @brief void_equality.
- * @param a Parameter a.
- * @param b Parameter b.
- * @param out_equal Parameter out_equal.
- * @return Return value.
  */
 static ui_error_t void_equality(union ui_signal_payload a,
                                 union ui_signal_payload b,
@@ -129,13 +121,6 @@ ui_error_t ui_test_ssb_clear_signals(struct ui_syntax_surface_base *surface) {
  * \param out_equal Pointer to store the result.
  * \return UI_ERROR_NONE on success.
  */
-/**
- * @brief int_equality.
- * @param a Parameter a.
- * @param b Parameter b.
- * @param out_equal Parameter out_equal.
- * @return Return value.
- */
 static ui_error_t int_equality(union ui_signal_payload a,
                                union ui_signal_payload b,
                                ui_bool_t *out_equal) {
@@ -143,7 +128,7 @@ static ui_error_t int_equality(union ui_signal_payload a,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Creates a new syntax surface base component.
  * \param arena The arena to allocate from.
  * \param base_rich_text The base rich text component.
@@ -206,7 +191,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * \brief Destroys a syntax surface base component.
  * \param surface The component to destroy.
  * \return UI_ERROR_NONE on success.
@@ -235,7 +220,7 @@ ui_syntax_surface_base_destroy(struct ui_syntax_surface_base *surface) {
   return rc;
 }
 
-/**
+/*
  * \brief Calculates the width of the line number gutter.
  * \param surface The syntax surface component.
  * \param total_lines The total number of lines.
@@ -264,7 +249,7 @@ ui_error_t ui_syntax_surface_base_calculate_gutter_width(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Sets a fold region.
  * \param surface The syntax surface component.
  * \param start_line The start line of the fold.
@@ -307,7 +292,7 @@ ui_syntax_surface_base_set_fold_region(struct ui_syntax_surface_base *surface,
   return ui_signal_set(surface->fold_changed_signal, payload);
 }
 
-/**
+/*
  * \brief Gets the fold changed signal.
  * \param surface The syntax surface component.
  * \param out_signal Pointer to store the signal.
@@ -321,7 +306,7 @@ ui_error_t ui_syntax_surface_base_get_fold_changed_signal(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Gets the visual line index for a given absolute line.
  * \param surface The syntax surface component.
  * \param absolute_line The absolute line number.
@@ -363,7 +348,7 @@ ui_error_t ui_syntax_surface_base_get_visual_line_index(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Sets the active line.
  * \param surface The syntax surface component.
  * \param absolute_line The absolute line number.
@@ -383,7 +368,7 @@ ui_syntax_surface_base_set_active_line(struct ui_syntax_surface_base *surface,
   return ui_signal_set(surface->active_line_signal, payload);
 }
 
-/**
+/*
  * \brief Gets the active line signal.
  * \param surface The syntax surface component.
  * \param out_signal Pointer to store the signal.
@@ -397,7 +382,7 @@ ui_error_t ui_syntax_surface_base_get_active_line_signal(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Sets the bracket match region.
  * \param surface The syntax surface component.
  * \param match The bracket match info.

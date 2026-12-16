@@ -20,28 +20,22 @@ int g_empty_state_mock_fail = 0;
  */
 static ui_error_t
 mock_empty_state_component_destroy(struct ui_component *comp) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_empty_state_mock_fail == 1) {
-    (ui_component_destroy)(comp);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(comp);
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 #undef ui_component_destroy
 /** @cond */
 #define ui_component_destroy mock_empty_state_component_destroy
 /** @endcond */
-
-/**
- * @brief mock_empty_state_dom_node_destroy.
- * @param node Parameter node.
- * @return Return value.
- */
 static ui_error_t mock_empty_state_dom_node_destroy(struct ui_dom_node *node) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_empty_state_mock_fail == 2) {
-    (ui_dom_node_destroy)(node);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_dom_node_destroy)(node);
+  return ui_error_coalesce_destroy(mock_rc, (ui_dom_node_destroy)(node));
 }
 #undef ui_dom_node_destroy
 /** @cond */
@@ -49,7 +43,7 @@ static ui_error_t mock_empty_state_dom_node_destroy(struct ui_dom_node *node) {
 /** @endcond */
 #endif
 
-/**
+/*
  * @brief ui_empty_state_base_create.
  * @param out_state Parameter out_state.
  * @return Return value.
@@ -108,7 +102,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a base empty state component.
  * @param state Pointer to the empty state component to destroy.
  * @return UI_ERROR_NONE on success, or an appropriate error code.
@@ -130,7 +124,7 @@ ui_error_t ui_empty_state_base_destroy(struct ui_empty_state_base *state) {
   return rc;
 }
 
-/**
+/*
  * @brief ui_empty_state_base_set_title.
  * @param state Parameter state.
  * @param text Parameter text.
@@ -144,7 +138,7 @@ ui_error_t ui_empty_state_base_set_title(struct ui_empty_state_base *state,
   return ui_dom_node_set_attribute(state->base.shadow_root, "data-title", text);
 }
 
-/**
+/*
  * @brief ui_empty_state_base_set_description.
  * @param state Parameter state.
  * @param text Parameter text.
@@ -160,7 +154,7 @@ ui_empty_state_base_set_description(struct ui_empty_state_base *state,
                                    text);
 }
 
-/**
+/*
  * @brief ui_empty_state_base_bind_data.
  * @param widget Parameter widget.
  * @param signal Parameter signal.

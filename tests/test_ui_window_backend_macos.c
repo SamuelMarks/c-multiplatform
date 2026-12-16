@@ -10,7 +10,7 @@
 #if defined(__APPLE__) && defined(__MACH__)
 #include <TargetConditionals.h>
 #if TARGET_OS_MAC && !TARGET_OS_IPHONE
-#include <CoreGraphics/CoreGraphics.h>
+#include <CoreGraphics/CGGeometry.h>
 #include <objc/message.h>
 #include <objc/objc.h>
 #include <objc/runtime.h>
@@ -49,6 +49,9 @@ struct ui_window {
 
 #if defined(__APPLE__) && defined(__MACH__)
 #if TARGET_OS_MAC && !TARGET_OS_IPHONE
+
+static void (*g_test_objc_msg_send_fp)(void) = (void (*)(void))objc_msgSend;
+#define objc_msgSend g_test_objc_msg_send_fp
 
 #ifdef UI_TEST_MOCK_ALLOC
 extern void ui_test_macos_on_window_did_resize(id self, SEL _cmd, id notif);
@@ -707,6 +710,17 @@ TEST test_macos_window_backend_suite(void) {
           memset(dummy, 0, sizeof(*dummy));
           dummy->view = (void *)1;
           backend->show_window(backend, dummy);
+          backend->destroy_window(backend, dummy);
+        }
+
+        /* Test dummy window with sentinel (void *)1 context, view, and window
+         */
+        dummy = (struct ui_window *)malloc(sizeof(struct ui_window));
+        if (dummy) {
+          memset(dummy, 0, sizeof(*dummy));
+          dummy->context = (void *)1;
+          dummy->view = (void *)1;
+          dummy->window = (void *)1;
           backend->destroy_window(backend, dummy);
         }
       }

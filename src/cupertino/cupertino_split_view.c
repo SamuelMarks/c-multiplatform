@@ -40,7 +40,6 @@ mock_ui_split_pane_base_create(struct ui_split_pane_base **out_base) {
 /** @cond */
 #define ui_split_pane_base_create mock_ui_split_pane_base_create
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_split_pane_base_destroy.
  * @param base Split pane base pointer.
@@ -48,17 +47,16 @@ mock_ui_split_pane_base_create(struct ui_split_pane_base **out_base) {
  */
 static ui_error_t
 mock_ui_split_pane_base_destroy(struct ui_split_pane_base *base) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_cupertino_split_view_mock_base_destroy_fail) {
-    (ui_split_pane_base_destroy)(base);
-    return UI_ERROR_INVALID_ARGUMENT;
+    mock_rc = UI_ERROR_INVALID_ARGUMENT;
   }
-  return (ui_split_pane_base_destroy)(base);
+  return ui_error_coalesce_destroy(mock_rc, (ui_split_pane_base_destroy)(base));
 }
 #undef ui_split_pane_base_destroy
 /** @cond */
 #define ui_split_pane_base_destroy mock_ui_split_pane_base_destroy
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_split_pane_base_set_orientation.
  * @param base Split pane base pointer.
@@ -78,7 +76,6 @@ mock_ui_split_pane_base_set_orientation(struct ui_split_pane_base *base,
 #define ui_split_pane_base_set_orientation                                     \
   mock_ui_split_pane_base_set_orientation
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_split_pane_base_set_bounds.
  * @param base Split pane base pointer.
@@ -98,7 +95,6 @@ mock_ui_split_pane_base_set_bounds(struct ui_split_pane_base *base, int min_pos,
 /** @cond */
 #define ui_split_pane_base_set_bounds mock_ui_split_pane_base_set_bounds
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_split_pane_base_set_position.
  * @param base Split pane base pointer.
@@ -117,7 +113,6 @@ mock_ui_split_pane_base_set_position(struct ui_split_pane_base *base,
 /** @cond */
 #define ui_split_pane_base_set_position mock_ui_split_pane_base_set_position
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_split_pane_base_process_event.
  * @param base Split pane base pointer.
@@ -136,7 +131,6 @@ mock_ui_split_pane_base_process_event(struct ui_split_pane_base *base,
 /** @cond */
 #define ui_split_pane_base_process_event mock_ui_split_pane_base_process_event
 /** @endcond */
-
 /** @brief Mock flag to force split pane base get_position failure. */
 int g_cupertino_split_view_mock_base_get_pos_fail = 0;
 /**
@@ -160,7 +154,11 @@ mock_ui_split_pane_base_get_position(struct ui_split_pane_base *base,
 
 #endif /* UI_TEST_MOCK_ALLOC */
 
-/** @brief cupertino_split_view_update_layout function. */
+/**
+ * @brief cupertino_split_view_update_layout function.
+ * @param view Parameter `view`.
+ * @return Result of `cupertino_split_view_update_layout` (`ui_error_t`).
+ */
 static ui_error_t
 cupertino_split_view_update_layout(struct cupertino_split_view *view) {
   if (view->is_collapsed) {

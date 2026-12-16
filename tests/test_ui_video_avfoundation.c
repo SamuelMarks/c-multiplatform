@@ -5,7 +5,7 @@
 #include "ui_test_mock_mem.h"
 #include <stdio.h>
 
-#if defined(__APPLE__)
+#if defined(__APPLE__) && (defined(__clang__) || defined(__BLOCKS__))
 #ifndef inline
 #define inline __inline
 #endif
@@ -14,7 +14,7 @@
 #endif
 /* clang-format on */
 
-#if defined(__APPLE__)
+#if defined(__APPLE__) && (defined(__clang__) || defined(__BLOCKS__))
 
 struct ui_video_decoder {
   VTDecompressionSessionRef session;
@@ -194,6 +194,23 @@ TEST test_avf_create_decoder_failures(void) {
             backend.create_decoder(&backend, &config, &dec));
   ASSERT_EQ(1, mock_cfrelease_count);
   mock_create_fail_with_session = 0;
+
+  /* Test create failure cleanup and destroy when CFRelease is NULL */
+  {
+    struct ui_vt_api mock_no_cfrelease = mock_api;
+    mock_no_cfrelease.CFRelease = NULL;
+    ASSERT_EQ(UI_ERROR_NONE,
+              ui_video_avfoundation_set_mock_api(&mock_no_cfrelease));
+
+    mock_create_fail_with_session = 1;
+    ASSERT_EQ(UI_ERROR_IO_FAILED,
+              backend.create_decoder(&backend, &config, &dec));
+    mock_create_fail_with_session = 0;
+
+    ASSERT_EQ(UI_ERROR_NONE, backend.create_decoder(&backend, &config, &dec));
+    ASSERT_EQ(UI_ERROR_NONE, backend.destroy_decoder(&backend, dec));
+    reset_mocks();
+  }
 
   /* Test destroy with NULL session */
   null_dec = (struct ui_video_decoder *)malloc(sizeof(struct ui_video_decoder));

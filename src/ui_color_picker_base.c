@@ -170,7 +170,7 @@ static ui_error_t color_picker_cva_set_disabled_state(void *component,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_color_picker_base_create.
  * @param out_picker Parameter out_picker.
  * @param out_cva Parameter out_cva.
@@ -211,7 +211,7 @@ ui_color_picker_base_create(struct ui_color_picker_base **out_picker,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_color_picker_base_destroy.
  * @param picker Parameter picker.
  * @return Return value.
@@ -223,7 +223,7 @@ ui_error_t ui_color_picker_base_destroy(struct ui_color_picker_base *picker) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_color_picker_hsv_to_rgb.
  * @param hsv Parameter hsv.
  * @param out_rgb Parameter out_rgb.
@@ -277,7 +277,7 @@ ui_error_t ui_color_picker_hsv_to_rgb(const struct ui_color_hsv *hsv,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_color_picker_rgb_to_hsv.
  * @param rgb Parameter rgb.
  * @param out_hsv Parameter out_hsv.
@@ -327,7 +327,7 @@ ui_error_t ui_color_picker_rgb_to_hsv(const struct ui_color_rgb *rgb,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_color_picker_rgb_to_hex.
  * @param rgb Parameter rgb.
  * @param out_hex Parameter out_hex.
@@ -349,7 +349,7 @@ ui_error_t ui_color_picker_rgb_to_hex(const struct ui_color_rgb *rgb,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_color_picker_hex_to_rgb.
  * @param hex Parameter hex.
  * @param out_rgb Parameter out_rgb.
@@ -387,7 +387,7 @@ ui_error_t ui_color_picker_hex_to_rgb(const char *hex,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_color_picker_calc_hsv_from_2d.
  * @param hue Parameter hue.
  * @param x Parameter x.
@@ -429,7 +429,7 @@ ui_error_t ui_color_picker_calc_hsv_from_2d(double hue, double x, double y,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_color_picker_base_get_rgb.
  * @param picker Parameter picker.
  * @param out_rgb Parameter out_rgb.
@@ -464,13 +464,6 @@ static ui_error_t mock_color_picker_rgb_to_hsv(const struct ui_color_rgb *rgb,
 /** @cond */
 #define ui_color_picker_rgb_to_hsv mock_color_picker_rgb_to_hsv
 /** @endcond */
-
-/**
- * @brief mock_color_picker_hsv_to_rgb.
- * @param hsv Parameter hsv.
- * @param rgb Parameter rgb.
- * @return Return value.
- */
 static ui_error_t mock_color_picker_hsv_to_rgb(const struct ui_color_hsv *hsv,
                                                struct ui_color_rgb *rgb) {
   if (g_color_picker_mock_fail == 2) {
@@ -484,7 +477,7 @@ static ui_error_t mock_color_picker_hsv_to_rgb(const struct ui_color_hsv *hsv,
 /** @endcond */
 #endif
 
-/**
+/*
  * @brief ui_color_picker_base_set_rgb.
  * @param picker Parameter picker.
  * @param rgb Parameter rgb.
@@ -507,7 +500,7 @@ ui_error_t ui_color_picker_base_set_rgb(struct ui_color_picker_base *picker,
   return trigger_cva_change(picker);
 }
 
-/**
+/*
  * @brief ui_color_picker_base_set_hsv.
  * @param picker Parameter picker.
  * @param hsv Parameter hsv.

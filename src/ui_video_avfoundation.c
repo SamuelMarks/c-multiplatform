@@ -7,8 +7,9 @@
 #include "ui_video_decoder.h"
 #include "ui_error.h"
 #include "ui_types.h"
+#include "ui_internal_mem.h"
 
-#if defined(__APPLE__)
+#if defined(__APPLE__) && (defined(__clang__) || defined(__BLOCKS__))
 #ifndef inline
 #define inline __inline
 #endif
@@ -22,9 +23,7 @@
 #endif
 /* clang-format on */
 
-#include "ui_internal_mem.h"
-
-#if defined(__APPLE__)
+#if defined(__APPLE__) && (defined(__clang__) || defined(__BLOCKS__))
 
 /** @brief Dispatch table for mockable VideoToolbox and CoreFoundation APIs. */
 struct ui_vt_api {
@@ -300,4 +299,17 @@ ui_error_t ui_video_decoder_avfoundation_get_backend(
   return UI_ERROR_UNSUPPORTED;
 }
 
-#endif /* defined(__APPLE__) */
+#if defined(__APPLE__)
+/**
+ * @brief Populates the default Apple video decoder backend vtable when
+ * compiled without Apple Blocks support.
+ * @param out_backend Output pointer receiving the backend vtable.
+ * @return UI_ERROR_UNSUPPORTED, or UI_ERROR_INVALID_ARGUMENT if NULL.
+ */
+ui_error_t ui_video_decoder_get_default_backend(
+    struct ui_video_decoder_backend *out_backend) {
+  return ui_video_decoder_avfoundation_get_backend(out_backend);
+}
+#endif
+
+#endif /* defined(__APPLE__) && (defined(__clang__) || defined(__BLOCKS__)) */

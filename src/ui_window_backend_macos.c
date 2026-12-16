@@ -16,13 +16,30 @@
 #include <objc/objc.h>
 #include <objc/runtime.h>
 #include <objc/message.h>
-#include <CoreGraphics/CoreGraphics.h>
+#include <CoreGraphics/CGGeometry.h>
 #endif
 #endif
 /* clang-format on */
 
 #if defined(__APPLE__) && defined(__MACH__)
 #if TARGET_OS_MAC && !TARGET_OS_IPHONE
+
+/** @brief Generic function-pointer alias for Objective-C message dispatch. */
+static void (*g_ui_objc_msg_send_fp)(void) = (void (*)(void))objc_msgSend;
+/** @cond */
+#define objc_msgSend g_ui_objc_msg_send_fp
+/** @endcond */
+#if defined(__x86_64__)
+/**
+ * @brief Generic function-pointer alias for struct-returning Objective-C
+ * message dispatch on x86_64.
+ */
+static void (*g_ui_objc_msg_send_stret_fp)(void) = (void (*)(void))
+    objc_msgSend_stret;
+/** @cond */
+#define objc_msgSend_stret g_ui_objc_msg_send_stret_fp
+/** @endcond */
+#endif
 
 #ifdef UI_TEST_MOCK_ALLOC
 /** @brief Global flag to simulate absence of NSOpenGLView. */
@@ -292,17 +309,13 @@ static ui_error_t macos_create_window(struct ui_window_backend *backend,
       winAlloc,
       sel_registerName("initWithContentRect:styleMask:backing:defer:"), rect,
       15, 2, (BOOL)0);
-  if (win) {
-    ((void (*)(id, SEL, BOOL))objc_msgSend)(
-        win, sel_registerName("setReleasedWhenClosed:"), (BOOL)0);
-  }
+  ((void (*)(id, SEL, BOOL))objc_msgSend)(
+      win, sel_registerName("setReleasedWhenClosed:"), (BOOL)0);
 
 #ifdef UI_TEST_MOCK_ALLOC
   if (g_mock_macos_no_window) {
-    if (win) {
-      ((void (*)(id, SEL))objc_msgSend)(win, sel_registerName("close"));
-      ((void (*)(id, SEL))objc_msgSend)(win, sel_registerName("release"));
-    }
+    ((void (*)(id, SEL))objc_msgSend)(win, sel_registerName("close"));
+    ((void (*)(id, SEL))objc_msgSend)(win, sel_registerName("release"));
     win = (id)0;
   }
 #endif
@@ -339,9 +352,7 @@ static ui_error_t macos_create_window(struct ui_window_backend *backend,
         win, sel_registerName("setContentView:"), view);
     ctx =
         ((id(*)(id, SEL))objc_msgSend)(view, sel_registerName("openGLContext"));
-    if (ctx) {
-      ((id(*)(id, SEL))objc_msgSend)(ctx, sel_registerName("retain"));
-    }
+    ((id(*)(id, SEL))objc_msgSend)(ctx, sel_registerName("retain"));
   }
   if (ctx == (id)0) {
     ctxCls = (id)objc_getClass("NSOpenGLContext");
@@ -349,20 +360,13 @@ static ui_error_t macos_create_window(struct ui_window_backend *backend,
         ((id(*)(id, SEL))objc_msgSend)(ctxCls, sel_registerName("alloc"));
     ctx = ((id(*)(id, SEL, id, id))objc_msgSend)(
         ctxAlloc, sel_registerName("initWithFormat:shareContext:"), pf, (id)0);
-    if (!view) {
-      view =
-          ((id(*)(id, SEL))objc_msgSend)(win, sel_registerName("contentView"));
-      if (view) {
-        ((id(*)(id, SEL))objc_msgSend)(view, sel_registerName("retain"));
-      }
-    }
+    view = ((id(*)(id, SEL))objc_msgSend)(win, sel_registerName("contentView"));
+    ((id(*)(id, SEL))objc_msgSend)(view, sel_registerName("retain"));
     ((void (*)(id, SEL, id))objc_msgSend)(ctx, sel_registerName("setView:"),
                                           view);
   }
-  if (pf) {
-    ((void (*)(id, SEL))objc_msgSend)(pf, sel_registerName("release"));
-    pf = (id)0;
-  }
+  ((void (*)(id, SEL))objc_msgSend)(pf, sel_registerName("release"));
+  pf = (id)0;
 
   ((void (*)(id, SEL))objc_msgSend)(ctx,
                                     sel_registerName("makeCurrentContext"));
@@ -375,9 +379,7 @@ static ui_error_t macos_create_window(struct ui_window_backend *backend,
 
 #ifdef UI_TEST_MOCK_ALLOC
   if (g_mock_macos_no_view) {
-    if (view) {
-      ((void (*)(id, SEL))objc_msgSend)(view, sel_registerName("release"));
-    }
+    ((void (*)(id, SEL))objc_msgSend)(view, sel_registerName("release"));
     view = (id)0;
   }
 #endif
@@ -431,9 +433,7 @@ static ui_error_t macos_create_window(struct ui_window_backend *backend,
   del = ((id(*)(id, SEL))objc_msgSend)((id)delCls, sel_registerName("new"));
 #ifdef UI_TEST_MOCK_ALLOC
   if (g_mock_macos_fail_delegate == 2) {
-    if (del) {
-      ((void (*)(id, SEL))objc_msgSend)(del, sel_registerName("release"));
-    }
+    ((void (*)(id, SEL))objc_msgSend)(del, sel_registerName("release"));
     del = (id)0;
   }
 #endif
@@ -796,6 +796,11 @@ static ui_error_t macos_get_scale_factor(struct ui_window_backend *backend,
   if (!backend || !window || !out_scale_factor) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
+#ifdef UI_TEST_MOCK_ALLOC
+  if (g_mock_macos_fail_scale) {
+    return UI_ERROR_UNKNOWN;
+  }
+#endif
   if (window == (struct ui_window *)1) {
     *out_scale_factor = 1.0f;
     return UI_ERROR_NONE;
@@ -834,11 +839,6 @@ static ui_error_t macos_get_framebuffer_size(struct ui_window_backend *backend,
 
   scale = 1.0f;
   rc = macos_get_scale_factor(backend, window, &scale);
-#ifdef UI_TEST_MOCK_ALLOC
-  if (g_mock_macos_fail_scale) {
-    rc = UI_ERROR_UNKNOWN;
-  }
-#endif
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
@@ -914,7 +914,7 @@ static ui_error_t macos_get_os_handle(struct ui_window_backend *backend,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_window_backend_macos_create.
  * @param out_backend Parameter out_backend.
  * @return Return value.
@@ -1018,7 +1018,7 @@ ui_error_t ui_window_backend_macos_destroy(struct ui_window_backend *backend) {
 #else
 /* Non-Apple Platform Stub */
 
-/**
+/*
  * @brief ui_window_backend_macos_create.
  * @param out_backend Parameter out_backend.
  * @return Return value.

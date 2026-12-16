@@ -20,15 +20,63 @@ int g_chat_bubble_mock_fail = 0;
  * @return Return value.
  */
 static ui_error_t mock_chat_bubble_signal_destroy(ui_signal_t *sig) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_chat_bubble_mock_fail == 1) {
-    (ui_signal_destroy)(sig);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_signal_destroy)(sig);
+  return ui_error_coalesce_destroy(mock_rc, (ui_signal_destroy)(sig));
 }
 #undef ui_signal_destroy
 /** @cond */
 #define ui_signal_destroy mock_chat_bubble_signal_destroy
+/** @endcond */
+
+/**
+ * @brief Mock wrapper for ui_arena_alloc.
+ * @param arena Arena handle.
+ * @param size Allocation size.
+ * @param align Alignment.
+ * @param out_ptr Output pointer.
+ * @return UI_ERROR_NONE or simulated OOM.
+ */
+static ui_error_t mock_cb_arena_alloc(struct ui_arena *arena, size_t size,
+                                      size_t align, void **out_ptr) {
+  void *dummy = C_MULTIPLATFORM_MALLOC(1);
+  if (!dummy) {
+    return UI_ERROR_OUT_OF_MEMORY;
+  }
+  C_MULTIPLATFORM_FREE(dummy);
+  return (ui_arena_alloc)(arena, size, align, out_ptr);
+}
+/** @cond */
+#define ui_arena_alloc mock_cb_arena_alloc
+/** @endcond */
+
+/**
+ * @brief Mock wrapper for ui_signal_create.
+ * @param arena Arena handle.
+ * @param initial Initial payload.
+ * @param type Payload type.
+ * @param eq Equality function.
+ * @param dtor Destructor function.
+ * @param mode Threading mode.
+ * @param out_sig Output signal pointer.
+ * @return UI_ERROR_NONE or simulated OOM.
+ */
+static ui_error_t
+mock_cb_signal_create(struct ui_arena *arena, union ui_signal_payload initial,
+                      enum ui_signal_type type, ui_equality_fn eq,
+                      ui_destructor_fn dtor, enum ui_signal_mode mode,
+                      ui_signal_t **out_sig) {
+  void *dummy = C_MULTIPLATFORM_MALLOC(1);
+  if (!dummy) {
+    return UI_ERROR_OUT_OF_MEMORY;
+  }
+  C_MULTIPLATFORM_FREE(dummy);
+  return (ui_signal_create)(arena, initial, type, eq, dtor, mode, out_sig);
+}
+/** @cond */
+#define ui_signal_create mock_cb_signal_create
 /** @endcond */
 #endif
 
@@ -81,7 +129,7 @@ static ui_error_t pack_config(const struct ui_chat_bubble_config *config,
 
 /* \brief ui_error
  */
-/**
+/*
  * @brief ui_chat_bubble_base_create.
  * @param arena Parameter arena.
  * @param config Parameter config.
@@ -103,16 +151,6 @@ ui_chat_bubble_base_create(struct ui_arena *arena,
   }
 
   rc = ui_arena_alloc(arena, sizeof(struct ui_chat_bubble_base), 8, &ptr);
-#ifdef UI_TEST_MOCK_ALLOC
-  if (rc == UI_ERROR_NONE) {
-    void *dummy = C_MULTIPLATFORM_MALLOC(1);
-    if (!dummy) {
-      rc = UI_ERROR_OUT_OF_MEMORY;
-    } else {
-      C_MULTIPLATFORM_FREE(dummy);
-    }
-  }
-#endif
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
@@ -132,33 +170,15 @@ ui_chat_bubble_base_create(struct ui_arena *arena,
   rc = ui_signal_create(arena, initial_payload, UI_SIGNAL_TYPE_INT32,
                         int_equality, NULL, UI_SIGNAL_MODE_SINGLE_THREADED,
                         &bubble->config_signal);
-#ifdef UI_TEST_MOCK_ALLOC
-  if (rc == UI_ERROR_NONE) {
-    void *dummy = C_MULTIPLATFORM_MALLOC(1);
-    if (!dummy) {
-      rc = UI_ERROR_OUT_OF_MEMORY;
-    } else {
-      C_MULTIPLATFORM_FREE(dummy);
-    }
-  }
-#endif
   if (rc != UI_ERROR_NONE) {
-    goto cleanup;
+    return rc;
   }
 
   *out_bubble = bubble;
   return UI_ERROR_NONE;
-
-cleanup:
-  if (bubble && bubble->config_signal) {
-    rc =
-        ui_error_coalesce_destroy(rc, ui_signal_destroy(bubble->config_signal));
-    bubble->config_signal = NULL;
-  }
-  return rc;
 }
 
-/**
+/*
  * @brief ui_chat_bubble_base_destroy.
  * @param bubble Parameter bubble.
  * @return Return value.
@@ -177,7 +197,7 @@ ui_error_t ui_chat_bubble_base_destroy(struct ui_chat_bubble_base *bubble) {
 
 /* \brief ui_error
  */
-/**
+/*
  * @brief ui_chat_bubble_base_set_config.
  * @param bubble Parameter bubble.
  * @param config Parameter config.
@@ -205,7 +225,7 @@ ui_chat_bubble_base_set_config(struct ui_chat_bubble_base *bubble,
 
 /* \brief ui_error
  */
-/**
+/*
  * @brief ui_chat_bubble_base_get_config_signal.
  * @param bubble Parameter bubble.
  * @param out_signal Parameter out_signal.
@@ -222,7 +242,7 @@ ui_chat_bubble_base_get_config_signal(struct ui_chat_bubble_base *bubble,
 
 /* \brief ui_chat_bubble_base_calculate_text_bounds
  */
-/**
+/*
  * @brief ui_chat_bubble_base_calculate_text_bounds.
  * @param bubble Parameter bubble.
  * @param raw_bounds Parameter raw_bounds.

@@ -36,11 +36,11 @@ static ui_error_t mock_icon_base_create(struct ui_icon_base **out) {
  * @return ui_error_t result code.
  */
 static ui_error_t mock_icon_base_destroy(struct ui_icon_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_media_workspace_mock_fail == 2) {
-    (ui_icon_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_icon_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc, (ui_icon_base_destroy)(b));
 }
 
 /**
@@ -95,11 +95,11 @@ mock_chat_bubble_base_create(struct ui_arena *a,
  * @return ui_error_t result code.
  */
 static ui_error_t mock_chat_bubble_base_destroy(struct ui_chat_bubble_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_media_workspace_mock_fail == 6) {
-    (ui_chat_bubble_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_chat_bubble_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc, (ui_chat_bubble_base_destroy)(b));
 }
 
 /**
@@ -108,11 +108,11 @@ static ui_error_t mock_chat_bubble_base_destroy(struct ui_chat_bubble_base *b) {
  * @return ui_error_t result code.
  */
 static ui_error_t mock_arena_destroy(struct ui_arena *a) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_media_workspace_mock_fail == 7) {
-    (ui_arena_destroy)(a);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_arena_destroy)(a);
+  return ui_error_coalesce_destroy(mock_rc, (ui_arena_destroy)(a));
 }
 
 /**
@@ -133,11 +133,11 @@ static ui_error_t mock_timeline_base_create(struct ui_timeline_base **out) {
  * @return ui_error_t result code.
  */
 static ui_error_t mock_timeline_base_destroy(struct ui_timeline_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_media_workspace_mock_fail == 9) {
-    (ui_timeline_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_timeline_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc, (ui_timeline_base_destroy)(b));
 }
 
 /**
@@ -181,11 +181,11 @@ static ui_error_t mock_file_uploader_init(struct ui_file_uploader_base *b,
  * @return ui_error_t result code.
  */
 static ui_error_t mock_file_uploader_destroy(struct ui_file_uploader_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_media_workspace_mock_fail == 12) {
-    (ui_file_uploader_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_file_uploader_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc, (ui_file_uploader_destroy)(b));
 }
 
 /**
@@ -226,11 +226,12 @@ mock_rich_text_editor_base_create(struct ui_rich_text_editor_base **out,
  */
 static ui_error_t
 mock_rich_text_editor_base_destroy(struct ui_rich_text_editor_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_media_workspace_mock_fail == 15) {
-    (ui_rich_text_editor_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_rich_text_editor_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc,
+                                   (ui_rich_text_editor_base_destroy)(b));
 }
 
 /**
@@ -253,11 +254,11 @@ mock_section_index_base_create(struct ui_section_index_base **out) {
  */
 static ui_error_t
 mock_section_index_base_destroy(struct ui_section_index_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_media_workspace_mock_fail == 17) {
-    (ui_section_index_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_section_index_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc, (ui_section_index_base_destroy)(b));
 }
 
 /**
@@ -311,11 +312,12 @@ mock_dockable_layout_base_create(struct ui_dockable_layout_base **out) {
  */
 static ui_error_t
 mock_dockable_layout_base_destroy(struct ui_dockable_layout_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_media_workspace_mock_fail == 21) {
-    (ui_dockable_layout_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_dockable_layout_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc,
+                                   (ui_dockable_layout_base_destroy)(b));
 }
 
 /** @cond */

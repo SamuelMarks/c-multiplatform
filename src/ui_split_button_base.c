@@ -45,7 +45,6 @@ mock_split_button_parse_css(const char *css,
 /** @cond */
 #define ui_css_parse_stylesheet mock_split_button_parse_css
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_component_set_default_style supporting fault
  * injection.
@@ -66,7 +65,6 @@ mock_split_button_set_default_style(struct ui_component *comp,
 /** @cond */
 #define ui_component_set_default_style mock_split_button_set_default_style
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_component_destroy supporting fault injection.
  *
@@ -75,17 +73,16 @@ mock_split_button_set_default_style(struct ui_component *comp,
  */
 static ui_error_t
 mock_split_button_component_destroy(struct ui_component *comp) {
-  ui_error_t rc = (ui_component_destroy)(comp);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_split_button_mock_destroy_fail != 0) {
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 #undef ui_component_destroy
 /** @cond */
 #define ui_component_destroy mock_split_button_component_destroy
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_button_base_destroy supporting fault injection.
  *
@@ -93,17 +90,16 @@ mock_split_button_component_destroy(struct ui_component *comp) {
  * @return UI_ERROR_UNKNOWN when fault-injected, else real destructor status.
  */
 static ui_error_t mock_split_button_btn_destroy(struct ui_button_base *btn) {
-  ui_error_t rc = (ui_button_base_destroy)(btn);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_split_button_mock_btn_destroy_fail != 0) {
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_button_base_destroy)(btn));
 }
 #undef ui_button_base_destroy
 /** @cond */
 #define ui_button_base_destroy mock_split_button_btn_destroy
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_button_base_get_component supporting fault
  * injection.
@@ -126,7 +122,6 @@ static ui_error_t mock_split_button_get_component(struct ui_button_base *btn,
 /** @cond */
 #define ui_button_base_get_component mock_split_button_get_component
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_dom_node_append_child supporting fault injection.
  *
@@ -148,7 +143,6 @@ static ui_error_t mock_split_button_append_child(struct ui_dom_node *parent,
 /** @cond */
 #define ui_dom_node_append_child mock_split_button_append_child
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_dom_node_destroy supporting fault injection.
  *
@@ -156,11 +150,11 @@ static ui_error_t mock_split_button_append_child(struct ui_dom_node *parent,
  * @return UI_ERROR_UNKNOWN when fault-injected, else real destructor status.
  */
 static ui_error_t mock_split_button_node_destroy(struct ui_dom_node *node) {
-  ui_error_t rc = (ui_dom_node_destroy)(node);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_split_button_mock_node_destroy_fail != 0) {
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_dom_node_destroy)(node));
 }
 #undef ui_dom_node_destroy
 /** @cond */
@@ -215,15 +209,14 @@ split_button_child_detach_destroy(struct ui_dom_node *parent_node,
   struct ui_component *tmp_comp = NULL;
   ui_error_t rc = UI_ERROR_NONE;
 
-  if (!parent_node || !btn) {
+  if (!btn) {
     return UI_ERROR_NONE;
   }
   rc = ui_button_base_get_component(btn, &tmp_comp);
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
-  if (tmp_comp && tmp_comp->shadow_root &&
-      tmp_comp->shadow_root->parent == parent_node) {
+  if (tmp_comp->shadow_root->parent == parent_node) {
     return split_button_remove_child_destroy(parent_node,
                                              tmp_comp->shadow_root);
   }
@@ -255,7 +248,7 @@ split_button_detach_all_destroy(struct ui_dom_node *root_node,
   rc = ui_error_coalesce_destroy(
       rc, split_button_child_detach_destroy(root_node, main_btn));
 
-  if (root_node->first_child || root_node->last_child) {
+  if (root_node->first_child) {
     struct ui_dom_node *child = root_node->first_child;
     while (child) {
       struct ui_dom_node *next = child->next_sibling;
@@ -271,7 +264,7 @@ split_button_detach_all_destroy(struct ui_dom_node *root_node,
   return rc;
 }
 
-/**
+/*
  * @brief Creates a new split button base component.
  *
  * @param out_split_button Pointer to store the component.
@@ -371,8 +364,7 @@ cleanup:
   if (root_node) {
     rc = ui_error_coalesce_destroy(
         rc, split_button_detach_all_destroy(
-                root_node, split_btn ? split_btn->trigger_button : NULL,
-                split_btn ? split_btn->main_button : NULL));
+                root_node, split_btn->trigger_button, split_btn->main_button));
     rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
   }
   if (split_btn) {
@@ -381,7 +373,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a split button base component and all owned sub-components.
  *
  * @param split_button The component to destroy.
@@ -426,7 +418,7 @@ ui_split_button_base_destroy(struct ui_split_button_base *split_button) {
   return rc;
 }
 
-/**
+/*
  * @brief Sets the disabled state of both buttons in the split button.
  *
  * @param split_button The split button component.
@@ -449,7 +441,7 @@ ui_split_button_base_set_disabled(struct ui_split_button_base *split_button,
   return ui_button_base_set_disabled(split_button->trigger_button, disabled);
 }
 
-/**
+/*
  * @brief Gets the primary action button.
  *
  * @param split_button The split button component.
@@ -466,7 +458,7 @@ ui_split_button_base_get_main_button(struct ui_split_button_base *split_button,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Gets the dropdown trigger button.
  *
  * @param split_button The split button component.
@@ -483,24 +475,17 @@ ui_error_t ui_split_button_base_get_trigger_button(
   return UI_ERROR_NONE;
 }
 
-/**
- * @brief Gets the base container component for the split button.
- *
- * @param split_button The split button component.
- * @param out_comp Pointer to store the component.
- * @return UI_ERROR_NONE on success, or UI_ERROR_INVALID_ARGUMENT.
- */
 ui_error_t
 ui_split_button_base_get_component(struct ui_split_button_base *split_button,
-                                   struct ui_component **out_comp) {
-  if (!split_button || !out_comp) {
+                                   struct ui_component **out_component) {
+  if (!split_button || !out_component) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  *out_comp = split_button->component;
+  *out_component = split_button->component;
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Binds the disabled state to a signal.
  *
  * @param widget The split button component.
@@ -517,7 +502,7 @@ ui_split_button_base_bind_disabled(struct ui_split_button_base *widget,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Binds the text state to a signal.
  *
  * @param widget The split button component.

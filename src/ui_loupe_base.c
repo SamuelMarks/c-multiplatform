@@ -24,11 +24,11 @@ int g_loupe_mock_fail = 0;
  * @return Return value.
  */
 static ui_error_t mock_loupe_signal_destroy(ui_signal_t *signal) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_loupe_mock_fail == 1) {
-    (ui_signal_destroy)(signal);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_signal_destroy)(signal);
+  return ui_error_coalesce_destroy(mock_rc, (ui_signal_destroy)(signal));
 }
 #undef ui_signal_destroy
 /** @cond */
@@ -62,13 +62,6 @@ struct ui_loupe_base {
  * @param[out] out_equal Pointer to store the boolean equality result.
  * @return UI_ERROR_NONE on success.
  */
-/**
- * @brief point_equality.
- * @param a Parameter a.
- * @param b Parameter b.
- * @param out_equal Parameter out_equal.
- * @return Return value.
- */
 static ui_error_t point_equality(union ui_signal_payload a,
                                  union ui_signal_payload b,
                                  ui_bool_t *out_equal) {
@@ -81,7 +74,7 @@ static ui_error_t point_equality(union ui_signal_payload a,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Creates a new loupe base widget.
  * @param[in,out] arena The memory arena.
  * @param[in] config The initial configuration (size, magnification).
@@ -136,7 +129,7 @@ ui_error_t ui_loupe_base_create(struct ui_arena *arena,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Destroys a loupe base widget.
  * @param[in,out] loupe The loupe to destroy.
  * @return UI_ERROR_NONE on success.
@@ -156,7 +149,7 @@ ui_error_t ui_loupe_base_destroy(struct ui_loupe_base *loupe) {
   return rc;
 }
 
-/**
+/*
  * @brief Sets the focal point of the loupe, updating the overlay origin signal.
  * @param[in,out] loupe The loupe widget.
  * @param[in] focal_point The new focal coordinates.
@@ -185,7 +178,7 @@ ui_loupe_base_set_focal_point(struct ui_loupe_base *loupe,
   return ui_signal_set(loupe->overlay_origin_signal, payload);
 }
 
-/**
+/*
  * @brief Gets the signal representing the computed top-left origin for the
  * loupe overlay.
  * @param[in] loupe The loupe widget.
@@ -201,7 +194,7 @@ ui_error_t ui_loupe_base_get_overlay_origin_signal(struct ui_loupe_base *loupe,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Retrieves the current focal point of the loupe.
  * @param[in] loupe The loupe widget.
  * @param[out] out_focal_point Pointer to store the focal point.
@@ -216,7 +209,7 @@ ui_error_t ui_loupe_base_get_focal_point(const struct ui_loupe_base *loupe,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets the visibility state of the loupe.
  * @param[in,out] loupe The loupe widget.
  * @param[in] visible The boolean visibility state.
@@ -231,7 +224,7 @@ ui_error_t ui_loupe_base_set_visible(struct ui_loupe_base *loupe,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets the magnification scale level of the loupe.
  * @param[in,out] loupe The loupe widget.
  * @param[in] magnification_level The new magnification level.

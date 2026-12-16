@@ -68,7 +68,7 @@ extern int (*g_mock_pclose_fn)(FILE *);
 #define PCLOSE_CMD(stream) pclose(stream)
 #endif
 
-/**
+/*
  * @brief ui_clipboard_set_text.
  * @param text Parameter text.
  * @return Return value.
@@ -167,7 +167,7 @@ fallback:
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_clipboard_get_text.
  * @param out_text Parameter out_text.
  * @return Return value.
@@ -318,7 +318,7 @@ fallback:
   return UI_ERROR_UNSUPPORTED;
 }
 
-/**
+/*
  * @brief ui_clipboard_free_text.
  * @param text Parameter text.
  * @return Return value.

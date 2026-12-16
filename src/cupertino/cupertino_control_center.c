@@ -41,7 +41,6 @@ static ui_error_t mock_button_base_create(struct ui_button_base **out_base) {
 /** @cond */
 #define ui_button_base_create mock_button_base_create
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_slider_base_create.
  * @param out_base Output slider base pointer.
@@ -60,41 +59,38 @@ mock_slider_base_create(struct ui_slider_base **out_base,
 /** @cond */
 #define ui_slider_base_create mock_slider_base_create
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_button_base_destroy.
  * @param button Button base pointer.
  * @return UI_ERROR_NONE or mocked error.
  */
 static ui_error_t mock_button_base_destroy(struct ui_button_base *button) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_cupertino_control_center_mock_button_destroy_fail) {
-    (ui_button_base_destroy)(button);
-    return UI_ERROR_INVALID_ARGUMENT;
+    mock_rc = UI_ERROR_INVALID_ARGUMENT;
   }
-  return (ui_button_base_destroy)(button);
+  return ui_error_coalesce_destroy(mock_rc, (ui_button_base_destroy)(button));
 }
 #undef ui_button_base_destroy
 /** @cond */
 #define ui_button_base_destroy mock_button_base_destroy
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_slider_base_destroy.
  * @param slider Slider base pointer.
  * @return UI_ERROR_NONE or mocked error.
  */
 static ui_error_t mock_slider_base_destroy(struct ui_slider_base *slider) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_cupertino_control_center_mock_slider_destroy_fail) {
-    (ui_slider_base_destroy)(slider);
-    return UI_ERROR_INVALID_ARGUMENT;
+    mock_rc = UI_ERROR_INVALID_ARGUMENT;
   }
-  return (ui_slider_base_destroy)(slider);
+  return ui_error_coalesce_destroy(mock_rc, (ui_slider_base_destroy)(slider));
 }
 #undef ui_slider_base_destroy
 /** @cond */
 #define ui_slider_base_destroy mock_slider_base_destroy
 /** @endcond */
-
 /**
  * @brief Mock wrapper for cupertino_haptic_impact.
  * @param style Haptic impact style.
@@ -128,7 +124,11 @@ mock_cupertino_haptic_impact(enum cupertino_haptic_impact_style style,
 /** @brief CUPERTINO_CC_EXPANDED_SLIDER_HEIGHT macro definition. */
 #define CUPERTINO_CC_EXPANDED_SLIDER_HEIGHT 180.0f
 
-/** @brief cupertino_control_center_update_geometry function. */
+/**
+ * @brief cupertino_control_center_update_geometry function.
+ * @param module Parameter `module`.
+ * @return Result of `cupertino_control_center_update_geometry` (`ui_error_t`).
+ */
 static ui_error_t cupertino_control_center_update_geometry(
     struct cupertino_control_center_module *module) {
 #ifdef UI_TEST_MOCK_ALLOC
@@ -171,7 +171,12 @@ static ui_error_t cupertino_control_center_update_geometry(
   return UI_ERROR_NONE;
 }
 
-/** @brief cupertino_control_center_update_appearance function. */
+/**
+ * @brief cupertino_control_center_update_appearance function.
+ * @param module Parameter `module`.
+ * @return Result of `cupertino_control_center_update_appearance`
+ * (`ui_error_t`).
+ */
 static ui_error_t cupertino_control_center_update_appearance(
     struct cupertino_control_center_module *module) {
 #ifdef UI_TEST_MOCK_ALLOC

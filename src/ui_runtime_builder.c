@@ -81,13 +81,6 @@ static ui_error_t mock_rtb_format(char *dest, size_t dest_size, const char *fmt,
 /** @cond */
 #define ui_safe_string_format mock_rtb_format
 /** @endcond */
-
-/**
- * @brief mock_rtb_signal_get.
- * @param sig Parameter sig.
- * @param payload Parameter payload.
- * @return Return value.
- */
 static ui_error_t mock_rtb_signal_get(struct ui_signal *sig,
                                       union ui_signal_payload *payload) {
   if (g_rtb_mock_signal_get_fail != 0) {
@@ -99,12 +92,6 @@ static ui_error_t mock_rtb_signal_get(struct ui_signal *sig,
 /** @cond */
 #define ui_signal_get mock_rtb_signal_get
 /** @endcond */
-
-/**
- * @brief mock_rtb_validators_required.
- * @param out_vfn Parameter out_vfn.
- * @return Return value.
- */
 static ui_error_t mock_rtb_validators_required(ui_validator_fn *out_vfn) {
   if (g_rtb_mock_req_val_fail != 0) {
     return UI_ERROR_UNKNOWN;
@@ -115,12 +102,6 @@ static ui_error_t mock_rtb_validators_required(ui_validator_fn *out_vfn) {
 /** @cond */
 #define ui_validators_required mock_rtb_validators_required
 /** @endcond */
-
-/**
- * @brief mock_rtb_validators_pattern.
- * @param out_vfn Parameter out_vfn.
- * @return Return value.
- */
 static ui_error_t mock_rtb_validators_pattern(ui_validator_fn *out_vfn) {
   if (g_rtb_mock_pat_val_fail != 0) {
     return UI_ERROR_UNKNOWN;
@@ -131,12 +112,6 @@ static ui_error_t mock_rtb_validators_pattern(ui_validator_fn *out_vfn) {
 /** @cond */
 #define ui_validators_pattern mock_rtb_validators_pattern
 /** @endcond */
-
-/**
- * @brief mock_rtb_validators_min_length.
- * @param out_vfn Parameter out_vfn.
- * @return Return value.
- */
 static ui_error_t mock_rtb_validators_min_length(ui_validator_fn *out_vfn) {
   if (g_rtb_mock_min_val_fail != 0) {
     return UI_ERROR_UNKNOWN;
@@ -147,12 +122,6 @@ static ui_error_t mock_rtb_validators_min_length(ui_validator_fn *out_vfn) {
 /** @cond */
 #define ui_validators_min_length mock_rtb_validators_min_length
 /** @endcond */
-
-/**
- * @brief mock_rtb_validators_max_length.
- * @param out_vfn Parameter out_vfn.
- * @return Return value.
- */
 static ui_error_t mock_rtb_validators_max_length(ui_validator_fn *out_vfn) {
   if (g_rtb_mock_max_val_fail != 0) {
     return UI_ERROR_UNKNOWN;
@@ -163,14 +132,6 @@ static ui_error_t mock_rtb_validators_max_length(ui_validator_fn *out_vfn) {
 /** @cond */
 #define ui_validators_max_length mock_rtb_validators_max_length
 /** @endcond */
-
-/**
- * @brief ui_test_rtb_mock_format.
- * @param dest Parameter dest.
- * @param dest_size Parameter dest_size.
- * @param fmt Parameter fmt.
- * @return Return value.
- */
 ui_error_t ui_test_rtb_mock_format(char *dest, size_t dest_size,
                                    const char *fmt);
 ui_error_t ui_test_rtb_mock_format(char *dest, size_t dest_size,
@@ -214,6 +175,7 @@ struct rtb_node_record {
  */
 struct rtb_cleanup_ctx {
   struct rtb_node_record inline_recs[RTB_INLINE_RECORD_CAP]; /**< Stack array */
+  struct rtb_node_record *recs;               /**< Active record array */
   struct rtb_node_record *heap_recs;          /**< Heap array if count > 64 */
   size_t count;                               /**< Number of recorded nodes */
   size_t heap_cap;                            /**< Capacity of heap_recs */
@@ -269,13 +231,6 @@ rtb_vtable_instance_destroy(const struct ui_component_vtable *vtable,
 }
 
 /**
- * @def RTB_GET_RECORD
- * @brief Resolves a pointer to the rollback record at the given index.
- */
-#define RTB_GET_RECORD(cctx, idx)                                              \
-  ((cctx)->heap_recs ? &(cctx)->heap_recs[(idx)] : &(cctx)->inline_recs[(idx)])
-
-/**
  * @brief Tears down a single rollback node record.
  * @param rec Record to tear down.
  * @param prev_rc Previous error code to preserve via coalescing.
@@ -290,13 +245,13 @@ static ui_error_t rtb_teardown_record_destroy(struct rtb_node_record *rec,
     rec->bound_ctrl = NULL;
   }
 
-  if (rec->was_attached && rec->dom_root && rec->dom_root->parent) {
+  if (rec->was_attached && rec->dom_root->parent) {
     rc = ui_error_coalesce_destroy(
         rc, rtb_detach_dom_destroy(rec->dom_root->parent, rec->dom_root));
     rec->was_attached = 0;
   }
 
-  if (rec->vtable && rec->vtable->destroy) {
+  if (rec->vtable->destroy) {
     rc = ui_error_coalesce_destroy(
         rc, rtb_vtable_instance_destroy(rec->vtable, rec->instance));
   } else if (rec->dom_root) {
@@ -320,10 +275,8 @@ static ui_error_t rtb_teardown_from_destroy(struct rtb_cleanup_ctx *cctx,
                                             ui_error_t prev_rc) {
   ui_error_t rc = prev_rc;
   while (cctx->count > start_idx) {
-    struct rtb_node_record *rec;
     cctx->count--;
-    rec = RTB_GET_RECORD(cctx, cctx->count);
-    rc = rtb_teardown_record_destroy(rec, rc);
+    rc = rtb_teardown_record_destroy(&cctx->recs[cctx->count], rc);
   }
   return rc;
 }
@@ -360,6 +313,7 @@ static ui_error_t rtb_record_node(struct rtb_cleanup_ctx *cctx,
     memcpy(arr, cctx->inline_recs,
            RTB_INLINE_RECORD_CAP * sizeof(struct rtb_node_record));
     cctx->heap_recs = arr;
+    cctx->recs = arr;
     cctx->heap_cap = new_cap;
   } else if (cctx->heap_recs && cctx->count >= cctx->heap_cap) {
     size_t new_cap = cctx->heap_cap * 2;
@@ -376,10 +330,11 @@ static ui_error_t rtb_record_node(struct rtb_cleanup_ctx *cctx,
       return rtb_teardown_record_destroy(&tmp, UI_ERROR_OUT_OF_MEMORY);
     }
     cctx->heap_recs = arr;
+    cctx->recs = arr;
     cctx->heap_cap = new_cap;
   }
 
-  rec = RTB_GET_RECORD(cctx, cctx->count);
+  rec = &cctx->recs[cctx->count];
   rec->vtable = vtable;
   rec->instance = instance;
   rec->dom_root = dom_root;
@@ -481,7 +436,7 @@ static ui_error_t build_tree_internal(
       if (rc != UI_ERROR_NONE) {
         goto cleanup;
       }
-      RTB_GET_RECORD(cctx, rec_idx)->bound_ctrl = ctrl;
+      cctx->recs[rec_idx].bound_ctrl = ctrl;
 
       /* Attach validators to form control */
       val_def = node->validators;
@@ -652,13 +607,13 @@ static ui_error_t build_tree_internal(
         if (rc != UI_ERROR_NONE) {
           goto cleanup;
         }
-        RTB_GET_RECORD(cctx, child_rec_idx)->was_attached = 1;
+        cctx->recs[child_rec_idx].was_attached = 1;
       } else if (dom_root) {
         rc = ui_dom_node_append_child(dom_root, child_dom);
         if (rc != UI_ERROR_NONE) {
           goto cleanup;
         }
-        RTB_GET_RECORD(cctx, child_rec_idx)->was_attached = 1;
+        cctx->recs[child_rec_idx].was_attached = 1;
       } else {
         /* Headless parent cannot attach child_dom; tear down orphaned child */
         rc = rtb_teardown_from_destroy(cctx, child_rec_idx, UI_ERROR_NONE);
@@ -707,6 +662,7 @@ ui_error_t ui_runtime_build_tree(const struct ui_runtime_node *node,
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
+  cctx.recs = cctx.inline_recs;
   cctx.heap_recs = NULL;
   cctx.count = 0;
   cctx.heap_cap = 0;
@@ -744,7 +700,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Sets simulated canvas sandbox dimensions on a preview viewport DOM
  * node.
  *

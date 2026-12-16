@@ -40,7 +40,6 @@ static ui_error_t mock_scaffold_set_tag_name(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_set_tag_name mock_scaffold_set_tag_name
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_dom_node_set_attribute supporting fault injection.
  *
@@ -60,7 +59,6 @@ static ui_error_t mock_scaffold_set_attribute(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_set_attribute mock_scaffold_set_attribute
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_dom_node_append_child supporting fault injection.
  *
@@ -162,13 +160,13 @@ static ui_error_t create_slot(struct ui_dom_node *parent, const char *slot_name,
   slot = NULL;
 
 cleanup:
-  if (slot && !slot->parent) {
+  if (slot) {
     rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(slot));
   }
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a base scaffold component after detaching borrowed slot child
  * shadow roots.
  *
@@ -279,7 +277,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Sets the top app bar component of the scaffold, detaching any prior
  * slot occupant first.
  *
@@ -291,8 +289,7 @@ ui_error_t ui_scaffold_base_set_top_bar(struct ui_scaffold_base *scaffold,
                                         struct ui_component *top_bar) {
   ui_error_t rc = UI_ERROR_NONE;
 
-  if (!scaffold || !top_bar || !scaffold->slot_top_bar ||
-      !top_bar->shadow_root) {
+  if (!scaffold || !top_bar || !top_bar->shadow_root) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
@@ -303,7 +300,7 @@ ui_error_t ui_scaffold_base_set_top_bar(struct ui_scaffold_base *scaffold,
       ui_dom_node_append_child(scaffold->slot_top_bar, top_bar->shadow_root));
 }
 
-/**
+/*
  * @brief Sets the main content component of the scaffold, detaching any prior
  * slot occupant first.
  *
@@ -315,8 +312,7 @@ ui_error_t ui_scaffold_base_set_main_content(struct ui_scaffold_base *scaffold,
                                              struct ui_component *content) {
   ui_error_t rc = UI_ERROR_NONE;
 
-  if (!scaffold || !content || !scaffold->slot_main_content ||
-      !content->shadow_root) {
+  if (!scaffold || !content || !content->shadow_root) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 

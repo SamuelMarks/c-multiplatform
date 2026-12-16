@@ -35,7 +35,6 @@ mock_cupertino_spring_get_preset(enum cupertino_spring_preset preset,
 /** @cond */
 #define cupertino_spring_get_preset mock_cupertino_spring_get_preset
 /** @endcond */
-
 /**
  * @brief Mock wrapper for cupertino_spring_evaluate.
  * @param config Spring configuration.
@@ -59,7 +58,12 @@ mock_cupertino_spring_evaluate(const struct cupertino_spring_config *config,
 /** @endcond */
 #endif /* UI_TEST_MOCK_ALLOC */
 
-/** @brief cupertino_fullscreen_dialog_update_parent_transform function. */
+/**
+ * @brief cupertino_fullscreen_dialog_update_parent_transform function.
+ * @param dialog Parameter `dialog`.
+ * @return Result of `cupertino_fullscreen_dialog_update_parent_transform`
+ * (`ui_error_t`).
+ */
 static ui_error_t cupertino_fullscreen_dialog_update_parent_transform(
     struct cupertino_fullscreen_dialog *dialog) {
   float p;

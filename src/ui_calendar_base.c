@@ -170,7 +170,7 @@ static int get_calendar_day_of_week(int year, int month, int day) {
   return (year + year / 4 - year / 100 + year / 400 + t[month - 1] + day) % 7;
 }
 
-/**
+/*
  * @brief Checks if a year is a leap year.
  * @param year Year to check.
  * @param out_is_leap Output pointer receiving 1 if leap year, 0 otherwise.
@@ -184,7 +184,7 @@ ui_error_t ui_calendar_is_leap_year(int year, int *out_is_leap) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_calendar_days_in_month.
  * @param year Parameter year.
  * @param month Parameter month.
@@ -199,7 +199,7 @@ ui_error_t ui_calendar_days_in_month(int year, int month, int *out_days) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_calendar_get_day_of_week.
  * @param year Parameter year.
  * @param month Parameter month.
@@ -219,7 +219,7 @@ ui_error_t ui_calendar_get_day_of_week(int year, int month, int day,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_calendar_base_create.
  * @param out_calendar Parameter out_calendar.
  * @param out_cva Parameter out_cva.
@@ -255,7 +255,7 @@ ui_error_t ui_calendar_base_create(struct ui_calendar_base **out_calendar,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_calendar_base_destroy.
  * @param calendar Parameter calendar.
  * @return Return value.
@@ -268,7 +268,7 @@ ui_error_t ui_calendar_base_destroy(struct ui_calendar_base *calendar) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_calendar_base_set_start_of_week.
  * @param calendar Parameter calendar.
  * @param start_day Parameter start_day.
@@ -286,7 +286,7 @@ ui_error_t ui_calendar_base_set_start_of_week(struct ui_calendar_base *calendar,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_calendar_base_set_min_date.
  * @param calendar Parameter calendar.
  * @param min_date Parameter min_date.
@@ -306,7 +306,7 @@ ui_error_t ui_calendar_base_set_min_date(struct ui_calendar_base *calendar,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_calendar_base_set_max_date.
  * @param calendar Parameter calendar.
  * @param max_date Parameter max_date.
@@ -326,7 +326,7 @@ ui_error_t ui_calendar_base_set_max_date(struct ui_calendar_base *calendar,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_calendar_base_set_view_month.
  * @param calendar Parameter calendar.
  * @param year Parameter year.
@@ -355,7 +355,7 @@ ui_error_t ui_calendar_base_set_view_month(struct ui_calendar_base *calendar,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_calendar_base_get_view_month.
  * @param calendar Parameter calendar.
  * @param out_year Parameter out_year.
@@ -389,7 +389,7 @@ static int compare_dates(const struct ui_date *d1, const struct ui_date *d2) {
   return d1->day - d2->day;
 }
 
-/**
+/*
  * @brief ui_calendar_base_select_date.
  * @param calendar Parameter calendar.
  * @param date Parameter date.
@@ -455,7 +455,7 @@ ui_error_t ui_calendar_base_select_date(struct ui_calendar_base *calendar,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_calendar_base_get_selected_date.
  * @param calendar Parameter calendar.
  * @param out_date Parameter out_date.
@@ -474,7 +474,7 @@ ui_calendar_base_get_selected_date(const struct ui_calendar_base *calendar,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_calendar_base_clear_selection.
  * @param calendar Parameter calendar.
  * @return Return value.
@@ -498,7 +498,7 @@ ui_error_t ui_calendar_base_clear_selection(struct ui_calendar_base *calendar) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_calendar_base_set_on_select.
  * @param calendar Parameter calendar.
  * @param on_select Parameter on_select.
@@ -516,7 +516,7 @@ ui_error_t ui_calendar_base_set_on_select(struct ui_calendar_base *calendar,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_calendar_base_get_month_grid.
  * @param calendar Parameter calendar.
  * @param out_grid Parameter out_grid.

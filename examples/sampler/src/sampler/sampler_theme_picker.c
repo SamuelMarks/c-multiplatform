@@ -41,7 +41,7 @@ static sampler_error_t sampler_from_ui_error(ui_error_t u_rc,
                                           : fallback;
 }
 
-/**
+/*
  * @brief Creates the Theme Picker Modal Bottom Sheet.
  *
  * @param engine UI engine instance.
@@ -96,7 +96,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Retrieves the root DOM node of the theme picker bottom sheet.
  *
  * @param picker Theme picker instance.
@@ -114,7 +114,7 @@ sampler_theme_picker_get_root(const struct sampler_theme_picker *picker,
   return SAMPLER_SUCCESS;
 }
 
-/**
+/*
  * @brief Destroys the theme picker and its underlying Material 3 bottom sheet.
  *
  * @param picker Pointer to theme picker pointer (set to NULL on completion).

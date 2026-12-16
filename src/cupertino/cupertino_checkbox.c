@@ -34,7 +34,12 @@ mock_checkbox_base_get_state(struct ui_checkbox_base *base,
 /** @endcond */
 #endif
 
-/** @brief cupertino_checkbox_cva_write_value function. */
+/**
+ * @brief cupertino_checkbox_cva_write_value function.
+ * @param component Parameter `component`.
+ * @param value Parameter `value`.
+ * @return Result of `cupertino_checkbox_cva_write_value` (`ui_error_t`).
+ */
 static ui_error_t
 cupertino_checkbox_cva_write_value(void *component,
                                    union ui_signal_payload value) {
@@ -50,7 +55,12 @@ cupertino_checkbox_cva_write_value(void *component,
   return cupertino_checkbox_set_state(cb, st);
 }
 
-/** @brief cupertino_checkbox_cva_set_disabled_state function. */
+/**
+ * @brief cupertino_checkbox_cva_set_disabled_state function.
+ * @param component Parameter `component`.
+ * @param is_disabled Parameter `is_disabled`.
+ * @return Result of `cupertino_checkbox_cva_set_disabled_state` (`ui_error_t`).
+ */
 static ui_error_t
 cupertino_checkbox_cva_set_disabled_state(void *component,
                                           ui_bool_t is_disabled) {

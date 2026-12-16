@@ -68,7 +68,7 @@ static ui_error_t parse_geometry_box(const char *str,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_css_parse_shape_inside.
  * @param str Parameter str.
  * @param out_shape Parameter out_shape.

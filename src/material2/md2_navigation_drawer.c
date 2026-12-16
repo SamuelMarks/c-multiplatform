@@ -45,7 +45,12 @@ struct md2_navigation_drawer {
   void *user_data;                           /**< user_data field. */
 };
 
-/** @brief on_base_close function. */
+/**
+ * @brief on_base_close function.
+ * @param sidenav Parameter `sidenav`.
+ * @param user_data Parameter `user_data`.
+ * @return Result of `on_base_close` (`ui_error_t`).
+ */
 static ui_error_t on_base_close(struct ui_sidenav_base *sidenav,
                                 void *user_data) {
   struct md2_navigation_drawer *drawer;

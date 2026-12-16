@@ -63,9 +63,7 @@ ui_error_t md3_slider_create(struct ui_engine *engine,
   return UI_ERROR_NONE;
 
 cleanup:
-  if (s) {
-    md3_slider_destroy(s);
-  }
+  rc = ui_error_coalesce_destroy(rc, md3_slider_destroy(s));
   return rc;
 }
 
@@ -191,9 +189,7 @@ ui_error_t md3_range_slider_create(struct ui_engine *engine, float min,
   return UI_ERROR_NONE;
 
 cleanup:
-  if (rs) {
-    md3_range_slider_destroy(rs);
-  }
+  rc = ui_error_coalesce_destroy(rc, md3_range_slider_destroy(rs));
   return rc;
 }
 

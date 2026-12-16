@@ -14,7 +14,7 @@
 #define UI_TOKEN_INITIAL_CAPACITY 64
 /** @endcond */
 
-/**
+/*
  * @brief ui_design_token_dict_init.
  * @param arena Parameter arena.
  * @param out_dict Parameter out_dict.
@@ -162,7 +162,7 @@ static ui_error_t get_or_create_token(struct ui_design_token_dict *dict,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_design_token_set_color.
  * @param dict Parameter dict.
  * @param name Parameter name.
@@ -189,7 +189,7 @@ ui_error_t ui_design_token_set_color(struct ui_design_token_dict *dict,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_design_token_set_number.
  * @param dict Parameter dict.
  * @param name Parameter name.
@@ -216,7 +216,7 @@ ui_error_t ui_design_token_set_number(struct ui_design_token_dict *dict,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_design_token_set_string.
  * @param dict Parameter dict.
  * @param name Parameter name.
@@ -249,7 +249,7 @@ ui_error_t ui_design_token_set_string(struct ui_design_token_dict *dict,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_design_token_set_alias.
  * @param dict Parameter dict.
  * @param name Parameter name.
@@ -316,7 +316,7 @@ static ui_error_t resolve_token(const struct ui_design_token_dict *dict,
   return UI_ERROR_UNKNOWN; /* Cycle or max depth reached */
 }
 
-/**
+/*
  * @brief ui_design_token_get_color.
  * @param dict Parameter dict.
  * @param name Parameter name.
@@ -345,7 +345,7 @@ ui_error_t ui_design_token_get_color(const struct ui_design_token_dict *dict,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Retrieves a resolved numeric design token value.
  * @param dict Design token dictionary.
  * @param name Token name to resolve.

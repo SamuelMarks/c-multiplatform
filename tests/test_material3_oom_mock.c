@@ -157,6 +157,15 @@ TEST test_md3_oom_fab(void) {
 #endif
 
 #ifdef UI_TEST_MOCK_ALLOC
+  /* Warm up any one-time global buffers (e.g. WebAssembly web bridge buffer) */
+  g_malloc_fail_countdown = -1;
+  rc = md3_fab_create(dummy_engine, MD3_FAB_SIZE_REGULAR, MD3_FAB_PRIMARY,
+                      "add", "Add", &fab);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  rc = md3_fab_destroy(fab);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  fab = NULL;
+
   g_malloc_fail_countdown = -1;
   g_malloc_called = 0;
   rc = md3_fab_create(dummy_engine, MD3_FAB_SIZE_REGULAR, MD3_FAB_PRIMARY,

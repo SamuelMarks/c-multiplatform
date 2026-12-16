@@ -41,7 +41,6 @@ static ui_error_t mock_section_index_append_child(struct ui_dom_node *parent,
 /** @cond */
 #define ui_dom_node_append_child mock_section_index_append_child
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_dom_node_remove_child supporting fault injection.
  *
@@ -63,7 +62,6 @@ static ui_error_t mock_section_index_remove_child(struct ui_dom_node *parent,
 /** @cond */
 #define ui_dom_node_remove_child mock_section_index_remove_child
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_component_set_default_style supporting fault
  * injection.
@@ -84,7 +82,6 @@ mock_section_index_set_style(struct ui_component *comp,
 /** @cond */
 #define ui_component_set_default_style mock_section_index_set_style
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_component_destroy supporting fault injection.
  *
@@ -92,11 +89,11 @@ mock_section_index_set_style(struct ui_component *comp,
  * @return UI_ERROR_UNKNOWN when fault-injected, else real destructor status.
  */
 static ui_error_t mock_section_index_comp_destroy(struct ui_component *comp) {
-  ui_error_t rc = (ui_component_destroy)(comp);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_section_index_mock_comp_destroy_fail != 0) {
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 #undef ui_component_destroy
 /** @cond */
@@ -220,7 +217,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a section index component and all owned item DOM nodes.
  *
  * @param index The section index to destroy.
@@ -237,8 +234,7 @@ ui_error_t ui_section_index_base_destroy(struct ui_section_index_base *index) {
   if (index->item_nodes) {
     for (k = 0; k < index->count; ++k) {
       if (index->item_nodes[k]) {
-        if (index->component && index->component->shadow_root &&
-            index->item_nodes[k]->parent == index->component->shadow_root) {
+        if (index->item_nodes[k]->parent == index->component->shadow_root) {
           ui_error_t rm_err = section_index_detach_child_destroy(
               index->component->shadow_root, index->item_nodes[k]);
           if (rm_err == UI_ERROR_NONE) {
@@ -247,7 +243,7 @@ ui_error_t ui_section_index_base_destroy(struct ui_section_index_base *index) {
           } else {
             rc = ui_error_coalesce_destroy(rc, rm_err);
           }
-        } else if (!index->item_nodes[k]->parent) {
+        } else {
           rc = ui_error_coalesce_destroy(
               rc, ui_dom_node_destroy(index->item_nodes[k]));
         }
@@ -284,7 +280,7 @@ ui_section_index_base_get_component(struct ui_section_index_base *index,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets the sections (labels) for the index, destroying any replaced item
  * DOM nodes.
  *
@@ -380,29 +376,25 @@ ui_section_index_base_set_sections(struct ui_section_index_base *index,
   return UI_ERROR_NONE;
 
 cleanup:
-  if (text_node && !text_node->parent) {
+  if (text_node) {
     rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(text_node));
   }
-  if (node && !node->parent) {
+  if (node) {
     rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(node));
   }
-  if (index->item_nodes) {
-    for (j = 0; j < i; ++j) {
-      if (index->item_nodes[j]) {
-        ui_error_t rm_err = section_index_detach_child_destroy(
-            index->component->shadow_root, index->item_nodes[j]);
-        if (rm_err == UI_ERROR_NONE) {
-          rc = ui_error_coalesce_destroy(
-              rc, ui_dom_node_destroy(index->item_nodes[j]));
-        } else {
-          rc = ui_error_coalesce_destroy(rc, rm_err);
-        }
-        index->item_nodes[j] = NULL;
-      }
+  for (j = 0; j < i; ++j) {
+    ui_error_t rm_err = section_index_detach_child_destroy(
+        index->component->shadow_root, index->item_nodes[j]);
+    if (rm_err == UI_ERROR_NONE) {
+      rc = ui_error_coalesce_destroy(rc,
+                                     ui_dom_node_destroy(index->item_nodes[j]));
+    } else {
+      rc = ui_error_coalesce_destroy(rc, rm_err);
     }
-    C_MULTIPLATFORM_FREE(index->item_nodes);
-    index->item_nodes = NULL;
+    index->item_nodes[j] = NULL;
   }
+  C_MULTIPLATFORM_FREE(index->item_nodes);
+  index->item_nodes = NULL;
   return rc;
 }
 

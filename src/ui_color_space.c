@@ -200,7 +200,7 @@ static float math_clamp(float v, float min, float max) {
   return v;
 }
 
-/**
+/*
  * @brief ui_color_argb_to_cam16.
  * @param argb Parameter argb.
  * @param out_cam16 Parameter out_cam16.
@@ -232,7 +232,7 @@ ui_error_t ui_color_argb_to_cam16(ui_color_t argb,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_color_cam16_to_argb.
  * @param cam16 Parameter cam16.
  * @param out_argb Parameter out_argb.
@@ -259,7 +259,7 @@ ui_error_t ui_color_cam16_to_argb(const struct ui_color_cam16 *cam16,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_color_argb_to_hct.
  * @param argb Parameter argb.
  * @param out_hct Parameter out_hct.
@@ -288,7 +288,7 @@ ui_error_t ui_color_argb_to_hct(ui_color_t argb, struct ui_color_hct *out_hct) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_color_hct_to_argb.
  * @param hct Parameter hct.
  * @param out_argb Parameter out_argb.

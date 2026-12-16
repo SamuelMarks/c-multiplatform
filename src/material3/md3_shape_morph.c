@@ -19,6 +19,11 @@
 /**
  * @brief Helper to generate parametric radial shapes with modulated radius
  * r(theta).
+ * @param vertex_count Parameter `vertex_count`.
+ * @param radius_fn Parameter `radius_fn`.
+ * @param ctx Parameter `ctx`.
+ * @param vertices Parameter `vertices`.
+ * @return Result of `generate_radial_shape` (`ui_error_t`).
  */
 static ui_error_t
 generate_radial_shape(size_t vertex_count,
@@ -39,7 +44,12 @@ generate_radial_shape(size_t vertex_count,
   return UI_ERROR_NONE;
 }
 
-/** @brief calc_circle_radius function. */
+/**
+ * @brief calc_circle_radius function.
+ * @param angle Parameter `angle`.
+ * @param ctx Parameter `ctx`.
+ * @return Result of `calc_circle_radius` (`float`).
+ */
 static float calc_circle_radius(float angle, void *ctx) {
   float unused_angle = angle;
   void *unused_ctx = ctx;
@@ -48,7 +58,12 @@ static float calc_circle_radius(float angle, void *ctx) {
   return 1.0f;
 }
 
-/** @brief calc_star_radius function. */
+/**
+ * @brief calc_star_radius function.
+ * @param angle Parameter `angle`.
+ * @param ctx Parameter `ctx`.
+ * @return Result of `calc_star_radius` (`float`).
+ */
 static float calc_star_radius(float angle, void *ctx) {
   int points;
   float p;
@@ -62,63 +77,108 @@ static float calc_star_radius(float angle, void *ctx) {
   return 0.45f + 0.55f * (1.0f - (mod / p));
 }
 
-/** @brief calc_scallop_radius function. */
+/**
+ * @brief calc_scallop_radius function.
+ * @param angle Parameter `angle`.
+ * @param ctx Parameter `ctx`.
+ * @return Result of `calc_scallop_radius` (`float`).
+ */
 static float calc_scallop_radius(float angle, void *ctx) {
   int lobes;
   lobes = *(int *)ctx;
   return 0.8f + 0.2f * (float)cos(lobes * angle);
 }
 
-/** @brief calc_clover_radius function. */
+/**
+ * @brief calc_clover_radius function.
+ * @param angle Parameter `angle`.
+ * @param ctx Parameter `ctx`.
+ * @return Result of `calc_clover_radius` (`float`).
+ */
 static float calc_clover_radius(float angle, void *ctx) {
   int leaves;
   leaves = *(int *)ctx;
   return 0.7f + 0.3f * (float)cos(leaves * angle);
 }
 
-/** @brief calc_flower_radius function. */
+/**
+ * @brief calc_flower_radius function.
+ * @param angle Parameter `angle`.
+ * @param ctx Parameter `ctx`.
+ * @return Result of `calc_flower_radius` (`float`).
+ */
 static float calc_flower_radius(float angle, void *ctx) {
   int petals;
   petals = *(int *)ctx;
   return (float)(0.6f + 0.4f * fabs(cos(0.5 * petals * angle)));
 }
 
-/** @brief calc_burst_radius function. */
+/**
+ * @brief calc_burst_radius function.
+ * @param angle Parameter `angle`.
+ * @param ctx Parameter `ctx`.
+ * @return Result of `calc_burst_radius` (`float`).
+ */
 static float calc_burst_radius(float angle, void *ctx) {
   void *unused_ctx = ctx;
   ctx = unused_ctx;
   return 0.75f + 0.25f * (float)sin(16.0f * angle);
 }
 
-/** @brief calc_sunny_radius function. */
+/**
+ * @brief calc_sunny_radius function.
+ * @param angle Parameter `angle`.
+ * @param ctx Parameter `ctx`.
+ * @return Result of `calc_sunny_radius` (`float`).
+ */
 static float calc_sunny_radius(float angle, void *ctx) {
   void *unused_ctx = ctx;
   ctx = unused_ctx;
   return 0.7f + 0.3f * (float)cos(8.0f * angle);
 }
 
-/** @brief calc_cookie_radius function. */
+/**
+ * @brief calc_cookie_radius function.
+ * @param angle Parameter `angle`.
+ * @param ctx Parameter `ctx`.
+ * @return Result of `calc_cookie_radius` (`float`).
+ */
 static float calc_cookie_radius(float angle, void *ctx) {
   void *unused_ctx = ctx;
   ctx = unused_ctx;
   return 0.85f + 0.15f * (float)sin(9.0f * angle);
 }
 
-/** @brief calc_puff_radius function. */
+/**
+ * @brief calc_puff_radius function.
+ * @param angle Parameter `angle`.
+ * @param ctx Parameter `ctx`.
+ * @return Result of `calc_puff_radius` (`float`).
+ */
 static float calc_puff_radius(float angle, void *ctx) {
   void *unused_ctx = ctx;
   ctx = unused_ctx;
   return 0.8f + 0.2f * (float)cos(5.0f * angle);
 }
 
-/** @brief calc_wave_radius function. */
+/**
+ * @brief calc_wave_radius function.
+ * @param angle Parameter `angle`.
+ * @param ctx Parameter `ctx`.
+ * @return Result of `calc_wave_radius` (`float`).
+ */
 static float calc_wave_radius(float angle, void *ctx) {
   void *unused_ctx = ctx;
   ctx = unused_ctx;
   return 0.85f + 0.15f * (float)sin(3.0f * angle);
 }
 
-/** @brief calc_regular_polygon_radius function. */
+/**
+ * @brief calc_regular_polygon_radius function.
+ * @param angle Parameter `angle`.
+ * @param ctx Parameter `ctx`.
+ * @return Result of `calc_regular_polygon_radius` (`float`).
+ */
 static float calc_regular_polygon_radius(float angle, void *ctx) {
   int sides;
   float alpha;

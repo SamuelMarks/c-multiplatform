@@ -19,17 +19,16 @@ int g_button_group_mock_fail = 0;
  */
 static ui_error_t
 mock_button_group_component_destroy(struct ui_component *comp) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_button_group_mock_fail == 2) {
-    (ui_component_destroy)(comp);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(comp);
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 #undef ui_component_destroy
 /** @cond */
 #define ui_component_destroy mock_button_group_component_destroy
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_dom_node_remove_child.
  * @param parent Parent DOM node.
@@ -60,7 +59,7 @@ static ui_error_t button_group_detach_child_destroy(struct ui_dom_node *parent,
   return ui_dom_node_remove_child(parent, child);
 }
 
-/**
+/*
  * @brief ui_button_group_base_destroy.
  * @param group Parameter group.
  * @return Return value.
@@ -94,7 +93,7 @@ ui_error_t ui_button_group_base_destroy(struct ui_button_group_base *group) {
   return rc;
 }
 
-/**
+/*
  * @brief ui_button_group_base_create.
  * @param out_group Parameter out_group.
  * @return Return value.
@@ -144,13 +143,15 @@ ui_button_group_base_create(struct ui_button_group_base **out_group) {
   }
   rc = ui_dom_node_set_attribute(group->base.shadow_root, "data-orientation",
                                  "horizontal");
-#ifdef UI_TEST_MOCK_ALLOC
-  if (g_button_group_mock_fail == 1)
-    rc = UI_ERROR_UNKNOWN;
-#endif
   if (rc != UI_ERROR_NONE) {
     goto cleanup;
   }
+#ifdef UI_TEST_MOCK_ALLOC
+  if (g_button_group_mock_fail == 1) {
+    rc = UI_ERROR_UNKNOWN;
+    goto cleanup;
+  }
+#endif
 
   *out_group = group;
   return UI_ERROR_NONE;
@@ -167,7 +168,7 @@ cleanup:
 
 /* \brief ui_error
  */
-/**
+/*
  * @brief ui_button_group_base_set_orientation.
  * @param group Parameter group.
  * @param is_vertical Parameter is_vertical.
@@ -193,7 +194,7 @@ ui_button_group_base_set_orientation(struct ui_button_group_base *group,
 
 /* \brief ui_error
  */
-/**
+/*
  * @brief ui_button_group_base_append_button.
  * @param group Parameter group.
  * @param child Parameter child.
@@ -218,7 +219,7 @@ ui_button_group_base_append_button(struct ui_button_group_base *group,
 
 /* \brief ui_error
  */
-/**
+/*
  * @brief ui_button_group_base_bind_disabled.
  * @param widget Parameter widget.
  * @param disabled_signal Parameter disabled_signal.
@@ -236,7 +237,7 @@ ui_button_group_base_bind_disabled(struct ui_button_group_base *widget,
 
 /* \brief ui_error
  */
-/**
+/*
  * @brief ui_button_group_base_bind_text.
  * @param widget Parameter widget.
  * @param text_signal Parameter text_signal.

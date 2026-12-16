@@ -9,7 +9,12 @@
 #include <string.h>
 /* clang-format on */
 
-/** @brief color_well_cva_write_value function. */
+/**
+ * @brief color_well_cva_write_value function.
+ * @param component Parameter `component`.
+ * @param value Parameter `value`.
+ * @return Result of `color_well_cva_write_value` (`ui_error_t`).
+ */
 static ui_error_t color_well_cva_write_value(void *component,
                                              union ui_signal_payload value) {
   struct cupertino_color_well *well = (struct cupertino_color_well *)component;
@@ -22,7 +27,12 @@ static ui_error_t color_well_cva_write_value(void *component,
   return UI_ERROR_NONE;
 }
 
-/** @brief color_well_cva_set_disabled function. */
+/**
+ * @brief color_well_cva_set_disabled function.
+ * @param component Parameter `component`.
+ * @param is_disabled Parameter `is_disabled`.
+ * @return Result of `color_well_cva_set_disabled` (`ui_error_t`).
+ */
 static ui_error_t color_well_cva_set_disabled(void *component,
                                               ui_bool_t is_disabled) {
   if (!component) {

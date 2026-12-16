@@ -856,7 +856,9 @@ oauth2_offline_store_update_about_me(struct oauth2_offline_store *store,
  *
  * @param client Optional OAuth2 client.
  * @param collection_url_buf Scratch buffer (>= 256 bytes) for collection URL.
+ * @param collection_cap Capacity in bytes of `collection_url_buf`.
  * @param refresh_url_buf Scratch buffer (>= 256 bytes) for OAuth2 refresh URL.
+ * @param refresh_cap Capacity in bytes of `refresh_url_buf`.
  * @param token Optional `c_orm_oauth2_token_t` pointer.
  * @param conflict_policy Conflict resolution policy.
  * @param progress_binding Optional `CmpProgressBinding`.

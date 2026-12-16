@@ -47,9 +47,7 @@ ui_error_t md2_dialog_destroy(struct md2_dialog *dialog) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (dialog->base != NULL) {
-    rc = ui_error_coalesce_destroy(rc, ui_dialog_base_destroy(dialog->base));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_dialog_base_destroy(dialog->base));
   C_MULTIPLATFORM_FREE(dialog);
   return rc;
 }
@@ -103,10 +101,7 @@ ui_error_t md2_bottom_sheet_destroy(struct md2_bottom_sheet *sheet) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (sheet->base != NULL) {
-    rc = ui_error_coalesce_destroy(rc,
-                                   ui_bottom_sheet_base_destroy(sheet->base));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_bottom_sheet_base_destroy(sheet->base));
   C_MULTIPLATFORM_FREE(sheet);
   return rc;
 }
@@ -162,10 +157,7 @@ ui_error_t md2_snackbar_destroy(struct md2_snackbar *snackbar) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (snackbar->base != NULL) {
-    rc =
-        ui_error_coalesce_destroy(rc, ui_snackbar_base_destroy(snackbar->base));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_snackbar_base_destroy(snackbar->base));
   C_MULTIPLATFORM_FREE(snackbar);
   return rc;
 }
@@ -218,9 +210,7 @@ ui_error_t md2_tabs_destroy(struct md2_tabs *tabs) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (tabs->base != NULL) {
-    rc = ui_error_coalesce_destroy(rc, ui_tabs_base_destroy(tabs->base));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_tabs_base_destroy(tabs->base));
   C_MULTIPLATFORM_FREE(tabs);
   return rc;
 }

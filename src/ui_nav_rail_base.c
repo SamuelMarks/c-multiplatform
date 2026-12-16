@@ -23,11 +23,11 @@ int g_nav_rail_mock_fail = 0;
  * @return UI_ERROR_UNKNOWN when fault-injected, else real destructor status.
  */
 static ui_error_t mock_nav_rail_component_destroy(struct ui_component *comp) {
-  ui_error_t rc = (ui_component_destroy)(comp);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_nav_rail_mock_fail == 1) {
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 #undef ui_component_destroy
 /** @cond */
@@ -54,7 +54,7 @@ struct ui_nav_rail_item_base {
   int active;                     /**< True if this item is currently active. */
 };
 
-/**
+/*
  * @brief Creates a new navigation rail base widget.
  *
  * @param[out] out_rail Pointer to store the created rail.
@@ -90,7 +90,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a navigation rail base widget.
  *
  * @param[in,out] rail The rail widget to destroy.
@@ -110,7 +110,7 @@ ui_error_t ui_nav_rail_base_destroy(struct ui_nav_rail_base *rail) {
   return rc;
 }
 
-/**
+/*
  * @brief Gets the underlying DOM component of the navigation rail.
  *
  * @param[in,out] rail The rail widget.
@@ -126,7 +126,7 @@ ui_error_t ui_nav_rail_base_get_component(struct ui_nav_rail_base *rail,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Appends an item to the navigation rail.
  *
  * @param[in,out] rail The rail widget.
@@ -141,7 +141,7 @@ ui_error_t ui_nav_rail_base_append_item(struct ui_nav_rail_base *rail,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Creates a new navigation rail item.
  *
  * @param[out] out_item Pointer to store the created item.
@@ -178,7 +178,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a navigation rail item.
  *
  * @param[in,out] item The rail item to destroy.
@@ -197,7 +197,7 @@ ui_error_t ui_nav_rail_item_base_destroy(struct ui_nav_rail_item_base *item) {
   return rc;
 }
 
-/**
+/*
  * @brief Gets the underlying DOM component of the navigation rail item.
  *
  * @param[in,out] item The rail item.
@@ -214,7 +214,7 @@ ui_nav_rail_item_base_get_component(struct ui_nav_rail_item_base *item,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets the active (selected) state of a navigation rail item.
  *
  * @param[in,out] item The rail item.
@@ -230,7 +230,7 @@ ui_error_t ui_nav_rail_item_base_set_active(struct ui_nav_rail_item_base *item,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Gets the active state of a navigation rail item.
  *
  * @param[in] item The rail item.
@@ -246,7 +246,7 @@ ui_error_t ui_nav_rail_item_base_get_active(struct ui_nav_rail_item_base *item,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Binds the active index of the navigation rail to a reactive signal.
  *
  * @param[in,out] widget The rail widget.

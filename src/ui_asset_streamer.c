@@ -33,7 +33,6 @@ static ui_error_t mock_promise_resolve(struct ui_promise *promise,
 /** @cond */
 #define ui_promise_resolve mock_promise_resolve
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_promise_reject.
  * @param promise Promise to reject.
@@ -51,7 +50,6 @@ static ui_error_t mock_promise_reject(struct ui_promise *promise,
 /** @cond */
 #define ui_promise_reject mock_promise_reject
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_promise_destroy.
  * @param promise Promise to destroy.
@@ -68,7 +66,6 @@ static ui_error_t mock_promise_destroy(struct ui_promise *promise) {
 /** @cond */
 #define ui_promise_destroy mock_promise_destroy
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_thread_pool_schedule.
  * @param pool Thread pool.
@@ -88,7 +85,6 @@ static ui_error_t mock_thread_pool_schedule(struct ui_thread_pool *pool,
 /** @cond */
 #define ui_thread_pool_schedule mock_thread_pool_schedule
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_promise_get_state.
  * @param promise Promise to inspect.
@@ -164,7 +160,7 @@ struct ui_asset_task {
   ui_error_t error;           /**< The resulting error code, if any */
 };
 
-/**
+/*
  * @brief ui_asset_streamer_create.
  * @param pool Parameter pool.
  * @param ctx Parameter ctx.
@@ -193,7 +189,7 @@ ui_error_t ui_asset_streamer_create(struct ui_thread_pool *pool,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_asset_streamer_destroy.
  * @param streamer Parameter streamer.
  * @return UI_ERROR_NONE on success.
@@ -206,7 +202,7 @@ ui_error_t ui_asset_streamer_destroy(struct ui_asset_streamer *streamer) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_asset_destroy.
  * @param asset Parameter asset.
  * @return UI_ERROR_NONE on success.
@@ -233,14 +229,12 @@ static ui_error_t unsettled_asset_destroy(struct ui_promise *promise,
   if (!asset) {
     return UI_ERROR_NONE;
   }
-  if (promise) {
-    rc = ui_promise_get_state(promise, &pstate);
-    if (rc != UI_ERROR_NONE) {
-      return ui_error_coalesce_destroy(rc, ui_asset_destroy(asset));
-    }
-    if (pstate == UI_PROMISE_FULFILLED) {
-      return UI_ERROR_NONE;
-    }
+  rc = ui_promise_get_state(promise, &pstate);
+  if (rc != UI_ERROR_NONE) {
+    return ui_error_coalesce_destroy(rc, ui_asset_destroy(asset));
+  }
+  if (pstate == UI_PROMISE_FULFILLED) {
+    return UI_ERROR_NONE;
   }
   return ui_asset_destroy(asset);
 }
@@ -376,7 +370,7 @@ cleanup:
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_asset_streamer_request.
  * @param streamer Parameter streamer.
  * @param url Parameter url.

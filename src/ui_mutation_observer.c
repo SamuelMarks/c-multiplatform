@@ -40,7 +40,7 @@ struct ui_mutation_observer {
   int target_capacity;                     /**< Capacity of the targets array */
 };
 
-/**
+/*
  * @brief Creates a new mutation observer.
  * @param[in] callback The callback function triggered on mutations.
  * @param[in] user_data User data for the callback.
@@ -89,7 +89,7 @@ ui_mutation_observer_create(ui_mutation_observer_cb_t callback, void *user_data,
   return UI_ERROR_OUT_OF_BOUNDS;
 }
 
-/**
+/*
  * @brief Destroys a mutation observer.
  * @param[in,out] observer The observer to destroy.
  * @return UI_ERROR_NONE on success.
@@ -115,7 +115,7 @@ ui_error_t ui_mutation_observer_destroy(struct ui_mutation_observer *observer) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Observes a target DOM node for mutations.
  * @param[in,out] observer The mutation observer.
  * @param[in,out] target The DOM node to observe.
@@ -162,7 +162,7 @@ ui_mutation_observer_observe(struct ui_mutation_observer *observer,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Disconnects a mutation observer, stopping all observation.
  * @param[in,out] observer The mutation observer.
  * @return UI_ERROR_NONE on success.
@@ -205,7 +205,7 @@ static ui_error_t dispatch_record(struct ui_mutation_observer *observer,
   return observer->callback(observer, record, 1, observer->user_data);
 }
 
-/**
+/*
  * @brief System entry point: Notifies observers of a child list mutation.
  * @param[in,out] target The parent node affected.
  * @param[in,out] added The node that was added (or NULL).
@@ -267,7 +267,7 @@ ui_error_t ui_mutation_observer_notify_child_list(struct ui_dom_node *target,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief System entry point: Notifies observers of an attribute mutation.
  * @param[in,out] target The node affected.
  * @param[in] name The name of the attribute.
@@ -349,7 +349,7 @@ ui_error_t ui_mutation_observer_notify_attribute(struct ui_dom_node *target,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief System entry point: Notifies observers of a text content mutation.
  * @param[in,out] target The text node affected.
  * @param[in] old_value The previous text content.

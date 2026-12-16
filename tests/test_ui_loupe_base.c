@@ -138,6 +138,11 @@ int main(void) {
   if (err != UI_ERROR_NONE) {
     return 1;
   }
+  /* Second destroy is idempotent since loupe is arena-allocated */
+  err = ui_loupe_base_destroy(loupe);
+  if (err != UI_ERROR_NONE) {
+    return 1;
+  }
 
 #ifdef UI_TEST_MOCK_ALLOC
   {

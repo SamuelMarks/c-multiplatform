@@ -368,6 +368,21 @@ void test_ui_section_index_remove_attr_err(void) {
       rc = ui_section_index_base_destroy(mock_idx);
       assert(rc == UI_ERROR_NONE);
 
+      /* 4b. Re-run set_sections after partial clear failure (item_nodes[0] ==
+       * NULL) */
+      rc = ui_section_index_base_create(&mock_idx);
+      assert(rc == UI_ERROR_NONE);
+      rc = ui_section_index_base_set_sections(mock_idx, m_secs, 2);
+      assert(rc == UI_ERROR_NONE);
+      g_section_index_mock_remove_child_fail = 2;
+      rc = ui_section_index_base_set_sections(mock_idx, m_secs, 2);
+      assert(rc == UI_ERROR_UNKNOWN);
+      g_section_index_mock_remove_child_fail = 0;
+      rc = ui_section_index_base_set_sections(mock_idx, m_secs, 2);
+      assert(rc == UI_ERROR_NONE);
+      rc = ui_section_index_base_destroy(mock_idx);
+      assert(rc == UI_ERROR_NONE);
+
       /* 5. Destroy when remove_child fails (coalesces error, shadow_root frees
        * remaining child) */
       rc = ui_section_index_base_create(&mock_idx);

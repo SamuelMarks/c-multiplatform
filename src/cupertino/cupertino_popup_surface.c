@@ -33,7 +33,6 @@ mock_surface_base_create(struct ui_surface_base **out_surface) {
 /** @cond */
 #define ui_surface_base_create mock_surface_base_create
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_surface_base_set_elevation.
  * @param surface Surface base pointer.
@@ -52,18 +51,17 @@ mock_surface_base_set_elevation(struct ui_surface_base *surface,
 /** @cond */
 #define ui_surface_base_set_elevation mock_surface_base_set_elevation
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_surface_base_destroy.
  * @param surface Surface base pointer.
  * @return UI_ERROR_NONE on success, or mocked error code.
  */
 static ui_error_t mock_surface_base_destroy(struct ui_surface_base *surface) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_cupertino_popup_surface_mock_destroy_fail) {
-    (ui_surface_base_destroy)(surface);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_surface_base_destroy)(surface);
+  return ui_error_coalesce_destroy(mock_rc, (ui_surface_base_destroy)(surface));
 }
 #undef ui_surface_base_destroy
 /** @cond */
@@ -71,7 +69,11 @@ static ui_error_t mock_surface_base_destroy(struct ui_surface_base *surface) {
 /** @endcond */
 #endif
 
-/** @brief cupertino_popup_surface_compute_params function. */
+/**
+ * @brief cupertino_popup_surface_compute_params function.
+ * @param surface Parameter `surface`.
+ * @return Result of `cupertino_popup_surface_compute_params` (`ui_error_t`).
+ */
 static ui_error_t cupertino_popup_surface_compute_params(
     struct cupertino_popup_surface *surface) {
   if (surface->reduce_transparency) {

@@ -103,7 +103,7 @@ ui_i18n_locale_sync_effect_cb(void *userdata) {
   return CFC_OK;
 }
 
-/**
+/*
  * @brief Creates a new I18n / L10n engine backed by `cfc_i18n_t`.
  *
  * @param out_i18n Non-NULL output pointer receiving created `struct ui_i18n *`.
@@ -208,7 +208,7 @@ ui_error_t ui_i18n_get_cfc(struct ui_i18n *i18n, cfc_i18n_t **out_cfc) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Switches the active BCP-47 locale and synchronizes BIDI direction.
  *
  * @param i18n Non-NULL i18n engine.
@@ -250,7 +250,7 @@ ui_error_t ui_i18n_get_locale(const struct ui_i18n *i18n,
   return ui_error_map_cfc(cfc_i18n_get_locale(i18n->cfc, out_locale));
 }
 
-/**
+/*
  * @brief Sets the fallback BCP-47 locale searched on missing keys.
  *
  * @param i18n Non-NULL i18n engine.
@@ -266,7 +266,7 @@ ui_error_t ui_i18n_set_fallback_locale(struct ui_i18n *i18n,
       cfc_i18n_set_fallback_locale(i18n->cfc, fallback_locale));
 }
 
-/**
+/*
  * @brief Retrieves the configured fallback BCP-47 locale string.
  *
  * @param i18n Non-NULL i18n engine.
@@ -282,7 +282,7 @@ ui_error_t ui_i18n_get_fallback_locale(const struct ui_i18n *i18n,
       cfc_i18n_get_fallback_locale(i18n->cfc, out_fallback_locale));
 }
 
-/**
+/*
  * @brief Queries whether `i18n`'s active locale uses RTL script directionality.
  *
  * @param i18n Non-NULL i18n engine.
@@ -304,7 +304,7 @@ ui_error_t ui_i18n_is_rtl(const struct ui_i18n *i18n, ui_bool_t *out_is_rtl) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Evaluates BCP-47 script/language RTL directionality on a locale tag.
  *
  * @param locale Non-NULL BCP-47 locale tag.
@@ -326,7 +326,7 @@ ui_error_t ui_i18n_is_rtl_locale(const char *locale, ui_bool_t *out_is_rtl) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Retrieves the underlying reactive `CFC_SIGNAL_TYPE_BOOL` RTL signal.
  *
  * @param i18n Non-NULL i18n engine.
@@ -341,7 +341,7 @@ ui_error_t ui_i18n_get_rtl_signal(struct ui_i18n *i18n,
   return ui_error_map_cfc(cfc_i18n_get_rtl_signal(i18n->cfc, out_rtl_signal));
 }
 
-/**
+/*
  * @brief Binds an external UI pointer signal to track active locale changes.
  *
  * @param i18n Non-NULL i18n engine.
@@ -373,7 +373,7 @@ ui_error_t ui_i18n_bind_locale_signal(struct ui_i18n *i18n,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Inserts or updates a translation entry inside `locale`'s catalog.
  *
  * @param i18n Non-NULL i18n engine.
@@ -390,7 +390,7 @@ ui_error_t ui_i18n_set(struct ui_i18n *i18n, const char *locale,
   return ui_error_map_cfc(cfc_i18n_set(i18n->cfc, locale, key, value));
 }
 
-/**
+/*
  * @brief Parses a flat or nested JSON translation catalog string via `cdd-c`.
  *
  * @param i18n Non-NULL i18n engine.
@@ -407,7 +407,7 @@ ui_error_t ui_i18n_load_catalog_json(struct ui_i18n *i18n, const char *locale,
       cfc_i18n_load_catalog_json(i18n->cfc, locale, json_string));
 }
 
-/**
+/*
  * @brief Reads a UTF-8 JSON translation catalog file from disk via `c-fs`.
  *
  * @param i18n Non-NULL i18n engine.
@@ -424,7 +424,7 @@ ui_error_t ui_i18n_load_catalog_file(struct ui_i18n *i18n, const char *locale,
       cfc_i18n_load_catalog_file(i18n->cfc, locale, file_path));
 }
 
-/**
+/*
  * @brief Resolves `key` across the locale fallback chain.
  *
  * @param i18n Non-NULL i18n engine.
@@ -440,7 +440,7 @@ ui_error_t ui_i18n_get(const struct ui_i18n *i18n, const char *key,
   return ui_error_map_cfc(cfc_i18n_get(i18n->cfc, key, out_str));
 }
 
-/**
+/*
  * @brief Resolves `key` across the locale fallback chain, falling back to
  * `key`.
  *
@@ -457,7 +457,7 @@ ui_error_t ui_i18n_get_or_key(const struct ui_i18n *i18n, const char *key,
   return ui_error_map_cfc(cfc_i18n_get_or_key(i18n->cfc, key, out_str));
 }
 
-/**
+/*
  * @brief Resolves `catalog_key` and interpolates `{{key}}` placeholders.
  *
  * @param i18n Non-NULL i18n engine.
@@ -479,7 +479,7 @@ ui_error_t ui_i18n_tr_interpolate(const struct ui_i18n *i18n,
                                                   num_args, out_str, out_len));
 }
 
-/**
+/*
  * @brief Formats a finite floating-point number with locale grouping/decimal.
  *
  * @param i18n Non-NULL i18n engine.
@@ -505,7 +505,7 @@ ui_error_t ui_i18n_format_number(const struct ui_i18n *i18n, double value,
       cfc_i18n_format_number(loc, value, decimals, out_str, out_len));
 }
 
-/**
+/*
  * @brief Formats a monetary amount according to active locale and currency.
  *
  * @param i18n Non-NULL i18n engine.
@@ -532,7 +532,7 @@ ui_error_t ui_i18n_format_currency(const struct ui_i18n *i18n, double amount,
       cfc_i18n_format_currency(loc, currency_code, amount, out_str, out_len));
 }
 
-/**
+/*
  * @brief Formats a 64-bit UTC Unix timestamp in milliseconds.
  *
  * @param i18n Non-NULL i18n engine.
@@ -559,7 +559,7 @@ ui_error_t ui_i18n_format_date_utc(const struct ui_i18n *i18n,
       cfc_i18n_format_date(loc, (int64_t)epoch_ms, pattern, out_str, out_len));
 }
 
-/**
+/*
  * @brief Formats a UTC timestamp (`double` milliseconds since epoch).
  *
  * @param i18n Non-NULL i18n engine.
@@ -583,7 +583,7 @@ ui_error_t ui_i18n_format_date(const struct ui_i18n *i18n, double timestamp_ms,
                                  out_str, out_len);
 }
 
-/**
+/*
  * @brief Selects localized plural string across 6 CLDR cardinal categories.
  *
  * @param i18n Non-NULL i18n engine.
@@ -609,7 +609,7 @@ ui_error_t ui_i18n_pluralize_cldr(const struct ui_i18n *i18n, ui_int64 count,
       cfc_i18n_pluralize(loc, (int64_t)count, forms, out_selected));
 }
 
-/**
+/*
  * @brief Three-form (`zero`, `one`, `other`) CLDR-backed pluralizer.
  *
  * @param i18n Non-NULL i18n engine.
@@ -638,7 +638,7 @@ ui_error_t ui_i18n_pluralize(const struct ui_i18n *i18n, int count,
                                                other, out_str, out_len));
 }
 
-/**
+/*
  * @brief Interpolates `{{key}}` placeholders in `template_str`.
  *
  * @param i18n Non-NULL i18n engine.

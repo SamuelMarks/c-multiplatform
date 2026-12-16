@@ -21,11 +21,11 @@ int g_dockable_layout_mock_fail = 0;
  * @return Return value.
  */
 static ui_error_t mock_dockable_component_destroy(struct ui_component *comp) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_dockable_layout_mock_fail == 1) {
-    (ui_component_destroy)(comp);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(comp);
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 #undef ui_component_destroy
 /** @cond */
@@ -60,7 +60,7 @@ struct ui_dockable_layout_base {
   struct layout_node nodes[MAX_PANELS]; /**< Array of layout nodes */
 };
 
-/**
+/*
  * @brief ui_dockable_layout_base_create.
  * @param out_layout Parameter out_layout.
  * @return Return value.
@@ -94,7 +94,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief ui_dockable_layout_base_destroy.
  * @param layout Parameter layout.
  * @return Return value.
@@ -105,14 +105,12 @@ ui_dockable_layout_base_destroy(struct ui_dockable_layout_base *layout) {
   if (!layout) {
     return UI_ERROR_NONE;
   }
-  if (layout->component) {
-    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(layout->component));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_component_destroy(layout->component));
   C_MULTIPLATFORM_FREE(layout);
   return rc;
 }
 
-/**
+/*
  * @brief ui_dockable_layout_base_get_component.
  * @param layout Parameter layout.
  * @param out_component Parameter out_component.
@@ -128,7 +126,7 @@ ui_dockable_layout_base_get_component(struct ui_dockable_layout_base *layout,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_dockable_layout_base_dock_panel.
  * @param layout Parameter layout.
  * @param panel_id Parameter panel_id.
@@ -170,7 +168,7 @@ ui_dockable_layout_base_dock_panel(struct ui_dockable_layout_base *layout,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_dockable_layout_base_remove_panel.
  * @param layout Parameter layout.
  * @param panel_id Parameter panel_id.
@@ -194,7 +192,7 @@ ui_dockable_layout_base_remove_panel(struct ui_dockable_layout_base *layout,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_dockable_layout_base_serialize.
  * @param layout Parameter layout.
  * @param out_buffer Parameter out_buffer.
@@ -235,7 +233,7 @@ ui_dockable_layout_base_serialize(struct ui_dockable_layout_base *layout,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_dockable_layout_base_deserialize.
  * @param layout Parameter layout.
  * @param buffer Parameter buffer.
@@ -283,7 +281,7 @@ ui_dockable_layout_base_deserialize(struct ui_dockable_layout_base *layout,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_dockable_layout_base_integrate_drag_drop.
  * @param layout Parameter layout.
  * @param drag_ctx Parameter drag_ctx.

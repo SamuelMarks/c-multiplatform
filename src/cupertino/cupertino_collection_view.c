@@ -36,7 +36,6 @@ mock_grid_list_base_set_columns(struct ui_grid_list_base *grid_list,
 /** @cond */
 #define ui_grid_list_base_set_columns mock_grid_list_base_set_columns
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_grid_list_base_destroy.
  * @param grid_list Grid list base pointer.
@@ -44,17 +43,17 @@ mock_grid_list_base_set_columns(struct ui_grid_list_base *grid_list,
  */
 static ui_error_t
 mock_grid_list_base_destroy(struct ui_grid_list_base *grid_list) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_cupertino_collection_view_mock_grid_destroy_fail) {
-    (ui_grid_list_base_destroy)(grid_list);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_grid_list_base_destroy)(grid_list);
+  return ui_error_coalesce_destroy(mock_rc,
+                                   (ui_grid_list_base_destroy)(grid_list));
 }
 #undef ui_grid_list_base_destroy
 /** @cond */
 #define ui_grid_list_base_destroy mock_grid_list_base_destroy
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_grid_list_base_add_item.
  * @param grid_list Grid list base pointer.
@@ -76,7 +75,14 @@ mock_grid_list_base_add_item(struct ui_grid_list_base *grid_list, int rowspan,
 /** @endcond */
 #endif
 
-/** @brief calculate_active_columns function. */
+/**
+ * @brief calculate_active_columns function.
+ * @param viewport_width Parameter `viewport_width`.
+ * @param compact Parameter `compact`.
+ * @param regular Parameter `regular`.
+ * @param wide Parameter `wide`.
+ * @return Result of `calculate_active_columns` (`int`).
+ */
 static int calculate_active_columns(float viewport_width, int compact,
                                     int regular, int wide) {
   if (viewport_width < 600.0f) {
@@ -302,7 +308,12 @@ ui_error_t cupertino_collection_view_scroll_orthogonal(
   return UI_ERROR_NONE;
 }
 
-/** @brief calc_resolved_dimension function. */
+/**
+ * @brief calc_resolved_dimension function.
+ * @param dim Parameter `dim`.
+ * @param parent_size Parameter `parent_size`.
+ * @return Result of `calc_resolved_dimension` (`float`).
+ */
 static float
 calc_resolved_dimension(const struct cupertino_collection_dimension *dim,
                         float parent_size) {

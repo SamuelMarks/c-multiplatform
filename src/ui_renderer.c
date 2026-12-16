@@ -15,7 +15,8 @@
  * unsupported/fails. */
 ui_error_t ui_renderer_native_init(struct ui_renderer *renderer);
 
-#if !defined(_WIN32) && !defined(__APPLE__)
+#if !defined(_WIN32) &&                                                        \
+    !(defined(__APPLE__) && (defined(__clang__) || defined(__BLOCKS__)))
 /* Stub for platforms without native backends. */
 /** @brief ui_renderer_native_init function. */
 ui_error_t ui_renderer_native_init(struct ui_renderer *renderer) {
@@ -61,7 +62,7 @@ static ui_error_t probe_gles_fallback_renderer(struct ui_renderer *renderer) {
   return ui_renderer_gles_fallback_init(renderer);
 }
 
-/**
+/*
  * @brief ui_renderer_create.
  * @param out_renderer Parameter out_renderer.
  * @return Return value.
@@ -101,7 +102,7 @@ done_init:
   return (init_rc == UI_ERROR_NONE) ? init_rc : UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_renderer_destroy.
  * @param renderer Parameter renderer.
  * @return Return value.

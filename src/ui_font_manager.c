@@ -80,7 +80,7 @@ struct ui_font_manager {
   struct ui_font *head; /**< head */
 };
 
-/**
+/*
  * @brief Creates a new font manager.
  * @param[out] out_manager Pointer to store the created font manager.
  * @return UI_ERROR_NONE on success.
@@ -104,7 +104,7 @@ ui_error_t ui_font_manager_create(struct ui_font_manager **out_manager) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Destroys a font manager and frees its fonts.
  * @param[in,out] manager The font manager to destroy.
  * @return UI_ERROR_NONE on success.
@@ -132,7 +132,7 @@ ui_error_t ui_font_manager_destroy(struct ui_font_manager *manager) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Loads a font from a memory buffer.
  * @param[in,out] manager The font manager.
  * @param[in] font_data The memory buffer containing the font data.
@@ -188,7 +188,7 @@ ui_error_t ui_font_manager_load_font_memory(struct ui_font_manager *manager,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Loads a TrueType or OpenType font from the filesystem into the font
  * manager.
  * @param[in,out] manager The font manager.
@@ -265,7 +265,7 @@ ui_error_t ui_font_manager_load_font_file(struct ui_font_manager *manager,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Retrieves glyph metrics for a codepoint.
  * @param[in] font The font to query.
  * @param[in] codepoint The unicode codepoint.
@@ -298,7 +298,7 @@ ui_error_t ui_font_get_glyph_metrics(struct ui_font *font, int codepoint,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Retrieves vertical metrics for a font.
  * @param[in] font The font to query.
  * @param[in] font_size The size of the font in pixels.
@@ -327,23 +327,42 @@ ui_error_t ui_font_get_vmetrics(struct ui_font *font, float font_size,
   return UI_ERROR_NONE;
 }
 
-/** @brief calc_u16_be function. */
+/**
+ * @brief calc_u16_be function.
+ * @param p Parameter `p`.
+ * @return Result of `calc_u16_be` (`unsigned short`).
+ */
 static unsigned short calc_u16_be(const unsigned char *p) {
   return (unsigned short)(((unsigned short)p[0] << 8) | (unsigned short)p[1]);
 }
 
-/** @brief calc_s16_be function. */
+/**
+ * @brief calc_s16_be function.
+ * @param p Parameter `p`.
+ * @return Result of `calc_s16_be` (`short`).
+ */
 static short calc_s16_be(const unsigned char *p) {
   return (short)calc_u16_be(p);
 }
 
-/** @brief calc_u32_be function. */
+/**
+ * @brief calc_u32_be function.
+ * @param p Parameter `p`.
+ * @return Result of `calc_u32_be` (`unsigned int`).
+ */
 static unsigned int calc_u32_be(const unsigned char *p) {
   return (((unsigned int)p[0] << 24) | ((unsigned int)p[1] << 16) |
           ((unsigned int)p[2] << 8) | (unsigned int)p[3]);
 }
 
-/** @brief get_glyph_coverage_index function. */
+/**
+ * @brief get_glyph_coverage_index function.
+ * @param data Parameter `data`.
+ * @param size Parameter `size`.
+ * @param cov_offset Parameter `cov_offset`.
+ * @param glyph Parameter `glyph`.
+ * @return Result of `get_glyph_coverage_index` (`int`).
+ */
 static int get_glyph_coverage_index(const unsigned char *data, size_t size,
                                     size_t cov_offset, int glyph) {
   unsigned short format;
@@ -381,7 +400,14 @@ static int get_glyph_coverage_index(const unsigned char *data, size_t size,
   return -1;
 }
 
-/** @brief get_glyph_class function. */
+/**
+ * @brief get_glyph_class function.
+ * @param data Parameter `data`.
+ * @param size Parameter `size`.
+ * @param class_def_offset Parameter `class_def_offset`.
+ * @param glyph Parameter `glyph`.
+ * @return Result of `get_glyph_class` (`int`).
+ */
 static int get_glyph_class(const unsigned char *data, size_t size,
                            size_t class_def_offset, int glyph) {
   unsigned short format;
@@ -417,7 +443,15 @@ static int get_glyph_class(const unsigned char *data, size_t size,
   return 0;
 }
 
-/** @brief parse_gpos_pair_pos function. */
+/**
+ * @brief parse_gpos_pair_pos function.
+ * @param data Parameter `data`.
+ * @param size Parameter `size`.
+ * @param glyph1 Parameter `glyph1`.
+ * @param glyph2 Parameter `glyph2`.
+ * @param out_kern Parameter `out_kern`.
+ * @return Result of `parse_gpos_pair_pos` (`int`).
+ */
 static int parse_gpos_pair_pos(const unsigned char *data, size_t size,
                                int glyph1, int glyph2, int *out_kern) {
   size_t gpos_offset = 0;
@@ -513,7 +547,7 @@ static int parse_gpos_pair_pos(const unsigned char *data, size_t size,
   return 0;
 }
 
-/**
+/*
  * @brief Retrieves kerning advance between two codepoints.
  * @param[in] font The font to query.
  * @param[in] codepoint1 The first unicode codepoint.
@@ -548,7 +582,7 @@ ui_error_t ui_font_get_kerning(struct ui_font *font, int codepoint1,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Retrieves the raw font data buffer.
  * @param[in] font The font to query.
  * @param[out] out_data Pointer to store the font data buffer.
@@ -565,7 +599,7 @@ ui_error_t ui_font_get_data(struct ui_font *font,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Generates a texture atlas for a set of codepoints.
  * @param[in] font The font to use.
  * @param[in] font_size The font size in pixels.
@@ -667,7 +701,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Frees a generated texture atlas.
  * @param[in,out] atlas_rgba The atlas buffer to free.
  * @return UI_ERROR_NONE on success.
@@ -679,7 +713,7 @@ ui_error_t ui_font_free_atlas(unsigned char *atlas_rgba) {
   C_MULTIPLATFORM_FREE(atlas_rgba);
   return UI_ERROR_NONE;
 }
-/**
+/*
  * @brief Sets metadata for a font (family, weight, italic).
  * @param[in,out] font The font to update.
  * @param[in] family The font family string.
@@ -699,7 +733,7 @@ ui_error_t ui_font_set_metadata(struct ui_font *font, const char *family,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Gets the current loading status of a font.
  * @param[in] font The font to query.
  * @param[out] out_status Pointer to store the status.
@@ -713,7 +747,7 @@ ui_error_t ui_font_get_status(struct ui_font *font,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets the loading status of a font.
  * @param[in,out] font The font to update.
  * @param[in] status The status to set.
@@ -727,7 +761,7 @@ ui_error_t ui_font_set_status(struct ui_font *font,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Finds a loaded font matching the provided metadata.
  * @param[in] manager The font manager.
  * @param[in] family The font family.
@@ -790,7 +824,7 @@ ui_error_t ui_font_manager_find_font(struct ui_font_manager *manager,
   return UI_ERROR_NOT_FOUND;
 }
 
-/**
+/*
  * @brief Sets axis variations for a font.
  * @param[in,out] font The font to update.
  * @param[in] axes The array of font axes.
@@ -838,7 +872,7 @@ ui_error_t ui_font_set_variations(struct ui_font *font,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Retrieves the current axis variations for a font.
  * @param[in] font The font to query.
  * @param[out] out_axes Pointer to store the array of axes.
@@ -858,13 +892,13 @@ ui_error_t ui_font_get_variations(struct ui_font *font,
 
 #ifdef UI_TEST_MOCK_ALLOC
 extern int g_malloc_fail_countdown;
-ui_error_t ui_test_font_manager_coverage_in_src(void);
+ui_error_t test_ui_font_manager_coverage_in_src(void);
 
 /**
  * @brief Tests ui font manager coverage.
  * @return UI_ERROR_NONE on success.
  */
-ui_error_t ui_test_font_manager_coverage_in_src(void) {
+ui_error_t test_ui_font_manager_coverage_in_src(void) {
   struct ui_font_manager *manager = NULL;
   struct ui_font *font = NULL;
   struct ui_font *found;

@@ -39,16 +39,16 @@ static ui_error_t mock_alert_base_create(struct ui_alert_base **out_alert) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
   rc = (ui_alert_base_create)(out_alert);
-  if (rc == UI_ERROR_NONE) {
-    g_cupertino_alert_last_created_base = *out_alert;
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
-  return rc;
+  g_cupertino_alert_last_created_base = *out_alert;
+  return UI_ERROR_NONE;
 }
 #undef ui_alert_base_create
 /** @cond */
 #define ui_alert_base_create mock_alert_base_create
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_alert_base_set_role.
  * @param alert Alert base pointer.
@@ -66,7 +66,6 @@ static ui_error_t mock_alert_base_set_role(struct ui_alert_base *alert,
 /** @cond */
 #define ui_alert_base_set_role mock_alert_base_set_role
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_alert_base_set_dismissible.
  * @param alert Alert base pointer.
@@ -84,7 +83,6 @@ static ui_error_t mock_alert_base_set_dismissible(struct ui_alert_base *alert,
 /** @cond */
 #define ui_alert_base_set_dismissible mock_alert_base_set_dismissible
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_alert_base_set_open.
  * @param alert Alert base pointer.
@@ -102,27 +100,23 @@ static ui_error_t mock_alert_base_set_open(struct ui_alert_base *alert,
 /** @cond */
 #define ui_alert_base_set_open mock_alert_base_set_open
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_alert_base_destroy.
  * @param alert Alert base pointer.
  * @return UI_ERROR_NONE on success, or mocked error code.
  */
 static ui_error_t mock_alert_base_destroy(struct ui_alert_base *alert) {
-  if (alert == g_cupertino_alert_last_created_base) {
-    g_cupertino_alert_last_created_base = NULL;
-  }
+  ui_error_t mock_rc = UI_ERROR_NONE;
+  g_cupertino_alert_last_created_base = NULL;
   if (g_cupertino_alert_mock_base_destroy_fail) {
-    (ui_alert_base_destroy)(alert);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_alert_base_destroy)(alert);
+  return ui_error_coalesce_destroy(mock_rc, (ui_alert_base_destroy)(alert));
 }
 #undef ui_alert_base_destroy
 /** @cond */
 #define ui_alert_base_destroy mock_alert_base_destroy
 /** @endcond */
-
 /**
  * @brief Mock wrapper for cupertino_spring_get_preset.
  * @param preset Spring preset enum.
@@ -141,7 +135,6 @@ mock_cupertino_spring_get_preset(enum cupertino_spring_preset preset,
 /** @cond */
 #define cupertino_spring_get_preset mock_cupertino_spring_get_preset
 /** @endcond */
-
 /**
  * @brief Mock wrapper for cupertino_spring_evaluate.
  * @param config Spring config pointer.

@@ -2,7 +2,7 @@
  * @file ui_renderer_coregraphics.c
  * @brief ui_renderer_coregraphics.c implementation.
  */
-#if defined(__APPLE__)
+#if defined(__APPLE__) && (defined(__clang__) || defined(__BLOCKS__))
 /** @brief internal */
 #define GL_SILENCE_DEPRECATION
 /* clang-format off */
@@ -11,7 +11,7 @@
 #include "../include/ui_font_manager.h"
 #include "ui_internal_mem.h"
 
-#if defined(__APPLE__)
+#if defined(__APPLE__) && (defined(__clang__) || defined(__BLOCKS__))
 #include <CoreGraphics/CoreGraphics.h>
 #include <CoreText/CoreText.h>
 #include <CoreFoundation/CoreFoundation.h>
@@ -35,7 +35,6 @@ extern int g_mock_cg_fail;
 /** @cond */
 #define ui_font_get_data(f, d, s) (g_mock_cg_fail == 8 ? (*(d) = (const unsigned char*)1, *(s) = 0, UI_ERROR_NONE) : ui_font_get_data(f, d, s))
 /** @endcond */
-
 /**
  * @brief Mock wrapper for CGColorSpaceCreateDeviceRGB.
  * @return Device RGB color space or NULL on injected failure.
@@ -49,7 +48,6 @@ static CGColorSpaceRef mock_CGColorSpaceCreateDeviceRGB(void) {
 /** @cond */
 #define CGColorSpaceCreateDeviceRGB mock_CGColorSpaceCreateDeviceRGB
 /** @endcond */
-
 /**
  * @brief Mock wrapper for CGColorCreate.
  * @param space Color space.
@@ -66,7 +64,6 @@ static CGColorRef mock_CGColorCreate(CGColorSpaceRef space,
 /** @cond */
 #define CGColorCreate mock_CGColorCreate
 /** @endcond */
-
 /**
  * @brief Mock wrapper for CFDictionaryCreate.
  * @param allocator CF allocator.

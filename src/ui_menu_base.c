@@ -156,7 +156,7 @@ struct ui_menu_base {
   struct ui_signal *active_index_signal; /**< Signal for the active index */
 };
 
-/**
+/*
  * @brief Creates a new menu base component.
  * @param[out] out_menu Pointer to store the created menu.
  * @return UI_ERROR_NONE on success, or an error code.
@@ -255,7 +255,7 @@ menu_unmount_overlay_destroy(struct ui_overlay_director *director,
   return ui_overlay_director_unmount(director, handle);
 }
 
-/**
+/*
  * @brief Destroys a menu base component, unhooking callbacks and submenu links.
  * @param[in,out] menu The menu to destroy.
  * @return UI_ERROR_NONE on success, or the first teardown error code.
@@ -287,10 +287,8 @@ ui_error_t ui_menu_base_destroy(struct ui_menu_base *menu) {
     if (menu->items[i].submenu && menu->items[i].submenu->parent_menu == menu) {
       menu->items[i].submenu->parent_menu = NULL;
     }
-    if (menu->items[i].id) {
-      C_MULTIPLATFORM_FREE(menu->items[i].id);
-      menu->items[i].id = NULL;
-    }
+    C_MULTIPLATFORM_FREE(menu->items[i].id);
+    menu->items[i].id = NULL;
   }
   if (menu->items) {
     C_MULTIPLATFORM_FREE(menu->items);
@@ -329,7 +327,7 @@ static ui_error_t duplicate_string(const char *src, char **out_str) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Adds an item to the menu, optionally marking it as a submenu trigger.
  * @param[in,out] menu The menu to modify.
  * @param[in] item_id The logical ID of the item.
@@ -425,7 +423,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Sets the callback invoked when a menu item is triggered.
  * @param[in,out] menu The menu.
  * @param[in] on_action The callback function.
@@ -442,7 +440,7 @@ ui_error_t ui_menu_base_set_on_action(struct ui_menu_base *menu,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Opens the menu at a specific screen coordinate via an overlay
  * director.
  * @param[in,out] menu The menu to open.
@@ -489,7 +487,7 @@ ui_error_t ui_menu_base_open_at(struct ui_menu_base *menu,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Closes the menu and all its submenus.
  * @param[in,out] menu The menu to close.
  * @return UI_ERROR_NONE on success, or the first close error code.
@@ -523,7 +521,7 @@ ui_error_t ui_menu_base_close(struct ui_menu_base *menu) {
   return rc;
 }
 
-/**
+/*
  * @brief Checks if the menu is currently open.
  * @param[in] menu The menu.
  * @param[out] out_is_open Set to 1 if open, 0 otherwise.
@@ -538,7 +536,7 @@ ui_error_t ui_menu_base_is_open(const struct ui_menu_base *menu,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Intercepts a context menu event to potentially show this menu.
  * @param[in,out] menu The menu to show.
  * @param[in,out] director The overlay director to attach to.
@@ -586,7 +584,7 @@ static ui_error_t update_active_index(struct ui_menu_base *menu,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Processes an incoming UI event (keyboard navigation) for the menu.
  * @param[in,out] menu The menu.
  * @param[in] event The event to process.
@@ -698,7 +696,7 @@ ui_error_t ui_menu_base_process_event(struct ui_menu_base *menu,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Retrieves the underlying generic DOM component.
  * @param[in] menu The menu.
  * @param[out] out_component Pointer to store the DOM component.
@@ -713,7 +711,7 @@ ui_error_t ui_menu_base_get_component(struct ui_menu_base *menu,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Binds the active index of the menu to a reactive signal.
  * @param[in,out] widget The menu.
  * @param[in,out] signal The signal representing the active index.

@@ -16,10 +16,10 @@ extern "C" {
 #endif /* __cplusplus */
 
 /**
- * @enum sampler_error_t
+ * @enum sampler_error
  * @brief Status and error return codes for sampler operations.
  */
-typedef enum sampler_error {
+enum sampler_error {
   /** @brief Operation completed successfully without error. */
   SAMPLER_SUCCESS = 0,
   /** @brief A null pointer was passed for a mandatory argument. */
@@ -46,7 +46,12 @@ typedef enum sampler_error {
   SAMPLER_ERROR_EVENT_DISPATCH_FAILED = 11,
   /** @brief Animation or physics step execution failed. */
   SAMPLER_ERROR_ANIMATION_FAILED = 12
-} sampler_error_t;
+};
+
+/**
+ * @brief Typedef for sampler_error status codes.
+ */
+typedef enum sampler_error sampler_error_t;
 
 /**
  * @brief Convert a sampler error code into a human-readable description string.

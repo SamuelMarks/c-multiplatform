@@ -197,6 +197,24 @@ TEST test_ui_floating_toolbar_fab_slot_and_actions(void) {
   ASSERT_EQ(UI_ERROR_NONE, rc);
   rc = ui_floating_toolbar_base_set_fab_slot(tb, fab_comp);
   ASSERT_EQ(UI_ERROR_NONE, rc);
+  /* Re-setting the exact same FAB component is idempotent */
+  rc = ui_floating_toolbar_base_set_fab_slot(tb, fab_comp);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  /* Clearing after fab_comp was remounted elsewhere leaves host_node intact */
+  {
+    struct ui_dom_node *other_host = NULL;
+    rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &other_host);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+    rc = ui_component_mount(fab_comp, other_host);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+    rc = ui_floating_toolbar_base_set_fab_slot(tb, NULL);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+    ASSERT(fab_comp->host_node == other_host);
+    rc = ui_floating_toolbar_base_set_fab_slot(tb, fab_comp);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+    rc = ui_dom_node_destroy(other_host);
+    ASSERT_EQ(UI_ERROR_NONE, rc);
+  }
 
 #ifdef UI_TEST_MOCK_ALLOC
   /* Mock mount failure in set_fab_slot */

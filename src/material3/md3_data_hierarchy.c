@@ -36,11 +36,11 @@ static ui_error_t mock_table_base_create(struct ui_table_base **out,
  * @return ui_error_t result code.
  */
 static ui_error_t mock_table_base_destroy(struct ui_table_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_data_hierarchy_mock_fail == 2) {
-    (ui_table_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_table_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc, (ui_table_base_destroy)(b));
 }
 
 /**
@@ -61,11 +61,11 @@ static ui_error_t mock_datagrid_base_create(struct ui_datagrid_base **out) {
  * @return ui_error_t result code.
  */
 static ui_error_t mock_datagrid_base_destroy(struct ui_datagrid_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_data_hierarchy_mock_fail == 4) {
-    (ui_datagrid_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_datagrid_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc, (ui_datagrid_base_destroy)(b));
 }
 
 /**
@@ -101,11 +101,11 @@ static ui_error_t mock_pagination_base_create(struct ui_pagination_base **out) {
  * @return ui_error_t result code.
  */
 static ui_error_t mock_pagination_base_destroy(struct ui_pagination_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_data_hierarchy_mock_fail == 7) {
-    (ui_pagination_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_pagination_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc, (ui_pagination_base_destroy)(b));
 }
 
 /**
@@ -234,11 +234,11 @@ mock_sort_header_base_create(struct ui_sort_header_base **out) {
  * @return ui_error_t result code.
  */
 static ui_error_t mock_sort_header_base_destroy(struct ui_sort_header_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_data_hierarchy_mock_fail == 17) {
-    (ui_sort_header_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_sort_header_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc, (ui_sort_header_base_destroy)(b));
 }
 
 /**
@@ -275,11 +275,11 @@ static ui_error_t mock_tree_base_create(struct ui_tree_base **out,
  * @return ui_error_t result code.
  */
 static ui_error_t mock_tree_base_destroy(struct ui_tree_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_data_hierarchy_mock_fail == 20) {
-    (ui_tree_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_tree_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc, (ui_tree_base_destroy)(b));
 }
 
 /**
@@ -367,7 +367,11 @@ static struct ui_tree_model s_default_tree_model;
 /* md3_table                                                                 */
 /* ========================================================================= */
 
-/** @brief get_md3_default_row_count function. */
+/**
+ * @brief get_md3_default_row_count function.
+ * @param user_data Parameter `user_data`.
+ * @return Result of `get_md3_default_row_count` (`size_t`).
+ */
 static size_t get_md3_default_row_count(void *user_data) {
   if (user_data != NULL) {
     return 0;
@@ -375,7 +379,11 @@ static size_t get_md3_default_row_count(void *user_data) {
   return 0;
 }
 
-/** @brief get_md3_default_col_count function. */
+/**
+ * @brief get_md3_default_col_count function.
+ * @param user_data Parameter `user_data`.
+ * @return Result of `get_md3_default_col_count` (`size_t`).
+ */
 static size_t get_md3_default_col_count(void *user_data) {
   if (user_data != NULL) {
     return 0;
@@ -383,7 +391,14 @@ static size_t get_md3_default_col_count(void *user_data) {
   return 0;
 }
 
-/** @brief md3_default_render_cell function. */
+/**
+ * @brief md3_default_render_cell function.
+ * @param row Parameter `row`.
+ * @param col Parameter `col`.
+ * @param cell_node Parameter `cell_node`.
+ * @param user_data Parameter `user_data`.
+ * @return Result of `md3_default_render_cell` (`ui_error_t`).
+ */
 static ui_error_t md3_default_render_cell(size_t row, size_t col,
                                           struct ui_dom_node *cell_node,
                                           void *user_data) {
@@ -393,7 +408,13 @@ static ui_error_t md3_default_render_cell(size_t row, size_t col,
   return UI_ERROR_NONE;
 }
 
-/** @brief md3_default_render_header function. */
+/**
+ * @brief md3_default_render_header function.
+ * @param col Parameter `col`.
+ * @param header_node Parameter `header_node`.
+ * @param user_data Parameter `user_data`.
+ * @return Result of `md3_default_render_header` (`ui_error_t`).
+ */
 static ui_error_t md3_default_render_header(size_t col,
                                             struct ui_dom_node *header_node,
                                             void *user_data) {
@@ -1216,7 +1237,11 @@ ui_error_t md3_sort_header_set_expressive(struct md3_sort_header *header,
 /* md3_tree                                                                  */
 /* ========================================================================= */
 
-/** @brief get_md3_default_tree_root_count function. */
+/**
+ * @brief get_md3_default_tree_root_count function.
+ * @param user_data Parameter `user_data`.
+ * @return Result of `get_md3_default_tree_root_count` (`size_t`).
+ */
 static size_t get_md3_default_tree_root_count(void *user_data) {
   if (user_data != NULL) {
     return 0;
@@ -1224,7 +1249,12 @@ static size_t get_md3_default_tree_root_count(void *user_data) {
   return 0;
 }
 
-/** @brief get_md3_default_tree_root_node function. */
+/**
+ * @brief get_md3_default_tree_root_node function.
+ * @param index Parameter `index`.
+ * @param user_data Parameter `user_data`.
+ * @return Result of `get_md3_default_tree_root_node` (`void *`).
+ */
 static void *get_md3_default_tree_root_node(size_t index, void *user_data) {
   if (index > 0 || user_data != NULL) {
     return NULL;
@@ -1232,7 +1262,12 @@ static void *get_md3_default_tree_root_node(size_t index, void *user_data) {
   return NULL;
 }
 
-/** @brief get_md3_default_tree_parent function. */
+/**
+ * @brief get_md3_default_tree_parent function.
+ * @param node Parameter `node`.
+ * @param user_data Parameter `user_data`.
+ * @return Result of `get_md3_default_tree_parent` (`void *`).
+ */
 static void *get_md3_default_tree_parent(void *node, void *user_data) {
   if (node != NULL || user_data != NULL) {
     return NULL;
@@ -1240,7 +1275,12 @@ static void *get_md3_default_tree_parent(void *node, void *user_data) {
   return NULL;
 }
 
-/** @brief get_md3_default_tree_child_count function. */
+/**
+ * @brief get_md3_default_tree_child_count function.
+ * @param node Parameter `node`.
+ * @param user_data Parameter `user_data`.
+ * @return Result of `get_md3_default_tree_child_count` (`size_t`).
+ */
 static size_t get_md3_default_tree_child_count(void *node, void *user_data) {
   if (node != NULL || user_data != NULL) {
     return 0;
@@ -1248,7 +1288,13 @@ static size_t get_md3_default_tree_child_count(void *node, void *user_data) {
   return 0;
 }
 
-/** @brief get_md3_default_tree_child function. */
+/**
+ * @brief get_md3_default_tree_child function.
+ * @param node Parameter `node`.
+ * @param index Parameter `index`.
+ * @param user_data Parameter `user_data`.
+ * @return Result of `get_md3_default_tree_child` (`void *`).
+ */
 static void *get_md3_default_tree_child(void *node, size_t index,
                                         void *user_data) {
   if (node != NULL || index > 0 || user_data != NULL) {
@@ -1257,7 +1303,13 @@ static void *get_md3_default_tree_child(void *node, size_t index,
   return NULL;
 }
 
-/** @brief md3_default_tree_render function. */
+/**
+ * @brief md3_default_tree_render function.
+ * @param node Parameter `node`.
+ * @param dom_node Parameter `dom_node`.
+ * @param user_data Parameter `user_data`.
+ * @return Result of `md3_default_tree_render` (`ui_error_t`).
+ */
 static ui_error_t md3_default_tree_render(void *node,
                                           struct ui_dom_node *dom_node,
                                           void *user_data) {

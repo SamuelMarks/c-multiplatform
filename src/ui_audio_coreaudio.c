@@ -9,7 +9,7 @@
 #include "ui_internal_mem.h"
 #include "ui_types.h"
 
-#if defined(__APPLE__)
+#if defined(__APPLE__) && (defined(__clang__) || defined(__BLOCKS__))
 #include <AudioToolbox/AudioToolbox.h>
 #include <CoreFoundation/CoreFoundation.h>
 #include <stddef.h>
@@ -18,7 +18,7 @@
 #endif
 /* clang-format on */
 
-#if defined(__APPLE__)
+#if defined(__APPLE__) && (defined(__clang__) || defined(__BLOCKS__))
 
 /** @brief Dispatch table for mockable CoreAudio AudioUnit entry points. */
 struct ui_coreaudio_api {
@@ -371,4 +371,17 @@ ui_audio_sink_coreaudio_get_backend(struct ui_audio_sink_backend *out_backend) {
   return UI_ERROR_UNSUPPORTED;
 }
 
-#endif /* defined(__APPLE__) */
+#if defined(__APPLE__)
+/**
+ * @brief Populates the default Apple audio sink backend vtable when compiled
+ * without Apple Blocks support.
+ * @param out_backend Output pointer receiving the backend vtable.
+ * @return UI_ERROR_UNSUPPORTED, or UI_ERROR_INVALID_ARGUMENT if NULL.
+ */
+ui_error_t
+ui_audio_sink_get_default_backend(struct ui_audio_sink_backend *out_backend) {
+  return ui_audio_sink_coreaudio_get_backend(out_backend);
+}
+#endif
+
+#endif /* defined(__APPLE__) && (defined(__clang__) || defined(__BLOCKS__)) */

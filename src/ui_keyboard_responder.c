@@ -34,14 +34,6 @@ static ui_error_t mock_keyboard_bidi_normalize(enum ui_key_code key,
 /** @cond */
 #define ui_bidi_normalize_horizontal_key mock_keyboard_bidi_normalize
 /** @endcond */
-
-/**
- * @brief mock_keyboard_get_attribute.
- * @param node Parameter node.
- * @param name Parameter name.
- * @param out_val Parameter out_val.
- * @return Return value.
- */
 static ui_error_t mock_keyboard_get_attribute(struct ui_dom_node *node,
                                               const char *name,
                                               const char **out_val) {
@@ -79,7 +71,7 @@ struct ui_keyboard_responder {
   size_t bindings_capacity;             /**< bindings_capacity */
 };
 
-/**
+/*
  * @brief Creates a keyboard responder.
  * @param[out] out_responder Pointer to store the created responder.
  * @return UI_ERROR_NONE on success.
@@ -106,7 +98,7 @@ ui_keyboard_responder_create(struct ui_keyboard_responder **out_responder) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Destroys a keyboard responder.
  * @param[in,out] responder The keyboard responder to destroy.
  * @return UI_ERROR_NONE on success.
@@ -128,7 +120,7 @@ ui_keyboard_responder_destroy(struct ui_keyboard_responder *responder) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Binds a key event to a callback.
  * @param[in,out] responder The keyboard responder.
  * @param[in] role_or_tag The role or tag to match.
@@ -187,7 +179,7 @@ ui_error_t ui_keyboard_responder_bind_key(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Handles a UI event in the keyboard responder.
  * @param[in,out] responder The keyboard responder.
  * @param[in,out] focused_node The currently focused DOM node.

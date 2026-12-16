@@ -28,7 +28,7 @@ gcpm_properties_fields_destroy(struct ui_css_gcpm_properties *props) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_css_gcpm_parse.
  * @param style Parameter style.
  * @param out_props Parameter out_props.

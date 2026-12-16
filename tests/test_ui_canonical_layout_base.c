@@ -183,6 +183,10 @@ int main(void) {
   if (err != UI_ERROR_NONE) {
     failed = 1;
   }
+  err = ui_canonical_layout_base_destroy(layout);
+  if (err != UI_ERROR_NONE) {
+    failed = 1;
+  }
 
   {
     ui_error_t rc_cleanup = ui_arena_destroy(arena);

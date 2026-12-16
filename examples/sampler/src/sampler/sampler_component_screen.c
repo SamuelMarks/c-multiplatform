@@ -197,7 +197,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Creates a component details screen displaying examples.
  *
  * @param engine UI engine instance.
@@ -389,7 +389,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Retrieves the root DOM node of the component details screen.
  *
  * @param screen Component details screen instance.
@@ -407,7 +407,7 @@ sampler_component_screen_get_root(const struct sampler_component_screen *screen,
   return SAMPLER_SUCCESS;
 }
 
-/**
+/*
  * @brief Destroys the component details screen and all owned widgets and DOM
  * nodes.
  *

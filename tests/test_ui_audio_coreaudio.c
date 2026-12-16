@@ -7,13 +7,13 @@
 #include <stdlib.h>
 #include <string.h>
 
-#if defined(__APPLE__)
+#if defined(__APPLE__) && (defined(__clang__) || defined(__BLOCKS__))
 #include <AudioToolbox/AudioToolbox.h>
 #include <CoreFoundation/CoreFoundation.h>
 #endif
 /* clang-format on */
 
-#if defined(__APPLE__)
+#if defined(__APPLE__) && (defined(__clang__) || defined(__BLOCKS__))
 
 struct ui_audio_sink {
   AudioComponentInstance audio_unit;
@@ -179,6 +179,9 @@ TEST test_coreaudio_get_backend_success(void) {
 TEST test_coreaudio_create_sink_invalid_args(void) {
   struct ui_audio_sink_backend backend;
   struct ui_audio_sink_config config = {44100, 2, 4};
+  struct ui_audio_sink_config bad_channels = {44100, 0, 4};
+  struct ui_audio_sink_config bad_rate = {0, 2, 4};
+  struct ui_audio_sink_config bad_frame = {44100, 2, 0};
   struct ui_audio_sink *sink = NULL;
 
   ui_audio_sink_coreaudio_get_backend(&backend);
@@ -188,6 +191,12 @@ TEST test_coreaudio_create_sink_invalid_args(void) {
             backend.create_sink(&backend, NULL, &sink));
   ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
             backend.create_sink(&backend, &config, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            backend.create_sink(&backend, &bad_channels, &sink));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            backend.create_sink(&backend, &bad_rate, &sink));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            backend.create_sink(&backend, &bad_frame, &sink));
   PASS();
 }
 
@@ -330,6 +339,8 @@ TEST test_coreaudio_write_frames(void) {
             backend.write_frames(&backend, sink, NULL, 1, &written));
   ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
             backend.write_frames(&backend, sink, buf, 1, NULL));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            backend.write_frames(&backend, sink, buf, -1, &written));
 
   ASSERT_EQ(UI_ERROR_NONE,
             backend.write_frames(&backend, sink, buf, 1, &written));

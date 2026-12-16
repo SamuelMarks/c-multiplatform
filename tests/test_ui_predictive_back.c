@@ -74,6 +74,7 @@ TEST test_predictive_back_signals_router_and_transitions(void) {
   /* Invalid negative edge_width_px rejected without corrupting tracker->cfg */
   ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
             ui_predictive_back_configure(t, -10, 500));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_predictive_back_configure(t, 20, -1));
 
   /* Unbound transition evaluation */
   ASSERT_EQ(UI_ERROR_NONE,
@@ -337,9 +338,19 @@ TEST test_predictive_back_nulls_and_oom(void) {
   PASS();
 }
 
+TEST test_predictive_back_negative_screen_width(void) {
+  struct ui_predictive_back *t = NULL;
+
+  ASSERT_EQ(UI_ERROR_NONE, ui_predictive_back_create(&t));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, ui_predictive_back_configure(t, 20, -1));
+  ASSERT_EQ(UI_ERROR_NONE, ui_predictive_back_destroy(t));
+  PASS();
+}
+
 SUITE(ui_predictive_back_suite) {
   RUN_TEST(test_predictive_back_signals_router_and_transitions);
   RUN_TEST(test_predictive_back_nulls_and_oom);
+  RUN_TEST(test_predictive_back_negative_screen_width);
 }
 
 GREATEST_MAIN_DEFS();

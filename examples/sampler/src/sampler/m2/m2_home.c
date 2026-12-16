@@ -112,7 +112,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Creates the Material 2 Catalog Home Screen.
  *
  * @param engine UI engine instance.
@@ -260,7 +260,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Retrieves the root DOM node of the Material 2 home screen.
  *
  * @param screen M2 home screen instance.
@@ -277,7 +277,7 @@ sampler_error_t m2_home_get_root(const struct m2_home_screen *screen,
   return SAMPLER_SUCCESS;
 }
 
-/**
+/*
  * @brief Destroys the Material 2 home screen and all owned widgets and DOM
  * nodes.
  *

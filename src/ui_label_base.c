@@ -49,7 +49,7 @@ struct ui_label_base {
   struct ui_signal *text_signal;   /**< text_signal */
 };
 
-/**
+/*
  * @brief Creates a new label base component.
  * @param[out] out_label Pointer to store the created label.
  * @return UI_ERROR_NONE on success.
@@ -103,7 +103,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a label base component.
  * @param[in,out] label The label component to destroy.
  * @return UI_ERROR_NONE on success.
@@ -126,7 +126,7 @@ ui_error_t ui_label_base_destroy(struct ui_label_base *label) {
   return rc;
 }
 
-/**
+/*
  * @brief Sets the "for" attribute of the label, identifying the target element
  * by ID.
  * @param[in,out] label The label component.
@@ -167,7 +167,7 @@ ui_error_t ui_label_base_set_for(struct ui_label_base *label,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Directly associates the label with a target DOM node.
  * @param[in,out] label The label component.
  * @param[in,out] target_node The target DOM node.
@@ -183,7 +183,7 @@ ui_error_t ui_label_base_set_target_node(struct ui_label_base *label,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Processes UI events for the label (e.g., clicking the label to focus
  * the target).
  * @param[in,out] label The label component.
@@ -208,7 +208,7 @@ ui_error_t ui_label_base_process_event(struct ui_label_base *label,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Gets the underlying DOM component of the label.
  * @param[in] label The label component.
  * @param[out] out_component Pointer to store the DOM component.
@@ -223,7 +223,7 @@ ui_error_t ui_label_base_get_component(struct ui_label_base *label,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Binds the label's text content to a reactive signal.
  * @param[in,out] widget The label component.
  * @param[in,out] signal The signal providing the text.
@@ -238,7 +238,7 @@ ui_error_t ui_label_base_bind_text(struct ui_label_base *widget,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets the static text content of the label.
  * @param[in,out] label The label component.
  * @param[in] text The text string to set.
@@ -274,8 +274,6 @@ ui_error_t ui_label_base_set_text(struct ui_label_base *label,
   return ui_dom_node_set_text_content(text_node, text);
 
 cleanup:
-  if (new_text_node && !new_text_node->parent) {
-    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(new_text_node));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(new_text_node));
   return rc;
 }

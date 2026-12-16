@@ -45,43 +45,31 @@ int g_listbox_mock_set_style_fail = 0;
  */
 static ui_error_t
 mock_listbox_selection_model_destroy(struct ui_selection_model *model) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_listbox_mock_sel_destroy_fail) {
     g_listbox_mock_sel_destroy_fail = 0;
-    (ui_selection_model_destroy)(model);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_selection_model_destroy)(model);
+  return ui_error_coalesce_destroy(mock_rc,
+                                   (ui_selection_model_destroy)(model));
 }
 #undef ui_selection_model_destroy
 /** @cond */
 #define ui_selection_model_destroy mock_listbox_selection_model_destroy
 /** @endcond */
-
-/**
- * @brief mock_listbox_component_destroy.
- * @param component Parameter component.
- * @return Return value.
- */
 static ui_error_t
 mock_listbox_component_destroy(struct ui_component *component) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_listbox_mock_comp_destroy_fail) {
     g_listbox_mock_comp_destroy_fail = 0;
-    (ui_component_destroy)(component);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(component);
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(component));
 }
 #undef ui_component_destroy
 /** @cond */
 #define ui_component_destroy mock_listbox_component_destroy
 /** @endcond */
-
-/**
- * @brief mock_listbox_selection_model_select.
- * @param model Parameter model.
- * @param id Parameter id.
- * @return Return value.
- */
 static ui_error_t
 mock_listbox_selection_model_select(struct ui_selection_model *model,
                                     void *id) {
@@ -95,13 +83,6 @@ mock_listbox_selection_model_select(struct ui_selection_model *model,
 /** @cond */
 #define ui_selection_model_select mock_listbox_selection_model_select
 /** @endcond */
-
-/**
- * @brief mock_listbox_selection_model_toggle.
- * @param model Parameter model.
- * @param id Parameter id.
- * @return Return value.
- */
 static ui_error_t
 mock_listbox_selection_model_toggle(struct ui_selection_model *model,
                                     void *id) {
@@ -115,12 +96,6 @@ mock_listbox_selection_model_toggle(struct ui_selection_model *model,
 /** @cond */
 #define ui_selection_model_toggle mock_listbox_selection_model_toggle
 /** @endcond */
-
-/**
- * @brief mock_listbox_selection_model_clear.
- * @param model Parameter model.
- * @return Return value.
- */
 static ui_error_t
 mock_listbox_selection_model_clear(struct ui_selection_model *model) {
   if (g_listbox_mock_sel_clear_fail) {
@@ -133,14 +108,6 @@ mock_listbox_selection_model_clear(struct ui_selection_model *model) {
 /** @cond */
 #define ui_selection_model_clear mock_listbox_selection_model_clear
 /** @endcond */
-
-/**
- * @brief mock_listbox_selection_model_get_selected.
- * @param model Parameter model.
- * @param out_ids Parameter out_ids.
- * @param capacity Parameter capacity.
- * @return Return value.
- */
 static ui_error_t mock_listbox_selection_model_get_selected(
     const struct ui_selection_model *model, void **out_ids, int capacity) {
   if (g_listbox_mock_sel_get_selected_fail) {
@@ -154,13 +121,6 @@ static ui_error_t mock_listbox_selection_model_get_selected(
 #define ui_selection_model_get_selected                                        \
   mock_listbox_selection_model_get_selected
 /** @endcond */
-
-/**
- * @brief mock_listbox_selection_model_get_selected_count.
- * @param model Parameter model.
- * @param out_count Parameter out_count.
- * @return Return value.
- */
 static ui_error_t mock_listbox_selection_model_get_selected_count(
     const struct ui_selection_model *model, int *out_count) {
   if (g_listbox_mock_sel_count_fail) {
@@ -174,14 +134,6 @@ static ui_error_t mock_listbox_selection_model_get_selected_count(
 #define ui_selection_model_get_selected_count                                  \
   mock_listbox_selection_model_get_selected_count
 /** @endcond */
-
-/**
- * @brief mock_listbox_selection_model_set_on_change.
- * @param model Parameter model.
- * @param on_change Parameter on_change.
- * @param user_data Parameter user_data.
- * @return Return value.
- */
 static ui_error_t mock_listbox_selection_model_set_on_change(
     struct ui_selection_model *model, ui_selection_model_on_change_t on_change,
     void *user_data) {
@@ -196,14 +148,6 @@ static ui_error_t mock_listbox_selection_model_set_on_change(
 #define ui_selection_model_set_on_change                                       \
   mock_listbox_selection_model_set_on_change
 /** @endcond */
-
-/**
- * @brief mock_listbox_dom_node_set_attribute.
- * @param node Parameter node.
- * @param name Parameter name.
- * @param value Parameter value.
- * @return Return value.
- */
 static ui_error_t mock_listbox_dom_node_set_attribute(struct ui_dom_node *node,
                                                       const char *name,
                                                       const char *value) {
@@ -219,14 +163,6 @@ static ui_error_t mock_listbox_dom_node_set_attribute(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_set_attribute mock_listbox_dom_node_set_attribute
 /** @endcond */
-
-/**
- * @brief mock_listbox_dom_node_get_attribute.
- * @param node Parameter node.
- * @param name Parameter name.
- * @param out_value Parameter out_value.
- * @return Return value.
- */
 static ui_error_t
 mock_listbox_dom_node_get_attribute(const struct ui_dom_node *node,
                                     const char *name, const char **out_value) {
@@ -242,13 +178,6 @@ mock_listbox_dom_node_get_attribute(const struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_get_attribute mock_listbox_dom_node_get_attribute
 /** @endcond */
-
-/**
- * @brief mock_listbox_component_set_default_style.
- * @param comp Parameter comp.
- * @param sheet Parameter sheet.
- * @return Return value.
- */
 static ui_error_t
 mock_listbox_component_set_default_style(struct ui_component *comp,
                                          struct ui_css_stylesheet *sheet) {
@@ -506,7 +435,7 @@ static ui_error_t listbox_cva_set_disabled_state(void *component,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Creates a listbox base component.
  * @param[out] out_listbox Pointer to store the created listbox.
  * @param[out] out_cva Optional control value accessor.
@@ -611,7 +540,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a listbox base component.
  * @param[in,out] listbox The listbox to destroy.
  * @return UI_ERROR_NONE on success.
@@ -632,7 +561,7 @@ ui_error_t ui_listbox_base_destroy(struct ui_listbox_base *listbox) {
   C_MULTIPLATFORM_FREE(listbox);
   return rc;
 }
-/**
+/*
  * @brief Gets the component of the listbox widget.
  * @param[in] listbox The listbox widget.
  * @param[out] out_component Pointer to store the component.
@@ -647,7 +576,7 @@ ui_error_t ui_listbox_base_get_component(struct ui_listbox_base *listbox,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Gets the selection model of the listbox widget.
  * @param[in] listbox The listbox widget.
  * @param[out] out_model Pointer to store the selection model.
@@ -663,7 +592,7 @@ ui_listbox_base_get_selection_model(struct ui_listbox_base *listbox,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets whether the listbox allows multiple selections.
  * @param[in,out] listbox The listbox component.
  * @param[in] is_multi Non-zero to enable multi-select.
@@ -687,7 +616,7 @@ ui_error_t ui_listbox_base_set_multi_select(struct ui_listbox_base *listbox,
                                              is_multi);
 }
 
-/**
+/*
  * @brief Informs the listbox of the total number of items it contains.
  * @param[in,out] listbox The listbox component.
  * @param[in] num_items The total number of items.
@@ -714,7 +643,7 @@ ui_error_t ui_listbox_base_set_item_count(struct ui_listbox_base *listbox,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets the item text provider for the listbox widget.
  * @param[in,out] listbox The listbox widget.
  * @param[in] provider The text provider function.
@@ -732,7 +661,7 @@ ui_listbox_base_set_item_text_provider(struct ui_listbox_base *listbox,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Explicitly sets the currently active (focused) item index.
  * @param[in,out] listbox The listbox component.
  * @param[in] index The item index.
@@ -749,7 +678,7 @@ ui_error_t ui_listbox_base_set_active_index(struct ui_listbox_base *listbox,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Gets the active index of the listbox widget.
  * @param[in] listbox The listbox widget.
  * @param[out] out_index Pointer to store the active index.
@@ -823,7 +752,7 @@ static ui_error_t perform_typeahead(struct ui_listbox_base *listbox) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Processes an incoming UI event (like keypresses) for listbox
  * navigation and selection.
  * @param[in,out] listbox The listbox component.

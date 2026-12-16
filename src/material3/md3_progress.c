@@ -43,9 +43,7 @@ ui_error_t md3_progress_create(struct ui_engine *engine,
   return UI_ERROR_NONE;
 
 cleanup:
-  if (p) {
-    md3_progress_destroy(p);
-  }
+  rc = ui_error_coalesce_destroy(rc, md3_progress_destroy(p));
   return rc;
 }
 

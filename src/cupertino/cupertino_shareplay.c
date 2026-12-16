@@ -14,11 +14,12 @@
 int g_cupertino_shareplay_mock_avatar_destroy_fail = 0;
 static ui_error_t
 mock_avatar_group_base_destroy(struct ui_avatar_group_base *group) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_cupertino_shareplay_mock_avatar_destroy_fail) {
-    (ui_avatar_group_base_destroy)(group);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_avatar_group_base_destroy)(group);
+  return ui_error_coalesce_destroy(mock_rc,
+                                   (ui_avatar_group_base_destroy)(group));
 }
 #undef ui_avatar_group_base_destroy
 /** @cond */

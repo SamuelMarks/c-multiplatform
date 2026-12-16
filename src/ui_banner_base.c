@@ -28,13 +28,6 @@ static ui_error_t mock_component_create(struct ui_component **comp) {
 /** @cond */
 #define ui_component_create mock_component_create
 /** @endcond */
-
-/**
- * @brief mock_dom_node_create.
- * @param type Parameter type.
- * @param node Parameter node.
- * @return Return value.
- */
 static ui_error_t mock_dom_node_create(enum ui_dom_node_type type,
                                        struct ui_dom_node **node) {
   if (g_banner_mock_fail == 11) {
@@ -46,13 +39,6 @@ static ui_error_t mock_dom_node_create(enum ui_dom_node_type type,
 /** @cond */
 #define ui_dom_node_create mock_dom_node_create
 /** @endcond */
-
-/**
- * @brief mock_dom_node_set_tag_name.
- * @param node Parameter node.
- * @param tag Parameter tag.
- * @return Return value.
- */
 static ui_error_t mock_dom_node_set_tag_name(struct ui_dom_node *node,
                                              const char *tag) {
   if (g_banner_mock_fail == 12) {
@@ -64,13 +50,6 @@ static ui_error_t mock_dom_node_set_tag_name(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_set_tag_name mock_dom_node_set_tag_name
 /** @endcond */
-
-/**
- * @brief mock_dom_node_append_child.
- * @param parent Parameter parent.
- * @param child Parameter child.
- * @return Return value.
- */
 static ui_error_t mock_dom_node_append_child(struct ui_dom_node *parent,
                                              struct ui_dom_node *child) {
   if (g_banner_mock_fail == 1) {
@@ -82,14 +61,6 @@ static ui_error_t mock_dom_node_append_child(struct ui_dom_node *parent,
 /** @cond */
 #define ui_dom_node_append_child mock_dom_node_append_child
 /** @endcond */
-
-/**
- * @brief mock_dom_node_set_attribute.
- * @param node Parameter node.
- * @param k Parameter k.
- * @param v Parameter v.
- * @return Return value.
- */
 static ui_error_t mock_dom_node_set_attribute(struct ui_dom_node *node,
                                               const char *k, const char *v) {
   if (g_banner_mock_fail == 2) {
@@ -104,13 +75,6 @@ static ui_error_t mock_dom_node_set_attribute(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_set_attribute mock_dom_node_set_attribute
 /** @endcond */
-
-/**
- * @brief mock_dom_node_remove_attribute.
- * @param node Parameter node.
- * @param k Parameter k.
- * @return Return value.
- */
 static ui_error_t mock_dom_node_remove_attribute(struct ui_dom_node *node,
                                                  const char *k) {
   if (g_banner_mock_fail == 3) {
@@ -122,13 +86,6 @@ static ui_error_t mock_dom_node_remove_attribute(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_remove_attribute mock_dom_node_remove_attribute
 /** @endcond */
-
-/**
- * @brief mock_signal_set.
- * @param signal Parameter signal.
- * @param p Parameter p.
- * @return Return value.
- */
 static ui_error_t mock_signal_set(struct ui_signal *signal,
                                   union ui_signal_payload p) {
   if (g_banner_mock_fail == 4) {

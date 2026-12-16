@@ -23,11 +23,11 @@ static ui_error_t mock_accordion_base_create(struct ui_accordion_base **out) {
 }
 /** @brief Mock wrapper for ui_accordion_base_destroy. */
 static ui_error_t mock_accordion_base_destroy(struct ui_accordion_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_containment_mock_fail == 2) {
-    (ui_accordion_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_accordion_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc, (ui_accordion_base_destroy)(b));
 }
 /** @brief Mock wrapper for ui_disclosure_base_create. */
 static ui_error_t mock_disclosure_base_create(struct ui_disclosure_base **out) {
@@ -37,11 +37,11 @@ static ui_error_t mock_disclosure_base_create(struct ui_disclosure_base **out) {
 }
 /** @brief Mock wrapper for ui_disclosure_base_destroy. */
 static ui_error_t mock_disclosure_base_destroy(struct ui_disclosure_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_containment_mock_fail == 4) {
-    (ui_disclosure_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_disclosure_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc, (ui_disclosure_base_destroy)(b));
 }
 /** @brief Mock wrapper for ui_accordion_base_add_disclosure. */
 static ui_error_t
@@ -67,11 +67,11 @@ static ui_error_t mock_grid_list_base_create(struct ui_grid_list_base **out,
 }
 /** @brief Mock wrapper for ui_grid_list_base_destroy. */
 static ui_error_t mock_grid_list_base_destroy(struct ui_grid_list_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_containment_mock_fail == 8) {
-    (ui_grid_list_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_grid_list_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc, (ui_grid_list_base_destroy)(b));
 }
 /** @brief Mock wrapper for ui_grid_list_base_add_item. */
 static ui_error_t mock_grid_list_base_add_item(struct ui_grid_list_base *b,
@@ -94,11 +94,11 @@ static ui_error_t mock_avatar_base_create(struct ui_avatar_base **out) {
 }
 /** @brief Mock wrapper for ui_avatar_base_destroy. */
 static ui_error_t mock_avatar_base_destroy(struct ui_avatar_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_containment_mock_fail == 12) {
-    (ui_avatar_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_avatar_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc, (ui_avatar_base_destroy)(b));
 }
 /** @brief Mock wrapper for ui_avatar_base_set_name. */
 static ui_error_t mock_avatar_base_set_name(struct ui_avatar_base *b,
@@ -131,11 +131,11 @@ mock_avatar_group_base_create(struct ui_avatar_group_base **out) {
 /** @brief Mock wrapper for ui_avatar_group_base_destroy. */
 static ui_error_t
 mock_avatar_group_base_destroy(struct ui_avatar_group_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_containment_mock_fail == 16) {
-    (ui_avatar_group_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_avatar_group_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc, (ui_avatar_group_base_destroy)(b));
 }
 /** @brief Mock wrapper for ui_avatar_group_base_append_avatar. */
 static ui_error_t
@@ -167,11 +167,11 @@ static ui_error_t mock_skeleton_base_create(struct ui_skeleton_base **out) {
 }
 /** @brief Mock wrapper for ui_skeleton_base_destroy. */
 static ui_error_t mock_skeleton_base_destroy(struct ui_skeleton_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_containment_mock_fail == 21) {
-    (ui_skeleton_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_skeleton_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc, (ui_skeleton_base_destroy)(b));
 }
 /** @brief Mock wrapper for ui_skeleton_base_set_dimensions. */
 static ui_error_t mock_skeleton_base_set_dimensions(struct ui_skeleton_base *b,
@@ -212,11 +212,12 @@ mock_masonry_layout_base_create(struct ui_masonry_layout_base **out) {
 /** @brief Mock wrapper for ui_masonry_layout_base_destroy. */
 static ui_error_t
 mock_masonry_layout_base_destroy(struct ui_masonry_layout_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_containment_mock_fail == 27) {
-    (ui_masonry_layout_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_masonry_layout_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc,
+                                   (ui_masonry_layout_base_destroy)(b));
 }
 /** @brief Mock wrapper for ui_masonry_layout_base_reflow. */
 static ui_error_t
@@ -235,11 +236,11 @@ mock_aspect_ratio_base_create(struct ui_aspect_ratio_base **out) {
 /** @brief Mock wrapper for ui_aspect_ratio_base_destroy. */
 static ui_error_t
 mock_aspect_ratio_base_destroy(struct ui_aspect_ratio_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_containment_mock_fail == 30) {
-    (ui_aspect_ratio_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_aspect_ratio_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc, (ui_aspect_ratio_base_destroy)(b));
 }
 /** @brief Mock wrapper for ui_aspect_ratio_base_set_ratio. */
 static ui_error_t
@@ -399,10 +400,8 @@ ui_error_t md3_accordion_destroy(struct md3_accordion *accordion) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (accordion->base) {
-    rc = ui_error_coalesce_destroy(rc,
-                                   ui_accordion_base_destroy(accordion->base));
-  }
+  rc =
+      ui_error_coalesce_destroy(rc, ui_accordion_base_destroy(accordion->base));
   C_MULTIPLATFORM_FREE(accordion);
   return rc;
 }
@@ -458,9 +457,7 @@ ui_error_t md3_expansion_panel_destroy(struct md3_expansion_panel *panel) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (panel->base) {
-    rc = ui_error_coalesce_destroy(rc, ui_disclosure_base_destroy(panel->base));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_disclosure_base_destroy(panel->base));
   C_MULTIPLATFORM_FREE(panel);
   return rc;
 }
@@ -583,10 +580,8 @@ ui_error_t md3_grid_list_destroy(struct md3_grid_list *grid_list) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (grid_list->base) {
-    rc = ui_error_coalesce_destroy(rc,
-                                   ui_grid_list_base_destroy(grid_list->base));
-  }
+  rc =
+      ui_error_coalesce_destroy(rc, ui_grid_list_base_destroy(grid_list->base));
   C_MULTIPLATFORM_FREE(grid_list);
   return rc;
 }
@@ -756,9 +751,7 @@ ui_error_t md3_avatar_destroy(struct md3_avatar *avatar) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (avatar->base) {
-    rc = ui_error_coalesce_destroy(rc, ui_avatar_base_destroy(avatar->base));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_avatar_base_destroy(avatar->base));
   C_MULTIPLATFORM_FREE(avatar);
   return rc;
 }
@@ -1118,10 +1111,8 @@ ui_error_t md3_empty_state_destroy(struct md3_empty_state *empty_state) {
   if (!empty_state) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  if (empty_state->base) {
-    rc = ui_error_coalesce_destroy(
-        rc, ui_empty_state_base_destroy(empty_state->base));
-  }
+  rc = ui_error_coalesce_destroy(
+      rc, ui_empty_state_base_destroy(empty_state->base));
   C_MULTIPLATFORM_FREE(empty_state);
   return rc;
 }
@@ -1213,10 +1204,8 @@ ui_error_t md3_masonry_layout_destroy(struct md3_masonry_layout *masonry) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (masonry->base) {
-    rc = ui_error_coalesce_destroy(
-        rc, ui_masonry_layout_base_destroy(masonry->base));
-  }
+  rc = ui_error_coalesce_destroy(rc,
+                                 ui_masonry_layout_base_destroy(masonry->base));
   C_MULTIPLATFORM_FREE(masonry);
   return rc;
 }

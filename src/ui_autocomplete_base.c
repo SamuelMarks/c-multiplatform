@@ -36,13 +36,6 @@ static ui_error_t mock_listbox_get_active_index(struct ui_listbox_base *lb,
 /** @cond */
 #define ui_listbox_base_get_active_index mock_listbox_get_active_index
 /** @endcond */
-
-/**
- * @brief mock_listbox_get_comp.
- * @param lb Parameter lb.
- * @param c Parameter c.
- * @return Return value.
- */
 static ui_error_t mock_listbox_get_comp(struct ui_listbox_base *lb,
                                         struct ui_component **c) {
   if (g_ac_mock_fail == 17)
@@ -53,13 +46,6 @@ static ui_error_t mock_listbox_get_comp(struct ui_listbox_base *lb,
 /** @cond */
 #define ui_listbox_base_get_component mock_listbox_get_comp
 /** @endcond */
-
-/**
- * @brief mock_popover_process_event.
- * @param p Parameter p.
- * @param e Parameter e.
- * @return Return value.
- */
 static ui_error_t mock_popover_process_event(struct ui_popover_base *p,
                                              const struct ui_event *e) {
   if (g_ac_mock_fail == 13)
@@ -72,14 +58,6 @@ static ui_error_t mock_popover_process_event(struct ui_popover_base *p,
 /** @cond */
 #define ui_popover_base_process_event mock_popover_process_event
 /** @endcond */
-
-/**
- * @brief mock_input_process_event.
- * @param i Parameter i.
- * @param e Parameter e.
- * @param t Parameter t.
- * @return Return value.
- */
 static ui_error_t mock_input_process_event(struct ui_input_base *i,
                                            const struct ui_event *e, double t) {
   if (g_ac_mock_fail == 14)
@@ -90,13 +68,6 @@ static ui_error_t mock_input_process_event(struct ui_input_base *i,
 /** @cond */
 #define ui_input_base_process_event mock_input_process_event
 /** @endcond */
-
-/**
- * @brief mock_listbox_create.
- * @param out Parameter out.
- * @param cva Parameter cva.
- * @return Return value.
- */
 static ui_error_t mock_listbox_create(struct ui_listbox_base **out,
                                       struct ui_control_value_accessor *cva) {
   if (g_ac_mock_fail == 15)
@@ -107,12 +78,6 @@ static ui_error_t mock_listbox_create(struct ui_listbox_base **out,
 /** @cond */
 #define ui_listbox_base_create mock_listbox_create
 /** @endcond */
-
-/**
- * @brief mock_popover_create.
- * @param out Parameter out.
- * @return Return value.
- */
 static ui_error_t mock_popover_create(struct ui_popover_base **out) {
   if (g_ac_mock_fail == 16)
     return UI_ERROR_UNKNOWN;
@@ -122,13 +87,6 @@ static ui_error_t mock_popover_create(struct ui_popover_base **out) {
 /** @cond */
 #define ui_popover_base_create mock_popover_create
 /** @endcond */
-
-/**
- * @brief mock_dom_node_append_child.
- * @param parent Parameter parent.
- * @param child Parameter child.
- * @return Return value.
- */
 static ui_error_t mock_dom_node_append_child(struct ui_dom_node *parent,
                                              struct ui_dom_node *child) {
   if (g_ac_mock_fail == 1)
@@ -139,14 +97,6 @@ static ui_error_t mock_dom_node_append_child(struct ui_dom_node *parent,
 /** @cond */
 #define ui_dom_node_append_child mock_dom_node_append_child
 /** @endcond */
-
-/**
- * @brief mock_input_base_set_on_change.
- * @param input Parameter input.
- * @param cb Parameter cb.
- * @param u Parameter u.
- * @return Return value.
- */
 static ui_error_t mock_input_base_set_on_change(struct ui_input_base *input,
                                                 ui_input_on_change_t cb,
                                                 void *u) {
@@ -158,13 +108,6 @@ static ui_error_t mock_input_base_set_on_change(struct ui_input_base *input,
 /** @cond */
 #define ui_input_base_set_on_change mock_input_base_set_on_change
 /** @endcond */
-
-/**
- * @brief mock_dom_node_remove_child.
- * @param parent Parameter parent.
- * @param child Parameter child.
- * @return Return value.
- */
 static ui_error_t mock_dom_node_remove_child(struct ui_dom_node *parent,
                                              struct ui_dom_node *child) {
   return (ui_dom_node_remove_child)(parent, child);
@@ -174,12 +117,6 @@ static ui_error_t mock_dom_node_remove_child(struct ui_dom_node *parent,
 /** @cond */
 #define ui_dom_node_remove_child mock_dom_node_remove_child
 /** @endcond */
-
-/**
- * @brief mock_component_destroy.
- * @param comp Parameter comp.
- * @return Return value.
- */
 static ui_error_t mock_component_destroy(struct ui_component *comp) {
   return (ui_component_destroy)(comp);
 }
@@ -187,13 +124,6 @@ static ui_error_t mock_component_destroy(struct ui_component *comp) {
 /** @cond */
 #define ui_component_destroy mock_component_destroy
 /** @endcond */
-
-/**
- * @brief mock_input_base_get_component.
- * @param i Parameter i.
- * @param c Parameter c.
- * @return Return value.
- */
 static ui_error_t mock_input_base_get_component(struct ui_input_base *i,
                                                 struct ui_component **c) {
   if (g_ac_mock_fail == 5)
@@ -204,19 +134,6 @@ static ui_error_t mock_input_base_get_component(struct ui_input_base *i,
 /** @cond */
 #define ui_input_base_get_component mock_input_base_get_component
 /** @endcond */
-
-/**
- * @brief mock_popover_open.
- * @param popover Parameter popover.
- * @param content Parameter content.
- * @param director Parameter director.
- * @param focus_mgr Parameter focus_mgr.
- * @param trigger_layout Parameter trigger_layout.
- * @param anchor_config Parameter anchor_config.
- * @param viewport_width Parameter viewport_width.
- * @param viewport_height Parameter viewport_height.
- * @return Return value.
- */
 static ui_error_t
 mock_popover_open(struct ui_popover_base *popover, struct ui_dom_node *content,
                   struct ui_overlay_director *director,
@@ -249,12 +166,6 @@ mock_popover_open(struct ui_popover_base *popover, struct ui_dom_node *content,
 /** @cond */
 #define ui_popover_base_open mock_popover_open
 /** @endcond */
-
-/**
- * @brief mock_popover_close.
- * @param p Parameter p.
- * @return Return value.
- */
 static ui_error_t mock_popover_close(struct ui_popover_base *p) {
   if (g_ac_mock_fail == 9)
     return UI_ERROR_UNKNOWN;
@@ -265,7 +176,6 @@ static ui_error_t mock_popover_close(struct ui_popover_base *p) {
 /** @cond */
 #define ui_popover_base_close mock_popover_close
 /** @endcond */
-
 /** @brief Counter of mock popover_is_open calls. */
 int g_popover_is_open_calls = 0;
 /**
@@ -289,14 +199,6 @@ static ui_error_t mock_popover_is_open(struct ui_popover_base *p, int *o) {
 /** @cond */
 #define ui_popover_base_is_open mock_popover_is_open
 /** @endcond */
-
-/**
- * @brief mock_dom_node_set_attribute.
- * @param n Parameter n.
- * @param k Parameter k.
- * @param v Parameter v.
- * @return Return value.
- */
 static ui_error_t mock_dom_node_set_attribute(struct ui_dom_node *n,
                                               const char *k, const char *v) {
   if (g_ac_mock_fail == 8)
@@ -307,13 +209,6 @@ static ui_error_t mock_dom_node_set_attribute(struct ui_dom_node *n,
 /** @cond */
 #define ui_dom_node_set_attribute mock_dom_node_set_attribute
 /** @endcond */
-
-/**
- * @brief mock_listbox_get_selection_model.
- * @param lb Parameter lb.
- * @param m Parameter m.
- * @return Return value.
- */
 static ui_error_t
 mock_listbox_get_selection_model(struct ui_listbox_base *lb,
                                  struct ui_selection_model **m) {
@@ -325,13 +220,6 @@ mock_listbox_get_selection_model(struct ui_listbox_base *lb,
 /** @cond */
 #define ui_listbox_base_get_selection_model mock_listbox_get_selection_model
 /** @endcond */
-
-/**
- * @brief mock_selection_model_select.
- * @param m Parameter m.
- * @param item Parameter item.
- * @return Return value.
- */
 static ui_error_t mock_selection_model_select(struct ui_selection_model *m,
                                               void *item) {
   if (g_ac_mock_fail == 11)
@@ -342,13 +230,6 @@ static ui_error_t mock_selection_model_select(struct ui_selection_model *m,
 /** @cond */
 #define ui_selection_model_select mock_selection_model_select
 /** @endcond */
-
-/**
- * @brief mock_selection_model_get_selected_count.
- * @param m Parameter m.
- * @param out Parameter out.
- * @return Return value.
- */
 static ui_error_t
 mock_selection_model_get_selected_count(struct ui_selection_model *m,
                                         int *out) {
@@ -361,14 +242,6 @@ mock_selection_model_get_selected_count(struct ui_selection_model *m,
 #define ui_selection_model_get_selected_count                                  \
   mock_selection_model_get_selected_count
 /** @endcond */
-
-/**
- * @brief mock_selection_model_get_selected.
- * @param m Parameter m.
- * @param items Parameter items.
- * @param capacity Parameter capacity.
- * @return Return value.
- */
 static ui_error_t
 mock_selection_model_get_selected(struct ui_selection_model *m, void **items,
                                   int capacity) {
@@ -380,7 +253,6 @@ mock_selection_model_get_selected(struct ui_selection_model *m, void **items,
 /** @cond */
 #define ui_selection_model_get_selected mock_selection_model_get_selected
 /** @endcond */
-
 /** @brief Captured selection model on_change callback for testing. */
 ui_selection_model_on_change_t g_ac_captured_on_change = NULL;
 
@@ -588,8 +460,7 @@ partially_created_autocomplete_destroy(struct ui_autocomplete_base *ac,
     rc = ui_error_coalesce_destroy(rc, ui_listbox_base_destroy(ac->listbox));
   }
   if (ac->input) {
-    if (input_attached && ac->root_component &&
-        ac->root_component->shadow_root) {
+    if (input_attached) {
       ui_error_t detach_rc = autocomplete_detach_input_destroy(
           ac->root_component->shadow_root, ac->input);
       if (detach_rc != UI_ERROR_NONE) {
@@ -600,7 +471,7 @@ partially_created_autocomplete_destroy(struct ui_autocomplete_base *ac,
     rc = ui_error_coalesce_destroy(rc, ui_input_base_destroy(ac->input));
   }
   if (ac->root_component) {
-    if (input_attached && ac->root_component->shadow_root) {
+    if (input_attached) {
       autocomplete_sever_children_destroy(ac->root_component->shadow_root);
     }
     rc =
@@ -650,7 +521,7 @@ static ui_error_t on_listbox_selection_change(struct ui_selection_model *model,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_autocomplete_base_create.
  * @param out_autocomplete Parameter out_autocomplete.
  * @param out_cva Parameter out_cva.
@@ -766,7 +637,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief ui_autocomplete_base_destroy.
  * @param autocomplete Parameter autocomplete.
  * @return Return value.
@@ -779,7 +650,7 @@ ui_autocomplete_base_destroy(struct ui_autocomplete_base *autocomplete) {
   return partially_created_autocomplete_destroy(autocomplete, 1, NULL);
 }
 
-/**
+/*
  * @brief ui_autocomplete_base_get_component.
  * @param autocomplete Parameter autocomplete.
  * @param out_component Parameter out_component.
@@ -795,7 +666,7 @@ ui_autocomplete_base_get_component(struct ui_autocomplete_base *autocomplete,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_autocomplete_base_get_input.
  * @param autocomplete Parameter autocomplete.
  * @param out_input Parameter out_input.
@@ -811,7 +682,7 @@ ui_autocomplete_base_get_input(struct ui_autocomplete_base *autocomplete,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_autocomplete_base_get_listbox.
  * @param autocomplete Parameter autocomplete.
  * @param out_listbox Parameter out_listbox.
@@ -827,7 +698,7 @@ ui_autocomplete_base_get_listbox(struct ui_autocomplete_base *autocomplete,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_autocomplete_base_set_overlay_dependencies.
  * @param autocomplete Parameter autocomplete.
  * @param director Parameter director.
@@ -845,7 +716,7 @@ ui_error_t ui_autocomplete_base_set_overlay_dependencies(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_autocomplete_base_set_on_text_change.
  * @param autocomplete Parameter autocomplete.
  * @param on_text_change Parameter on_text_change.
@@ -863,7 +734,7 @@ ui_error_t ui_autocomplete_base_set_on_text_change(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_autocomplete_base_set_on_selection.
  * @param autocomplete Parameter autocomplete.
  * @param on_selection Parameter on_selection.
@@ -881,7 +752,7 @@ ui_error_t ui_autocomplete_base_set_on_selection(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_autocomplete_base_open.
  * @param autocomplete Parameter autocomplete.
  * @param trigger_layout Parameter trigger_layout.
@@ -935,7 +806,7 @@ ui_autocomplete_base_open(struct ui_autocomplete_base *autocomplete,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_autocomplete_base_close.
  * @param autocomplete Parameter autocomplete.
  * @return Return value.
@@ -964,7 +835,7 @@ ui_autocomplete_base_close(struct ui_autocomplete_base *autocomplete) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_autocomplete_base_process_event.
  * @param autocomplete Parameter autocomplete.
  * @param event Parameter event.

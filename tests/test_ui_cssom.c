@@ -1151,5 +1151,19 @@ int main(void) {
     TEST_ASSERT(ui_dom_node_destroy(node) == UI_ERROR_NONE);
     TEST_ASSERT(ui_css_stylesheet_destroy(sheet) == UI_ERROR_NONE);
   }
+  {
+    struct ui_css_variable_store *long_store = NULL;
+    char *long_resolved = NULL;
+    const char *long_var_expr =
+        "var(--aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ")";
+    TEST_ASSERT(ui_css_variable_store_create(&long_store) == UI_ERROR_NONE);
+    TEST_ASSERT(ui_css_resolve_variables(long_store, long_var_expr,
+                                         &long_resolved) == UI_ERROR_NONE);
+    TEST_ASSERT(long_resolved != NULL);
+    TEST_ASSERT(strcmp(long_resolved, long_var_expr) == 0);
+    C_MULTIPLATFORM_FREE(long_resolved);
+    TEST_ASSERT(ui_css_variable_store_destroy(long_store) == UI_ERROR_NONE);
+  }
   return 0;
 }

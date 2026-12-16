@@ -37,7 +37,6 @@ mock_empty_state_base_create(struct ui_empty_state_base **out_state) {
 /** @cond */
 #define ui_empty_state_base_create mock_empty_state_base_create
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_empty_state_base_set_title.
  * @param state Empty state base pointer.
@@ -56,7 +55,6 @@ mock_empty_state_base_set_title(struct ui_empty_state_base *state,
 /** @cond */
 #define ui_empty_state_base_set_title mock_empty_state_base_set_title
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_empty_state_base_set_description.
  * @param state Empty state base pointer.
@@ -76,7 +74,6 @@ mock_empty_state_base_set_description(struct ui_empty_state_base *state,
 #define ui_empty_state_base_set_description                                    \
   mock_empty_state_base_set_description
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_empty_state_base_destroy.
  * @param state Empty state base pointer.
@@ -84,11 +81,12 @@ mock_empty_state_base_set_description(struct ui_empty_state_base *state,
  */
 static ui_error_t
 mock_empty_state_base_destroy(struct ui_empty_state_base *state) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_content_unavailable_mock_destroy_fail) {
-    (ui_empty_state_base_destroy)(state);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_empty_state_base_destroy)(state);
+  return ui_error_coalesce_destroy(mock_rc,
+                                   (ui_empty_state_base_destroy)(state));
 }
 #undef ui_empty_state_base_destroy
 /** @cond */

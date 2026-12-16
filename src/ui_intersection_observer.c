@@ -42,7 +42,7 @@ struct ui_intersection_observer {
   void *user_data;                        /**< user_data */
 };
 
-/**
+/*
  * @brief Creates a new intersection observer.
  * @param[in,out] root The root DOM node.
  * @param[in] root_margin_px The root margin in pixels.
@@ -107,7 +107,7 @@ ui_error_t ui_intersection_observer_create(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Destroys an intersection observer.
  * @param[in,out] observer The observer to destroy.
  * @return UI_ERROR_NONE on success.
@@ -128,7 +128,7 @@ ui_intersection_observer_destroy(struct ui_intersection_observer *observer) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Observes a target node for intersection changes.
  * @param[in,out] observer The intersection observer.
  * @param[in,out] target The DOM node to observe.
@@ -176,7 +176,7 @@ ui_intersection_observer_observe(struct ui_intersection_observer *observer,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Stops observing a target node for intersection changes.
  * @param[in,out] observer The intersection observer.
  * @param[in,out] target The DOM node to stop observing.
@@ -204,7 +204,7 @@ ui_intersection_observer_unobserve(struct ui_intersection_observer *observer,
   return UI_ERROR_NOT_FOUND;
 }
 
-/**
+/*
  * @brief Stops observing all target nodes.
  * @param[in,out] observer The intersection observer.
  * @return UI_ERROR_NONE on success.
@@ -218,7 +218,7 @@ ui_intersection_observer_disconnect(struct ui_intersection_observer *observer) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Subscribes a callback to receive intersection events.
  * @param[in,out] observer The intersection observer.
  * @param[in] callback The callback function to invoke on intersection changes.
@@ -240,7 +240,7 @@ ui_intersection_observer_subscribe(struct ui_intersection_observer *observer,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Evaluates intersections for all observed targets against thresholds.
  * @param[in,out] observer The intersection observer.
  * @return UI_ERROR_NONE on success.

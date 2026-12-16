@@ -205,7 +205,7 @@ rewrite_stylesheet_selectors(struct ui_css_stylesheet *stylesheet,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_component_create.
  * @param out_component Parameter out_component.
  * @return Return value.
@@ -234,7 +234,7 @@ ui_error_t ui_component_create(struct ui_component **out_component) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_component_destroy.
  * @param component Parameter component.
  * @return Return value.
@@ -275,7 +275,7 @@ ui_error_t ui_component_destroy(struct ui_component *component) {
   return rc;
 }
 
-/**
+/*
  * @brief Sets the default stylesheet owned by the component.
  * @param component Target component.
  * @param stylesheet Stylesheet transferred to component on success.
@@ -302,7 +302,7 @@ ui_component_set_default_style(struct ui_component *component,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_component_inject_style_override.
  * @param component Parameter component.
  * @param css_string Parameter css_string.
@@ -336,7 +336,7 @@ ui_error_t ui_component_inject_style_override(struct ui_component *component,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_component_set_property.
  * @param component Parameter component.
  * @param property_name Parameter property_name.
@@ -391,13 +391,13 @@ ui_error_t ui_component_set_property(struct ui_component *component,
   }
 
 cleanup:
-  if (owns_rule && rule) {
+  if (owns_rule) {
     rc = ui_error_coalesce_destroy(rc, ui_css_rule_destroy(rule));
   }
   return rc;
 }
 
-/**
+/*
  * @brief ui_component_mount.
  * @param component Parameter component.
  * @param host_node Parameter host_node.
@@ -416,7 +416,7 @@ ui_error_t ui_component_mount(struct ui_component *component,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_component_scope_styles.
  * @param component Parameter component.
  * @return Return value.

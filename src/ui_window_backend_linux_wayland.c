@@ -623,7 +623,7 @@ static ui_error_t wayland_get_os_handle(struct ui_window_backend *backend,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Creates a Linux Wayland window backend.
  * @param out_backend Parameter out_backend.
  * @return Return value.
@@ -660,7 +660,7 @@ ui_window_backend_linux_wayland_create(struct ui_window_backend **out_backend) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Destroys a Linux Wayland window backend.
  * @param backend Parameter backend.
  * @return Return value.
@@ -698,7 +698,7 @@ ui_error_t ui_window_backend_linux_destroy(struct ui_window_backend *backend) {
 #else
 /* Non-Wayland Platform Stub */
 
-/**
+/*
  * @brief Creates a Linux Wayland window backend stub on non-Wayland platforms.
  * @param out_backend Parameter out_backend.
  * @return Return value.
@@ -712,7 +712,7 @@ ui_window_backend_linux_wayland_create(struct ui_window_backend **out_backend) {
   return UI_ERROR_UNKNOWN;
 }
 
-/**
+/*
  * @brief Destroys a Linux Wayland window backend stub on non-Wayland platforms.
  * @param backend Parameter backend.
  * @return Return value.

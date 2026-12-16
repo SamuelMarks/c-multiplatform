@@ -153,6 +153,11 @@ static ui_error_t ui_effect_reactor_run(void *user_data) {
   cfc_error_e cfc_rc;
   ui_error_t rc;
 
+  if (!eff->effect_fn) {
+    C_MULTIPLATFORM_FREE(eff);
+    return UI_ERROR_NONE;
+  }
+
   if (!eff->cfc_eff) {
     memset(&opts, 0, sizeof(opts));
     opts.alloc = eff->arena ? &eff->arena_alloc : &g_ui_cfc_allocator;
@@ -213,7 +218,7 @@ static ui_error_t ui_effect_arena_cleanup(void *user_data) {
   return rc;
 }
 
-/**
+/*
  * @brief Creates a new reactive side-effect with an optional cleanup disposer.
  *
  * @param arena Optional arena to allocate from (NULL uses default allocator).
@@ -307,14 +312,18 @@ ui_error_t ui_effect_create_with_cleanup(struct ui_arena *arena,
 
 cleanup:
   if (eff != NULL) {
-    if (!arena && !scheduled_on_reactor) {
-      C_MULTIPLATFORM_FREE(eff);
+    if (!arena) {
+      if (scheduled_on_reactor) {
+        eff->effect_fn = NULL;
+      } else {
+        C_MULTIPLATFORM_FREE(eff);
+      }
     }
   }
   return rc;
 }
 
-/**
+/*
  * @brief Creates a new reactive side-effect without a cleanup disposer.
  *
  * @param arena Optional arena to allocate from (NULL uses default allocator).
@@ -331,7 +340,7 @@ ui_error_t ui_effect_create(struct ui_arena *arena, ui_effect_fn effect_fn,
                                        target_reactor, out_effect);
 }
 
-/**
+/*
  * @brief Destroys the reactive side-effect and invokes any active cleanup.
  *
  * @param effect Effect handle to destroy.

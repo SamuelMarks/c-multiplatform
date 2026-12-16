@@ -15,7 +15,7 @@
 #endif
 /* clang-format on */
 
-/**
+/*
  * @brief Parses a CSS transform string.
  * @param[in] str The CSS string to parse.
  * @param[out] out_transform Pointer to the output transform structure pointer.
@@ -170,13 +170,11 @@ cleanup:
   if (func) {
     C_MULTIPLATFORM_FREE(func);
   }
-  if (transform) {
-    ui_css_transform_destroy(transform);
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_css_transform_destroy(transform));
   return rc;
 }
 
-/**
+/*
  * @brief Parses a CSS shape-outside string.
  * @param[in] str The CSS string to parse.
  * @param[out] out_shape Pointer to the output shape-outside structure.
@@ -263,7 +261,7 @@ ui_error_t ui_css_parse_shape_outside(const char *str,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Destroys a CSS filter list and frees memory.
  * @param[in,out] filter Pointer to the CSS filter to destroy.
  * @return UI_ERROR_NONE on success.
@@ -284,7 +282,7 @@ ui_error_t ui_css_filter_destroy(struct ui_css_filter *filter) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Parses a CSS filter string.
  * @param[in] str The CSS string to parse.
  * @param[out] out_filter Pointer to the output filter pointer.
@@ -482,13 +480,11 @@ cleanup:
   if (func) {
     C_MULTIPLATFORM_FREE(func);
   }
-  if (filter) {
-    ui_css_filter_destroy(filter);
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_css_filter_destroy(filter));
   return rc;
 }
 
-/**
+/*
  * @brief Parses a CSS blend mode.
  * @param[in] str The CSS string to parse.
  * @param[out] out_blend_mode Pointer to the output blend mode.
@@ -539,7 +535,7 @@ ui_error_t ui_css_parse_blend_mode(const char *str,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Destroys a CSS shadow list and frees memory.
  * @param[in,out] list Pointer to the shadow list to destroy.
  * @return UI_ERROR_NONE on success.
@@ -560,7 +556,7 @@ ui_error_t ui_css_shadow_list_destroy(struct ui_css_shadow_list *list) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Parses a CSS shadow string into a list.
  * @param[in] str The CSS string to parse.
  * @param[out] out_shadows Pointer to the output shadow list pointer.
@@ -696,13 +692,11 @@ cleanup:
   if (shadow) {
     C_MULTIPLATFORM_FREE(shadow);
   }
-  if (list) {
-    ui_css_shadow_list_destroy(list);
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_css_shadow_list_destroy(list));
   return rc;
 }
 
-/**
+/*
  * @brief Parses a CSS fill rule string.
  * @param[in] str The CSS string to parse.
  * @param[out] out_rule Pointer to the output fill rule enum.
@@ -725,7 +719,7 @@ ui_error_t ui_css_parse_fill_rule(const char *str,
   return UI_ERROR_PARSE_FAILED;
 }
 
-/**
+/*
  * @brief Parses a CSS stroke linecap string.
  * @param[in] str The CSS string to parse.
  * @param[out] out_linecap Pointer to the output stroke linecap enum.
@@ -752,7 +746,7 @@ ui_css_parse_stroke_linecap(const char *str,
   return UI_ERROR_PARSE_FAILED;
 }
 
-/**
+/*
  * @brief Parses a CSS stroke linejoin string.
  * @param[in] str The CSS string to parse.
  * @param[out] out_linejoin Pointer to the output stroke linejoin enum.
@@ -779,7 +773,7 @@ ui_css_parse_stroke_linejoin(const char *str,
   return UI_ERROR_PARSE_FAILED;
 }
 
-/**
+/*
  * @brief Parses a CSS paint string (color or url).
  * @param[in] str The CSS string to parse.
  * @param[out] out_paint Pointer to the output paint structure.
@@ -834,7 +828,7 @@ ui_error_t ui_css_parse_paint(const char *str, struct ui_css_paint *out_paint) {
   }
 }
 
-/**
+/*
  * @brief Parses a CSS dasharray string.
  * @param[in] str The CSS string to parse.
  * @param[out] out_dasharray Pointer to the output dasharray structure.
@@ -889,7 +883,7 @@ ui_error_t ui_css_parse_dasharray(const char *str,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Parses a CSS easing function string.
  * @param[in] str The CSS string to parse.
  * @param[out] out_easing Pointer to the output easing function structure.
@@ -965,7 +959,7 @@ ui_css_parse_easing_function(const char *str,
   return UI_ERROR_PARSE_FAILED;
 }
 
-/**
+/*
  * @brief Destroys a CSS transition list.
  * @param[in,out] transitions Pointer to the CSS transitions to destroy.
  * @return UI_ERROR_NONE on success.

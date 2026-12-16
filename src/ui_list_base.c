@@ -25,11 +25,11 @@ int g_list_base_mock_fail = 0;
  * @return Return value.
  */
 static ui_error_t mock_list_component_destroy(struct ui_component *comp) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_list_base_mock_fail == 1) {
-    (ui_component_destroy)(comp);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(comp);
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 #undef ui_component_destroy
 /** @cond */
@@ -56,7 +56,7 @@ struct ui_list_item_base {
   struct ui_component *component; /**< component */
 };
 
-/**
+/*
  * @brief Creates a new list base widget.
  * @param[out] out_list Pointer to store the created list.
  * @return UI_ERROR_NONE on success.
@@ -93,7 +93,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a list base widget.
  * @param[in,out] list The list widget to destroy.
  * @return UI_ERROR_NONE on success.
@@ -103,14 +103,12 @@ ui_error_t ui_list_base_destroy(struct ui_list_base *list) {
   if (!list) {
     return UI_ERROR_NONE;
   }
-  if (list->component) {
-    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(list->component));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_component_destroy(list->component));
   C_MULTIPLATFORM_FREE(list);
   return rc;
 }
 
-/**
+/*
  * @brief Gets the underlying DOM component of the list widget.
  * @param[in] list The list widget.
  * @param[out] out_component Pointer to store the DOM component.
@@ -125,7 +123,7 @@ ui_error_t ui_list_base_get_component(struct ui_list_base *list,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets the orientation of the list widget.
  * @param[in,out] list The list widget.
  * @param[in] orientation The orientation.
@@ -140,7 +138,7 @@ ui_error_t ui_list_base_set_orientation(struct ui_list_base *list,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Gets the orientation of the list widget.
  * @param[in] list The list widget.
  * @param[out] out_orientation Pointer to store the orientation.
@@ -156,7 +154,7 @@ ui_list_base_get_orientation(struct ui_list_base *list,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Appends an item to the end of the list.
  * @param[in,out] list The list widget.
  * @param[in,out] item The list item to append.
@@ -174,7 +172,7 @@ ui_error_t ui_list_base_append_item(struct ui_list_base *list,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Creates a new list item widget.
  * @param[out] out_item Pointer to store the created item.
  * @return UI_ERROR_NONE on success.
@@ -209,7 +207,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a list item widget.
  * @param[in,out] item The list item to destroy.
  * @return UI_ERROR_NONE on success.
@@ -219,14 +217,12 @@ ui_error_t ui_list_item_base_destroy(struct ui_list_item_base *item) {
   if (!item) {
     return UI_ERROR_NONE;
   }
-  if (item->component) {
-    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(item->component));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_component_destroy(item->component));
   C_MULTIPLATFORM_FREE(item);
   return rc;
 }
 
-/**
+/*
  * @brief Gets the component of the list item widget.
  * @param[in] item The list item widget.
  * @param[out] out_component Pointer to store the component.
@@ -242,7 +238,7 @@ ui_list_item_base_get_component(struct ui_list_item_base *item,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Binds arbitrary data to the list widget.
  * @param[in,out] widget The list widget.
  * @param[in,out] signal The data signal to bind.

@@ -21,11 +21,12 @@
  * @return UI_ERROR_NONE on success, or web bridge error code.
  */
 static ui_error_t dom_web_bridge_node_destroy(struct ui_dom_node *node) {
-  return ui_web_bridge_destroy_node((ui_uint32)(ui_uintptr)node);
+  ui_error_t rc = ui_web_bridge_destroy_node((ui_uint32)(ui_uintptr)node);
+  return ui_error_coalesce_destroy(rc, ui_web_bridge_flush());
 }
 #endif
 
-/**
+/*
  * @brief Creates a new DOM node of the given type.
  * @param type Type of DOM node to create.
  * @param out_node Output pointer receiving the newly allocated DOM node.
@@ -77,7 +78,7 @@ ui_error_t ui_dom_node_create(enum ui_dom_node_type type,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_dom_node_destroy.
  * @param node Parameter node.
  * @return Return value.
@@ -102,6 +103,11 @@ ui_error_t ui_dom_node_destroy(struct ui_dom_node *node) {
     child = next_child;
   }
 
+  /* Phase 3 Web Bridge Hook (flush before freeing node strings) */
+#if defined(__EMSCRIPTEN__)
+  rc = ui_error_coalesce_destroy(rc, dom_web_bridge_node_destroy(node));
+#endif
+
   /* Free attributes */
   attr = node->attributes;
 
@@ -123,16 +129,11 @@ ui_error_t ui_dom_node_destroy(struct ui_dom_node *node) {
   C_MULTIPLATFORM_FREE(node->tag_name);
   C_MULTIPLATFORM_FREE(node->text_content);
 
-  /* Phase 3 Web Bridge Hook */
-#if defined(__EMSCRIPTEN__)
-  rc = ui_error_coalesce_destroy(rc, dom_web_bridge_node_destroy(node));
-#endif
-
   C_MULTIPLATFORM_FREE(node);
   return rc;
 }
 
-/**
+/*
  * @brief ui_dom_node_append_child.
  * @param parent Parameter parent.
  * @param child Parameter child.
@@ -188,7 +189,7 @@ ui_error_t ui_dom_node_append_child(struct ui_dom_node *parent,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_dom_node_remove_child.
  * @param parent Parameter parent.
  * @param child Parameter child.
@@ -219,7 +220,7 @@ ui_error_t ui_dom_node_remove_child(struct ui_dom_node *parent,
   return ui_mutation_observer_notify_child_list(parent, NULL, child);
 }
 
-/**
+/*
  * @brief ui_dom_node_set_attribute.
  * @param node Parameter node.
  * @param name Parameter name.
@@ -261,8 +262,15 @@ ui_error_t ui_dom_node_set_attribute(struct ui_dom_node *node, const char *name,
       attr->value = value_copy;
 
 #if defined(__EMSCRIPTEN__)
-      err =
-          ui_web_bridge_set_attribute((ui_uint32)(ui_uintptr)node, name, value);
+      if (old_val_ptr) {
+        err = ui_web_bridge_flush();
+        if (err != UI_ERROR_NONE) {
+          attr->value = old_val_ptr;
+          goto cleanup;
+        }
+      }
+      err = ui_web_bridge_set_attribute((ui_uint32)(ui_uintptr)node, attr->name,
+                                        attr->value);
       if (err != UI_ERROR_NONE) {
         attr->value = old_val_ptr;
         goto cleanup;
@@ -306,7 +314,8 @@ ui_error_t ui_dom_node_set_attribute(struct ui_dom_node *node, const char *name,
   node->attributes = new_attr;
 
 #if defined(__EMSCRIPTEN__)
-  err = ui_web_bridge_set_attribute((ui_uint32)(ui_uintptr)node, name, value);
+  err = ui_web_bridge_set_attribute((ui_uint32)(ui_uintptr)node, new_attr->name,
+                                    new_attr->value);
   if (err != UI_ERROR_NONE) {
     node->attributes = new_attr->next;
     goto cleanup;
@@ -328,7 +337,7 @@ cleanup:
   return err;
 }
 
-/**
+/*
  * @brief ui_dom_node_get_attribute.
  * @param node Parameter node.
  * @param name Parameter name.
@@ -359,7 +368,7 @@ ui_error_t ui_dom_node_get_attribute(const struct ui_dom_node *node,
   return UI_ERROR_NOT_FOUND;
 }
 
-/**
+/*
  * @brief ui_dom_node_remove_attribute.
  * @param node Parameter node.
  * @param name Parameter name.
@@ -426,7 +435,7 @@ ui_error_t ui_dom_node_remove_attribute(struct ui_dom_node *node,
   return UI_ERROR_NONE; /* Not found, but not an error to remove it */
 }
 
-/**
+/*
  * @brief ui_dom_node_set_tag_name.
  * @param node Parameter node.
  * @param tag_name Parameter tag_name.
@@ -458,7 +467,7 @@ ui_error_t ui_dom_node_set_tag_name(struct ui_dom_node *node,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_dom_node_set_text_content.
  * @param node Parameter node.
  * @param text Parameter text.
@@ -496,20 +505,31 @@ ui_error_t ui_dom_node_set_text_content(struct ui_dom_node *node,
     return err;
   }
 
+#if defined(__EMSCRIPTEN__)
+  if (old_val_ptr) {
+    err = ui_web_bridge_flush();
+    if (err != UI_ERROR_NONE) {
+      C_MULTIPLATFORM_FREE(old_val_ptr);
+      return err;
+    }
+  }
+  err = ui_web_bridge_set_text((ui_uint32)(ui_uintptr)node, node->text_content);
+  if (err != UI_ERROR_NONE) {
+    if (old_val_ptr) {
+      C_MULTIPLATFORM_FREE(old_val_ptr);
+    }
+    return err;
+  }
+#endif
+
   if (old_val_ptr) {
     C_MULTIPLATFORM_FREE(old_val_ptr);
   }
 
-#if defined(__EMSCRIPTEN__)
-  err = ui_web_bridge_set_text((ui_uint32)(ui_uintptr)node, node->text_content);
-  if (err != UI_ERROR_NONE)
-    return err;
-#endif
-
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_dom_node_add_event_listener.
  * @param node Parameter node.
  * @param type Parameter type.
@@ -535,7 +555,7 @@ ui_error_t ui_dom_node_add_event_listener(struct ui_dom_node *node,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_dom_node_remove_event_listener.
  * @param node Parameter node.
  * @param type Parameter type.

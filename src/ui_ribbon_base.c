@@ -94,13 +94,6 @@ struct ui_ribbon_base {
  * \param out_equal Pointer to receive the equality result.
  * \return UI_ERROR_NONE on success.
  */
-/**
- * @brief group_id_equality.
- * @param a Parameter a.
- * @param b Parameter b.
- * @param out_equal Parameter out_equal.
- * @return Return value.
- */
 static ui_error_t group_id_equality(union ui_signal_payload a,
                                     union ui_signal_payload b,
                                     ui_bool_t *out_equal) {
@@ -108,7 +101,7 @@ static ui_error_t group_id_equality(union ui_signal_payload a,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Creates a ribbon base component.
  *
  * \param arena The memory arena to use for allocation.
@@ -154,7 +147,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a ribbon base component.
  *
  * @param ribbon The component to destroy.
@@ -176,7 +169,7 @@ ui_error_t ui_ribbon_base_destroy(struct ui_ribbon_base *ribbon) {
   return rc;
 }
 
-/**
+/*
  * \brief Adds a command group configuration to the ribbon for width-based
  * collapse calculations.
  *
@@ -212,13 +205,6 @@ ui_ribbon_base_add_group_config(struct ui_ribbon_base *ribbon,
  * \param out_state Pointer to receive the group state.
  * \return UI_ERROR_NONE on success.
  */
-/**
- * @brief find_group_state.
- * @param ribbon Parameter ribbon.
- * @param group_id Parameter group_id.
- * @param out_state Parameter out_state.
- * @return Return value.
- */
 static ui_error_t find_group_state(const struct ui_ribbon_base *ribbon,
                                    int group_id,
                                    struct ui_ribbon_group_state **out_state) {
@@ -246,12 +232,6 @@ static ui_error_t find_group_state(const struct ui_ribbon_base *ribbon,
  * \param indices Array of indices to sort.
  * \return Return value.
  */
-/**
- * @brief sort_indices_by_priority.
- * @param ribbon Parameter ribbon.
- * @param indices Parameter indices.
- * @return Return value.
- */
 static ui_error_t sort_indices_by_priority(const struct ui_ribbon_base *ribbon,
                                            int *indices) {
   int i, j, temp;
@@ -259,6 +239,11 @@ static ui_error_t sort_indices_by_priority(const struct ui_ribbon_base *ribbon,
   if (!ribbon || !indices) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
+#ifdef UI_TEST_MOCK_ALLOC
+  if (g_ribbon_mock_sort_fail != 0) {
+    return UI_ERROR_UNKNOWN;
+  }
+#endif
 
   for (i = 0; i < ribbon->num_groups - 1; i++) {
     for (j = 0; j < ribbon->num_groups - i - 1; j++) {
@@ -278,7 +263,7 @@ static ui_error_t sort_indices_by_priority(const struct ui_ribbon_base *ribbon,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Calculates and updates the collapse states for all groups based on the
  * available width. This should be called by the layout pass during window
  * resize.
@@ -313,11 +298,6 @@ ui_error_t ui_ribbon_base_recalculate_overflow(struct ui_ribbon_base *ribbon,
 
   {
     ui_error_t rc_sort = sort_indices_by_priority(ribbon, indices);
-#ifdef UI_TEST_MOCK_ALLOC
-    if (g_ribbon_mock_sort_fail != 0) {
-      rc_sort = UI_ERROR_UNKNOWN;
-    }
-#endif
     if (rc_sort != UI_ERROR_NONE) {
       return rc_sort;
     }
@@ -361,7 +341,7 @@ ui_error_t ui_ribbon_base_recalculate_overflow(struct ui_ribbon_base *ribbon,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Retrieves the calculated collapse state for a specific group.
  *
  * \param ribbon The component.
@@ -389,7 +369,7 @@ ui_ribbon_base_get_group_state(const struct ui_ribbon_base *ribbon,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Retrieves the signal emitted when a group's collapse state changes.
  * The payload contains the int group_id that changed.
  *
@@ -407,7 +387,7 @@ ui_ribbon_base_get_group_state_changed_signal(struct ui_ribbon_base *ribbon,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Sets the active status of a contextual tab.
  *
  * \param ribbon The component.
@@ -444,7 +424,7 @@ ui_ribbon_base_set_contextual_tab_active(struct ui_ribbon_base *ribbon,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Retrieves the active status of a contextual tab.
  *
  * \param ribbon The component.

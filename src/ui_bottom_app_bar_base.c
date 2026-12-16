@@ -31,7 +31,6 @@ mock_component_set_default_style(struct ui_component *comp,
 /** @cond */
 #define ui_component_set_default_style mock_component_set_default_style
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_dom_node_set_attribute.
  * @param node Target DOM node.
@@ -160,9 +159,7 @@ ui_error_t ui_bottom_app_bar_base_destroy(struct ui_bottom_app_bar_base *bar) {
   if (!bar) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  if (bar->component) {
-    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(bar->component));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_component_destroy(bar->component));
   C_MULTIPLATFORM_FREE(bar);
   return rc;
 }

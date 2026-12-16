@@ -38,16 +38,16 @@ static ui_error_t mock_card_base_create(struct ui_card_base **out_card) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
   rc = ui_card_base_create(out_card);
-  if (rc == UI_ERROR_NONE) {
-    g_cupertino_live_activity_last_created_card = *out_card;
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
-  return rc;
+  g_cupertino_live_activity_last_created_card = *out_card;
+  return UI_ERROR_NONE;
 }
 #undef ui_card_base_create
 /** @cond */
 #define ui_card_base_create mock_card_base_create
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_card_base_set_title.
  * @param card Card base pointer.
@@ -65,7 +65,6 @@ static ui_error_t mock_card_base_set_title(struct ui_card_base *card,
 /** @cond */
 #define ui_card_base_set_title mock_card_base_set_title
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_card_base_set_subtitle.
  * @param card Card base pointer.
@@ -83,21 +82,18 @@ static ui_error_t mock_card_base_set_subtitle(struct ui_card_base *card,
 /** @cond */
 #define ui_card_base_set_subtitle mock_card_base_set_subtitle
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_card_base_destroy.
  * @param card Card base pointer.
  * @return UI_ERROR_NONE or mocked error.
  */
 static ui_error_t mock_card_base_destroy(struct ui_card_base *card) {
-  if (card == g_cupertino_live_activity_last_created_card) {
-    g_cupertino_live_activity_last_created_card = NULL;
-  }
+  ui_error_t mock_rc = UI_ERROR_NONE;
+  g_cupertino_live_activity_last_created_card = NULL;
   if (g_cupertino_live_activity_mock_card_destroy_fail) {
-    (ui_card_base_destroy)(card);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_card_base_destroy)(card);
+  return ui_error_coalesce_destroy(mock_rc, (ui_card_base_destroy)(card));
 }
 #undef ui_card_base_destroy
 /** @cond */
@@ -118,7 +114,11 @@ static ui_error_t mock_card_base_destroy(struct ui_card_base *card) {
 /** @brief CUPERTINO_CARD_EXPANDED_HEIGHT macro definition. */
 #define CUPERTINO_CARD_EXPANDED_HEIGHT 160.0f
 
-/** @brief cupertino_live_activity_update_palette function. */
+/**
+ * @brief cupertino_live_activity_update_palette function.
+ * @param activity Parameter `activity`.
+ * @return Result of `cupertino_live_activity_update_palette` (`ui_error_t`).
+ */
 static ui_error_t cupertino_live_activity_update_palette(
     struct cupertino_live_activity *activity) {
   if (!activity) {
@@ -150,7 +150,11 @@ static ui_error_t cupertino_live_activity_update_palette(
   return UI_ERROR_NONE;
 }
 
-/** @brief cupertino_live_activity_apply_geometry function. */
+/**
+ * @brief cupertino_live_activity_apply_geometry function.
+ * @param activity Parameter `activity`.
+ * @return Result of `cupertino_live_activity_apply_geometry` (`ui_error_t`).
+ */
 static ui_error_t cupertino_live_activity_apply_geometry(
     struct cupertino_live_activity *activity) {
   if (!activity) {

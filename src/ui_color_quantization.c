@@ -48,7 +48,7 @@ static int calc_color_distance(int r1, int g1, int b1, int r2, int g2, int b2) {
   return dr * dr + dg * dg + db * db;
 }
 
-/**
+/*
  * @brief ui_color_quantize_kmeans.
  * @param pixels Parameter pixels.
  * @param width Parameter width.

@@ -661,6 +661,7 @@ static int test_popover_mock_failures(void) {
                        800, 600);
   /* Unmount manually to clear shadow_root branch */
   ui_popover_base_test_clear_shadow_root(popover);
+  ui_popover_base_test_clear_shadow_root(popover);
   if (ui_popover_base_close(popover) != UI_ERROR_NONE)
     return 1;
   ui_popover_base_destroy(popover);

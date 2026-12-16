@@ -32,7 +32,6 @@ mock_md3_fab_base_set_main_button(struct ui_fab_base *fab,
 /** @cond */
 #define ui_fab_base_set_main_button mock_md3_fab_base_set_main_button
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_button_base_set_on_click.
  * @param button Button base instance.

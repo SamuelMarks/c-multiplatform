@@ -20,11 +20,11 @@ int g_canonical_layout_mock_fail = 0;
  * @return Return value.
  */
 static ui_error_t mock_canonical_signal_destroy(ui_signal_t *sig) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_canonical_layout_mock_fail == 1) {
-    (ui_signal_destroy)(sig);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_signal_destroy)(sig);
+  return ui_error_coalesce_destroy(mock_rc, (ui_signal_destroy)(sig));
 }
 #undef ui_signal_destroy
 /** @cond */
@@ -70,7 +70,7 @@ static ui_error_t size_class_equality(union ui_signal_payload a,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_canonical_layout_base_create.
  * @param arena Parameter arena.
  * @param config Parameter config.
@@ -113,7 +113,7 @@ ui_canonical_layout_base_create(struct ui_arena *arena,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_canonical_layout_base_destroy.
  * @param layout Parameter layout.
  * @return UI_ERROR_NONE on success.
@@ -134,7 +134,7 @@ ui_canonical_layout_base_destroy(struct ui_canonical_layout_base *layout) {
   return rc;
 }
 
-/**
+/*
  * @brief ui_canonical_layout_base_set_size_class.
  * @param layout Parameter layout.
  * @param size_class Parameter size_class.
@@ -161,7 +161,7 @@ ui_canonical_layout_base_set_size_class(struct ui_canonical_layout_base *layout,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_canonical_layout_base_get_size_class.
  * @param layout Parameter layout.
  * @param out_size_class Parameter out_size_class.
@@ -177,7 +177,7 @@ ui_error_t ui_canonical_layout_base_get_size_class(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_canonical_layout_base_set_body.
  * @param layout Parameter layout.
  * @param body Parameter body.
@@ -193,7 +193,7 @@ ui_canonical_layout_base_set_body(struct ui_canonical_layout_base *layout,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_canonical_layout_base_set_leading_pane.
  * @param layout Parameter layout.
  * @param leading_pane Parameter leading_pane.
@@ -209,7 +209,7 @@ ui_error_t ui_canonical_layout_base_set_leading_pane(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_canonical_layout_base_set_trailing_pane.
  * @param layout Parameter layout.
  * @param trailing_pane Parameter trailing_pane.
@@ -225,7 +225,7 @@ ui_error_t ui_canonical_layout_base_set_trailing_pane(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_canonical_layout_base_set_bottom_bar.
  * @param layout Parameter layout.
  * @param bottom_bar Parameter bottom_bar.
@@ -241,7 +241,7 @@ ui_canonical_layout_base_set_bottom_bar(struct ui_canonical_layout_base *layout,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_canonical_layout_base_get_layout_changed_signal.
  * @param layout Parameter layout.
  * @param out_signal Parameter out_signal.

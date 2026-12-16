@@ -47,10 +47,7 @@ ui_error_t md2_checkbox_destroy(struct md2_checkbox *checkbox) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (checkbox->base != NULL) {
-    rc =
-        ui_error_coalesce_destroy(rc, ui_checkbox_base_destroy(checkbox->base));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_checkbox_base_destroy(checkbox->base));
   C_MULTIPLATFORM_FREE(checkbox);
   return rc;
 }
@@ -103,10 +100,7 @@ ui_error_t md2_radio_button_destroy(struct md2_radio_button *radio) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (radio->base != NULL) {
-    rc =
-        ui_error_coalesce_destroy(rc, ui_radio_group_base_destroy(radio->base));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_radio_group_base_destroy(radio->base));
   C_MULTIPLATFORM_FREE(radio);
   return rc;
 }
@@ -159,9 +153,7 @@ ui_error_t md2_switch_destroy(struct md2_switch *sw) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (sw->base != NULL) {
-    rc = ui_error_coalesce_destroy(rc, ui_slide_toggle_base_destroy(sw->base));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_slide_toggle_base_destroy(sw->base));
   C_MULTIPLATFORM_FREE(sw);
   return rc;
 }
@@ -215,9 +207,7 @@ ui_error_t md2_slider_destroy(struct md2_slider *slider) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (slider->base != NULL) {
-    rc = ui_error_coalesce_destroy(rc, ui_slider_base_destroy(slider->base));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_slider_base_destroy(slider->base));
   C_MULTIPLATFORM_FREE(slider);
   return rc;
 }

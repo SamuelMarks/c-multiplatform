@@ -32,7 +32,12 @@ mock_safe_area_manager_get_insets(struct ui_safe_area_manager *manager,
 /** @endcond */
 #endif
 
-/** @brief cupertino_status_bar_apply_preset function. */
+/**
+ * @brief cupertino_status_bar_apply_preset function.
+ * @param bar Parameter `bar`.
+ * @param preset Parameter `preset`.
+ * @return Result of `cupertino_status_bar_apply_preset` (`ui_error_t`).
+ */
 static ui_error_t cupertino_status_bar_apply_preset(
     struct cupertino_status_bar *bar,
     enum cupertino_hardware_device_preset preset) {

@@ -44,7 +44,6 @@ mock_toggle_dom_node_remove_attribute(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_remove_attribute mock_toggle_dom_node_remove_attribute
 /** @endcond */
-
 /**
  * @brief mock_toggle_dom_node_set_attribute.
  * @param node Node.
@@ -66,7 +65,6 @@ static ui_error_t mock_toggle_dom_node_set_attribute(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_set_attribute mock_toggle_dom_node_set_attribute
 /** @endcond */
-
 /**
  * @brief mock_toggle_gesture_recognizer_process_event.
  * @param recognizer Recognizer.
@@ -88,23 +86,21 @@ static ui_error_t mock_toggle_gesture_recognizer_process_event(
 #define ui_gesture_recognizer_process_event                                    \
   mock_toggle_gesture_recognizer_process_event
 /** @endcond */
-
 /**
  * @brief mock_toggle_dom_node_destroy.
  * @param node Node.
  * @return Return value.
  */
 static ui_error_t mock_toggle_dom_node_destroy(struct ui_dom_node *node) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_toggle_mock_fail == 2) {
-    (ui_dom_node_destroy)(node);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_dom_node_destroy)(node);
+  return ui_error_coalesce_destroy(mock_rc, (ui_dom_node_destroy)(node));
 }
 /** @cond */
 #define ui_dom_node_destroy mock_toggle_dom_node_destroy
 /** @endcond */
-
 /**
  * @brief mock_toggle_gesture_recognizer_destroy.
  * @param recognizer Recognizer.
@@ -112,27 +108,27 @@ static ui_error_t mock_toggle_dom_node_destroy(struct ui_dom_node *node) {
  */
 static ui_error_t mock_toggle_gesture_recognizer_destroy(
     struct ui_gesture_recognizer *recognizer) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_toggle_mock_fail == 3) {
-    (ui_gesture_recognizer_destroy)(recognizer);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_gesture_recognizer_destroy)(recognizer);
+  return ui_error_coalesce_destroy(mock_rc,
+                                   (ui_gesture_recognizer_destroy)(recognizer));
 }
 /** @cond */
 #define ui_gesture_recognizer_destroy mock_toggle_gesture_recognizer_destroy
 /** @endcond */
-
 /**
  * @brief mock_toggle_component_destroy.
  * @param comp Component.
  * @return Return value.
  */
 static ui_error_t mock_toggle_component_destroy(struct ui_component *comp) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_toggle_mock_fail == 4) {
-    (ui_component_destroy)(comp);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(comp);
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 /** @cond */
 #define ui_component_destroy mock_toggle_component_destroy
@@ -244,17 +240,15 @@ enforce_radio_exclusion(struct ui_toggle_base *checked_radio) {
           if (current->checked) {
             current->checked = 0;
             rc = update_dom_state(current);
-#ifdef UI_TEST_MOCK_ALLOC
-            {
-              if (g_malloc_fail_countdown == 0) {
-                rc = UI_ERROR_OUT_OF_MEMORY;
-                g_malloc_fail_countdown = -1;
-              }
-            }
-#endif
             if (rc != UI_ERROR_NONE) {
               return rc;
             }
+#ifdef UI_TEST_MOCK_ALLOC
+            if (g_malloc_fail_countdown == 0) {
+              g_malloc_fail_countdown = -1;
+              return UI_ERROR_OUT_OF_MEMORY;
+            }
+#endif
             {
               ui_toggle_on_change_t oc = current->on_change;
               if (oc &&
@@ -591,14 +585,6 @@ ui_error_t ui_toggle_base_process_event(struct ui_toggle_base *toggle,
     if (new_checked != toggle->checked) {
       toggle->checked = new_checked;
       rc = update_dom_state(toggle);
-#ifdef UI_TEST_MOCK_ALLOC
-      {
-        if (g_malloc_fail_countdown == 0) {
-          rc = UI_ERROR_OUT_OF_MEMORY;
-          g_malloc_fail_countdown = -1;
-        }
-      }
-#endif
       if (rc != UI_ERROR_NONE) {
         return rc;
       }

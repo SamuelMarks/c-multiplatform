@@ -54,7 +54,7 @@ struct ui_masonry_layout_base {
   struct ui_computed *data_signal; /**< The data bound signal. */
 };
 
-/**
+/*
  * @brief Creates a masonry layout base component.
  *
  * @param[out] out_masonry Pointer to store the newly created masonry layout.
@@ -130,7 +130,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a masonry layout base component.
  *
  * @param[in,out] masonry The masonry layout to destroy.
@@ -153,7 +153,7 @@ ui_masonry_layout_base_destroy(struct ui_masonry_layout_base *masonry) {
   return rc;
 }
 
-/**
+/*
  * @brief Reflows the masonry layout component.
  *
  * @param[in,out] masonry The masonry layout to reflow.
@@ -167,7 +167,7 @@ ui_masonry_layout_base_reflow(struct ui_masonry_layout_base *masonry) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Retrieves the generic DOM component for the masonry layout.
  *
  * @param[in] masonry The masonry layout.
@@ -184,7 +184,7 @@ ui_masonry_layout_base_get_component(struct ui_masonry_layout_base *masonry,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Binds a reactive data signal to the masonry layout.
  *
  * @param[in,out] widget The masonry layout widget.

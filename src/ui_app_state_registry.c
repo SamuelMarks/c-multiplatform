@@ -187,7 +187,7 @@ ui_reg_register_internal(struct ui_app_state_registry *registry,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Creates a new application state registry backed by
  * `cfc_state_registry_t`.
  *
@@ -258,7 +258,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys an application state registry.
  *
  * @param registry Registry to destroy (NULL is a safe no-op).
@@ -281,7 +281,7 @@ ui_app_state_registry_destroy(struct ui_app_state_registry *registry) {
   return rc;
 }
 
-/**
+/*
  * @brief Registers a signal under a string key (replacing any existing signal).
  *
  * @param registry Non-NULL registry.
@@ -299,7 +299,7 @@ ui_app_state_registry_register_signal(struct ui_app_state_registry *registry,
   return ui_reg_register_internal(registry, key, signal, 0);
 }
 
-/**
+/*
  * @brief Unregisters a previously registered signal key from the registry.
  *
  * @param registry Non-NULL registry.
@@ -316,7 +316,7 @@ ui_app_state_registry_unregister_signal(struct ui_app_state_registry *registry,
       cfc_state_registry_unregister_signal(registry->cfc_reg, key));
 }
 
-/**
+/*
  * @brief Looks up a registered signal by key.
  *
  * @param registry Non-NULL registry.
@@ -351,7 +351,7 @@ ui_app_state_registry_get_signal(const struct ui_app_state_registry *registry,
   return UI_ERROR_NOT_FOUND;
 }
 
-/**
+/*
  * @brief Sets the value of a registered signal (auto-creating a POINTER signal
  * if `key` is not yet registered).
  *
@@ -401,7 +401,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Retrieves the current value of a registered signal in the registry.
  *
  * @param registry Non-NULL registry.
@@ -428,7 +428,7 @@ ui_app_state_registry_get_value(const struct ui_app_state_registry *registry,
   return ui_signal_get(sig, out_payload);
 }
 
-/**
+/*
  * @brief Retrieves the underlying `cfc_state_registry_t` handle.
  *
  * @param registry Non-NULL UI state registry.
@@ -445,7 +445,7 @@ ui_app_state_registry_get_cfc(const struct ui_app_state_registry *registry,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Retrieves the global singleton application state registry.
  *
  * @param out_registry Non-NULL output pointer receiving global registry.

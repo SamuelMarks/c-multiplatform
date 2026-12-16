@@ -10,7 +10,7 @@
 #include <string.h>
 /* clang-format on */
 
-#if defined(__APPLE__)
+#if defined(__APPLE__) && (defined(__clang__) || defined(__BLOCKS__))
 extern ui_error_t ui_renderer_native_init(struct ui_renderer *renderer);
 
 #ifdef UI_TEST_MOCK_ALLOC
@@ -137,6 +137,15 @@ int main(void) {
   /* Shadow */
   renderer.vtable->set_shadow(renderer.ctx, &shadow);
   renderer.vtable->set_shadow(renderer.ctx, NULL);
+#ifdef UI_TEST_MOCK_ALLOC
+  g_mock_cg_fail = 9;
+  renderer.vtable->begin_frame(renderer.ctx, 30, 30);
+  g_mock_cg_fail = 0;
+  renderer.vtable->begin_frame(renderer.ctx, 20, 20);
+  g_mock_cg_fail = 10;
+  renderer.vtable->set_shadow(renderer.ctx, &shadow);
+  g_mock_cg_fail = 0;
+#endif
 
   /* Image/gradient */
   renderer.vtable->draw_image(renderer.ctx, NULL, &rect);

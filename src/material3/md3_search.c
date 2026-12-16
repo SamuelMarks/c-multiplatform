@@ -80,7 +80,11 @@ ui_error_t md3_search_bar_create(struct ui_engine *engine,
   return rc;
 }
 
-/** @brief Cleans up the embedded ui_search_bar_base during destruction. */
+/**
+ * @brief Cleans up the embedded ui_search_bar_base during destruction.
+ * @param base Parameter `base`.
+ * @return Result of `md3_search_bar_base_destroy` (`ui_error_t`).
+ */
 static ui_error_t md3_search_bar_base_destroy(struct ui_search_bar_base *base) {
   return ui_search_bar_base_cleanup(base);
 }

@@ -8,9 +8,26 @@
 
 #ifdef UI_TEST_MOCK_ALLOC
 int g_tonal_palette_mock_fail = 0;
-#endif
 
 /**
+ * @brief Mock wrapper for ui_color_argb_to_hct.
+ * @param argb Input ARGB color.
+ * @param out_hct Output HCT color.
+ * @return UI_ERROR_NONE or simulated error.
+ */
+static ui_error_t mock_tonal_argb_to_hct(ui_color_t argb,
+                                         struct ui_color_hct *out_hct) {
+  if (g_tonal_palette_mock_fail) {
+    return UI_ERROR_UNKNOWN;
+  }
+  return (ui_color_argb_to_hct)(argb, out_hct);
+}
+/** @cond */
+#define ui_color_argb_to_hct mock_tonal_argb_to_hct
+/** @endcond */
+#endif
+
+/*
  * @brief ui_tonal_palette_from_color.
  * @param argb Parameter argb.
  * @param out_palette Parameter out_palette.
@@ -26,11 +43,6 @@ ui_error_t ui_tonal_palette_from_color(ui_color_t argb,
   }
 
   err = ui_color_argb_to_hct(argb, &hct);
-#ifdef UI_TEST_MOCK_ALLOC
-  if (g_tonal_palette_mock_fail) {
-    err = UI_ERROR_UNKNOWN;
-  }
-#endif
   if (err != UI_ERROR_NONE) {
     return err;
   }
@@ -41,7 +53,7 @@ ui_error_t ui_tonal_palette_from_color(ui_color_t argb,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_tonal_palette_get_tone.
  * @param palette Parameter palette.
  * @param tone Parameter tone.

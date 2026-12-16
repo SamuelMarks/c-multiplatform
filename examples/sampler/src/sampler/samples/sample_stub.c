@@ -27,7 +27,7 @@ static sampler_error_t sampler_from_ui_error(ui_error_t u_rc,
                                           : fallback;
 }
 
-/**
+/*
  * @brief Populates a container with a placeholder card for unimplemented
  * samples.
  *

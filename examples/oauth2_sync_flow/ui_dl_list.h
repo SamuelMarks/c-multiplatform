@@ -1,7 +1,7 @@
 /**
  * @file ui_dl_list.h
- * @brief HTML <dl> description list component for username (<dt>) and bio
- * (<dd>).
+ * @brief HTML `<dl>` description list component for username (`<dt>`) and bio
+ * (`<dd>`).
  */
 
 #ifndef UI_DL_LIST_H
@@ -19,7 +19,7 @@ extern "C" {
 /* clang-format on */
 
 /**
- * @brief Callback signature invoked when a <dl> row is clicked or activated.
+ * @brief Callback signature invoked when a `<dl>` row is clicked or activated.
  *
  * @param user_id Identifier of the activated user row.
  * @param user_data Opaque caller context pointer.
@@ -60,7 +60,7 @@ struct ui_dl_list {
 };
 
 /**
- * @brief Allocates and initializes the <dl> description list component.
+ * @brief Allocates and initializes the `<dl>` description list component.
  *
  * @param out_dl Pointer to receive created list instance.
  * @return UI_ERROR_NONE on success, or an error code.
@@ -68,7 +68,7 @@ struct ui_dl_list {
 ui_error_t ui_dl_list_create(struct ui_dl_list **out_dl);
 
 /**
- * @brief Destroys the <dl> description list component and child DOM nodes.
+ * @brief Destroys the `<dl>` description list component and child DOM nodes.
  *
  * @param dl Pointer to list instance.
  * @return UI_ERROR_NONE on success, or an error code.
@@ -86,7 +86,7 @@ ui_error_t ui_dl_list_get_component(struct ui_dl_list *dl,
                                     struct ui_component **out_comp);
 
 /**
- * @brief Removes all child <dt> and <dd> rows from the description list.
+ * @brief Removes all child `<dt>` and `<dd>` rows from the description list.
  *
  * @param dl Pointer to list instance.
  * @return UI_ERROR_NONE on success, or an error code.
@@ -94,7 +94,7 @@ ui_error_t ui_dl_list_get_component(struct ui_dl_list *dl,
 ui_error_t ui_dl_list_clear(struct ui_dl_list *dl);
 
 /**
- * @brief Appends a user row composed of a <dt> and <dd> element.
+ * @brief Appends a user row composed of a `<dt>` and `<dd>` element.
  *
  * @param dl Pointer to list instance.
  * @param user User data to populate the row.

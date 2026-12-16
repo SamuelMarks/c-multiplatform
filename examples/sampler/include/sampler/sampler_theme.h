@@ -17,65 +17,61 @@ extern "C" {
 #endif /* __cplusplus */
 
 /**
- * @enum sampler_theme_color_mode
  * @brief Determines whether system settings, light theme, or dark theme is
  * active.
  */
 typedef enum sampler_theme_color_mode {
-  SAMPLER_THEME_COLOR_SYSTEM = 0,
-  SAMPLER_THEME_COLOR_LIGHT = 1,
-  SAMPLER_THEME_COLOR_DARK = 2
+  SAMPLER_THEME_COLOR_SYSTEM = 0, /**< Follow OS light/dark appearance. */
+  SAMPLER_THEME_COLOR_LIGHT = 1,  /**< Force light color scheme. */
+  SAMPLER_THEME_COLOR_DARK = 2    /**< Force dark color scheme. */
 } sampler_theme_color_mode_t;
 
 /**
- * @enum sampler_color_mode
  * @brief Determines baseline, custom palette, or system dynamic color
  * extraction.
  */
 typedef enum sampler_color_mode {
-  SAMPLER_COLOR_BASELINE = 0,
-  SAMPLER_COLOR_CUSTOM = 1,
-  SAMPLER_COLOR_DYNAMIC = 2
+  SAMPLER_COLOR_BASELINE = 0, /**< Standard Material 3 baseline palette. */
+  SAMPLER_COLOR_CUSTOM = 1,   /**< Custom seed tonal palette. */
+  SAMPLER_COLOR_DYNAMIC = 2   /**< OS wallpaper dynamic color palette. */
 } sampler_color_mode_t;
 
 /**
- * @enum sampler_expressive_theme_mode
  * @brief Toggles standard baseline vs expressive typography and shapes.
  */
 typedef enum sampler_expressive_theme_mode {
-  SAMPLER_EXPRESSIVE_NON_EXPRESSIVE = 0,
-  SAMPLER_EXPRESSIVE_EXPRESSIVE = 1
+  SAMPLER_EXPRESSIVE_NON_EXPRESSIVE = 0, /**< Standard baseline tokens. */
+  SAMPLER_EXPRESSIVE_EXPRESSIVE = 1      /**< Material 3 Expressive tokens. */
 } sampler_expressive_theme_mode_t;
 
 /**
- * @enum sampler_focus_indication_style
  * @brief Focus ring rendering style for keyboard navigation.
  */
 typedef enum sampler_focus_indication_style {
-  SAMPLER_FOCUS_INDICATION_OPACITY = 0,
-  SAMPLER_FOCUS_INDICATION_INSET_FOCUS_RING = 1
+  SAMPLER_FOCUS_INDICATION_OPACITY = 0,         /**< State-layer opacity. */
+  SAMPLER_FOCUS_INDICATION_INSET_FOCUS_RING = 1 /**< High-contrast ring. */
 } sampler_focus_indication_style_t;
 
 /**
- * @enum sampler_font_scale_mode
  * @brief System font scaling or user-customized font scaling.
  */
 typedef enum sampler_font_scale_mode {
-  SAMPLER_FONT_SCALE_SYSTEM = 0,
-  SAMPLER_FONT_SCALE_CUSTOM = 1
+  SAMPLER_FONT_SCALE_SYSTEM = 0, /**< Inherit system font scale factor. */
+  SAMPLER_FONT_SCALE_CUSTOM = 1  /**< Apply custom font_scale multiplier. */
 } sampler_font_scale_mode_t;
 
 /**
- * @enum sampler_text_direction
  * @brief Layout direction override for testing BiDi and RTL.
  */
 typedef enum sampler_text_direction {
-  SAMPLER_TEXT_DIRECTION_SYSTEM = 0,
-  SAMPLER_TEXT_DIRECTION_LTR = 1,
-  SAMPLER_TEXT_DIRECTION_RTL = 2
+  SAMPLER_TEXT_DIRECTION_SYSTEM = 0, /**< Inherit locale writing direction. */
+  SAMPLER_TEXT_DIRECTION_LTR = 1,    /**< Force left-to-right direction. */
+  SAMPLER_TEXT_DIRECTION_RTL = 2     /**< Force right-to-left direction. */
 } sampler_text_direction_t;
 
+/** @brief Minimum permitted custom font scale multiplier. */
 #define SAMPLER_MIN_FONT_SCALE 0.4f
+/** @brief Maximum permitted custom font scale multiplier. */
 #define SAMPLER_MAX_FONT_SCALE 2.0f
 
 /**
@@ -84,14 +80,23 @@ typedef enum sampler_text_direction {
  * Theme.kt.
  */
 struct sampler_theme {
+  /** @brief Active light/dark/system color scheme mode. */
   sampler_theme_color_mode_t theme_color_mode;
+  /** @brief Active baseline/custom/dynamic color palette mode. */
   sampler_color_mode_t color_mode;
+  /** @brief Active baseline vs expressive theme mode. */
   sampler_expressive_theme_mode_t expressive_theme_mode;
+  /** @brief Active keyboard focus indication style. */
   sampler_focus_indication_style_t focus_indication_style;
+  /** @brief Active system vs custom font scale mode. */
   sampler_font_scale_mode_t font_scale_mode;
+  /** @brief Active text direction override. */
   sampler_text_direction_t text_direction;
+  /** @brief Custom font scale multiplier in [0.4f, 2.0f]. */
   float font_scale;
+  /** @brief Non-zero to filter catalog to expressive components only. */
   int show_only_expressive_components;
+  /** @brief Non-zero to badge expressive components in catalog lists. */
   int mark_expressive_components;
 };
 

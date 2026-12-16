@@ -44,7 +44,6 @@ static ui_error_t mock_tree_dom_node_append_child(struct ui_dom_node *parent,
 /** @cond */
 #define ui_dom_node_append_child mock_tree_dom_node_append_child
 /** @endcond */
-
 /**
  * @brief Mock selection model is selected for error injection.
  * @param model Selection model.
@@ -63,7 +62,6 @@ mock_tree_selection_model_is_selected(const struct ui_selection_model *model,
 /** @cond */
 #define ui_selection_model_is_selected mock_tree_selection_model_is_selected
 /** @endcond */
-
 /**
  * @brief Mock is_expanded internal wrapper.
  * @param tree Tree pointer.
@@ -452,7 +450,7 @@ ui_tree_base_handle_key_event(struct ui_tree_base *tree,
   }
 
   switch (event->key_code) {
-  case UI_KEY_DOWN:
+  case UI_KEY_DOWN: {
     rc = tree_base_get_next_visible_node_internal(tree, tree->active_node,
                                                   &next_node);
     if (rc != UI_ERROR_NONE)
@@ -460,8 +458,9 @@ ui_tree_base_handle_key_event(struct ui_tree_base *tree,
     if (next_node)
       tree->active_node = next_node;
     break;
+  }
 
-  case UI_KEY_UP:
+  case UI_KEY_UP: {
     rc = tree_base_get_prev_visible_node_internal(tree, tree->active_node,
                                                   &next_node);
     if (rc != UI_ERROR_NONE)
@@ -469,6 +468,7 @@ ui_tree_base_handle_key_event(struct ui_tree_base *tree,
     if (next_node)
       tree->active_node = next_node;
     break;
+  }
 
   case UI_KEY_RIGHT:
     if (tree->model.get_child_count(tree->active_node, tree->model.user_data) >
@@ -642,7 +642,7 @@ cleanup:
   if (group && !group->parent) {
     rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(group));
   }
-  if (item && !item->parent) {
+  if (!item->parent) {
     rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(item));
   }
   return rc;
@@ -684,9 +684,7 @@ ui_error_t ui_tree_base_render(struct ui_tree_base *tree,
   return UI_ERROR_NONE;
 
 cleanup:
-  if (tree_root && !tree_root->parent) {
-    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(tree_root));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(tree_root));
   return rc;
 }
 

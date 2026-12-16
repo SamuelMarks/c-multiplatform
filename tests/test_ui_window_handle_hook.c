@@ -19,7 +19,7 @@
 
 #if defined(__APPLE__) && defined(__MACH__)
 #include "ui_window_backend_macos.h"
-#include <CoreGraphics/CoreGraphics.h>
+#include <CoreGraphics/CGGeometry.h>
 #include <objc/message.h>
 #include <objc/runtime.h>
 #elif defined(_WIN32)

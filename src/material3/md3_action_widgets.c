@@ -99,10 +99,7 @@ ui_error_t md3_button_group_destroy(struct md3_button_group *group) {
 
   if (group->buttons) {
     for (i = 0; i < group->button_count; i++) {
-      if (group->buttons[i]) {
-        rc = ui_error_coalesce_destroy(rc,
-                                       md3_button_destroy(group->buttons[i]));
-      }
+      rc = ui_error_coalesce_destroy(rc, md3_button_destroy(group->buttons[i]));
     }
     C_MULTIPLATFORM_FREE(group->buttons);
   }
@@ -442,9 +439,7 @@ ui_error_t md3_toolbar_destroy(struct md3_toolbar *toolbar) {
     curr = next;
   }
 
-  if (toolbar->base) {
-    rc = ui_error_coalesce_destroy(rc, ui_toolbar_base_destroy(toolbar->base));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_toolbar_base_destroy(toolbar->base));
 
   C_MULTIPLATFORM_FREE(toolbar);
   return rc;

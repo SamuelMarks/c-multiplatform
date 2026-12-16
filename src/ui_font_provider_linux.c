@@ -11,9 +11,10 @@
 #include <string.h>
 /* clang-format on */
 
-#if !defined(__APPLE__) && !defined(_WIN32) && !defined(_WIN64)
+#if (!defined(__APPLE__) || (!defined(__clang__) && !defined(__BLOCKS__))) &&  \
+    !defined(_WIN32) && !defined(_WIN64)
 
-/**
+/*
  * @brief Loads a system font on Linux by probing standard font directories.
  * @param[in,out] manager Font manager receiving the loaded font.
  * @param[in] family_name Requested font family or CSS generic name.

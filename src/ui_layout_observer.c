@@ -53,7 +53,7 @@ struct ui_layout_observer {
   int last_height; /**< last_height */
 };
 
-/**
+/*
  * @brief Creates a new layout observer.
  * @param[out] out_observer Pointer to store the created layout observer.
  * @return UI_ERROR_NONE on success.
@@ -80,7 +80,7 @@ ui_error_t ui_layout_observer_create(struct ui_layout_observer **out_observer) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Destroys a layout observer.
  * @param[in,out] observer The observer to destroy.
  * @return UI_ERROR_NONE on success.
@@ -101,7 +101,7 @@ ui_error_t ui_layout_observer_destroy(struct ui_layout_observer *observer) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Adds a breakpoint to the layout observer.
  * @param[in,out] observer The layout observer.
  * @param[in] min_width Minimum width for the breakpoint.
@@ -163,7 +163,7 @@ ui_layout_observer_add_breakpoint(struct ui_layout_observer *observer,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Subscribes a callback to layout breakpoint changes.
  * @param[in,out] observer The layout observer.
  * @param[in] callback The function to call when a breakpoint triggers.
@@ -202,7 +202,7 @@ ui_error_t ui_layout_observer_subscribe(struct ui_layout_observer *observer,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Notifies the layout observer of a resize event.
  * @param[in,out] observer The layout observer.
  * @param[in] width The new width.
@@ -252,7 +252,7 @@ ui_error_t ui_layout_observer_notify_resize(struct ui_layout_observer *observer,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Checks if a layout breakpoint is currently active.
  * @param[in] observer The layout observer.
  * @param[in] breakpoint_id The ID of the breakpoint to check.

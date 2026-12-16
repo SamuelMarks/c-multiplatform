@@ -208,7 +208,7 @@ static ui_error_t headless_push_deep_link(struct ui_window_backend *backend,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Creates a new headless E2E context.
  * @param[in] width The initial width of the headless window.
  * @param[in] height The initial height of the headless window.
@@ -244,7 +244,7 @@ ui_error_t ui_e2e_headless_create(int width, int height,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Destroys a headless E2E context.
  * @param[in,out] ctx Pointer to the context to destroy.
  * @return UI_ERROR_NONE on success, or an appropriate error code.
@@ -257,7 +257,7 @@ ui_error_t ui_e2e_headless_destroy(struct ui_e2e_headless_ctx *ctx) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Retrieves the window backend from a headless context.
  * @param[in,out] ctx Pointer to the headless context.
  * @param[out] out_backend Pointer to store the window backend.
@@ -275,7 +275,7 @@ ui_error_t ui_e2e_headless_get_backend(struct ui_e2e_headless_ctx *ctx,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Pushes an event into the headless event queue.
  * @param[in,out] ctx Pointer to the headless context.
  * @param[in] event Pointer to the event to push.
@@ -300,7 +300,7 @@ ui_error_t ui_e2e_headless_push_event(struct ui_e2e_headless_ctx *ctx,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Simulates a mouse click in the headless context.
  * @param[in,out] ctx Pointer to the headless context.
  * @param[in] x The X coordinate of the click.
@@ -334,7 +334,7 @@ ui_error_t ui_e2e_headless_click(struct ui_e2e_headless_ctx *ctx, int x,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Simulates key typing in the headless context.
  * @param[in,out] ctx Pointer to the headless context.
  * @param[in] key_code The key code to type.
@@ -367,7 +367,7 @@ ui_error_t ui_e2e_headless_type_key(struct ui_e2e_headless_ctx *ctx,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Advances the mock time for the headless context.
  * @param[in,out] ctx Pointer to the headless context.
  * @param[in] delta_ms The time delta in milliseconds.

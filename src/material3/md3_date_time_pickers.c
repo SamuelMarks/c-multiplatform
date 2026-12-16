@@ -19,96 +19,90 @@ int g_md3_pickers_mock_fail = 0;
 
 /** @brief Mock wrapper for ui_datepicker_base_destroy. */
 static ui_error_t mock_datepicker_base_destroy(struct ui_datepicker_base *p) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_pickers_mock_fail == 1) {
-    (ui_datepicker_base_destroy)(p);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_datepicker_base_destroy)(p);
+  return ui_error_coalesce_destroy(mock_rc, (ui_datepicker_base_destroy)(p));
 }
 #undef ui_datepicker_base_destroy
 /** @cond */
 #define ui_datepicker_base_destroy mock_datepicker_base_destroy
 /** @endcond */
-
 /** @brief Mock wrapper for ui_calendar_base_destroy. */
 static ui_error_t mock_calendar_base_destroy(struct ui_calendar_base *p) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_pickers_mock_fail == 2) {
-    (ui_calendar_base_destroy)(p);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_calendar_base_destroy)(p);
+  return ui_error_coalesce_destroy(mock_rc, (ui_calendar_base_destroy)(p));
 }
 #undef ui_calendar_base_destroy
 /** @cond */
 #define ui_calendar_base_destroy mock_calendar_base_destroy
 /** @endcond */
-
 /** @brief Mock wrapper for ui_popover_base_destroy. */
 static ui_error_t mock_popover_base_destroy(struct ui_popover_base *p) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_pickers_mock_fail == 3) {
-    (ui_popover_base_destroy)(p);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_popover_base_destroy)(p);
+  return ui_error_coalesce_destroy(mock_rc, (ui_popover_base_destroy)(p));
 }
 #undef ui_popover_base_destroy
 /** @cond */
 #define ui_popover_base_destroy mock_popover_base_destroy
 /** @endcond */
-
 /** @brief Mock wrapper for ui_input_base_destroy. */
 static ui_error_t mock_input_base_destroy(struct ui_input_base *p) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_pickers_mock_fail == 4) {
-    (ui_input_base_destroy)(p);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_input_base_destroy)(p);
+  return ui_error_coalesce_destroy(mock_rc, (ui_input_base_destroy)(p));
 }
 #undef ui_input_base_destroy
 /** @cond */
 #define ui_input_base_destroy mock_input_base_destroy
 /** @endcond */
-
 /** @brief Mock wrapper for ui_component_destroy. */
 static ui_error_t mock_component_destroy(struct ui_component *p) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_pickers_mock_fail == 5) {
-    (ui_component_destroy)(p);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(p);
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(p));
 }
 #undef ui_component_destroy
 /** @cond */
 #define ui_component_destroy mock_component_destroy
 /** @endcond */
-
 /** @brief Mock wrapper for ui_date_range_picker_base_destroy. */
 static ui_error_t
 mock_date_range_picker_base_destroy(struct ui_date_range_picker_base *p) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_pickers_mock_fail == 6) {
-    (ui_date_range_picker_base_destroy)(p);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_date_range_picker_base_destroy)(p);
+  return ui_error_coalesce_destroy(mock_rc,
+                                   (ui_date_range_picker_base_destroy)(p));
 }
 #undef ui_date_range_picker_base_destroy
 /** @cond */
 #define ui_date_range_picker_base_destroy mock_date_range_picker_base_destroy
 /** @endcond */
-
 /** @brief Mock wrapper for ui_timepicker_base_destroy. */
 static ui_error_t mock_timepicker_base_destroy(struct ui_timepicker_base *p) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_pickers_mock_fail == 7) {
-    (ui_timepicker_base_destroy)(p);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_timepicker_base_destroy)(p);
+  return ui_error_coalesce_destroy(mock_rc, (ui_timepicker_base_destroy)(p));
 }
 #undef ui_timepicker_base_destroy
 /** @cond */
 #define ui_timepicker_base_destroy mock_timepicker_base_destroy
 /** @endcond */
-
 /** @brief Forward declaration of ui_date_range_picker_base_select_date. */
 extern ui_error_t
 ui_date_range_picker_base_select_date(struct ui_date_range_picker_base *,
@@ -126,7 +120,6 @@ mock_date_range_picker_base_select_date(struct ui_date_range_picker_base *p,
 #define ui_date_range_picker_base_select_date                                  \
   mock_date_range_picker_base_select_date
 /** @endcond */
-
 /** @brief Forward declaration of ui_date_range_picker_base_get_range. */
 extern ui_error_t
 ui_date_range_picker_base_get_range(const struct ui_date_range_picker_base *,
@@ -144,7 +137,6 @@ mock_date_range_picker_base_get_range(const struct ui_date_range_picker_base *p,
 #define ui_date_range_picker_base_get_range                                    \
   mock_date_range_picker_base_get_range
 /** @endcond */
-
 /** @brief Forward declaration of ui_date_range_picker_base_set_hover_date. */
 extern ui_error_t
 ui_date_range_picker_base_set_hover_date(struct ui_date_range_picker_base *,
@@ -162,7 +154,6 @@ mock_date_range_picker_base_set_hover_date(struct ui_date_range_picker_base *p,
 #define ui_date_range_picker_base_set_hover_date                               \
   mock_date_range_picker_base_set_hover_date
 /** @endcond */
-
 /** @brief Forward declaration of ui_date_range_picker_base_clear. */
 extern ui_error_t
 ui_date_range_picker_base_clear(struct ui_date_range_picker_base *);
@@ -262,9 +253,7 @@ ui_error_t md3_date_picker_create(struct ui_engine *engine,
   return UI_ERROR_NONE;
 
 cleanup:
-  if (picker) {
-    md3_date_picker_destroy(picker);
-  }
+  rc = ui_error_coalesce_destroy(rc, md3_date_picker_destroy(picker));
   return rc;
 }
 
@@ -336,9 +325,7 @@ md3_date_range_picker_create(struct ui_engine *engine,
   return UI_ERROR_NONE;
 
 cleanup:
-  if (picker) {
-    md3_date_range_picker_destroy(picker);
-  }
+  rc = ui_error_coalesce_destroy(rc, md3_date_range_picker_destroy(picker));
   return rc;
 }
 
@@ -403,9 +390,7 @@ ui_error_t md3_time_picker_create(struct ui_engine *engine,
   return UI_ERROR_NONE;
 
 cleanup:
-  if (picker) {
-    md3_time_picker_destroy(picker);
-  }
+  rc = ui_error_coalesce_destroy(rc, md3_time_picker_destroy(picker));
   return rc;
 }
 

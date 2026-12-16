@@ -59,7 +59,7 @@ struct ui_fab_base {
   struct ui_signal *text_signal; /**< Signal providing text for the FAB. */
 };
 
-/**
+/*
  * @brief Creates a new FAB base widget.
  * @param[out] out_fab Pointer to store the created FAB.
  * @return UI_ERROR_NONE on success, or an appropriate error code.
@@ -94,7 +94,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a FAB base widget.
  * @param[in,out] fab The FAB to destroy.
  * @return UI_ERROR_NONE on success, or an appropriate error code.
@@ -114,10 +114,8 @@ ui_error_t ui_fab_base_destroy(struct ui_fab_base *fab) {
   if (fab->action_buttons) {
     size_t i;
     for (i = 0; i < fab->action_count; i++) {
-      if (fab->action_buttons[i]) {
-        rc = ui_error_coalesce_destroy(
-            rc, ui_button_base_destroy(fab->action_buttons[i]));
-      }
+      rc = ui_error_coalesce_destroy(
+          rc, ui_button_base_destroy(fab->action_buttons[i]));
     }
     C_MULTIPLATFORM_FREE(fab->action_buttons);
   }
@@ -126,7 +124,7 @@ ui_error_t ui_fab_base_destroy(struct ui_fab_base *fab) {
   return rc;
 }
 
-/**
+/*
  * @brief Sets the main button for the FAB.
  * @param[in,out] fab The FAB widget.
  * @param[in,out] button The main button.
@@ -149,7 +147,7 @@ ui_error_t ui_fab_base_set_main_button(struct ui_fab_base *fab,
   return rc;
 }
 
-/**
+/*
  * @brief Gets the main button from the FAB.
  * @param[in] fab The FAB widget.
  * @param[out] out_button Pointer to store the main button.
@@ -165,7 +163,7 @@ ui_error_t ui_fab_base_get_main_button(const struct ui_fab_base *fab,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Adds an action button to the FAB.
  * @param[in,out] fab The FAB widget.
  * @param[in,out] action_button The action button to add.
@@ -209,7 +207,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Gets the number of actions in the FAB.
  * @param[in] fab The FAB widget.
  * @param[out] out_count Pointer to store the action count.
@@ -225,7 +223,7 @@ ui_error_t ui_fab_base_get_action_count(const struct ui_fab_base *fab,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Gets an action button by index.
  * @param[in] fab The FAB widget.
  * @param[in] index The index of the action button.
@@ -246,7 +244,7 @@ ui_error_t ui_fab_base_get_action(const struct ui_fab_base *fab, size_t index,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Toggles the FAB's expanded state.
  * @param[in,out] fab The FAB widget.
  * @return UI_ERROR_NONE on success, or an appropriate error code.
@@ -266,7 +264,7 @@ ui_error_t ui_fab_base_toggle(struct ui_fab_base *fab) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Gets the current state of the FAB.
  * @param[in] fab The FAB widget.
  * @param[out] out_state Pointer to store the state.
@@ -282,7 +280,7 @@ ui_error_t ui_fab_base_get_state(const struct ui_fab_base *fab,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Ticks the FAB's animation.
  * @param[in,out] fab The FAB widget.
  * @param[in] dt_ms Delta time in milliseconds.
@@ -328,7 +326,7 @@ ui_error_t ui_fab_base_tick(struct ui_fab_base *fab, float dt_ms) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Gets the FAB's expansion progress.
  * @param[in] fab The FAB widget.
  * @param[out] out_progress Pointer to store the expansion progress (0.0
@@ -345,7 +343,7 @@ ui_error_t ui_fab_base_get_expansion_progress(const struct ui_fab_base *fab,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Gets the FAB's current ripple state.
  * @param[in] fab The FAB widget.
  * @param[out] out_ripple_state Pointer to store the ripple state.
@@ -364,7 +362,7 @@ ui_fab_base_get_ripple_state(const struct ui_fab_base *fab,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Starts a ripple effect on the FAB.
  * @param[in,out] fab The FAB widget.
  * @param[in] origin_x The X origin of the ripple.
@@ -395,7 +393,7 @@ ui_error_t ui_fab_base_start_ripple(struct ui_fab_base *fab, float origin_x,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Binds the FAB's disabled state to a signal.
  * @param[in,out] widget The FAB widget.
  * @param[in,out] disabled_signal The signal representing disabled state.
@@ -410,7 +408,7 @@ ui_error_t ui_fab_base_bind_disabled(struct ui_fab_base *widget,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Binds the FAB's text to a signal.
  * @param[in,out] widget The FAB widget.
  * @param[in,out] text_signal The signal representing the text.

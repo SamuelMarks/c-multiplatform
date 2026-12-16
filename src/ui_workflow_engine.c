@@ -35,13 +35,6 @@ mock_workflow_signal_get(struct ui_signal *signal,
 /** @cond */
 #define ui_signal_get mock_workflow_signal_get
 /** @endcond */
-
-/**
- * @brief mock_workflow_signal_set.
- * @param signal Parameter signal.
- * @param payload Parameter payload.
- * @return Return value.
- */
 static ui_error_t mock_workflow_signal_set(struct ui_signal *signal,
                                            union ui_signal_payload payload) {
   if (g_workflow_mock_signal_fail == 2 || g_workflow_mock_signal_fail == 3) {

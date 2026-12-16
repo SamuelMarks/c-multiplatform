@@ -22,11 +22,12 @@ int g_cupertino_sheet_mock_base_set_open_fail = 0;
  */
 static ui_error_t
 mock_bottom_sheet_base_destroy(struct ui_bottom_sheet_base *sheet) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_cupertino_sheet_mock_base_destroy_fail) {
-    (ui_bottom_sheet_base_destroy)(sheet);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_bottom_sheet_base_destroy)(sheet);
+  return ui_error_coalesce_destroy(mock_rc,
+                                   (ui_bottom_sheet_base_destroy)(sheet));
 }
 
 /**

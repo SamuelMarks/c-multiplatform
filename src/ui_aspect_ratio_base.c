@@ -32,7 +32,6 @@ mock_component_set_default_style(struct ui_component *component,
 /** @cond */
 #define ui_component_set_default_style mock_component_set_default_style
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_component_destroy.
  * @param comp Target component.
@@ -40,11 +39,11 @@ mock_component_set_default_style(struct ui_component *component,
  */
 static ui_error_t
 mock_aspect_ratio_component_destroy(struct ui_component *comp) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_aspect_ratio_mock_fail == 2) {
-    (ui_component_destroy)(comp);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(comp);
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 #undef ui_component_destroy
 /** @cond */
@@ -82,7 +81,7 @@ struct ui_aspect_ratio_base {
   struct ui_signal *ratio_signal; /**< Optional signal for binding the ratio */
 };
 
-/**
+/*
  * @brief Creates a new aspect ratio container base component.
  * @param out_aspect_ratio Output pointer receiving the created container.
  * @return UI_ERROR_NONE on success, or an error code.
@@ -159,7 +158,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys an aspect ratio container base component.
  * @param aspect_ratio Container instance to destroy.
  * @return UI_ERROR_NONE on success, or an error code.
@@ -170,15 +169,13 @@ ui_aspect_ratio_base_destroy(struct ui_aspect_ratio_base *aspect_ratio) {
   if (!aspect_ratio) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  if (aspect_ratio->component) {
-    rc = ui_error_coalesce_destroy(
-        rc, ui_component_destroy(aspect_ratio->component));
-  }
+  rc = ui_error_coalesce_destroy(rc,
+                                 ui_component_destroy(aspect_ratio->component));
   C_MULTIPLATFORM_FREE(aspect_ratio);
   return rc;
 }
 
-/**
+/*
  * @brief Sets the width-to-height aspect ratio on the container.
  * @param aspect_ratio Container instance.
  * @param ratio Positive width/height ratio.

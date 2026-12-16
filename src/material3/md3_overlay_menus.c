@@ -32,11 +32,11 @@ static ui_error_t mock_hover_card_base_create(struct ui_hover_card_base **out) {
  * @return ui_error_t result code.
  */
 static ui_error_t mock_hover_card_base_destroy(struct ui_hover_card_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_overlay_menus_mock_fail == 8) {
-    (ui_hover_card_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_hover_card_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc, (ui_hover_card_base_destroy)(b));
 }
 
 /**
@@ -86,11 +86,11 @@ static ui_error_t mock_popover_base_create(struct ui_popover_base **out) {
  * @return ui_error_t result code.
  */
 static ui_error_t mock_popover_base_destroy(struct ui_popover_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_overlay_menus_mock_fail == 12) {
-    (ui_popover_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_popover_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc, (ui_popover_base_destroy)(b));
 }
 
 /**
@@ -123,11 +123,11 @@ static ui_error_t mock_banner_base_create(struct ui_banner_base **out) {
  * @return ui_error_t result code.
  */
 static ui_error_t mock_banner_base_destroy(struct ui_banner_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_overlay_menus_mock_fail == 15) {
-    (ui_banner_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_banner_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc, (ui_banner_base_destroy)(b));
 }
 
 /**
@@ -188,11 +188,11 @@ static ui_error_t mock_alert_base_set_role(struct ui_alert_base *b,
  * @return ui_error_t result code.
  */
 static ui_error_t mock_alert_base_destroy(struct ui_alert_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_overlay_menus_mock_fail == 20) {
-    (ui_alert_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_alert_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc, (ui_alert_base_destroy)(b));
 }
 
 /**
@@ -227,11 +227,11 @@ static ui_error_t mock_menubar_base_create(struct ui_menubar_base **out) {
  * @return ui_error_t result code.
  */
 static ui_error_t mock_menubar_base_destroy(struct ui_menubar_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_overlay_menus_mock_fail == 23) {
-    (ui_menubar_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_menubar_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc, (ui_menubar_base_destroy)(b));
 }
 
 /**
@@ -282,11 +282,11 @@ mock_context_menu_base_create(struct ui_context_menu_base **out) {
  */
 static ui_error_t
 mock_context_menu_base_destroy(struct ui_context_menu_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_overlay_menus_mock_fail == 27) {
-    (ui_context_menu_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_context_menu_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc, (ui_context_menu_base_destroy)(b));
 }
 
 /**
@@ -309,11 +309,11 @@ mock_action_sheet_base_create(struct ui_action_sheet_base **out) {
  */
 static ui_error_t
 mock_action_sheet_base_destroy(struct ui_action_sheet_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_overlay_menus_mock_fail == 29) {
-    (ui_action_sheet_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_action_sheet_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc, (ui_action_sheet_base_destroy)(b));
 }
 
 /**
@@ -352,11 +352,11 @@ mock_color_picker_base_create(struct ui_color_picker_base **out,
  */
 static ui_error_t
 mock_color_picker_base_destroy(struct ui_color_picker_base *b) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_md3_overlay_menus_mock_fail == 32) {
-    (ui_color_picker_base_destroy)(b);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_color_picker_base_destroy)(b);
+  return ui_error_coalesce_destroy(mock_rc, (ui_color_picker_base_destroy)(b));
 }
 
 /**
@@ -985,8 +985,8 @@ ui_error_t md3_menubar_append_item(struct md3_menubar *menubar,
   menubar->item_count++;
 
 cleanup:
-  if (created_shadow_root && item->shadow_root) {
-    ui_dom_node_destroy(item->shadow_root);
+  if (created_shadow_root) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(item->shadow_root));
     item->shadow_root = NULL;
   }
   return rc;
@@ -1264,7 +1264,12 @@ ui_error_t md3_coachmark_start(struct md3_coachmark *coachmark) {
 /* Color Picker Implementation                                               */
 /* ========================================================================= */
 
-/** @brief md3_cp_cva_write_value function. */
+/**
+ * @brief md3_cp_cva_write_value function.
+ * @param component Parameter `component`.
+ * @param value Parameter `value`.
+ * @return Result of `md3_cp_cva_write_value` (`ui_error_t`).
+ */
 static ui_error_t md3_cp_cva_write_value(void *component,
                                          union ui_signal_payload value) {
   struct md3_color_picker *picker;
@@ -1282,7 +1287,12 @@ static ui_error_t md3_cp_cva_write_value(void *component,
   return UI_ERROR_NONE;
 }
 
-/** @brief md3_cp_cva_set_disabled_state function. */
+/**
+ * @brief md3_cp_cva_set_disabled_state function.
+ * @param component Parameter `component`.
+ * @param is_disabled Parameter `is_disabled`.
+ * @return Result of `md3_cp_cva_set_disabled_state` (`ui_error_t`).
+ */
 static ui_error_t md3_cp_cva_set_disabled_state(void *component,
                                                 ui_bool_t is_disabled) {
   if (!component) {

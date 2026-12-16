@@ -19,40 +19,27 @@ int g_link_base_mock_fail = 0;
  * @return Return value.
  */
 static ui_error_t mock_link_component_destroy(struct ui_component *comp) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_link_base_mock_fail == 1) {
-    (ui_component_destroy)(comp);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(comp);
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 #undef ui_component_destroy
 /** @cond */
 #define ui_component_destroy mock_link_component_destroy
 /** @endcond */
-
-/**
- * @brief mock_link_dom_node_destroy.
- * @param node Parameter node.
- * @return Return value.
- */
 static ui_error_t mock_link_dom_node_destroy(struct ui_dom_node *node) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_link_base_mock_fail == 2) {
-    (ui_dom_node_destroy)(node);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_dom_node_destroy)(node);
+  return ui_error_coalesce_destroy(mock_rc, (ui_dom_node_destroy)(node));
 }
 #undef ui_dom_node_destroy
 /** @cond */
 #define ui_dom_node_destroy mock_link_dom_node_destroy
 /** @endcond */
-
-/**
- * @brief mock_link_dom_node_append_child.
- * @param parent Parameter parent.
- * @param child Parameter child.
- * @return Return value.
- */
 static ui_error_t mock_link_dom_node_append_child(struct ui_dom_node *parent,
                                                   struct ui_dom_node *child) {
   if (g_link_base_mock_fail == 3) {
@@ -66,7 +53,7 @@ static ui_error_t mock_link_dom_node_append_child(struct ui_dom_node *parent,
 /** @endcond */
 #endif
 
-/**
+/*
  * @brief ui_link_base_create.
  * @param out_link Parameter out_link.
  * @return Return value.
@@ -135,7 +122,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief ui_link_base_set_href.
  * @param link Parameter link.
  * @param url Parameter url.
@@ -149,7 +136,7 @@ ui_error_t ui_link_base_set_href(struct ui_link_base *link, const char *url) {
   return ui_dom_node_set_attribute(link->base.shadow_root, "href", url);
 }
 
-/**
+/*
  * @brief ui_link_base_set_text.
  * @param link Parameter link.
  * @param text Parameter text.
@@ -183,13 +170,11 @@ ui_error_t ui_link_base_set_text(struct ui_link_base *link, const char *text) {
   return ui_dom_node_set_text_content(text_node, text);
 
 cleanup:
-  if (new_text_node && !new_text_node->parent) {
-    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(new_text_node));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(new_text_node));
   return rc;
 }
 
-/**
+/*
  * @brief ui_link_base_bind_disabled.
  * @param widget Parameter widget.
  * @param disabled_signal Parameter disabled_signal.
@@ -204,7 +189,7 @@ ui_error_t ui_link_base_bind_disabled(struct ui_link_base *widget,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_link_base_bind_text.
  * @param widget Parameter widget.
  * @param text_signal Parameter text_signal.

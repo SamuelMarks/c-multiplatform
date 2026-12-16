@@ -93,7 +93,6 @@ static ui_error_t mock_slider_get_component(struct ui_slider_base *sld,
 /** @cond */
 #define ui_slider_base_get_component mock_slider_get_component
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_button_base_set_on_click.
  * @param btn Button instance.
@@ -114,7 +113,6 @@ mock_button_set_on_click(struct ui_button_base *btn,
 /** @cond */
 #define ui_button_base_set_on_click mock_button_set_on_click
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_slider_base_destroy.
  * @param sld Slider instance to destroy.
@@ -205,7 +203,7 @@ ui_component_registry_destroy(struct ui_component_registry *registry) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Registers a component type with its associated vtable.
  *
  * @param registry The registry to register into.
@@ -296,7 +294,12 @@ ui_component_registry_lookup(const struct ui_component_registry *registry,
 /* ========================================================================= */
 
 /* --- ui_button_base wrapper --- */
-/** @brief def_button_factory function. */
+/**
+ * @brief def_button_factory function.
+ * @param out_instance Parameter `out_instance`.
+ * @param out_dom_node Parameter `out_dom_node`.
+ * @return Result of `def_button_factory` (`ui_error_t`).
+ */
 static ui_error_t def_button_factory(void **out_instance,
                                      struct ui_dom_node **out_dom_node) {
   struct ui_button_base *btn = NULL;
@@ -319,7 +322,13 @@ static ui_error_t def_button_factory(void **out_instance,
   return UI_ERROR_NONE;
 }
 
-/** @brief def_button_set_prop function. */
+/**
+ * @brief def_button_set_prop function.
+ * @param instance Parameter `instance`.
+ * @param key Parameter `key`.
+ * @param value Parameter `value`.
+ * @return Result of `def_button_set_prop` (`ui_error_t`).
+ */
 static ui_error_t def_button_set_prop(void *instance, const char *key,
                                       const char *value) {
   struct ui_button_base *btn = (struct ui_button_base *)instance;
@@ -359,7 +368,12 @@ struct btn_event_adapter {
 /** @brief Tracking list of active button click event adapters. */
 static struct btn_event_adapter *g_btn_event_adapters = NULL;
 
-/** @brief on_button_click_adapter function. */
+/**
+ * @brief on_button_click_adapter function.
+ * @param btn Parameter `btn`.
+ * @param user_data Parameter `user_data`.
+ * @return Result of `on_button_click_adapter` (`ui_error_t`).
+ */
 static ui_error_t on_button_click_adapter(struct ui_button_base *btn,
                                           void *user_data) {
   struct btn_event_adapter *ad = (struct btn_event_adapter *)user_data;
@@ -367,7 +381,14 @@ static ui_error_t on_button_click_adapter(struct ui_button_base *btn,
   return ad->callback(ad->user_data);
 }
 
-/** @brief def_button_event function. */
+/**
+ * @brief def_button_event function.
+ * @param instance Parameter `instance`.
+ * @param event_name Parameter `event_name`.
+ * @param callback Parameter `callback`.
+ * @param user_data Parameter `user_data`.
+ * @return Result of `def_button_event` (`ui_error_t`).
+ */
 static ui_error_t def_button_event(void *instance, const char *event_name,
                                    ui_error_t (*callback)(void *user_data),
                                    void *user_data) {
@@ -407,7 +428,11 @@ cleanup:
   return rc;
 }
 
-/** @brief def_button_destroy function. */
+/**
+ * @brief def_button_destroy function.
+ * @param instance Parameter `instance`.
+ * @return Result of `def_button_destroy` (`ui_error_t`).
+ */
 static ui_error_t def_button_destroy(void *instance) {
   struct ui_button_base *btn = (struct ui_button_base *)instance;
   struct btn_event_adapter *curr = g_btn_event_adapters;
@@ -432,7 +457,12 @@ static ui_error_t def_button_destroy(void *instance) {
 }
 
 /* --- ui_input_base wrapper --- */
-/** @brief def_input_factory function. */
+/**
+ * @brief def_input_factory function.
+ * @param out_instance Parameter `out_instance`.
+ * @param out_dom_node Parameter `out_dom_node`.
+ * @return Result of `def_input_factory` (`ui_error_t`).
+ */
 static ui_error_t def_input_factory(void **out_instance,
                                     struct ui_dom_node **out_dom_node) {
   struct ui_input_base *inp = NULL;
@@ -455,13 +485,24 @@ static ui_error_t def_input_factory(void **out_instance,
   return UI_ERROR_NONE;
 }
 
-/** @brief def_input_get_cva function. */
+/**
+ * @brief def_input_get_cva function.
+ * @param instance Parameter `instance`.
+ * @param out_cva Parameter `out_cva`.
+ * @return Result of `def_input_get_cva` (`ui_error_t`).
+ */
 static ui_error_t def_input_get_cva(void *instance,
                                     struct ui_control_value_accessor *out_cva) {
   return ui_input_base_get_cva((struct ui_input_base *)instance, out_cva);
 }
 
-/** @brief def_input_set_prop function. */
+/**
+ * @brief def_input_set_prop function.
+ * @param instance Parameter `instance`.
+ * @param key Parameter `key`.
+ * @param value Parameter `value`.
+ * @return Result of `def_input_set_prop` (`ui_error_t`).
+ */
 static ui_error_t def_input_set_prop(void *instance, const char *key,
                                      const char *value) {
   struct ui_input_base *inp = (struct ui_input_base *)instance;
@@ -490,13 +531,22 @@ static ui_error_t def_input_set_prop(void *instance, const char *key,
   return UI_ERROR_NONE;
 }
 
-/** @brief def_input_destroy function. */
+/**
+ * @brief def_input_destroy function.
+ * @param instance Parameter `instance`.
+ * @return Result of `def_input_destroy` (`ui_error_t`).
+ */
 static ui_error_t def_input_destroy(void *instance) {
   return ui_input_base_destroy((struct ui_input_base *)instance);
 }
 
 /* --- ui_card_base wrapper --- */
-/** @brief def_card_factory function. */
+/**
+ * @brief def_card_factory function.
+ * @param out_instance Parameter `out_instance`.
+ * @param out_dom_node Parameter `out_dom_node`.
+ * @return Result of `def_card_factory` (`ui_error_t`).
+ */
 static ui_error_t def_card_factory(void **out_instance,
                                    struct ui_dom_node **out_dom_node) {
   struct ui_card_base *card = NULL;
@@ -519,7 +569,13 @@ static ui_error_t def_card_factory(void **out_instance,
   return UI_ERROR_NONE;
 }
 
-/** @brief def_card_set_prop function. */
+/**
+ * @brief def_card_set_prop function.
+ * @param instance Parameter `instance`.
+ * @param key Parameter `key`.
+ * @param value Parameter `value`.
+ * @return Result of `def_card_set_prop` (`ui_error_t`).
+ */
 static ui_error_t def_card_set_prop(void *instance, const char *key,
                                     const char *value) {
   struct ui_card_base *card = (struct ui_card_base *)instance;
@@ -537,7 +593,12 @@ static ui_error_t def_card_set_prop(void *instance, const char *key,
   return UI_ERROR_NONE;
 }
 
-/** @brief def_card_append function. */
+/**
+ * @brief def_card_append function.
+ * @param instance Parameter `instance`.
+ * @param child_node Parameter `child_node`.
+ * @return Result of `def_card_append` (`ui_error_t`).
+ */
 static ui_error_t def_card_append(void *instance,
                                   struct ui_dom_node *child_node) {
   struct ui_card_base *card = (struct ui_card_base *)instance;
@@ -556,13 +617,22 @@ static ui_error_t def_card_append(void *instance,
   return ui_dom_node_append_child(comp->shadow_root, child_node);
 }
 
-/** @brief def_card_destroy function. */
+/**
+ * @brief def_card_destroy function.
+ * @param instance Parameter `instance`.
+ * @return Result of `def_card_destroy` (`ui_error_t`).
+ */
 static ui_error_t def_card_destroy(void *instance) {
   return ui_card_base_destroy((struct ui_card_base *)instance);
 }
 
 /* --- ui_checkbox_base wrapper --- */
-/** @brief def_checkbox_factory function. */
+/**
+ * @brief def_checkbox_factory function.
+ * @param out_instance Parameter `out_instance`.
+ * @param out_dom_node Parameter `out_dom_node`.
+ * @return Result of `def_checkbox_factory` (`ui_error_t`).
+ */
 static ui_error_t def_checkbox_factory(void **out_instance,
                                        struct ui_dom_node **out_dom_node) {
   struct ui_checkbox_base *chk = NULL;
@@ -585,14 +655,25 @@ static ui_error_t def_checkbox_factory(void **out_instance,
   return UI_ERROR_NONE;
 }
 
-/** @brief def_checkbox_get_cva function. */
+/**
+ * @brief def_checkbox_get_cva function.
+ * @param instance Parameter `instance`.
+ * @param out_cva Parameter `out_cva`.
+ * @return Result of `def_checkbox_get_cva` (`ui_error_t`).
+ */
 static ui_error_t
 def_checkbox_get_cva(void *instance,
                      struct ui_control_value_accessor *out_cva) {
   return ui_checkbox_base_get_cva((struct ui_checkbox_base *)instance, out_cva);
 }
 
-/** @brief def_checkbox_set_prop function. */
+/**
+ * @brief def_checkbox_set_prop function.
+ * @param instance Parameter `instance`.
+ * @param key Parameter `key`.
+ * @param value Parameter `value`.
+ * @return Result of `def_checkbox_set_prop` (`ui_error_t`).
+ */
 static ui_error_t def_checkbox_set_prop(void *instance, const char *key,
                                         const char *value) {
   struct ui_checkbox_base *chk = (struct ui_checkbox_base *)instance;
@@ -615,13 +696,22 @@ static ui_error_t def_checkbox_set_prop(void *instance, const char *key,
   return UI_ERROR_NONE;
 }
 
-/** @brief def_checkbox_destroy function. */
+/**
+ * @brief def_checkbox_destroy function.
+ * @param instance Parameter `instance`.
+ * @return Result of `def_checkbox_destroy` (`ui_error_t`).
+ */
 static ui_error_t def_checkbox_destroy(void *instance) {
   return ui_checkbox_base_destroy((struct ui_checkbox_base *)instance);
 }
 
 /* --- ui_label_base wrapper --- */
-/** @brief def_label_factory function. */
+/**
+ * @brief def_label_factory function.
+ * @param out_instance Parameter `out_instance`.
+ * @param out_dom_node Parameter `out_dom_node`.
+ * @return Result of `def_label_factory` (`ui_error_t`).
+ */
 static ui_error_t def_label_factory(void **out_instance,
                                     struct ui_dom_node **out_dom_node) {
   struct ui_label_base *lbl = NULL;
@@ -644,7 +734,13 @@ static ui_error_t def_label_factory(void **out_instance,
   return UI_ERROR_NONE;
 }
 
-/** @brief def_label_set_prop function. */
+/**
+ * @brief def_label_set_prop function.
+ * @param instance Parameter `instance`.
+ * @param key Parameter `key`.
+ * @param value Parameter `value`.
+ * @return Result of `def_label_set_prop` (`ui_error_t`).
+ */
 static ui_error_t def_label_set_prop(void *instance, const char *key,
                                      const char *value) {
   struct ui_label_base *lbl = (struct ui_label_base *)instance;
@@ -659,13 +755,22 @@ static ui_error_t def_label_set_prop(void *instance, const char *key,
   return UI_ERROR_NONE;
 }
 
-/** @brief def_label_destroy function. */
+/**
+ * @brief def_label_destroy function.
+ * @param instance Parameter `instance`.
+ * @return Result of `def_label_destroy` (`ui_error_t`).
+ */
 static ui_error_t def_label_destroy(void *instance) {
   return ui_label_base_destroy((struct ui_label_base *)instance);
 }
 
 /* --- ui_slider_base wrapper --- */
-/** @brief def_slider_factory function. */
+/**
+ * @brief def_slider_factory function.
+ * @param out_instance Parameter `out_instance`.
+ * @param out_dom_node Parameter `out_dom_node`.
+ * @return Result of `def_slider_factory` (`ui_error_t`).
+ */
 static ui_error_t def_slider_factory(void **out_instance,
                                      struct ui_dom_node **out_dom_node) {
   struct ui_slider_base *sld = NULL;
@@ -689,7 +794,12 @@ static ui_error_t def_slider_factory(void **out_instance,
   return UI_ERROR_NONE;
 }
 
-/** @brief def_slider_get_cva function. */
+/**
+ * @brief def_slider_get_cva function.
+ * @param instance Parameter `instance`.
+ * @param out_cva Parameter `out_cva`.
+ * @return Result of `def_slider_get_cva` (`ui_error_t`).
+ */
 static ui_error_t
 def_slider_get_cva(void *instance, struct ui_control_value_accessor *out_cva) {
   struct ui_slider_base *sld = (struct ui_slider_base *)instance;
@@ -714,13 +824,23 @@ def_slider_get_cva(void *instance, struct ui_control_value_accessor *out_cva) {
   return UI_ERROR_NONE;
 }
 
-/** @brief def_slider_destroy function. */
+/**
+ * @brief def_slider_destroy function.
+ * @param instance Parameter `instance`.
+ * @return Result of `def_slider_destroy` (`ui_error_t`).
+ */
 static ui_error_t def_slider_destroy(void *instance) {
   return ui_slider_base_destroy((struct ui_slider_base *)instance);
 }
 
 /* --- Layout Primitives: row, column, grid, container --- */
-/** @brief def_layout_factory_internal function. */
+/**
+ * @brief def_layout_factory_internal function.
+ * @param style_str Parameter `style_str`.
+ * @param out_instance Parameter `out_instance`.
+ * @param out_dom_node Parameter `out_dom_node`.
+ * @return Result of `def_layout_factory_internal` (`ui_error_t`).
+ */
 static ui_error_t
 def_layout_factory_internal(const char *style_str, void **out_instance,
                             struct ui_dom_node **out_dom_node) {
@@ -749,35 +869,61 @@ def_layout_factory_internal(const char *style_str, void **out_instance,
   return UI_ERROR_NONE;
 }
 
-/** @brief def_row_factory function. */
+/**
+ * @brief def_row_factory function.
+ * @param out_instance Parameter `out_instance`.
+ * @param out_dom_node Parameter `out_dom_node`.
+ * @return Result of `def_row_factory` (`ui_error_t`).
+ */
 static ui_error_t def_row_factory(void **out_instance,
                                   struct ui_dom_node **out_dom_node) {
   return def_layout_factory_internal("display: flex; flex-direction: row;",
                                      out_instance, out_dom_node);
 }
 
-/** @brief def_col_factory function. */
+/**
+ * @brief def_col_factory function.
+ * @param out_instance Parameter `out_instance`.
+ * @param out_dom_node Parameter `out_dom_node`.
+ * @return Result of `def_col_factory` (`ui_error_t`).
+ */
 static ui_error_t def_col_factory(void **out_instance,
                                   struct ui_dom_node **out_dom_node) {
   return def_layout_factory_internal("display: flex; flex-direction: column;",
                                      out_instance, out_dom_node);
 }
 
-/** @brief def_grid_factory function. */
+/**
+ * @brief def_grid_factory function.
+ * @param out_instance Parameter `out_instance`.
+ * @param out_dom_node Parameter `out_dom_node`.
+ * @return Result of `def_grid_factory` (`ui_error_t`).
+ */
 static ui_error_t def_grid_factory(void **out_instance,
                                    struct ui_dom_node **out_dom_node) {
   return def_layout_factory_internal("display: grid;", out_instance,
                                      out_dom_node);
 }
 
-/** @brief def_container_factory function. */
+/**
+ * @brief def_container_factory function.
+ * @param out_instance Parameter `out_instance`.
+ * @param out_dom_node Parameter `out_dom_node`.
+ * @return Result of `def_container_factory` (`ui_error_t`).
+ */
 static ui_error_t def_container_factory(void **out_instance,
                                         struct ui_dom_node **out_dom_node) {
   return def_layout_factory_internal("display: block;", out_instance,
                                      out_dom_node);
 }
 
-/** @brief def_dom_set_prop function. */
+/**
+ * @brief def_dom_set_prop function.
+ * @param instance Parameter `instance`.
+ * @param key Parameter `key`.
+ * @param value Parameter `value`.
+ * @return Result of `def_dom_set_prop` (`ui_error_t`).
+ */
 static ui_error_t def_dom_set_prop(void *instance, const char *key,
                                    const char *value) {
   struct ui_dom_node *node = (struct ui_dom_node *)instance;
@@ -787,7 +933,12 @@ static ui_error_t def_dom_set_prop(void *instance, const char *key,
   return ui_dom_node_set_attribute(node, key, value);
 }
 
-/** @brief def_dom_append function. */
+/**
+ * @brief def_dom_append function.
+ * @param instance Parameter `instance`.
+ * @param child_node Parameter `child_node`.
+ * @return Result of `def_dom_append` (`ui_error_t`).
+ */
 static ui_error_t def_dom_append(void *instance,
                                  struct ui_dom_node *child_node) {
   struct ui_dom_node *parent = (struct ui_dom_node *)instance;
@@ -797,12 +948,16 @@ static ui_error_t def_dom_append(void *instance,
   return ui_dom_node_append_child(parent, child_node);
 }
 
-/** @brief def_dom_destroy function. */
+/**
+ * @brief def_dom_destroy function.
+ * @param instance Parameter `instance`.
+ * @return Result of `def_dom_destroy` (`ui_error_t`).
+ */
 static ui_error_t def_dom_destroy(void *instance) {
   return ui_dom_node_destroy((struct ui_dom_node *)instance);
 }
 
-/**
+/*
  * @brief Registers all default standard engine widgets and layout primitives.
  *
  * @param registry The registry to populate.

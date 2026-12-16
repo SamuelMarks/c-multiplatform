@@ -35,24 +35,23 @@ mock_ptr_base_create(struct ui_pull_to_refresh_base **out_base) {
 /** @cond */
 #define ui_pull_to_refresh_base_create mock_ptr_base_create
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_pull_to_refresh_base_destroy.
  * @param base Pull-to-refresh base pointer.
  * @return UI_ERROR_NONE or mocked error.
  */
 static ui_error_t mock_ptr_base_destroy(struct ui_pull_to_refresh_base *base) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_cupertino_refresh_mock_destroy_fail) {
-    (ui_pull_to_refresh_base_destroy)(base);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_pull_to_refresh_base_destroy)(base);
+  return ui_error_coalesce_destroy(mock_rc,
+                                   (ui_pull_to_refresh_base_destroy)(base));
 }
 #undef ui_pull_to_refresh_base_destroy
 /** @cond */
 #define ui_pull_to_refresh_base_destroy mock_ptr_base_destroy
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_pull_to_refresh_base_set_on_refresh.
  * @param base Pull-to-refresh base pointer.
@@ -73,7 +72,6 @@ mock_ptr_base_set_on_refresh(struct ui_pull_to_refresh_base *base,
 /** @cond */
 #define ui_pull_to_refresh_base_set_on_refresh mock_ptr_base_set_on_refresh
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_pull_to_refresh_base_complete.
  * @param base Pull-to-refresh base pointer.

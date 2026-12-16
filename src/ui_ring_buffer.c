@@ -39,15 +39,6 @@ static ui_error_t mock_ring_buffer_atomic_load(ui_atomic_t *atomic,
 /** @cond */
 #define ui_atomic_load mock_ring_buffer_atomic_load
 /** @endcond */
-
-/**
- * @brief mock_ring_buffer_atomic_cas.
- * @param atomic Parameter atomic.
- * @param expected Parameter expected.
- * @param desired Parameter desired.
- * @param out_swapped Parameter out_swapped.
- * @return Return value.
- */
 static ui_error_t mock_ring_buffer_atomic_cas(ui_atomic_t *atomic,
                                               long expected, long desired,
                                               int *out_swapped) {
@@ -80,7 +71,7 @@ struct ui_ring_buffer {
   void *buffer;     /**< Pointer to backing memory array */
 };
 
-/**
+/*
  * \brief Creates a new lock-free ring buffer.
  *
  * \param item_size Size of each element in bytes.
@@ -123,7 +114,7 @@ ui_error_t ui_ring_buffer_create(size_t item_size, size_t capacity,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Destroys a ring buffer and frees its memory.
  *
  * \param buffer The buffer to destroy.
@@ -139,7 +130,7 @@ ui_error_t ui_ring_buffer_destroy(struct ui_ring_buffer *buffer) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Pushes an item into the ring buffer.
  *        Safe to call from a single producer thread.
  *
@@ -181,7 +172,7 @@ ui_error_t ui_ring_buffer_push(struct ui_ring_buffer *buffer,
   return ui_atomic_store(&buffer->head, next_head);
 }
 
-/**
+/*
  * \brief Pops an item from the ring buffer.
  *        Safe to call from a single consumer thread.
  *
@@ -232,7 +223,7 @@ static ui_error_t unlock_spinlock_free(ui_atomic_t *lock) {
   return ui_atomic_store(lock, 0);
 }
 
-/**
+/*
  * \brief Pushes an item into the ring buffer safely from multiple threads.
  *        Uses a spinlock to ensure thread-safe multi-producer access.
  *

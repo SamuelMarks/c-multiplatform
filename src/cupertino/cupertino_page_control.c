@@ -37,7 +37,6 @@ mock_ui_page_control_base_create(struct ui_page_control_base **out_base) {
 /** @cond */
 #define ui_page_control_base_create mock_ui_page_control_base_create
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_page_control_base_destroy.
  * @param base Page control base pointer.
@@ -45,17 +44,17 @@ mock_ui_page_control_base_create(struct ui_page_control_base **out_base) {
  */
 static ui_error_t
 mock_ui_page_control_base_destroy(struct ui_page_control_base *base) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_cupertino_page_control_mock_base_destroy_fail) {
-    (ui_page_control_base_destroy)(base);
-    return UI_ERROR_INVALID_ARGUMENT;
+    mock_rc = UI_ERROR_INVALID_ARGUMENT;
   }
-  return (ui_page_control_base_destroy)(base);
+  return ui_error_coalesce_destroy(mock_rc,
+                                   (ui_page_control_base_destroy)(base));
 }
 #undef ui_page_control_base_destroy
 /** @cond */
 #define ui_page_control_base_destroy mock_ui_page_control_base_destroy
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_page_control_base_set_number_of_pages.
  * @param base Page control base pointer.
@@ -75,7 +74,6 @@ mock_ui_page_control_base_set_number_of_pages(struct ui_page_control_base *base,
 #define ui_page_control_base_set_number_of_pages                               \
   mock_ui_page_control_base_set_number_of_pages
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_page_control_base_set_current_page.
  * @param base Page control base pointer.

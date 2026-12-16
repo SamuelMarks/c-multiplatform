@@ -32,18 +32,17 @@ mock_datagrid_component_set_default_style(struct ui_component *component,
 /** @cond */
 #define ui_component_set_default_style mock_datagrid_component_set_default_style
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_component_destroy.
  * @param comp Component to destroy.
  * @return UI_ERROR_NONE or simulated failure.
  */
 static ui_error_t mock_datagrid_component_destroy(struct ui_component *comp) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_datagrid_mock_fail == 2) {
-    (ui_component_destroy)(comp);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(comp);
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 #undef ui_component_destroy
 /** @cond */
@@ -69,7 +68,7 @@ struct ui_datagrid_base {
   struct ui_computed *data_signal; /**< data_signal */
 };
 
-/**
+/*
  * @brief ui_datagrid_base_create.
  * @param out_datagrid Parameter out_datagrid.
  * @return Return value.
@@ -150,7 +149,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief ui_datagrid_base_destroy.
  * @param datagrid Parameter datagrid.
  * @return Return value.
@@ -169,7 +168,7 @@ ui_error_t ui_datagrid_base_destroy(struct ui_datagrid_base *datagrid) {
   return rc;
 }
 
-/**
+/*
  * @brief ui_datagrid_base_get_component.
  * @param datagrid Parameter datagrid.
  * @param out_component Parameter out_component.
@@ -184,7 +183,7 @@ ui_error_t ui_datagrid_base_get_component(struct ui_datagrid_base *datagrid,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_datagrid_base_resize_column.
  * @param datagrid Parameter datagrid.
  * @param col_index Parameter col_index.
@@ -203,7 +202,7 @@ ui_error_t ui_datagrid_base_resize_column(struct ui_datagrid_base *datagrid,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_datagrid_base_move_focus.
  * @param datagrid Parameter datagrid.
  * @param row_delta Parameter row_delta.
@@ -222,7 +221,7 @@ ui_error_t ui_datagrid_base_move_focus(struct ui_datagrid_base *datagrid,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_datagrid_base_bind_data.
  * @param widget Parameter widget.
  * @param signal Parameter signal.

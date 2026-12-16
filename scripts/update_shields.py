@@ -102,10 +102,12 @@ def get_test_coverage():
     test_cov = None
 
     if os.name != "nt" and is_tool("gcovr"):
+        repo_root = os.path.abspath(".")
+        build_gcc_dir = os.path.realpath("build_gcc")
         # Check if build_gcc has .gcda coverage data
         has_gcda = False
         if os.path.exists("build_gcc"):
-            for root, _, files in os.walk("build_gcc"):
+            for root, _, files in os.walk("build_gcc", followlinks=True):
                 if any(f.endswith(".gcda") for f in files):
                     has_gcda = True
                     break
@@ -120,20 +122,28 @@ def get_test_coverage():
             run_cmd(
                 [
                     "cmake",
-                    "..",
+                    "-S",
+                    repo_root,
+                    "-B",
+                    build_gcc_dir,
                     "-DCMAKE_BUILD_TYPE=Debug",
                     "-DCMAKE_C_FLAGS=--coverage",
                     "-DCMAKE_EXE_LINKER_FLAGS=--coverage",
                     "-DBUILD_TESTING=ON",
                 ],
-                cwd="build_gcc",
+                cwd=repo_root,
                 env=env,
                 check=False,
             )
-            run_cmd(["cmake", "--build", "."], cwd="build_gcc", env=env, check=False)
+            run_cmd(
+                ["cmake", "--build", build_gcc_dir],
+                cwd=repo_root,
+                env=env,
+                check=False,
+            )
             run_cmd(
                 ["ctest", "-C", "Debug", "--output-on-failure"],
-                cwd="build_gcc",
+                cwd=build_gcc_dir,
                 env=env,
                 check=False,
             )
@@ -142,19 +152,20 @@ def get_test_coverage():
             cmd = [
                 "gcovr",
                 "-r",
-                "..",
-                ".",
+                repo_root,
+                build_gcc_dir,
                 "--gcov-ignore-parse-errors=all",
                 "--gcov-ignore-errors=all",
                 "--print-summary",
                 "-e",
                 ".*vendor.*",
             ]
-            if os.path.exists("gcovr.cfg"):
-                cmd.extend(["--config", "../gcovr.cfg"])
+            cfg_path = os.path.join(repo_root, "gcovr.cfg")
+            if os.path.exists(cfg_path):
+                cmd.extend(["--config", cfg_path])
             res = subprocess.run(
                 cmd,
-                cwd="build_gcc",
+                cwd=repo_root,
                 capture_output=True,
                 text=True,
             )

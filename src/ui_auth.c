@@ -50,7 +50,6 @@ static ui_error_t mock_promise_resolve(struct ui_promise *promise,
 /** @cond */
 #define ui_promise_resolve mock_promise_resolve
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_promise_reject for testing.
  *
@@ -69,7 +68,6 @@ static ui_error_t mock_promise_reject(struct ui_promise *promise,
 /** @cond */
 #define ui_promise_reject mock_promise_reject
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_promise_get_state for testing.
  *
@@ -105,7 +103,7 @@ struct ui_auth_task {
    have true async APIs. But for now, we will just mock the OS behavior
    directly. */
 
-/**
+/*
  * @brief Checks if authentication is supported on the current platform.
  *
  * @param out_is_available Pointer to an integer, populated with 1 if supported,
@@ -140,21 +138,19 @@ unsettled_auth_result_destroy(struct ui_promise *promise,
   if (!heap_result) {
     return UI_ERROR_NONE;
   }
-  if (promise) {
-    rc = ui_promise_get_state(promise, &pstate);
-    if (rc != UI_ERROR_NONE) {
-      C_MULTIPLATFORM_FREE(heap_result);
-      return rc;
-    }
-    if (pstate == UI_PROMISE_FULFILLED) {
-      return UI_ERROR_NONE;
-    }
+  rc = ui_promise_get_state(promise, &pstate);
+  if (rc != UI_ERROR_NONE) {
+    C_MULTIPLATFORM_FREE(heap_result);
+    return rc;
+  }
+  if (pstate == UI_PROMISE_FULFILLED) {
+    return UI_ERROR_NONE;
   }
   C_MULTIPLATFORM_FREE(heap_result);
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Requests authentication asynchronously.
  *
  * @param config Pointer to the authentication request configuration.
@@ -199,8 +195,6 @@ ui_error_t ui_auth_request_async(const struct ui_auth_request_config *config,
 cleanup:
   rc = ui_error_coalesce_destroy(
       rc, unsettled_auth_result_destroy(promise, heap_result));
-  if (task) {
-    C_MULTIPLATFORM_FREE(task);
-  }
+  C_MULTIPLATFORM_FREE(task);
   return rc;
 }

@@ -24,16 +24,15 @@ int g_tooltip_mock_fail = 0;
  * @return Return value.
  */
 static ui_error_t mock_tooltip_dom_node_destroy(struct ui_dom_node *node) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_tooltip_mock_fail == 1) {
-    (ui_dom_node_destroy)(node);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_dom_node_destroy)(node);
+  return ui_error_coalesce_destroy(mock_rc, (ui_dom_node_destroy)(node));
 }
 /** @cond */
 #define ui_dom_node_destroy mock_tooltip_dom_node_destroy
 /** @endcond */
-
 /**
  * @brief mock_tooltip_overlay_director_mount_component.
  * @param director Director.
@@ -55,7 +54,6 @@ static ui_error_t mock_tooltip_overlay_director_mount_component(
 #define ui_overlay_director_mount_component                                    \
   mock_tooltip_overlay_director_mount_component
 /** @endcond */
-
 /**
  * @brief mock_tooltip_overlay_director_unmount.
  * @param director Director.
@@ -73,23 +71,21 @@ mock_tooltip_overlay_director_unmount(struct ui_overlay_director *director,
 /** @cond */
 #define ui_overlay_director_unmount mock_tooltip_overlay_director_unmount
 /** @endcond */
-
 /**
  * @brief mock_tooltip_component_destroy.
  * @param comp Component.
  * @return Return value.
  */
 static ui_error_t mock_tooltip_component_destroy(struct ui_component *comp) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_tooltip_mock_fail == 5) {
-    (ui_component_destroy)(comp);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(comp);
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 /** @cond */
 #define ui_component_destroy mock_tooltip_component_destroy
 /** @endcond */
-
 /**
  * @brief mock_tooltip_dom_node_append_child.
  * @param parent Parent node.
@@ -107,7 +103,6 @@ mock_tooltip_dom_node_append_child(struct ui_dom_node *parent,
 /** @cond */
 #define ui_dom_node_append_child mock_tooltip_dom_node_append_child
 /** @endcond */
-
 /**
  * @brief mock_tooltip_geometry_anchor_compute.
  * @param target Target.

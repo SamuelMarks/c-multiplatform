@@ -70,13 +70,6 @@ static ui_error_t mock_reactor_atomic_cas(ui_atomic_t *target, long expected,
 /** @cond */
 #define ui_atomic_cas mock_reactor_atomic_cas
 /** @endcond */
-
-/**
- * @brief mock_reactor_atomic_store.
- * @param target Parameter target.
- * @param new_value Parameter new_value.
- * @return Return value.
- */
 static ui_error_t mock_reactor_atomic_store(ui_atomic_t *target,
                                             long new_value) {
   if (g_reactor_mock_atomic_store_fail != 0) {
@@ -129,7 +122,7 @@ struct ui_reactor {
 #endif
 };
 
-/**
+/*
  * \brief Creates a new reactor instance.
  *
  * \param out_reactor Pointer to receive the new reactor handle.
@@ -171,15 +164,14 @@ ui_error_t ui_reactor_create(struct ui_reactor **out_reactor) {
 #endif
 
 #ifdef UI_USE_KQUEUE
-  reactor->kq_fd = kqueue();
 #ifdef UI_TEST_MOCK_ALLOC
   if (g_malloc_fail_countdown == 0) {
-    if (reactor->kq_fd >= 0) {
-      close(reactor->kq_fd);
-    }
     reactor->kq_fd = -1;
-  }
+  } else
 #endif
+  {
+    reactor->kq_fd = kqueue();
+  }
   if (reactor->kq_fd < 0) {
     rc = UI_ERROR_OUT_OF_MEMORY;
     goto cleanup;
@@ -196,7 +188,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * \brief Destroys a reactor instance.
  *
  * \param reactor The reactor to destroy.
@@ -240,7 +232,7 @@ ui_error_t ui_reactor_destroy(struct ui_reactor *reactor) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Registers an OS handle (fd or SOCKET) with the reactor.
  *
  * \param reactor The reactor to register with.
@@ -325,7 +317,7 @@ ui_error_t ui_reactor_register(struct ui_reactor *reactor, void *os_handle,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Schedules a callback to be executed on the reactor's thread.
  *
  * \param reactor The reactor.
@@ -396,7 +388,7 @@ ui_error_t ui_reactor_schedule(struct ui_reactor *reactor,
   }
 }
 
-/**
+/*
  * \brief Wakes up a reactor blocked in polling.
  *
  * \param reactor The reactor to wake.
@@ -410,7 +402,7 @@ ui_error_t ui_reactor_wake(struct ui_reactor *reactor) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Unregisters an OS handle from the reactor.
  *
  * \param reactor The reactor.

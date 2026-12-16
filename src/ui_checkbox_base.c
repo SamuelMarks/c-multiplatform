@@ -39,13 +39,6 @@ static ui_error_t mock_dom_node_set_attribute(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_set_attribute mock_dom_node_set_attribute
 /** @endcond */
-
-/**
- * @brief mock_dom_node_remove_attribute.
- * @param node Parameter node.
- * @param k Parameter k.
- * @return Return value.
- */
 static ui_error_t mock_dom_node_remove_attribute(struct ui_dom_node *node,
                                                  const char *k) {
   if (g_checkbox_mock_fail == 5) {
@@ -122,7 +115,7 @@ static ui_error_t update_dom_state(struct ui_checkbox_base *checkbox) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_checkbox_base_create.
  * @param out_checkbox Parameter out_checkbox.
  * @return Return value.
@@ -194,7 +187,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief ui_checkbox_base_destroy.
  * @param checkbox Parameter checkbox.
  * @return Return value.
@@ -204,15 +197,12 @@ ui_error_t ui_checkbox_base_destroy(struct ui_checkbox_base *checkbox) {
   if (!checkbox) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  if (checkbox->component) {
-    rc = ui_error_coalesce_destroy(rc,
-                                   ui_component_destroy(checkbox->component));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_component_destroy(checkbox->component));
   C_MULTIPLATFORM_FREE(checkbox);
   return rc;
 }
 
-/**
+/*
  * @brief ui_checkbox_base_get_state.
  * @param checkbox Parameter checkbox.
  * @param out_state Parameter out_state.
@@ -227,7 +217,7 @@ ui_error_t ui_checkbox_base_get_state(struct ui_checkbox_base *checkbox,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_checkbox_base_set_state.
  * @param checkbox Parameter checkbox.
  * @param state Parameter state.
@@ -332,7 +322,7 @@ static ui_error_t checkbox_cva_set_disabled_state(void *component,
 
 /* \brief ui_error
  */
-/**
+/*
  * @brief ui_checkbox_base_get_cva.
  * @param checkbox Parameter checkbox.
  * @param out_cva Parameter out_cva.
@@ -350,7 +340,7 @@ ui_error_t ui_checkbox_base_get_cva(struct ui_checkbox_base *checkbox,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_checkbox_base_toggle.
  * @param checkbox Parameter checkbox.
  * @return Return value.
@@ -387,7 +377,7 @@ ui_error_t ui_checkbox_base_toggle(struct ui_checkbox_base *checkbox) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Retrieves the underlying component of the checkbox.
  * @param checkbox The checkbox instance.
  * @param out_component Pointer to receive the component.
@@ -402,7 +392,7 @@ ui_error_t ui_checkbox_base_get_component(struct ui_checkbox_base *checkbox,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets the text label for the checkbox.
  * @param checkbox The checkbox instance.
  * @param label The label text.
@@ -418,7 +408,7 @@ ui_error_t ui_checkbox_base_set_label(struct ui_checkbox_base *checkbox,
                                    "aria-label", label);
 }
 
-/**
+/*
  * @brief Sets the checked boolean state of the checkbox.
  * @param checkbox The checkbox instance.
  * @param checked 1 for checked, 0 for unchecked.

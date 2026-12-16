@@ -82,6 +82,24 @@ static void test_ptr_basic(void) {
     rc = ui_component_destroy(spinner2);
     assert(rc == UI_ERROR_NONE);
   }
+  /* Test headless spinner (shadow_root == NULL) and externally detached spinner
+   * node */
+  {
+    struct ui_component *headless_spinner = NULL;
+    struct ui_component *ptr_comp = NULL;
+    rc = ui_pull_to_refresh_base_get_component(ptr, &ptr_comp);
+    assert(rc == UI_ERROR_NONE);
+    rc = ui_dom_node_remove_child(ptr_comp->shadow_root, spinner->shadow_root);
+    assert(rc == UI_ERROR_NONE);
+    rc = ui_component_create(&headless_spinner);
+    assert(rc == UI_ERROR_NONE);
+    rc = ui_pull_to_refresh_base_set_spinner(ptr, headless_spinner);
+    assert(rc == UI_ERROR_NONE);
+    rc = ui_component_destroy(headless_spinner);
+    assert(rc == UI_ERROR_NONE);
+    rc = ui_pull_to_refresh_base_set_spinner(ptr, spinner);
+    assert(rc == UI_ERROR_NONE);
+  }
 
   rc = ui_pull_to_refresh_base_set_on_refresh(ptr, on_refresh, NULL);
   assert(rc == UI_ERROR_NONE);

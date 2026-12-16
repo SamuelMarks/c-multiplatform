@@ -14,7 +14,13 @@
 int g_cupertino_dynamic_island_mock_set_state_fail = 0;
 #endif
 
-/** @brief internal_set_state function. */
+/**
+ * @brief internal_set_state function.
+ * @param island Parameter `island`.
+ * @param state Parameter `state`.
+ * @param animated Parameter `animated`.
+ * @return Result of `internal_set_state` (`ui_error_t`).
+ */
 static ui_error_t internal_set_state(struct cupertino_dynamic_island *island,
                                      enum cupertino_island_state state,
                                      int animated) {
@@ -26,7 +32,14 @@ static ui_error_t internal_set_state(struct cupertino_dynamic_island *island,
   return cupertino_dynamic_island_set_state(island, state, animated);
 }
 
-/** @brief get_state_metrics function. */
+/**
+ * @brief get_state_metrics function.
+ * @param state Parameter `state`.
+ * @param screen_width Parameter `screen_width`.
+ * @param out_w Parameter `out_w`.
+ * @param out_h Parameter `out_h`.
+ * @param out_r Parameter `out_r`.
+ */
 static void get_state_metrics(enum cupertino_island_state state,
                               float screen_width, float *out_w, float *out_h,
                               float *out_r) {

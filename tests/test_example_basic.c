@@ -15,6 +15,7 @@
 #define OMIT_MAIN 1
 #include "../examples/basic/main.c"
 #undef OMIT_MAIN
+/* clang-format on */
 
 extern int g_malloc_fail_countdown;
 extern int g_malloc_called;
@@ -30,7 +31,8 @@ extern int g_mock_cf_string_create_fail;
 extern int g_mock_dlopen_fail;
 
 /**
- * @brief Tests that basic example displays a horizontal row at wide width and a vertical column at narrow width.
+ * @brief Tests that basic example displays a horizontal row at wide width and a
+ * vertical column at narrow width.
  * @return 0 on success, non-zero on failure.
  */
 static int test_basic_layout_row_to_column(void) {
@@ -140,10 +142,11 @@ static int test_basic_layout_row_to_column(void) {
   l_b2 = l_b1->next_sibling;
   l_b3 = l_b2->next_sibling;
 
-  /* Check that boxes form a horizontal row: X coordinates increase, Y coordinates match */
+  /* Check that boxes form a horizontal row: X coordinates increase, Y
+   * coordinates match */
   if (!(l_b1->x < l_b2->x && l_b2->x < l_b3->x)) {
-    printf("Expected row layout at 800px width: x1=%f, x2=%f, x3=%f\n",
-           l_b1->x, l_b2->x, l_b3->x);
+    printf("Expected row layout at 800px width: x1=%f, x2=%f, x3=%f\n", l_b1->x,
+           l_b2->x, l_b3->x);
     ui_layout_tree_destroy(layout);
     ui_css_stylesheet_destroy(sheet);
     ui_dom_node_destroy(root);
@@ -186,7 +189,8 @@ static int test_basic_layout_row_to_column(void) {
   l_b2 = l_b1->next_sibling;
   l_b3 = l_b2->next_sibling;
 
-  /* Check that boxes form a vertical column: Y coordinates increase, X coordinates match */
+  /* Check that boxes form a vertical column: Y coordinates increase, X
+   * coordinates match */
   if (!(l_b1->y < l_b2->y && l_b2->y < l_b3->y)) {
     printf("Expected column layout at 200px width: y1=%f, y2=%f, y3=%f\n",
            l_b1->y, l_b2->y, l_b3->y);
@@ -196,8 +200,9 @@ static int test_basic_layout_row_to_column(void) {
     return 21;
   }
   if (l_b1->x != l_b2->x || l_b2->x != l_b3->x) {
-    printf("Expected identical X for column at 200px width: x1=%f, x2=%f, x3=%f\n",
-           l_b1->x, l_b2->x, l_b3->x);
+    printf(
+        "Expected identical X for column at 200px width: x1=%f, x2=%f, x3=%f\n",
+        l_b1->x, l_b2->x, l_b3->x);
     ui_layout_tree_destroy(layout);
     ui_css_stylesheet_destroy(sheet);
     ui_dom_node_destroy(root);
@@ -211,7 +216,8 @@ static int test_basic_layout_row_to_column(void) {
 }
 
 /**
- * @brief Tests dynamic resize callback and layout switching between row and column.
+ * @brief Tests dynamic resize callback and layout switching between row and
+ * column.
  * @return 0 on success, non-zero on failure.
  */
 static int test_basic_dynamic_resize_render(void) {
@@ -345,8 +351,8 @@ static int test_basic_dynamic_resize_render(void) {
   }
 
   /* Must be a horizontal row */
-  if (!(l_b1->x < l_b2->x && l_b2->x < l_b3->x) ||
-      l_b1->y != l_b2->y || l_b2->y != l_b3->y) {
+  if (!(l_b1->x < l_b2->x && l_b2->x < l_b3->x) || l_b1->y != l_b2->y ||
+      l_b2->y != l_b3->y) {
     ui_layout_tree_destroy(app_ctx.layout_tree);
     ui_css_stylesheet_destroy(app_ctx.stylesheet);
     ui_dom_node_destroy(root);
@@ -410,8 +416,8 @@ static int test_basic_dynamic_resize_render(void) {
   }
 
   /* Must be a vertical column */
-  if (!(l_b1->y < l_b2->y && l_b2->y < l_b3->y) ||
-      l_b1->x != l_b2->x || l_b2->x != l_b3->x) {
+  if (!(l_b1->y < l_b2->y && l_b2->y < l_b3->y) || l_b1->x != l_b2->x ||
+      l_b2->x != l_b3->x) {
     ui_layout_tree_destroy(app_ctx.layout_tree);
     ui_css_stylesheet_destroy(app_ctx.stylesheet);
     ui_dom_node_destroy(root);
@@ -467,8 +473,8 @@ static int test_basic_dynamic_resize_render(void) {
   l_b2 = l_b1 ? l_b1->next_sibling : NULL;
   l_b3 = l_b2 ? l_b2->next_sibling : NULL;
 
-  if (!(l_b1->x < l_b2->x && l_b2->x < l_b3->x) ||
-      l_b1->y != l_b2->y || l_b2->y != l_b3->y) {
+  if (!(l_b1->x < l_b2->x && l_b2->x < l_b3->x) || l_b1->y != l_b2->y ||
+      l_b2->y != l_b3->y) {
     ui_layout_tree_destroy(app_ctx.layout_tree);
     ui_css_stylesheet_destroy(app_ctx.stylesheet);
     ui_dom_node_destroy(root);
@@ -486,37 +492,36 @@ static int test_basic_dynamic_resize_render(void) {
  * @return 0 on success, non-zero on failure.
  */
 int main(void) {
-    int i;
-    int rc;
+  int i;
+  int rc;
 
-    rc = test_basic_layout_row_to_column();
-    if (rc != 0) {
-        return rc;
-    }
+  rc = test_basic_layout_row_to_column();
+  if (rc != 0) {
+    return rc;
+  }
 
-    rc = test_basic_dynamic_resize_render();
-    if (rc != 0) {
-        return rc;
-    }
+  rc = test_basic_dynamic_resize_render();
+  if (rc != 0) {
+    return rc;
+  }
 
-    printf("Running OOM loop for basic...\n");
-    for (i = 1; i < 5; i++) {
-        g_malloc_called = 0;
-        g_malloc_fail_countdown = i;
-        rc = example_basic_main();
-        if (rc != 0) {
-            /* Expected failure on simulated memory exhaustion */
-        }
-        if (g_malloc_fail_countdown > 0) {
-            break;
-        }
-    }
-    g_malloc_fail_countdown = -1;
-    /* Run once successfully */
+  printf("Running OOM loop for basic...\n");
+  for (i = 1; i < 5; i++) {
+    g_malloc_called = 0;
+    g_malloc_fail_countdown = i;
     rc = example_basic_main();
     if (rc != 0) {
-        return rc;
+      /* Expected failure on simulated memory exhaustion */
     }
-    return 0;
+    if (g_malloc_fail_countdown > 0) {
+      break;
+    }
+  }
+  g_malloc_fail_countdown = -1;
+  /* Run once successfully */
+  rc = example_basic_main();
+  if (rc != 0) {
+    return rc;
+  }
+  return 0;
 }
-/* clang-format on */

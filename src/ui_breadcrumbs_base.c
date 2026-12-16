@@ -107,13 +107,6 @@ static ui_error_t mock_dom_node_append_child(struct ui_dom_node *parent,
 /** @cond */
 #define ui_dom_node_append_child mock_dom_node_append_child
 /** @endcond */
-
-/**
- * @brief mock_ui_component_set_default_style.
- * @param comp Parameter comp.
- * @param style Parameter style.
- * @return Return value.
- */
 static ui_error_t
 mock_ui_component_set_default_style(struct ui_component *comp,
                                     struct ui_css_stylesheet *style) {
@@ -125,13 +118,6 @@ mock_ui_component_set_default_style(struct ui_component *comp,
 /** @cond */
 #define ui_component_set_default_style mock_ui_component_set_default_style
 /** @endcond */
-
-/**
- * @brief mock_dom_node_remove_child.
- * @param parent Parameter parent.
- * @param child Parameter child.
- * @return Return value.
- */
 static ui_error_t mock_dom_node_remove_child(struct ui_dom_node *parent,
                                              struct ui_dom_node *child) {
   if (g_breadcrumbs_mock_fail == 3) {
@@ -142,12 +128,6 @@ static ui_error_t mock_dom_node_remove_child(struct ui_dom_node *parent,
 /** @cond */
 #define ui_dom_node_remove_child mock_dom_node_remove_child
 /** @endcond */
-
-/**
- * @brief mock_dom_node_destroy.
- * @param node Parameter node.
- * @return Return value.
- */
 static ui_error_t mock_dom_node_destroy(struct ui_dom_node *node) {
   if (g_breadcrumbs_mock_fail == 4) {
     ui_dom_node_destroy(node);
@@ -158,12 +138,6 @@ static ui_error_t mock_dom_node_destroy(struct ui_dom_node *node) {
 /** @cond */
 #define ui_dom_node_destroy mock_dom_node_destroy
 /** @endcond */
-
-/**
- * @brief mock_ui_component_destroy.
- * @param comp Parameter comp.
- * @return Return value.
- */
 static ui_error_t mock_ui_component_destroy(struct ui_component *comp) {
   if (g_breadcrumbs_mock_fail == 5) {
     ui_component_destroy(comp);
@@ -174,13 +148,6 @@ static ui_error_t mock_ui_component_destroy(struct ui_component *comp) {
 /** @cond */
 #define ui_component_destroy mock_ui_component_destroy
 /** @endcond */
-
-/**
- * @brief mock_ui_dom_node_set_text_content.
- * @param node Parameter node.
- * @param text Parameter text.
- * @return Return value.
- */
 static ui_error_t mock_ui_dom_node_set_text_content(struct ui_dom_node *node,
                                                     const char *text) {
   if (g_breadcrumbs_mock_fail == 6) {
@@ -191,13 +158,6 @@ static ui_error_t mock_ui_dom_node_set_text_content(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_set_text_content mock_ui_dom_node_set_text_content
 /** @endcond */
-
-/**
- * @brief mock_ui_router_navigate.
- * @param router Parameter router.
- * @param path Parameter path.
- * @return Return value.
- */
 static ui_error_t mock_ui_router_navigate(struct ui_router *router,
                                           const char *path) {
   if (g_breadcrumbs_mock_fail == 7) {
@@ -208,14 +168,6 @@ static ui_error_t mock_ui_router_navigate(struct ui_router *router,
 /** @cond */
 #define ui_router_navigate mock_ui_router_navigate
 /** @endcond */
-
-/**
- * @brief mock_ui_dom_node_set_attribute.
- * @param node Parameter node.
- * @param k Parameter k.
- * @param v Parameter v.
- * @return Return value.
- */
 static ui_error_t mock_ui_dom_node_set_attribute(struct ui_dom_node *node,
                                                  const char *k, const char *v) {
   if (g_breadcrumbs_mock_fail == 8) {
@@ -226,13 +178,6 @@ static ui_error_t mock_ui_dom_node_set_attribute(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_set_attribute mock_ui_dom_node_set_attribute
 /** @endcond */
-
-/**
- * @brief mock_ui_css_parse_stylesheet.
- * @param css Parameter css.
- * @param out Parameter out.
- * @return Return value.
- */
 static ui_error_t mock_ui_css_parse_stylesheet(const char *css,
                                                struct ui_css_stylesheet **out) {
   if (g_breadcrumbs_mock_fail == 9) {
@@ -288,7 +233,7 @@ static ui_error_t internal_strndup(const char *src, size_t n, char **out_str) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_breadcrumbs_base_create.
  * @param router Parameter router.
  * @param out_breadcrumbs Parameter out_breadcrumbs.
@@ -441,7 +386,7 @@ static ui_error_t segments_free(struct ui_breadcrumbs_base *bc) {
   return rc;
 }
 
-/**
+/*
  * @brief ui_breadcrumbs_base_destroy.
  * @param breadcrumbs Parameter breadcrumbs.
  * @return Return value.
@@ -462,7 +407,7 @@ ui_breadcrumbs_base_destroy(struct ui_breadcrumbs_base *breadcrumbs) {
   return rc;
 }
 
-/**
+/*
  * @brief ui_breadcrumbs_base_get_component.
  * @param breadcrumbs Parameter breadcrumbs.
  * @param out_component Parameter out_component.
@@ -478,14 +423,9 @@ ui_breadcrumbs_base_get_component(struct ui_breadcrumbs_base *breadcrumbs,
   return UI_ERROR_NONE;
 }
 
-/**
- * @brief ui_breadcrumbs_base_set_path.
- * @param bc Parameter bc.
- * @param path Parameter path.
- * @return Return value.
- */
-ui_error_t ui_breadcrumbs_base_set_path(struct ui_breadcrumbs_base *bc,
+ui_error_t ui_breadcrumbs_base_set_path(struct ui_breadcrumbs_base *breadcrumbs,
                                         const char *path) {
+  struct ui_breadcrumbs_base *bc = breadcrumbs;
   size_t segment_capacity = 4;
   size_t count = 0;
   struct ui_breadcrumb_segment *new_segments = NULL;
@@ -666,14 +606,10 @@ fail:
   return rc;
 }
 
-/**
- * @brief ui_breadcrumbs_base_simulate_click.
- * @param bc Parameter bc.
- * @param index Parameter index.
- * @return Return value.
- */
-ui_error_t ui_breadcrumbs_base_simulate_click(struct ui_breadcrumbs_base *bc,
-                                              size_t index) {
+ui_error_t
+ui_breadcrumbs_base_simulate_click(struct ui_breadcrumbs_base *breadcrumbs,
+                                   size_t index) {
+  struct ui_breadcrumbs_base *bc = breadcrumbs;
   if (!bc) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
@@ -688,7 +624,7 @@ ui_error_t ui_breadcrumbs_base_simulate_click(struct ui_breadcrumbs_base *bc,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_breadcrumbs_base_bind_active_index.
  * @param widget Parameter widget.
  * @param signal Parameter signal.

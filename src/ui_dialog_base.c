@@ -36,7 +36,6 @@ mock_dialog_component_set_default_style(struct ui_component *comp,
 /** @cond */
 #define ui_component_set_default_style mock_dialog_component_set_default_style
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_overlay_director_unmount.
  * @param director Overlay director instance.
@@ -100,7 +99,7 @@ struct ui_dialog_base {
   struct ui_computed *animating_signal; /**< animating_signal */
 };
 
-/**
+/*
  * @brief ui_dialog_base_create.
  * @param out_dialog Parameter out_dialog.
  * @return Return value.
@@ -217,7 +216,7 @@ dialog_pop_trap_destroy(struct ui_focus_manager *focus_manager) {
   return ui_focus_manager_pop_trap(focus_manager);
 }
 
-/**
+/*
  * @brief ui_dialog_base_destroy.
  * @param dialog Parameter dialog.
  * @return Return value.
@@ -239,18 +238,14 @@ ui_error_t ui_dialog_base_destroy(struct ui_dialog_base *dialog) {
         rc, dialog_pop_trap_destroy(dialog->focus_manager));
   }
 
-  if (dialog->backdrop) {
-    rc = ui_error_coalesce_destroy(rc, ui_backdrop_destroy(dialog->backdrop));
-  }
-  if (dialog->component) {
-    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(dialog->component));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_backdrop_destroy(dialog->backdrop));
+  rc = ui_error_coalesce_destroy(rc, ui_component_destroy(dialog->component));
 
   C_MULTIPLATFORM_FREE(dialog);
   return rc;
 }
 
-/**
+/*
  * @brief ui_dialog_base_set_content.
  * @param dialog Parameter dialog.
  * @param content Parameter content.
@@ -270,7 +265,7 @@ ui_error_t ui_dialog_base_set_content(struct ui_dialog_base *dialog,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_dialog_base_set_overlay_director.
  * @param dialog Parameter dialog.
  * @param director Parameter director.
@@ -286,7 +281,7 @@ ui_dialog_base_set_overlay_director(struct ui_dialog_base *dialog,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_dialog_base_set_focus_manager.
  * @param dialog Parameter dialog.
  * @param focus_manager Parameter focus_manager.
@@ -302,7 +297,7 @@ ui_dialog_base_set_focus_manager(struct ui_dialog_base *dialog,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_dialog_base_set_open.
  * @param dialog Parameter dialog.
  * @param is_open Parameter is_open.
@@ -357,7 +352,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief ui_dialog_base_is_open.
  * @param dialog Parameter dialog.
  * @param out_is_open Parameter out_is_open.
@@ -372,7 +367,7 @@ ui_error_t ui_dialog_base_is_open(const struct ui_dialog_base *dialog,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_dialog_base_set_on_close.
  * @param dialog Parameter dialog.
  * @param on_close Parameter on_close.
@@ -390,7 +385,7 @@ ui_error_t ui_dialog_base_set_on_close(struct ui_dialog_base *dialog,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_dialog_base_process_event.
  * @param dialog Parameter dialog.
  * @param event Parameter event.
@@ -438,7 +433,7 @@ ui_error_t ui_dialog_base_process_event(struct ui_dialog_base *dialog,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_dialog_base_get_component.
  * @param dialog Parameter dialog.
  * @param out_component Parameter out_component.
@@ -453,7 +448,7 @@ ui_error_t ui_dialog_base_get_component(struct ui_dialog_base *dialog,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_dialog_base_bind_open.
  * @param widget Parameter widget.
  * @param open_signal Parameter open_signal.
@@ -468,7 +463,7 @@ ui_error_t ui_dialog_base_bind_open(struct ui_dialog_base *widget,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_dialog_base_get_animating_signal.
  * @param widget Parameter widget.
  * @param out_animating Parameter out_animating.

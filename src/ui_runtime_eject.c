@@ -80,6 +80,9 @@ static ui_error_t emit_printf(struct emit_buffer *eb, const char *format, ...)
 #endif
 /**
  * @brief Appends formatted string to emit_buffer.
+ * @param eb Parameter `eb`.
+ * @param format Parameter `format`.
+ * @return Result of `emit_printf` (`ui_error_t`).
  */
 static ui_error_t emit_printf(struct emit_buffer *eb, const char *format, ...) {
   va_list args;
@@ -190,6 +193,10 @@ ui_error_t ui_test_eject_init_node_meta(struct node_meta *meta, int id_num,
 /**
  * @brief Recursively emits variable declarations at top of function (C89
  * compliance).
+ * @param eb Parameter `eb`.
+ * @param node Parameter `node`.
+ * @param counter Parameter `counter`.
+ * @return Result of `emit_declarations_recursive` (`ui_error_t`).
  */
 static ui_error_t
 emit_declarations_recursive(struct emit_buffer *eb,
@@ -292,6 +299,13 @@ emit_declarations_recursive(struct emit_buffer *eb,
 
 /**
  * @brief Recursively emits instantiation and wiring logic for AST nodes.
+ * @param eb Parameter `eb`.
+ * @param node Parameter `node`.
+ * @param parent_dom_var Parameter `parent_dom_var`.
+ * @param counter Parameter `counter`.
+ * @param out_dom_var Parameter `out_dom_var`.
+ * @param out_dom_var_size Parameter `out_dom_var_size`.
+ * @return Result of `emit_body_recursive` (`ui_error_t`).
  */
 static ui_error_t emit_body_recursive(struct emit_buffer *eb,
                                       const struct ui_runtime_node *node,

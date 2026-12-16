@@ -7,7 +7,7 @@
 #include "../include/ui_font_provider.h"
 #include "ui_internal_mem.h"
 
-#if defined(__APPLE__)
+#if defined(__APPLE__) && (defined(__clang__) || defined(__BLOCKS__))
 #include <CoreFoundation/CoreFoundation.h>
 #include <CoreGraphics/CoreGraphics.h>
 #include <CoreText/CoreText.h>
@@ -15,7 +15,7 @@
 #include <string.h>
 /* clang-format on */
 
-#if defined(__APPLE__)
+#if defined(__APPLE__) && (defined(__clang__) || defined(__BLOCKS__))
 
 #ifdef UI_TEST_MOCK_ALLOC
 int g_mock_macos_font_cfname_fail = 0;
@@ -48,7 +48,7 @@ static ui_error_t mock_font_set_metadata(struct ui_font *font,
 /** @endcond */
 #endif
 
-/**
+/*
  * @brief Loads a native macOS system font matching family, weight, and style.
  * @param[in,out] manager Font manager receiving the loaded font.
  * @param[in] family_name Requested font family or CSS generic name.
@@ -89,58 +89,46 @@ ui_error_t ui_font_provider_load_system_font(struct ui_font_manager *manager,
     actual_family = family_name;
   }
 
-  cfName = CFStringCreateWithCString(kCFAllocatorDefault, actual_family,
-                                     kCFStringEncodingUTF8);
 #ifdef UI_TEST_MOCK_ALLOC
-  if (g_mock_macos_font_cfname_fail) {
-    if (cfName) {
-      CFRelease(cfName);
-    }
-    cfName = NULL;
-  }
+  if (!g_mock_macos_font_cfname_fail)
 #endif
+  {
+    cfName = CFStringCreateWithCString(kCFAllocatorDefault, actual_family,
+                                       kCFStringEncodingUTF8);
+  }
   if (!cfName) {
     rc = UI_ERROR_OUT_OF_MEMORY;
     goto cleanup;
   }
 
-  desc = CTFontDescriptorCreateWithNameAndSize(cfName, 0.0);
 #ifdef UI_TEST_MOCK_ALLOC
-  if (g_mock_macos_font_desc_fail) {
-    if (desc) {
-      CFRelease(desc);
-    }
-    desc = NULL;
-  }
+  if (!g_mock_macos_font_desc_fail)
 #endif
+  {
+    desc = CTFontDescriptorCreateWithNameAndSize(cfName, 0.0);
+  }
   if (!desc) {
     rc = UI_ERROR_NOT_FOUND;
     goto cleanup;
   }
 
-  ct_font = CTFontCreateWithFontDescriptor(desc, 16.0, NULL);
 #ifdef UI_TEST_MOCK_ALLOC
-  if (g_mock_macos_font_font_fail) {
-    if (ct_font) {
-      CFRelease(ct_font);
-    }
-    ct_font = NULL;
-  }
+  if (!g_mock_macos_font_font_fail)
 #endif
+  {
+    ct_font = CTFontCreateWithFontDescriptor(desc, 16.0, NULL);
+  }
   if (!ct_font) {
     rc = UI_ERROR_NOT_FOUND;
     goto cleanup;
   }
 
-  url = (CFURLRef)CTFontCopyAttribute(ct_font, kCTFontURLAttribute);
 #ifdef UI_TEST_MOCK_ALLOC
-  if (g_mock_macos_font_url_fail) {
-    if (url) {
-      CFRelease(url);
-    }
-    url = NULL;
-  }
+  if (!g_mock_macos_font_url_fail)
 #endif
+  {
+    url = (CFURLRef)CTFontCopyAttribute(ct_font, kCTFontURLAttribute);
+  }
   if (!url) {
     rc = UI_ERROR_NOT_FOUND;
     goto cleanup;

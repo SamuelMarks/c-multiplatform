@@ -133,7 +133,7 @@ static ui_error_t ui_sig_peek_raw_destroy(cfc_signal_t *cfc_sig,
   return ui_error_map_cfc(cfc_signal_peek(cfc_sig, out_val));
 }
 
-/**
+/*
  * @brief Records the first user callback `ui_error_t` encountered during a cfc
  * reactive operation and returns its mapped `cfc_error_e`.
  *
@@ -147,7 +147,7 @@ cfc_error_e ui_reactive_record_cb_error(ui_error_t err) {
   return ui_error_to_cfc(err);
 }
 
-/**
+/*
  * @brief Returns the captured exact user callback `ui_error_t` if set, or maps
  * `cfc_err` via `ui_error_map_cfc`, resetting thread-local state.
  *
@@ -163,7 +163,7 @@ ui_error_t ui_reactive_consume_cfc_error(cfc_error_e cfc_err) {
   return ui_error_map_cfc(cfc_err);
 }
 
-/**
+/*
  * @brief Maps `enum ui_signal_type` to `cfc_signal_type_e`.
  *
  * @param type UI signal type tag.
@@ -325,8 +325,23 @@ static ui_error_t ui_signal_notify_legacy_subs(ui_signal_t *sig) {
 }
 
 /**
- * @brief Arena LIFO cleanup callback unregistering an arena-allocated signal
- * from g_ui_cfc_graph before arena blocks are released.
+ * @brief Destroys the underlying cfc_signal_t and restores the active UI signal
+ * pointer.
+ *
+ * @param cfc_sig Pointer to the cfc_signal_t handle to destroy.
+ * @param prev_sig Previous active UI signal pointer to restore.
+ * @return UI_ERROR_NONE on success, or percolated destructor error.
+ */
+static ui_error_t ui_sig_cfc_destroy(cfc_signal_t **cfc_sig,
+                                     ui_signal_t *prev_sig) {
+  cfc_error_e cfc_rc = cfc_signal_destroy(cfc_sig);
+  g_active_ui_sig = prev_sig;
+  return ui_sig_check_cfc(cfc_rc);
+}
+
+/**
+ * @brief Arena teardown callback invoked by `ui_arena_destroy()` for every
+ *        arena-allocated `ui_signal_t` still holding a live `cfc_signal_t`.
  *
  * @param user_data Pointer to the arena-allocated ui_signal_t.
  * @return UI_ERROR_NONE on success, or percolated destructor error.
@@ -335,8 +350,6 @@ static ui_error_t ui_signal_arena_cleanup(void *user_data) {
   ui_signal_t *sig = (ui_signal_t *)user_data;
   cfc_signal_t *cfc_sig = NULL;
   ui_signal_t *prev_sig = NULL;
-  int active_pushed = 0;
-  ui_error_t rc = UI_ERROR_NONE;
 
   if (sig->legacy_subs) {
     C_MULTIPLATFORM_FREE(sig->legacy_subs);
@@ -354,21 +367,11 @@ static ui_error_t ui_signal_arena_cleanup(void *user_data) {
   sig->cfc_sig = NULL;
   prev_sig = g_active_ui_sig;
   g_active_ui_sig = sig;
-  active_pushed = 1;
 
-  rc = ui_sig_check_cfc(cfc_signal_destroy(&cfc_sig));
-  if (rc != UI_ERROR_NONE) {
-    goto cleanup;
-  }
-
-cleanup:
-  if (active_pushed) {
-    g_active_ui_sig = prev_sig;
-  }
-  return rc;
+  return ui_sig_cfc_destroy(&cfc_sig, prev_sig);
 }
 
-/**
+/*
  * @brief Obtains the shared `cfc_signal_graph_t` backing UI reactive nodes.
  *
  * @param out_graph Non-NULL output pointer receiving the graph handle.
@@ -400,7 +403,7 @@ ui_error_t ui_signal_shutdown_default_graph(void) {
   return ui_error_map_cfc(cfc_signal_graph_destroy(&g_ui_cfc_graph));
 }
 
-/**
+/*
  * @brief Creates a new signal backed by `cfc_signal_t`.
  *
  * @param arena Optional arena to allocate from (NULL uses default allocator).
@@ -503,7 +506,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Wraps an existing borrowed `cfc_signal_t` as a non-owning UI signal.
  *
  * @param arena Optional arena for wrapper storage (NULL uses heap).
@@ -555,7 +558,7 @@ ui_error_t ui_signal_wrap_borrowed_cfc(struct ui_arena *arena,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Gets the current value of the signal and tracks reactive dependencies.
  *
  * @param signal Non-NULL live signal handle.
@@ -588,7 +591,7 @@ ui_error_t ui_signal_get(ui_signal_t *signal,
   return ui_sig_payload_from_cfc_destroy(signal->type, cfc_val, out_value);
 }
 
-/**
+/*
  * @brief Reads the current value of the signal without registering a
  * dependency.
  *
@@ -612,7 +615,7 @@ ui_error_t ui_signal_peek(ui_signal_t *signal,
   return ui_sig_payload_from_cfc_destroy(signal->type, cfc_val, out_value);
 }
 
-/**
+/*
  * @brief Sets the value of the signal, propagating updates through the DAG.
  *
  * @param signal Non-NULL live signal handle.
@@ -672,7 +675,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Updates the value of the signal using a functional update callback.
  *
  * @param signal Non-NULL live signal handle.
@@ -732,7 +735,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys the signal and runs any configured destructor callback.
  *
  * @param signal Signal handle to destroy.
@@ -829,7 +832,7 @@ ui_error_t ui_signal_untracked_end(void) {
   return ui_error_map_cfc(cfc_signal_untracked_end(graph));
 }
 
-/**
+/*
  * @brief Retrieves the underlying `cfc_signal_t` handle owned by `signal`.
  *
  * @param signal Non-NULL UI signal handle.

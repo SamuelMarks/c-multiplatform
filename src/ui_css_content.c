@@ -108,7 +108,7 @@ static ui_error_t parse_ident(const char **p_str, char *out_buf,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_css_parse_content.
  * @param str Parameter str.
  * @param out_content Parameter out_content.
@@ -291,7 +291,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief ui_css_content_destroy.
  * @param content Parameter content.
  * @return Return value.

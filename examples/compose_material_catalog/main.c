@@ -34,16 +34,12 @@ sampler_catalog_coalesce_destroy(sampler_error_t primary_err,
 /**
  * @brief Destroys `engine` and maps any failure to `sampler_error_t`.
  * @param engine UI engine instance.
- * @return `SAMPLER_SUCCESS` on success, or `SAMPLER_ERROR_LAYOUT_FAILED`.
+ * @return `SAMPLER_SUCCESS` on success, or mapped `sampler_error_t`.
  */
 static sampler_error_t
 sampler_catalog_engine_destroy(struct ui_engine *engine) {
-  ui_error_t u_rc = ui_engine_destroy(engine);
-  if (u_rc != UI_ERROR_NONE) {
-    fprintf(stderr, "Failed to destroy ui_engine: %d\x0a", (int)u_rc);
-    return SAMPLER_ERROR_LAYOUT_FAILED;
-  }
-  return SAMPLER_SUCCESS;
+  return sampler_error_coalesce_ui_destroy(
+      SAMPLER_SUCCESS, ui_engine_destroy(engine), SAMPLER_ERROR_LAYOUT_FAILED);
 }
 
 /**
@@ -64,15 +60,16 @@ static sampler_error_t run_catalog(void) {
   int has_theme = 0;
   const char *active_route = NULL;
   sampler_error_t rc = SAMPLER_SUCCESS;
-  ui_error_t u_rc = UI_ERROR_NONE;
 
   /* Initialize ui_engine */
   memset(&engine_cfg, 0, sizeof(engine_cfg));
   engine_cfg.num_threads = 1;
-  u_rc = ui_engine_create(&engine_cfg, &engine);
-  if (u_rc != UI_ERROR_NONE) {
-    fprintf(stderr, "Failed to initialize ui_engine: %d\x0a", (int)u_rc);
-    return SAMPLER_ERROR_LAYOUT_FAILED;
+  rc = sampler_error_coalesce_ui_destroy(SAMPLER_SUCCESS,
+                                         ui_engine_create(&engine_cfg, &engine),
+                                         SAMPLER_ERROR_LAYOUT_FAILED);
+  if (rc != SAMPLER_SUCCESS) {
+    fprintf(stderr, "Failed to initialize ui_engine: %d\x0a", (int)rc);
+    return rc;
   }
 
   /* Initialize preferences */

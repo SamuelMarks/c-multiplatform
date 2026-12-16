@@ -230,7 +230,8 @@ static ui_error_t test_system_font_discovery(void) {
     return 29;
   }
 
-#if defined(__APPLE__) && defined(UI_TEST_MOCK_ALLOC)
+#if defined(__APPLE__) && (defined(__clang__) || defined(__BLOCKS__)) &&       \
+    defined(UI_TEST_MOCK_ALLOC)
   {
 
     g_mock_macos_font_cfname_fail = 1;
@@ -298,7 +299,8 @@ static ui_error_t test_system_font_discovery(void) {
   }
 #endif
 
-#if defined(__APPLE__) || defined(_WIN32) || defined(_WIN64)
+#if (defined(__APPLE__) && (defined(__clang__) || defined(__BLOCKS__))) ||     \
+    defined(_WIN32) || defined(_WIN64)
   rc = ui_font_provider_linux_dummy();
   if (rc != UI_ERROR_NONE) {
     ui_font_manager_destroy(manager);

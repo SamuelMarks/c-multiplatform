@@ -29,14 +29,6 @@ static ui_error_t mock_webview_dom_node_set_tag_name(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_set_tag_name mock_webview_dom_node_set_tag_name
 /** @endcond */
-
-/**
- * @brief mock_webview_dom_node_set_attribute.
- * @param node Parameter node.
- * @param key Parameter key.
- * @param val Parameter val.
- * @return Return value.
- */
 static ui_error_t mock_webview_dom_node_set_attribute(struct ui_dom_node *node,
                                                       const char *key,
                                                       const char *val) {
@@ -49,18 +41,12 @@ static ui_error_t mock_webview_dom_node_set_attribute(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_set_attribute mock_webview_dom_node_set_attribute
 /** @endcond */
-
-/**
- * @brief mock_webview_component_destroy.
- * @param comp Parameter comp.
- * @return Return value.
- */
 static ui_error_t mock_webview_component_destroy(struct ui_component *comp) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_webview_mock_fail == 3) {
-    (ui_component_destroy)(comp);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(comp);
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 #undef ui_component_destroy
 /** @cond */

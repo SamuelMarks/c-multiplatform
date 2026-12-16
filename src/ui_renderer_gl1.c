@@ -63,7 +63,13 @@ mock_ui_font_get_glyph_metrics(struct ui_font *font, int codepoint,
     (defined(UI_TEST_MOCK_ALLOC) ||                                            \
      (!defined(_WIN32) && !defined(__CYGWIN__) && !defined(__APPLE__) &&       \
       !defined(HAVE_OPENGL)))
-/** @brief mock_glViewport function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glViewport`.
+ * @param x Parameter `x`.
+ * @param y Parameter `y`.
+ * @param w Parameter `w`.
+ * @param h Parameter `h`.
+ */
 static void mock_glViewport(int x, int y, int w, int h) {
   int ux = x, uy = y, uw = w, uh = h;
   x = ux;
@@ -71,14 +77,27 @@ static void mock_glViewport(int x, int y, int w, int h) {
   w = uw;
   h = uh;
 }
-/** @brief mock_glMatrixMode function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glMatrixMode`.
+ * @param m Parameter `m`.
+ */
 static void mock_glMatrixMode(int m) {
   int um = m;
   m = um;
 }
-/** @brief mock_glLoadIdentity function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glLoadIdentity`.
+ */
 static void mock_glLoadIdentity(void) {}
-/** @brief mock_glOrtho function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glOrtho`.
+ * @param l Parameter `l`.
+ * @param r Parameter `r`.
+ * @param b Parameter `b`.
+ * @param t Parameter `t`.
+ * @param n Parameter `n`.
+ * @param f Parameter `f`.
+ */
 static void mock_glOrtho(double l, double r, double b, double t, double n,
                          double f) {
   double ul = l, ur = r, ub = b, ut = t, un = n, uf = f;
@@ -89,7 +108,13 @@ static void mock_glOrtho(double l, double r, double b, double t, double n,
   n = un;
   f = uf;
 }
-/** @brief mock_glClearColor function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glClearColor`.
+ * @param r Parameter `r`.
+ * @param g Parameter `g`.
+ * @param b Parameter `b`.
+ * @param a Parameter `a`.
+ */
 static void mock_glClearColor(float r, float g, float b, float a) {
   float ur = r, ug = g, ub = b, ua = a;
   r = ur;
@@ -97,17 +122,29 @@ static void mock_glClearColor(float r, float g, float b, float a) {
   b = ub;
   a = ua;
 }
-/** @brief mock_glClear function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glClear`.
+ * @param m Parameter `m`.
+ */
 static void mock_glClear(unsigned int m) {
   unsigned int um = m;
   m = um;
 }
-/** @brief mock_glBegin function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glBegin`.
+ * @param m Parameter `m`.
+ */
 static void mock_glBegin(int m) {
   int um = m;
   m = um;
 }
-/** @brief mock_glColor4f function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glColor4f`.
+ * @param r Parameter `r`.
+ * @param g Parameter `g`.
+ * @param b Parameter `b`.
+ * @param a Parameter `a`.
+ */
 static void mock_glColor4f(float r, float g, float b, float a) {
   float ur = r, ug = g, ub = b, ua = a;
   r = ur;
@@ -115,15 +152,30 @@ static void mock_glColor4f(float r, float g, float b, float a) {
   b = ub;
   a = ua;
 }
-/** @brief mock_glVertex2f function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glVertex2f`.
+ * @param x Parameter `x`.
+ * @param y Parameter `y`.
+ */
 static void mock_glVertex2f(float x, float y) {
   float ux = x, uy = y;
   x = ux;
   y = uy;
 }
-/** @brief mock_glEnd function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glEnd`.
+ */
 static void mock_glEnd(void) {}
-/** @brief mock_glReadPixels function. */
+/**
+ * @brief Mock OpenGL entry point `mock_glReadPixels`.
+ * @param x Parameter `x`.
+ * @param y Parameter `y`.
+ * @param w Parameter `w`.
+ * @param h Parameter `h`.
+ * @param f Parameter `f`.
+ * @param t Parameter `t`.
+ * @param d Parameter `d`.
+ */
 static void mock_glReadPixels(int x, int y, int w, int h, unsigned int f,
                               unsigned int t, void *d) {
   int ux = x, uy = y, uw = w, uh = h;
@@ -174,7 +226,7 @@ static void mock_glReadPixels(int x, int y, int w, int h, unsigned int f,
 
 #ifdef __EMSCRIPTEN__
 
-/**
+/*
  * \brief Creates a legacy OpenGL 1.1 renderer backend. Emscripten stub.
  *
  * \param out_backend Pointer to receive the allocated backend.
@@ -188,7 +240,7 @@ ui_error_t ui_renderer_gl1_create(struct ui_renderer_backend **out_backend) {
   return UI_ERROR_UNSUPPORTED; /* Or whatever error code */
 }
 
-/**
+/*
  * \brief Destroys a legacy OpenGL 1.1 renderer backend. Emscripten stub.
  *
  * \param backend The backend to destroy.
@@ -279,11 +331,6 @@ struct gl1_renderer_data {
  * \param backend The renderer backend.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
-/**
- * @brief gl1_flush.
- * @param backend Parameter backend.
- * @return Return value.
- */
 static ui_error_t gl1_flush(struct ui_renderer_backend *backend) {
   struct gl1_renderer_data *data;
   int i;
@@ -329,15 +376,6 @@ static ui_error_t gl1_flush(struct ui_renderer_backend *backend) {
  * \param indices Array of indices defining triangles.
  * \param index_count Number of indices.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
- */
-/**
- * @brief gl1_draw_triangles.
- * @param backend Parameter backend.
- * @param vertices Parameter vertices.
- * @param vertex_count Parameter vertex_count.
- * @param indices Parameter indices.
- * @param index_count Parameter index_count.
- * @return Return value.
  */
 static ui_error_t gl1_draw_triangles(struct ui_renderer_backend *backend,
                                      const struct ui_vertex *vertices,
@@ -396,16 +434,6 @@ static ui_error_t gl1_draw_triangles(struct ui_renderer_backend *backend,
  * \param color Fill color.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
-/**
- * @brief gl1_draw_rect.
- * @param backend Parameter backend.
- * @param x Parameter x.
- * @param y Parameter y.
- * @param width Parameter width.
- * @param height Parameter height.
- * @param color Parameter color.
- * @return Return value.
- */
 static ui_error_t gl1_draw_rect(struct ui_renderer_backend *backend, float x,
                                 float y, float width, float height,
                                 struct ui_color color) {
@@ -455,17 +483,6 @@ static ui_error_t gl1_draw_rect(struct ui_renderer_backend *backend, float x,
  * \param color Border color.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
-/**
- * @brief gl1_draw_border.
- * @param backend Parameter backend.
- * @param x Parameter x.
- * @param y Parameter y.
- * @param width Parameter width.
- * @param height Parameter height.
- * @param thickness Parameter thickness.
- * @param color Parameter color.
- * @return Return value.
- */
 static ui_error_t gl1_draw_border(struct ui_renderer_backend *backend, float x,
                                   float y, float width, float height,
                                   float thickness, struct ui_color color) {
@@ -497,13 +514,6 @@ static ui_error_t gl1_draw_border(struct ui_renderer_backend *backend, float x,
  * \param window_backend The window backend.
  * \param window The window instance.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
- */
-/**
- * @brief gl1_init.
- * @param backend Parameter backend.
- * @param window_backend Parameter window_backend.
- * @param window Parameter window.
- * @return Return value.
  */
 static ui_error_t gl1_init(struct ui_renderer_backend *backend,
                            struct ui_window_backend *window_backend,
@@ -539,11 +549,6 @@ static ui_error_t gl1_init(struct ui_renderer_backend *backend,
  * \param backend The renderer backend.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
-/**
- * @brief gl1_destroy.
- * @param backend Parameter backend.
- * @return Return value.
- */
 static ui_error_t gl1_destroy(struct ui_renderer_backend *backend) {
   if (!backend) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -564,15 +569,6 @@ static ui_error_t gl1_destroy(struct ui_renderer_backend *backend) {
  * \param width Viewport width.
  * \param height Viewport height.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
- */
-/**
- * @brief gl1_set_viewport.
- * @param backend Parameter backend.
- * @param x Parameter x.
- * @param y Parameter y.
- * @param width Parameter width.
- * @param height Parameter height.
- * @return Return value.
  */
 static ui_error_t gl1_set_viewport(struct ui_renderer_backend *backend, int x,
                                    int y, int width, int height) {
@@ -604,12 +600,6 @@ static ui_error_t gl1_set_viewport(struct ui_renderer_backend *backend, int x,
  * \param color The clear color.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
-/**
- * @brief gl1_clear.
- * @param backend Parameter backend.
- * @param color Parameter color.
- * @return Return value.
- */
 static ui_error_t gl1_clear(struct ui_renderer_backend *backend,
                             struct ui_color color) {
   struct ui_renderer_backend *unused_b = backend;
@@ -639,14 +629,6 @@ struct gl1_texture {
  * \param height Texture height.
  * \param out_texture_handle Pointer to receive the texture handle.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
- */
-/**
- * @brief gl1_create_texture.
- * @param backend Parameter backend.
- * @param width Parameter width.
- * @param height Parameter height.
- * @param out_texture_handle Parameter out_texture_handle.
- * @return Return value.
  */
 static ui_error_t gl1_create_texture(struct ui_renderer_backend *backend,
                                      int width, int height,
@@ -678,12 +660,6 @@ static ui_error_t gl1_create_texture(struct ui_renderer_backend *backend,
  * \param texture_handle The texture handle to destroy.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
-/**
- * @brief gl1_destroy_texture.
- * @param backend Parameter backend.
- * @param texture_handle Parameter texture_handle.
- * @return Return value.
- */
 static ui_error_t gl1_destroy_texture(struct ui_renderer_backend *backend,
                                       void *texture_handle) {
   if (!backend || !texture_handle) {
@@ -699,12 +675,6 @@ static ui_error_t gl1_destroy_texture(struct ui_renderer_backend *backend,
  * \param backend The renderer backend.
  * \param texture_handle The texture handle, or NULL for screen.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
- */
-/**
- * @brief gl1_set_render_target.
- * @param backend Parameter backend.
- * @param texture_handle Parameter texture_handle.
- * @return Return value.
  */
 static ui_error_t gl1_set_render_target(struct ui_renderer_backend *backend,
                                         void *texture_handle) {
@@ -733,17 +703,6 @@ static ui_error_t gl1_set_render_target(struct ui_renderer_backend *backend,
  * \param opacity Alpha opacity modifier.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
-/**
- * @brief gl1_draw_texture.
- * @param backend Parameter backend.
- * @param texture_handle Parameter texture_handle.
- * @param x Parameter x.
- * @param y Parameter y.
- * @param width Parameter width.
- * @param height Parameter height.
- * @param opacity Parameter opacity.
- * @return Return value.
- */
 static ui_error_t gl1_draw_texture(struct ui_renderer_backend *backend,
                                    void *texture_handle, float x, float y,
                                    float width, float height, float opacity) {
@@ -769,7 +728,17 @@ static ui_error_t gl1_draw_texture(struct ui_renderer_backend *backend,
   return gl1_draw_rect(backend, x, y, width, height, color);
 }
 
-/** @brief gl1_draw_text function. */
+/**
+ * @brief gl1_draw_text function.
+ * @param backend Parameter `backend`.
+ * @param text Parameter `text`.
+ * @param f Parameter `f`.
+ * @param x Parameter `x`.
+ * @param y Parameter `y`.
+ * @param font_size Parameter `font_size`.
+ * @param color Parameter `color`.
+ * @return Result of `gl1_draw_text` (`ui_error_t`).
+ */
 static ui_error_t gl1_draw_text(struct ui_renderer_backend *backend,
                                 const char *text, const struct ui_font *f,
                                 float x, float y, float font_size,
@@ -822,14 +791,6 @@ static ui_error_t gl1_draw_text(struct ui_renderer_backend *backend,
  * \param out_rgba_buffer Pre-allocated buffer to receive RGBA pixels.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
-/**
- * @brief gl1_read_pixels.
- * @param backend Parameter backend.
- * @param width Parameter width.
- * @param height Parameter height.
- * @param out_rgba_buffer Parameter out_rgba_buffer.
- * @return Return value.
- */
 static ui_error_t gl1_read_pixels(struct ui_renderer_backend *backend,
                                   int width, int height,
                                   unsigned char *out_rgba_buffer) {
@@ -844,7 +805,7 @@ static ui_error_t gl1_read_pixels(struct ui_renderer_backend *backend,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Creates a legacy OpenGL 1.1 renderer backend.
  *
  * \param out_backend Pointer to receive the allocated backend.
@@ -884,7 +845,7 @@ ui_error_t ui_renderer_gl1_create(struct ui_renderer_backend **out_backend) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Destroys a legacy OpenGL 1.1 renderer backend.
  *
  * \param backend The backend to destroy.

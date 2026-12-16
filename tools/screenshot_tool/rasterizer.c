@@ -547,7 +547,7 @@ ui_error_t draw_rounded_rect(struct canvas *c, float x, float y, float w,
   return UI_ERROR_NONE;
 }
 
-/** @brief Draws an anti-aliased stroked rounded rectangle. */
+/* Draws an anti-aliased stroked rounded rectangle. */
 ui_error_t draw_rounded_rect_stroke(struct canvas *c, float x, float y, float w,
                                     float h, float radius, float stroke_width,
                                     ui_color_t color) {
@@ -611,7 +611,7 @@ ui_error_t draw_rounded_rect_stroke(struct canvas *c, float x, float y, float w,
   return UI_ERROR_NONE;
 }
 
-/** @brief Draws an elevation drop shadow beneath a rounded rectangle. */
+/* Draws an elevation drop shadow beneath a rounded rectangle. */
 ui_error_t draw_shadow(struct canvas *c, float x, float y, float w, float h,
                        float radius, int elevation) {
   float dy, blur, shadow_alpha;

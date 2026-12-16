@@ -63,9 +63,10 @@ static void test_chat_bubble_missing_branches(void) {
             ui_chat_bubble_base_create(arena, &cfg, &bubble);
         assert(rc_cleanup == UI_ERROR_NONE);
       }
-      /* Don't cast internals. Just skip the 87 branch. It's too fragile. */
       {
         ui_error_t rc_cleanup = ui_chat_bubble_base_destroy(bubble);
+        assert(rc_cleanup == UI_ERROR_NONE);
+        rc_cleanup = ui_chat_bubble_base_destroy(bubble);
         assert(rc_cleanup == UI_ERROR_NONE);
       }
       {

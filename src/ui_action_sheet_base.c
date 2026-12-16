@@ -37,7 +37,6 @@ static ui_error_t mock_dom_node_append_child(struct ui_dom_node *parent,
 /** @cond */
 #define ui_dom_node_append_child mock_dom_node_append_child
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_bottom_sheet_base_set_content.
  * @param sheet Bottom sheet.
@@ -56,7 +55,6 @@ mock_bottom_sheet_set_content(struct ui_bottom_sheet_base *sheet,
 /** @cond */
 #define ui_bottom_sheet_base_set_content mock_bottom_sheet_set_content
 /** @endcond */
-
 /** @brief Captured bottom sheet close callback for testing. */
 ui_bottom_sheet_on_close_t g_action_sheet_close_cb = NULL;
 
@@ -80,7 +78,6 @@ mock_bottom_sheet_set_on_close(struct ui_bottom_sheet_base *sheet,
 /** @cond */
 #define ui_bottom_sheet_base_set_on_close mock_bottom_sheet_set_on_close
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_focus_trap_create.
  * @param ft Output focus trap pointer.
@@ -96,7 +93,6 @@ static ui_error_t mock_focus_trap_create(struct ui_focus_trap **ft) {
 /** @cond */
 #define ui_focus_trap_create mock_focus_trap_create
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_focus_trap_deactivate.
  * @param ft Focus trap.
@@ -120,7 +116,6 @@ static ui_error_t mock_focus_trap_deactivate(struct ui_focus_trap *ft,
 /** @cond */
 #define ui_focus_trap_deactivate mock_focus_trap_deactivate
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_focus_trap_activate.
  * @param ft Focus trap.
@@ -140,7 +135,6 @@ static ui_error_t mock_focus_trap_activate(struct ui_focus_trap *ft,
 /** @cond */
 #define ui_focus_trap_activate mock_focus_trap_activate
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_dom_node_remove_child.
  * @param parent Parent DOM node.
@@ -158,7 +152,6 @@ static ui_error_t mock_dom_node_remove_child(struct ui_dom_node *parent,
 /** @cond */
 #define ui_dom_node_remove_child mock_dom_node_remove_child
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_bottom_sheet_base_is_open.
  * @param sheet Bottom sheet.
@@ -176,7 +169,6 @@ mock_bottom_sheet_is_open(const struct ui_bottom_sheet_base *sheet, int *out) {
 /** @cond */
 #define ui_bottom_sheet_base_is_open mock_bottom_sheet_is_open
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_bottom_sheet_base_set_open.
  * @param sheet Bottom sheet.
@@ -362,7 +354,7 @@ partially_created_action_sheet_destroy(struct ui_action_sheet_base *sheet,
   return rc;
 }
 
-/**
+/*
  * @brief ui_action_sheet_base_create.
  * @param out_sheet Parameter out_sheet.
  * @return Return value.
@@ -491,7 +483,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief ui_action_sheet_base_destroy.
  * @param sheet Parameter sheet.
  * @return Return value.
@@ -511,7 +503,7 @@ ui_error_t ui_action_sheet_base_destroy(struct ui_action_sheet_base *sheet) {
   return rc;
 }
 
-/**
+/*
  * @brief ui_action_sheet_base_add_action.
  * @param sheet Parameter sheet.
  * @param action_comp Parameter action_comp.
@@ -526,7 +518,7 @@ ui_error_t ui_action_sheet_base_add_action(struct ui_action_sheet_base *sheet,
                                   action_comp->shadow_root);
 }
 
-/**
+/*
  * @brief ui_action_sheet_base_set_cancel_action.
  * @param sheet Parameter sheet.
  * @param cancel_comp Parameter cancel_comp.
@@ -553,7 +545,7 @@ ui_action_sheet_base_set_cancel_action(struct ui_action_sheet_base *sheet,
                                   cancel_comp->shadow_root);
 }
 
-/**
+/*
  * @brief ui_action_sheet_base_set_open.
  * @param sheet Parameter sheet.
  * @param is_open Parameter is_open.
@@ -586,7 +578,7 @@ ui_error_t ui_action_sheet_base_set_open(struct ui_action_sheet_base *sheet,
   return ui_bottom_sheet_base_set_open(sheet->bottom_sheet, is_open);
 }
 
-/**
+/*
  * @brief ui_action_sheet_base_is_open.
  * @param sheet Parameter sheet.
  * @param out_is_open Parameter out_is_open.
@@ -601,7 +593,7 @@ ui_action_sheet_base_is_open(const struct ui_action_sheet_base *sheet,
   return ui_bottom_sheet_base_is_open(sheet->bottom_sheet, out_is_open);
 }
 
-/**
+/*
  * @brief ui_action_sheet_base_set_overlay_director.
  * @param sheet Parameter sheet.
  * @param director Parameter director.
@@ -616,7 +608,7 @@ ui_error_t ui_action_sheet_base_set_overlay_director(
                                                    director);
 }
 
-/**
+/*
  * @brief ui_action_sheet_base_set_on_close.
  * @param sheet Parameter sheet.
  * @param on_close Parameter on_close.
@@ -635,7 +627,7 @@ ui_action_sheet_base_set_on_close(struct ui_action_sheet_base *sheet,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_action_sheet_base_attach_focus_and_keyboard.
  * @param sheet Parameter sheet.
  * @param focus_manager Parameter focus_manager.
@@ -658,7 +650,7 @@ ui_error_t ui_action_sheet_base_attach_focus_and_keyboard(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_action_sheet_base_process_event.
  * @param sheet Parameter sheet.
  * @param event Parameter event.
@@ -700,7 +692,7 @@ ui_action_sheet_base_process_event(struct ui_action_sheet_base *sheet,
                                             timestamp_ms);
 }
 
-/**
+/*
  * @brief ui_action_sheet_base_update.
  * @param sheet Parameter sheet.
  * @param timestamp_ms Parameter timestamp_ms.
@@ -714,7 +706,7 @@ ui_error_t ui_action_sheet_base_update(struct ui_action_sheet_base *sheet,
   return ui_bottom_sheet_base_update(sheet->bottom_sheet, timestamp_ms);
 }
 
-/**
+/*
  * @brief ui_action_sheet_base_get_component.
  * @param sheet Parameter sheet.
  * @param out_component Parameter out_component.
@@ -729,7 +721,7 @@ ui_action_sheet_base_get_component(struct ui_action_sheet_base *sheet,
   return ui_bottom_sheet_base_get_component(sheet->bottom_sheet, out_component);
 }
 
-/**
+/*
  * @brief ui_action_sheet_base_bind_open.
  * @param sheet Parameter sheet.
  * @param open_signal Parameter open_signal.
@@ -743,7 +735,7 @@ ui_error_t ui_action_sheet_base_bind_open(struct ui_action_sheet_base *sheet,
   return ui_bottom_sheet_base_bind_open(sheet->bottom_sheet, open_signal);
 }
 
-/**
+/*
  * @brief ui_action_sheet_base_get_animating_signal.
  * @param sheet Parameter sheet.
  * @param out_animating Parameter out_animating.

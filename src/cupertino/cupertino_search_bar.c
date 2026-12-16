@@ -38,7 +38,6 @@ mock_search_bar_base_init(struct ui_search_bar_base *base,
 /** @cond */
 #define ui_search_bar_base_init mock_search_bar_base_init
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_search_bar_base_cleanup.
  * @param base Search bar base struct.
@@ -56,7 +55,6 @@ mock_search_bar_base_cleanup(struct ui_search_bar_base *base) {
 /** @cond */
 #define ui_search_bar_base_cleanup mock_search_bar_base_cleanup
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_search_bar_base_set_query.
  * @param base Search bar base struct.
@@ -87,7 +85,12 @@ search_bar_base_cleanup_destroy(struct ui_search_bar_base *base) {
   return ui_search_bar_base_cleanup(base);
 }
 
-/** @brief cupertino_search_bar_cva_write_value function. */
+/**
+ * @brief cupertino_search_bar_cva_write_value function.
+ * @param component Parameter `component`.
+ * @param value Parameter `value`.
+ * @return Result of `cupertino_search_bar_cva_write_value` (`ui_error_t`).
+ */
 static ui_error_t
 cupertino_search_bar_cva_write_value(void *component,
                                      union ui_signal_payload value) {
@@ -106,7 +109,13 @@ cupertino_search_bar_cva_write_value(void *component,
   return cupertino_search_bar_clear(bar);
 }
 
-/** @brief cupertino_search_bar_cva_set_disabled_state function. */
+/**
+ * @brief cupertino_search_bar_cva_set_disabled_state function.
+ * @param component Parameter `component`.
+ * @param is_disabled Parameter `is_disabled`.
+ * @return Result of `cupertino_search_bar_cva_set_disabled_state`
+ * (`ui_error_t`).
+ */
 static ui_error_t cupertino_search_bar_cva_set_disabled_state(void *component,
                                                               int is_disabled) {
   struct cupertino_search_bar *bar;

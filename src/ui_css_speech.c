@@ -320,7 +320,7 @@ speech_properties_fields_destroy(struct ui_css_speech_properties *props) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_css_speech_parse.
  * @param style Parameter style.
  * @param out_props Parameter out_props.
@@ -453,7 +453,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief ui_css_speech_cleanup.
  * @param props Parameter props.
  * @return Return value.

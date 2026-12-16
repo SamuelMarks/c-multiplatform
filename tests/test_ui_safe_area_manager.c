@@ -36,6 +36,16 @@ static int test_safe_area_lifecycle(void) {
     return 1;
   }
 
+  /* Double destroy before arena teardown covers change_signal == NULL */
+  rc = ui_safe_area_manager_destroy(manager);
+  if (rc != UI_ERROR_NONE) {
+    {
+      ui_error_t rc_cleanup = ui_arena_destroy(arena);
+      assert(rc_cleanup == UI_ERROR_NONE);
+    }
+    return 1;
+  }
+
   {
     ui_error_t rc_cleanup = ui_arena_destroy(arena);
     assert(rc_cleanup == UI_ERROR_NONE);

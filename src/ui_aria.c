@@ -38,12 +38,6 @@ static ui_error_t mock_dom_node_get_attribute(const struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_get_attribute mock_dom_node_get_attribute
 /** @endcond */
-
-/**
- * @brief mock_dom_node_destroy.
- * @param node Parameter node.
- * @return Return value.
- */
 static ui_error_t mock_dom_node_destroy(struct ui_dom_node *node) {
   if (g_aria_cleanup_fail == 1) {
     return ui_error_coalesce_destroy(UI_ERROR_UNKNOWN,
@@ -172,7 +166,7 @@ static ui_error_t aria_state_cleanup_destroy(struct ui_aria_state *state) {
   return ui_aria_state_cleanup(state);
 }
 
-/**
+/*
  * @brief Parses ARIA attributes and implicit semantics from a DOM node.
  * @param node DOM node to inspect.
  * @param out_state Output ARIA state structure.

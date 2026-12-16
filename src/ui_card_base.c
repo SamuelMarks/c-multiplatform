@@ -38,7 +38,6 @@ static ui_error_t mock_dom_node_append_child(struct ui_dom_node *parent,
 /** @cond */
 #define ui_dom_node_append_child mock_dom_node_append_child
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_component_set_default_style.
  * @param component Target component.
@@ -119,7 +118,7 @@ struct ui_card_base {
   struct ui_signal *data_signal;        /**< data_signal */
 };
 
-/**
+/*
  * @brief Creates a new card base component.
  * @param out_card Output pointer receiving the created card.
  * @return UI_ERROR_NONE on success, or an error code.
@@ -234,7 +233,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a card base component.
  * @param card Card instance to destroy.
  * @return UI_ERROR_NONE on success, or first teardown error.
@@ -251,7 +250,7 @@ ui_error_t ui_card_base_destroy(struct ui_card_base *card) {
   return rc;
 }
 
-/**
+/*
  * @brief Mounts a header component into the card header slot.
  * @param card Card instance.
  * @param header_content Borrowed header component, or NULL.
@@ -269,7 +268,7 @@ ui_error_t ui_card_base_set_header(struct ui_card_base *card,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Mounts a content component into the card main content slot.
  * @param card Card instance.
  * @param content Borrowed content component, or NULL.
@@ -287,7 +286,7 @@ ui_error_t ui_card_base_set_content(struct ui_card_base *card,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Mounts an actions component into the card actions slot.
  * @param card Card instance.
  * @param actions Borrowed actions component, or NULL.
@@ -347,7 +346,7 @@ ui_error_t ui_card_base_set_subtitle(struct ui_card_base *card,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Retrieves the underlying root component of the card.
  * @param card Card instance.
  * @param out_component Output pointer receiving the root component.
@@ -362,7 +361,7 @@ ui_error_t ui_card_base_get_component(struct ui_card_base *card,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Binds a reactive data signal to the card.
  * @param widget Card instance.
  * @param signal Bound signal, or NULL to clear.

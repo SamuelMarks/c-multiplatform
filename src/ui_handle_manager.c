@@ -37,13 +37,6 @@ static ui_error_t mock_handle_manager_atomic_cas(ui_atomic_t *target,
 /** @cond */
 #define ui_atomic_cas mock_handle_manager_atomic_cas
 /** @endcond */
-
-/**
- * @brief mock_handle_manager_atomic_store.
- * @param target Parameter target.
- * @param new_value Parameter new_value.
- * @return Return value.
- */
 static ui_error_t mock_handle_manager_atomic_store(ui_atomic_t *target,
                                                    long new_value) {
   if (g_handle_manager_mock_store_fail != 0) {
@@ -122,7 +115,7 @@ static ui_error_t spin_unlock(ui_atomic_t *lock) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Creates a handle manager with a specified capacity.
  * @param[in] capacity The maximum number of handles.
  * @param[out] out_manager Pointer to store the created manager.
@@ -181,7 +174,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a handle manager.
  * @param[in,out] manager The manager to destroy.
  * @return UI_ERROR_NONE on success.
@@ -191,15 +184,12 @@ ui_error_t ui_handle_manager_destroy(struct ui_handle_manager *manager) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (manager->entries) {
-    C_MULTIPLATFORM_FREE(manager->entries);
-  }
-
+  C_MULTIPLATFORM_FREE(manager->entries);
   C_MULTIPLATFORM_FREE(manager);
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Allocates a new handle and associates it with data.
  * @param[in,out] manager The handle manager.
  * @param[in] data The data pointer to associate with the handle.
@@ -248,7 +238,7 @@ ui_error_t ui_handle_manager_alloc(struct ui_handle_manager *manager,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Retrieves the data associated with a valid handle.
  * @param[in,out] manager The handle manager.
  * @param[in] handle The handle to look up.
@@ -299,7 +289,7 @@ ui_error_t ui_handle_manager_get(struct ui_handle_manager *manager,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Frees a handle, making its slot available for reuse and incrementing
  * its generation.
  * @param[in,out] manager The handle manager.

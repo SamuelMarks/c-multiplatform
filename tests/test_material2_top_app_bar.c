@@ -228,10 +228,38 @@ TEST test_md2_top_app_bar_strcpy_fail(void) {
   PASS();
 }
 
+TEST test_md2_top_app_bar_set_title_from_null(void) {
+  struct md2_top_app_bar *bar = NULL;
+  struct ui_engine *engine = NULL;
+  struct ui_engine_config config;
+  ui_error_t rc;
+
+  memset(&config, 0, sizeof(config));
+  rc = ui_engine_create(&config, &engine);
+  ASSERT_EQ_FMT(UI_ERROR_NONE, rc, "%d");
+
+  rc = md2_top_app_bar_create(engine, MD2_TOP_APP_BAR_REGULAR, NULL, &bar);
+  ASSERT_EQ_FMT(UI_ERROR_NONE, rc, "%d");
+  ASSERT_NEQ(NULL, bar);
+  ASSERT_EQ(NULL, bar->title);
+
+  rc = md2_top_app_bar_set_title(bar, "Assigned Title");
+  ASSERT_EQ_FMT(UI_ERROR_NONE, rc, "%d");
+  ASSERT_NEQ(NULL, bar->title);
+  ASSERT_STR_EQ("Assigned Title", bar->title);
+
+  rc = md2_top_app_bar_destroy(bar);
+  ASSERT_EQ_FMT(UI_ERROR_NONE, rc, "%d");
+  rc = ui_engine_destroy(engine);
+  ASSERT_EQ_FMT(UI_ERROR_NONE, rc, "%d");
+  PASS();
+}
+
 SUITE(material2_top_app_bar_suite) {
   RUN_TEST(test_md2_top_app_bar_create_destroy);
   RUN_TEST(test_md2_top_app_bar_invalid_args);
   RUN_TEST(test_md2_top_app_bar_getters_setters);
+  RUN_TEST(test_md2_top_app_bar_set_title_from_null);
   RUN_TEST(test_md2_top_app_bar_oom);
   RUN_TEST(test_md2_top_app_bar_mock_fail);
   RUN_TEST(test_md2_top_app_bar_partial_destroy);

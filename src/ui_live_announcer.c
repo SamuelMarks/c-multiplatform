@@ -39,7 +39,7 @@ struct ui_live_announcer {
   struct ui_live_message *queue_tail; /**< queue_tail */
 };
 
-/**
+/*
  * @brief Creates a new live announcer context.
  * @param[out] out_announcer Pointer to store the created context.
  * @return UI_ERROR_NONE on success.
@@ -84,7 +84,7 @@ static void free_announcer_queue(struct ui_live_announcer *announcer) {
   announcer->queue_tail = NULL;
 }
 
-/**
+/*
  * @brief Destroys a live announcer context and clears its queue.
  * @param[in,out] announcer The context to destroy.
  * @return UI_ERROR_NONE on success.
@@ -99,7 +99,7 @@ ui_error_t ui_live_announcer_destroy(struct ui_live_announcer *announcer) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Queues a message for live announcement by the screen reader.
  * @param[in,out] announcer The live announcer context.
  * @param[in] message The text message to announce.
@@ -146,7 +146,7 @@ ui_error_t ui_live_announce(struct ui_live_announcer *announcer,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Clears the current announcement queue.
  * @param[in,out] announcer The live announcer context.
  * @return UI_ERROR_NONE on success.

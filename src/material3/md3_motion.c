@@ -30,6 +30,10 @@ static const struct md3_cubic_bezier g_md3_curves[MD3_MOTION_CURVE_COUNT] = {
 
 /**
  * @brief Evaluates 1D cubic Bezier polynomial.
+ * @param p1 Parameter `p1`.
+ * @param p2 Parameter `p2`.
+ * @param t Parameter `t`.
+ * @return Result of `calc_bezier_sample_curve` (`float`).
  */
 static float calc_bezier_sample_curve(float p1, float p2, float t) {
   /* B(t) = 3*(1-t)^2 * t * p1 + 3*(1-t) * t^2 * p2 + t^3 */
@@ -41,6 +45,10 @@ static float calc_bezier_sample_curve(float p1, float p2, float t) {
 
 /**
  * @brief Solves for t given x on a cubic Bezier curve using binary bisection.
+ * @param x1 Parameter `x1`.
+ * @param x2 Parameter `x2`.
+ * @param target_x Parameter `target_x`.
+ * @return Result of `calc_bezier_curve_t` (`float`).
  */
 static float calc_bezier_curve_t(float x1, float x2, float target_x) {
   float t_low;

@@ -14,7 +14,10 @@
 static const char *s_months[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
                                    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
 
-/** @brief write_formatted_text function. */
+/**
+ * @brief write_formatted_text function.
+ * @param picker Parameter `picker`.
+ */
 static void write_formatted_text(struct cupertino_date_picker *picker) {
   int m_idx;
   int h12;
@@ -82,7 +85,11 @@ static void write_formatted_text(struct cupertino_date_picker *picker) {
   }
 }
 
-/** @brief update_dimensions function. */
+/**
+ * @brief update_dimensions function.
+ * @param picker Parameter `picker`.
+ * @return Result of `update_dimensions` (`ui_error_t`).
+ */
 static ui_error_t update_dimensions(struct cupertino_date_picker *picker) {
   if (picker->style == CUPERTINO_DATE_PICKER_STYLE_COMPACT) {
     picker->width = CUPERTINO_DATE_PICKER_COMPACT_WIDTH;
@@ -97,7 +104,12 @@ static ui_error_t update_dimensions(struct cupertino_date_picker *picker) {
   return UI_ERROR_NONE;
 }
 
-/** @brief date_picker_cva_write_value function. */
+/**
+ * @brief date_picker_cva_write_value function.
+ * @param component Parameter `component`.
+ * @param value Parameter `value`.
+ * @return Result of `date_picker_cva_write_value` (`ui_error_t`).
+ */
 static ui_error_t date_picker_cva_write_value(void *component,
                                               union ui_signal_payload value) {
   struct cupertino_date_picker *picker =
@@ -121,7 +133,12 @@ static ui_error_t date_picker_cva_write_value(void *component,
   return UI_ERROR_NONE;
 }
 
-/** @brief date_picker_cva_set_disabled function. */
+/**
+ * @brief date_picker_cva_set_disabled function.
+ * @param component Parameter `component`.
+ * @param is_disabled Parameter `is_disabled`.
+ * @return Result of `date_picker_cva_set_disabled` (`ui_error_t`).
+ */
 static ui_error_t date_picker_cva_set_disabled(void *component,
                                                ui_bool_t is_disabled) {
   if (!component) {

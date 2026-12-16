@@ -41,7 +41,6 @@ mock_stepper_dom_node_append_child(struct ui_dom_node *parent,
 /** @cond */
 #define ui_dom_node_append_child mock_stepper_dom_node_append_child
 /** @endcond */
-
 /**
  * @brief Mock wrapper around `ui_component_set_default_style`.
  */
@@ -56,39 +55,36 @@ mock_stepper_component_set_default_style(struct ui_component *comp,
 /** @cond */
 #define ui_component_set_default_style mock_stepper_component_set_default_style
 /** @endcond */
-
 /**
  * @brief Mock wrapper around `ui_dom_node_destroy`.
  * @param node DOM node to destroy.
  * @return Error code.
  */
 static ui_error_t mock_stepper_dom_node_destroy(struct ui_dom_node *node) {
-  ui_error_t rc = (ui_dom_node_destroy)(node);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_stepper_mock_fail == 2) {
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_dom_node_destroy)(node));
 }
 /** @cond */
 #define ui_dom_node_destroy mock_stepper_dom_node_destroy
 /** @endcond */
-
 /**
  * @brief Mock wrapper around `ui_component_destroy`.
  * @param comp Component to destroy.
  * @return Error code.
  */
 static ui_error_t mock_stepper_component_destroy(struct ui_component *comp) {
-  ui_error_t rc = (ui_component_destroy)(comp);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_stepper_mock_fail == 3) {
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 /** @cond */
 #define ui_component_destroy mock_stepper_component_destroy
 /** @endcond */
-
 /**
  * @brief Mock wrapper around `ui_dom_node_set_attribute`.
  */
@@ -106,7 +102,6 @@ static ui_error_t mock_stepper_dom_node_set_attribute(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_set_attribute mock_stepper_dom_node_set_attribute
 /** @endcond */
-
 /**
  * @brief Mock wrapper around `ui_dom_node_remove_attribute`.
  */
@@ -125,7 +120,6 @@ mock_stepper_dom_node_remove_attribute(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_remove_attribute mock_stepper_dom_node_remove_attribute
 /** @endcond */
-
 /**
  * @brief Mock wrapper around `ui_memory_bind_cfc_allocator`.
  * @return Error code.
@@ -139,7 +133,6 @@ static ui_error_t mock_stepper_bind_cfc_allocator(void) {
 /** @cond */
 #define ui_memory_bind_cfc_allocator mock_stepper_bind_cfc_allocator
 /** @endcond */
-
 /**
  * @brief Mock wrapper around `ui_signal_get_default_graph`.
  * @param out_graph Output signal graph pointer.
@@ -155,7 +148,6 @@ mock_stepper_get_default_graph(cfc_signal_graph_t **out_graph) {
 /** @cond */
 #define ui_signal_get_default_graph mock_stepper_get_default_graph
 /** @endcond */
-
 /**
  * @brief Mock wrapper around `cfc_wizard_get_current_page`.
  * @param wiz Wizard handle.
@@ -233,7 +225,7 @@ static ui_error_t stepper_emit_active_index(struct ui_stepper_base *stepper) {
   return ui_signal_set(stepper->active_index_signal, p);
 }
 
-/**
+/*
  * @brief Creates a new stepper base component.
  * @param out_stepper Output pointer receiving allocated stepper.
  * @return UI_ERROR_NONE on success, or error code on failure.
@@ -357,7 +349,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a stepper base component and all owned sub-resources.
  * @param stepper Stepper instance to destroy.
  * @return UI_ERROR_NONE on success, or first teardown error encountered.
@@ -559,7 +551,7 @@ static ui_error_t apply_step_state_attributes(struct ui_stepper_base *stepper,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Appends a step to the stepper.
  * @param stepper Stepper instance.
  * @param step_id Step identifier string.
@@ -830,7 +822,7 @@ static ui_error_t stepper_mark_wizard_failure(struct ui_stepper_base *stepper,
   return ui_error_map_cfc(nav_rc);
 }
 
-/**
+/*
  * @brief Sets the active step index.
  * @param stepper Stepper instance.
  * @param index Target 0-based step index.

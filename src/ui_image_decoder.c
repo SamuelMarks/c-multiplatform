@@ -55,7 +55,7 @@ get_backend_for_format(enum ui_image_format format,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_image_decode_memory.
  * @param format Parameter format.
  * @param data Parameter data.
@@ -88,7 +88,7 @@ ui_error_t ui_image_decode_memory(enum ui_image_format format, const void *data,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_image_free.
  * @param image Parameter image.
  * @return Return value.

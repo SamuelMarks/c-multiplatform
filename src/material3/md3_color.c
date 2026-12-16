@@ -626,7 +626,7 @@ ui_error_t md3_color_scheme_create_contrast(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Generates a full Material 3 or Material 3 Expressive color scheme from
  * a seed color.
  *

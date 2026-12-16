@@ -22,11 +22,11 @@ int g_avatar_group_mock_fail = 0;
  */
 static ui_error_t
 mock_avatar_group_component_destroy(struct ui_component *comp) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_avatar_group_mock_fail == 1) {
-    (ui_component_destroy)(comp);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(comp);
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 #undef ui_component_destroy
 /** @cond */
@@ -46,7 +46,7 @@ struct ui_avatar_group_base {
   struct ui_computed *data_signal; /**< Optional data signal */
 };
 
-/**
+/*
  * @brief ui_avatar_group_base_create.
  * @param out_group Parameter out_group.
  * @return Return value.
@@ -80,7 +80,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief ui_avatar_group_base_destroy.
  * @param group Parameter group.
  * @return Return value.
@@ -90,14 +90,12 @@ ui_error_t ui_avatar_group_base_destroy(struct ui_avatar_group_base *group) {
   if (!group) {
     return UI_ERROR_NONE;
   }
-  if (group->component) {
-    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(group->component));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_component_destroy(group->component));
   C_MULTIPLATFORM_FREE(group);
   return rc;
 }
 
-/**
+/*
  * @brief ui_avatar_group_base_get_component.
  * @param group Parameter group.
  * @param out_component Parameter out_component.
@@ -113,7 +111,7 @@ ui_avatar_group_base_get_component(struct ui_avatar_group_base *group,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_avatar_group_base_append_avatar.
  * @param group Parameter group.
  * @param avatar Parameter avatar.
@@ -133,7 +131,7 @@ ui_avatar_group_base_append_avatar(struct ui_avatar_group_base *group,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_avatar_group_base_set_max_avatars.
  * @param group Parameter group.
  * @param max_avatars Parameter max_avatars.
@@ -149,7 +147,7 @@ ui_avatar_group_base_set_max_avatars(struct ui_avatar_group_base *group,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_avatar_group_base_get_max_avatars.
  * @param group Parameter group.
  * @param out_max_avatars Parameter out_max_avatars.
@@ -165,7 +163,7 @@ ui_avatar_group_base_get_max_avatars(struct ui_avatar_group_base *group,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_avatar_group_base_get_truncation_remainder.
  * @param group Parameter group.
  * @param out_remainder Parameter out_remainder.
@@ -185,7 +183,7 @@ ui_error_t ui_avatar_group_base_get_truncation_remainder(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_avatar_group_base_bind_data.
  * @param widget Parameter widget.
  * @param signal Parameter signal.

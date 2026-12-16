@@ -40,7 +40,6 @@ static ui_error_t mock_dp_calendar_set_on_select(struct ui_calendar_base *cal,
 /** @cond */
 #define ui_calendar_base_set_on_select mock_dp_calendar_set_on_select
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_input_base_set_on_change.
  * @param inp Input instance.
@@ -124,16 +123,11 @@ static void write_formatted_date(const struct ui_date *date, char *out_text,
 #endif
 }
 
-/**
- * @brief Emits a CVA change notification if a listener is registered.
- * @param dp Datepicker instance.
- * @param date Selected date or NULL if cleared.
- * @return UI_ERROR_NONE on success, or callback error.
- */
+/* Emits a CVA change notification if a listener is registered. */
 static ui_error_t trigger_cva_change(struct ui_datepicker_base *dp,
                                      const struct ui_date *date);
 
-/**
+/*
  * @brief ui_datepicker_on_calendar_select.
  * @param calendar Parameter calendar.
  * @param date Parameter date.
@@ -183,7 +177,7 @@ ui_error_t ui_datepicker_on_calendar_select(struct ui_calendar_base *calendar,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_datepicker_on_input_change.
  * @param input Parameter input.
  * @param text Parameter text.
@@ -409,7 +403,7 @@ static ui_error_t datepicker_unhook_input_destroy(struct ui_input_base *inp) {
   return ui_input_base_set_on_change(inp, NULL, NULL);
 }
 
-/**
+/*
  * @brief ui_datepicker_base_create.
  * @param out_datepicker Parameter out_datepicker.
  * @param input Parameter input.
@@ -472,7 +466,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief ui_datepicker_base_destroy.
  * @param datepicker Parameter datepicker.
  * @return Return value.
@@ -496,7 +490,7 @@ ui_error_t ui_datepicker_base_destroy(struct ui_datepicker_base *datepicker) {
   return rc;
 }
 
-/**
+/*
  * @brief ui_datepicker_parse_date.
  * @param text Parameter text.
  * @param out_date Parameter out_date.
@@ -513,7 +507,7 @@ ui_error_t ui_datepicker_parse_date(const char *text,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_datepicker_format_date.
  * @param date Parameter date.
  * @param out_text Parameter out_text.
@@ -529,7 +523,7 @@ ui_error_t ui_datepicker_format_date(const struct ui_date *date, char *out_text,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_datepicker_base_sync.
  * @param datepicker Parameter datepicker.
  * @return Return value.

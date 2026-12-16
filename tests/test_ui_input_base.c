@@ -294,6 +294,10 @@ static int run_normal_tests(void) {
          UI_ERROR_INVALID_ARGUMENT);
 
   cva.register_on_change(input, on_cva_change, NULL);
+  /* Re-setting with the exact same CVA callback and user_data preserves
+   * input->user_data without freeing it */
+  EXPECT(ui_input_base_set_on_change(input, input->on_change,
+                                     input->user_data) == UI_ERROR_NONE);
   /* Re-register CVA on_change and replace with direct on_change to verify
    * previous CVA wrapper is freed cleanly in both paths */
   EXPECT(ui_input_base_set_on_change(input, on_input_change, NULL) ==

@@ -45,32 +45,30 @@ int g_wheel_mock_fail = 0;
  * @return Return value.
  */
 static ui_error_t mock_wheel_component_destroy(struct ui_component *comp) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_wheel_mock_fail == 1 || g_wheel_mock_fail == 11) {
-    (ui_component_destroy)(comp);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(comp);
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 /** @cond */
 #define ui_component_destroy mock_wheel_component_destroy
 /** @endcond */
-
 /**
  * @brief mock_wheel_dom_node_destroy.
  * @param node Node.
  * @return Return value.
  */
 static ui_error_t mock_wheel_dom_node_destroy(struct ui_dom_node *node) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_wheel_mock_fail == 2 || g_wheel_mock_fail == 12) {
-    (ui_dom_node_destroy)(node);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_dom_node_destroy)(node);
+  return ui_error_coalesce_destroy(mock_rc, (ui_dom_node_destroy)(node));
 }
 /** @cond */
 #define ui_dom_node_destroy mock_wheel_dom_node_destroy
 /** @endcond */
-
 /**
  * @brief mock_wheel_gesture_recognizer_destroy.
  * @param r Recognizer.
@@ -78,16 +76,15 @@ static ui_error_t mock_wheel_dom_node_destroy(struct ui_dom_node *node) {
  */
 static ui_error_t
 mock_wheel_gesture_recognizer_destroy(struct ui_gesture_recognizer *r) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_wheel_mock_fail == 3 || g_wheel_mock_fail == 13) {
-    (ui_gesture_recognizer_destroy)(r);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_gesture_recognizer_destroy)(r);
+  return ui_error_coalesce_destroy(mock_rc, (ui_gesture_recognizer_destroy)(r));
 }
 /** @cond */
 #define ui_gesture_recognizer_destroy mock_wheel_gesture_recognizer_destroy
 /** @endcond */
-
 /**
  * @brief mock_wheel_gesture_recognizer_create.
  * @param out_r Output recognizer.
@@ -103,7 +100,6 @@ mock_wheel_gesture_recognizer_create(struct ui_gesture_recognizer **out_r) {
 /** @cond */
 #define ui_gesture_recognizer_create mock_wheel_gesture_recognizer_create
 /** @endcond */
-
 /**
  * @brief mock_wheel_gesture_recognizer_process_event.
  * @param r Recognizer.
@@ -147,13 +143,6 @@ static ui_error_t mock_wheel_gesture_recognizer_process_event(
 #define ui_gesture_recognizer_process_event                                    \
   mock_wheel_gesture_recognizer_process_event
 /** @endcond */
-
-/**
- * @brief mock_wheel_roundf_fallback.
- * @param number Parameter number.
- * @param out_val Parameter out_val.
- * @return Return value.
- */
 static ui_error_t mock_wheel_roundf_fallback(float number, float *out_val) {
   if (g_wheel_mock_fail == 5) {
     return UI_ERROR_UNKNOWN;
@@ -163,7 +152,6 @@ static ui_error_t mock_wheel_roundf_fallback(float number, float *out_val) {
 /** @cond */
 #define ui_roundf_fallback mock_wheel_roundf_fallback
 /** @endcond */
-
 /**
  * @brief mock_wheel_dom_node_set_attribute.
  * @param node Node.
@@ -410,9 +398,7 @@ ui_wheel_picker_base_create(struct ui_wheel_picker_base **out_picker,
 
 cleanup:
   if (root_node) {
-    if (picker->component) {
-      picker->component->shadow_root = NULL;
-    }
+    picker->component->shadow_root = NULL;
     rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root_node));
   }
   if (picker->gesture_recognizer) {
@@ -444,9 +430,7 @@ ui_error_t ui_wheel_picker_base_destroy(struct ui_wheel_picker_base *picker) {
 
   if (picker->items) {
     for (i = 0; i < picker->item_count; i++) {
-      if (picker->items[i]) {
-        C_MULTIPLATFORM_FREE(picker->items[i]);
-      }
+      C_MULTIPLATFORM_FREE(picker->items[i]);
     }
     C_MULTIPLATFORM_FREE(picker->items);
   }
@@ -497,9 +481,7 @@ ui_error_t ui_wheel_picker_base_set_items(struct ui_wheel_picker_base *picker,
 
   if (picker->items) {
     for (i = 0; i < picker->item_count; i++) {
-      if (picker->items[i]) {
-        C_MULTIPLATFORM_FREE(picker->items[i]);
-      }
+      C_MULTIPLATFORM_FREE(picker->items[i]);
     }
     C_MULTIPLATFORM_FREE(picker->items);
   }

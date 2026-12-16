@@ -21,17 +21,16 @@ int g_page_control_mock_fail = 0;
  */
 static ui_error_t
 mock_page_control_component_destroy(struct ui_component *comp) {
-  ui_error_t rc = (ui_component_destroy)(comp);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_page_control_mock_fail == 1) {
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 #undef ui_component_destroy
 /** @cond */
 #define ui_component_destroy mock_page_control_component_destroy
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_dom_node_destroy supporting fault injection.
  *
@@ -39,11 +38,11 @@ mock_page_control_component_destroy(struct ui_component *comp) {
  * @return UI_ERROR_UNKNOWN when fault-injected, else real destructor status.
  */
 static ui_error_t mock_page_control_dom_node_destroy(struct ui_dom_node *node) {
-  ui_error_t rc = (ui_dom_node_destroy)(node);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_page_control_mock_fail == 2) {
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_dom_node_destroy)(node));
 }
 #undef ui_dom_node_destroy
 /** @cond */
@@ -110,7 +109,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a base page control component and all owned base component
  * resources.
  *

@@ -21,11 +21,11 @@ int g_bottom_nav_mock_fail = 0;
  * @return Return value.
  */
 static ui_error_t mock_bottom_nav_component_destroy(struct ui_component *comp) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_bottom_nav_mock_fail == 1) {
-    (ui_component_destroy)(comp);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(comp);
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 #undef ui_component_destroy
 /** @cond */
@@ -89,9 +89,7 @@ ui_error_t ui_bottom_nav_base_destroy(struct ui_bottom_nav_base *nav) {
   if (!nav) {
     return UI_ERROR_NONE;
   }
-  if (nav->component) {
-    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(nav->component));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_component_destroy(nav->component));
   C_MULTIPLATFORM_FREE(nav);
   return rc;
 }
@@ -155,9 +153,7 @@ ui_bottom_nav_item_base_destroy(struct ui_bottom_nav_item_base *item) {
   if (!item) {
     return UI_ERROR_NONE;
   }
-  if (item->component) {
-    rc = ui_error_coalesce_destroy(rc, ui_component_destroy(item->component));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_component_destroy(item->component));
   C_MULTIPLATFORM_FREE(item);
   return rc;
 }

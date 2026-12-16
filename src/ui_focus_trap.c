@@ -44,7 +44,7 @@ static ui_error_t trap_keyboard_handler(struct ui_dom_node *node,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Creates a new focus trap.
  * @param[out] out_trap Pointer to store the created trap.
  * @return UI_ERROR_NONE on success, or an appropriate error code.
@@ -80,7 +80,7 @@ static ui_error_t focus_trap_deactivate_destroy(struct ui_focus_trap *trap) {
   return ui_focus_trap_deactivate(trap, trap->manager);
 }
 
-/**
+/*
  * @brief Destroys a focus trap and deactivates it if active.
  * @param[in,out] trap The trap to destroy.
  * @return UI_ERROR_NONE on success, or an appropriate error code.
@@ -99,7 +99,7 @@ ui_error_t ui_focus_trap_destroy(struct ui_focus_trap *trap) {
   return rc;
 }
 
-/**
+/*
  * @brief Activates a focus trap.
  * @param[in,out] trap The trap to activate.
  * @param[in,out] manager The focus manager.
@@ -131,7 +131,7 @@ ui_error_t ui_focus_trap_activate(struct ui_focus_trap *trap,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Deactivates a focus trap.
  * @param[in,out] trap The trap to deactivate.
  * @param[in,out] manager The focus manager.
@@ -161,7 +161,7 @@ ui_error_t ui_focus_trap_deactivate(struct ui_focus_trap *trap,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Attaches keyboard responders to the focus trap for Tab cycling.
  * @param[in,out] trap The trap to attach to.
  * @param[in,out] responder The keyboard responder context.

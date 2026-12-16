@@ -481,12 +481,41 @@ TEST test_md3_spin_button_lifecycle(void) {
   PASS();
 }
 
+TEST test_md3_selection_controls_null_cva(void) {
+  struct ui_engine *dummy_engine = (struct ui_engine *)0x1234;
+  struct md3_autocomplete *ac = NULL;
+  struct md3_pin_input *pin = NULL;
+  struct md3_rating *rating = NULL;
+  ui_error_t rc;
+
+  rc = md3_autocomplete_create(dummy_engine, MD3_TEXT_FIELD_FILLED, &ac, NULL);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  ASSERT(ac != NULL);
+  rc = md3_autocomplete_destroy(ac);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+
+  rc = md3_pin_input_create(dummy_engine, 4, &pin, NULL);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  ASSERT(pin != NULL);
+  rc = md3_pin_input_destroy(pin);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+
+  rc = md3_rating_create(dummy_engine, 5, &rating, NULL);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  ASSERT(rating != NULL);
+  rc = md3_rating_destroy(rating);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+
+  PASS();
+}
+
 SUITE(md3_selection_controls_suite) {
   RUN_TEST(test_md3_autocomplete_lifecycle);
   RUN_TEST(test_md3_select_lifecycle);
   RUN_TEST(test_md3_pin_input_lifecycle);
   RUN_TEST(test_md3_rating_lifecycle);
   RUN_TEST(test_md3_spin_button_lifecycle);
+  RUN_TEST(test_md3_selection_controls_null_cva);
 }
 
 GREATEST_MAIN_DEFS();

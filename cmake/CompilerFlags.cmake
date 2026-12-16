@@ -239,6 +239,9 @@ elseif(_UI_IS_GNU_FRONTEND)
         "$<$<C_COMPILER_ID:Clang,AppleClang>:-Wredundant-decls>"
         "-Wnested-externs"
         "-Wdeclaration-after-statement"
+        "-Wvla"
+        "-Winit-self"
+        "-Wpointer-arith"
     )
     if(UI_ENABLE_ASAN)
         if(APPLE)

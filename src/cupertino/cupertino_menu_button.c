@@ -36,7 +36,6 @@ static ui_error_t mock_menu_button_get_base(struct cupertino_button *btn,
 /** @cond */
 #define cupertino_button_get_base mock_menu_button_get_base
 /** @endcond */
-
 /**
  * @brief Mock wrapper for cupertino_button_create.
  * @param engine UI engine pointer.
@@ -57,24 +56,22 @@ mock_menu_button_create(struct ui_engine *engine,
 /** @cond */
 #define cupertino_button_create mock_menu_button_create
 /** @endcond */
-
 /**
  * @brief Mock wrapper for cupertino_button_destroy.
  * @param btn Cupertino button pointer.
  * @return UI_ERROR_NONE or mocked error.
  */
 static ui_error_t mock_menu_button_destroy(struct cupertino_button *btn) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_cupertino_menu_button_mock_button_destroy_fail) {
-    (cupertino_button_destroy)(btn);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (cupertino_button_destroy)(btn);
+  return ui_error_coalesce_destroy(mock_rc, (cupertino_button_destroy)(btn));
 }
 #undef cupertino_button_destroy
 /** @cond */
 #define cupertino_button_destroy mock_menu_button_destroy
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_button_base_set_text.
  * @param b Button base pointer.

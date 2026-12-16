@@ -328,6 +328,36 @@ static ui_error_t test_menu_cascading(void) {
     ui_error_t rc_cleanup = ui_menu_base_destroy(sub_menu);
     assert(rc_cleanup == UI_ERROR_NONE);
   }
+  /* Submenu reparented to a second menu leaves first menu with submenu whose
+   * parent_menu != first menu */
+  {
+    struct ui_menu_base *m_first = NULL;
+    struct ui_menu_base *m_second = NULL;
+    struct ui_menu_base *shared_sub = NULL;
+    struct ui_dom_node *n_first = NULL;
+    struct ui_dom_node *n_second = NULL;
+    ui_error_t rc_rep;
+    rc_rep = ui_menu_base_create(&m_first);
+    assert(rc_rep == UI_ERROR_NONE);
+    rc_rep = ui_menu_base_create(&m_second);
+    assert(rc_rep == UI_ERROR_NONE);
+    rc_rep = ui_menu_base_create(&shared_sub);
+    assert(rc_rep == UI_ERROR_NONE);
+    rc_rep = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &n_first);
+    assert(rc_rep == UI_ERROR_NONE);
+    rc_rep = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &n_second);
+    assert(rc_rep == UI_ERROR_NONE);
+    rc_rep = ui_menu_base_add_item(m_first, "first", n_first, shared_sub);
+    assert(rc_rep == UI_ERROR_NONE);
+    rc_rep = ui_menu_base_add_item(m_second, "second", n_second, shared_sub);
+    assert(rc_rep == UI_ERROR_NONE);
+    rc_rep = ui_menu_base_destroy(m_first);
+    assert(rc_rep == UI_ERROR_NONE);
+    rc_rep = ui_menu_base_destroy(m_second);
+    assert(rc_rep == UI_ERROR_NONE);
+    rc_rep = ui_menu_base_destroy(shared_sub);
+    assert(rc_rep == UI_ERROR_NONE);
+  }
   {
     ui_error_t rc_cleanup = ui_overlay_director_destroy(director);
     assert(rc_cleanup == UI_ERROR_NONE);

@@ -25,7 +25,7 @@ struct ui_toolbar_base {
   struct ui_signal *data_signal; /**< data_signal */
 };
 
-/**
+/*
  * @brief Creates a new toolbar base instance.
  * @param out_toolbar Pointer to receive the newly created toolbar base.
  * @return UI_ERROR_NONE on success, or an error code on failure.
@@ -51,7 +51,7 @@ ui_error_t ui_toolbar_base_create(struct ui_toolbar_base **out_toolbar) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Destroys a toolbar base instance.
  * @param toolbar The toolbar base to destroy.
  * @return UI_ERROR_NONE on success, or an error code on failure.
@@ -68,7 +68,7 @@ ui_error_t ui_toolbar_base_destroy(struct ui_toolbar_base *toolbar) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets the title of the toolbar.
  * @param toolbar The toolbar base.
  * @param title The string title to set.
@@ -108,7 +108,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Gets the title of the toolbar.
  * @param toolbar The toolbar base.
  * @param out_title Pointer to receive the string title.
@@ -124,7 +124,7 @@ ui_error_t ui_toolbar_base_get_title(const struct ui_toolbar_base *toolbar,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets the layout mode of the toolbar.
  * @param toolbar The toolbar base.
  * @param mode The mode to set.
@@ -140,7 +140,7 @@ ui_error_t ui_toolbar_base_set_mode(struct ui_toolbar_base *toolbar,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Gets the layout mode of the toolbar.
  * @param toolbar The toolbar base.
  * @param out_mode Pointer to receive the mode.
@@ -156,7 +156,7 @@ ui_error_t ui_toolbar_base_get_mode(const struct ui_toolbar_base *toolbar,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets the alignment of the toolbar.
  * @param toolbar The toolbar base.
  * @param alignment The alignment to set.
@@ -172,7 +172,7 @@ ui_error_t ui_toolbar_base_set_alignment(struct ui_toolbar_base *toolbar,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Gets the alignment of the toolbar.
  * @param toolbar The toolbar base.
  * @param out_alignment Pointer to receive the alignment.
@@ -189,17 +189,11 @@ ui_toolbar_base_get_alignment(const struct ui_toolbar_base *toolbar,
   return UI_ERROR_NONE;
 }
 
-/**
- * @brief Binds a data signal to the toolbar widget.
- * @param widget The toolbar base.
- * @param signal The signal to bind.
- * @return UI_ERROR_NONE on success, or an error code on failure.
- */
-ui_error_t ui_toolbar_base_bind_data(struct ui_toolbar_base *widget,
+ui_error_t ui_toolbar_base_bind_data(struct ui_toolbar_base *toolbar,
                                      struct ui_signal *signal) {
-  if (!widget) {
+  if (!toolbar) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  widget->data_signal = signal;
+  toolbar->data_signal = signal;
   return UI_ERROR_NONE;
 }

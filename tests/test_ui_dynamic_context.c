@@ -424,8 +424,9 @@ int main(void) {
   rc = ui_arena_destroy(small_arena);
   assert(rc == UI_ERROR_NONE);
 
-  /* Context create with already exhausted arena */
-  rc = ui_arena_create(16, &small_arena);
+  /* Context create with arena smaller than struct ui_dynamic_context on both
+   * 32-bit and 64-bit targets */
+  rc = ui_arena_create(sizeof(void *), &small_arena);
   assert(rc == UI_ERROR_NONE);
   g_malloc_fail_countdown = 0;
   rc = ui_dynamic_context_create(small_arena, &small_ctx);

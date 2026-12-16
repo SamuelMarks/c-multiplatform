@@ -54,7 +54,6 @@ static ui_error_t mock_slider_set_attribute(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_set_attribute mock_slider_set_attribute
 /** @endcond */
-
 /**
  * @brief Mock ui_dom_node_remove_attribute for failure testing.
  * @param node DOM node.
@@ -75,7 +74,6 @@ static ui_error_t mock_slider_remove_attribute(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_remove_attribute mock_slider_remove_attribute
 /** @endcond */
-
 /**
  * @brief Mock ui_css_parse_stylesheet for failure testing.
  * @param css CSS source string.
@@ -93,7 +91,6 @@ static ui_error_t mock_slider_parse_css(const char *css,
 /** @cond */
 #define ui_css_parse_stylesheet mock_slider_parse_css
 /** @endcond */
-
 /**
  * @brief Mock ui_component_set_default_style for failure testing.
  * @param comp Component.
@@ -111,7 +108,6 @@ static ui_error_t mock_slider_set_style(struct ui_component *comp,
 /** @cond */
 #define ui_component_set_default_style mock_slider_set_style
 /** @endcond */
-
 /**
  * @brief Mock ui_gesture_recognizer_destroy for failure testing.
  * @param recognizer Recognizer to destroy.
@@ -119,51 +115,49 @@ static ui_error_t mock_slider_set_style(struct ui_component *comp,
  */
 static ui_error_t
 mock_slider_gesture_destroy(struct ui_gesture_recognizer *recognizer) {
-  ui_error_t rc = (ui_gesture_recognizer_destroy)(recognizer);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_slider_mock_gesture_destroy_fail != 0) {
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc,
+                                   (ui_gesture_recognizer_destroy)(recognizer));
 }
 #undef ui_gesture_recognizer_destroy
 /** @cond */
 #define ui_gesture_recognizer_destroy mock_slider_gesture_destroy
 /** @endcond */
-
 /**
  * @brief Mock ui_component_destroy for failure testing.
  * @param comp Component to destroy.
  * @return Error code.
  */
 static ui_error_t mock_slider_comp_destroy(struct ui_component *comp) {
-  ui_error_t rc = (ui_component_destroy)(comp);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_slider_mock_comp_destroy_fail != 0) {
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 #undef ui_component_destroy
 /** @cond */
 #define ui_component_destroy mock_slider_comp_destroy
 /** @endcond */
-
 /**
  * @brief Mock ui_dom_node_destroy for failure testing.
  * @param node DOM node to destroy.
  * @return Error code.
  */
 static ui_error_t mock_slider_dom_destroy(struct ui_dom_node *node) {
-  ui_error_t rc = (ui_dom_node_destroy)(node);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_slider_mock_dom_destroy_fail != 0) {
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_dom_node_destroy)(node));
 }
 #undef ui_dom_node_destroy
 /** @cond */
 #define ui_dom_node_destroy mock_slider_dom_destroy
 /** @endcond */
-
 /**
  * @brief Mock ui_bidi_normalize_horizontal_key for failure testing.
  * @param key Input key code.
@@ -259,11 +253,6 @@ static ui_error_t update_dom_state(struct ui_slider_base *slider);
  * \param slider The slider component.
  * \return UI_ERROR_NONE on success.
  */
-/**
- * @brief update_dom_state.
- * @param slider Parameter slider.
- * @return Return value.
- */
 static ui_error_t update_dom_state(struct ui_slider_base *slider) {
   ui_error_t rc;
 
@@ -344,11 +333,6 @@ static ui_error_t update_dom_state(struct ui_slider_base *slider) {
  * \param slider The slider component.
  * \return UI_ERROR_NONE on success.
  */
-/**
- * @brief trigger_cva_change.
- * @param slider Parameter slider.
- * @return Return value.
- */
 static ui_error_t trigger_cva_change(struct ui_slider_base *slider) {
   if (slider->cva_on_change) {
     union ui_signal_payload payload;
@@ -363,11 +347,6 @@ static ui_error_t trigger_cva_change(struct ui_slider_base *slider) {
  * \param slider The slider component.
  * \return UI_ERROR_NONE on success.
  */
-/**
- * @brief trigger_cva_touched.
- * @param slider Parameter slider.
- * @return Return value.
- */
 static ui_error_t trigger_cva_touched(struct ui_slider_base *slider) {
   if (slider->cva_on_touched) {
     return slider->cva_on_touched(slider->cva_on_touched_user_data);
@@ -380,12 +359,6 @@ static ui_error_t trigger_cva_touched(struct ui_slider_base *slider) {
  * \param component The slider component.
  * \param value The value to write.
  * \return UI_ERROR_NONE on success.
- */
-/**
- * @brief slider_cva_write_value.
- * @param component Parameter component.
- * @param value Parameter value.
- * @return Return value.
  */
 static ui_error_t slider_cva_write_value(void *component,
                                          union ui_signal_payload value) {
@@ -403,13 +376,6 @@ static ui_error_t slider_cva_write_value(void *component,
  * \param callback The callback to register.
  * \param user_data User data for the callback.
  * \return UI_ERROR_NONE on success.
- */
-/**
- * @brief slider_cva_register_on_change.
- * @param component Parameter component.
- * @param callback Parameter callback.
- * @param user_data Parameter user_data.
- * @return Return value.
  */
 static ui_error_t slider_cva_register_on_change(
     void *component,
@@ -430,13 +396,6 @@ static ui_error_t slider_cva_register_on_change(
  * \param user_data User data for the callback.
  * \return UI_ERROR_NONE on success.
  */
-/**
- * @brief slider_cva_register_on_touched.
- * @param component Parameter component.
- * @param callback Parameter callback.
- * @param user_data Parameter user_data.
- * @return Return value.
- */
 static ui_error_t slider_cva_register_on_touched(
     void *component, ui_error_t (*callback)(void *user_data), void *user_data) {
   struct ui_slider_base *slider = (struct ui_slider_base *)component;
@@ -453,12 +412,6 @@ static ui_error_t slider_cva_register_on_touched(
  * \param is_disabled The disabled state.
  * \return UI_ERROR_NONE on success.
  */
-/**
- * @brief slider_cva_set_disabled_state.
- * @param component Parameter component.
- * @param is_disabled Parameter is_disabled.
- * @return Return value.
- */
 static ui_error_t slider_cva_set_disabled_state(void *component,
                                                 int is_disabled) {
   struct ui_slider_base *slider = (struct ui_slider_base *)component;
@@ -467,7 +420,7 @@ static ui_error_t slider_cva_set_disabled_state(void *component,
   return ui_slider_base_set_disabled(slider, is_disabled);
 }
 
-/**
+/*
  * \brief Creates a new slider base component.
  * \param out_slider Pointer to store the component.
  * \param out_cva Optional pointer to store the CVA.
@@ -580,7 +533,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * \brief Destroys a slider base component.
  * \param slider The component to destroy.
  * \return UI_ERROR_NONE on success.
@@ -608,7 +561,7 @@ ui_error_t ui_slider_base_destroy(struct ui_slider_base *slider) {
   return rc;
 }
 
-/**
+/*
  * \brief Sets the minimum value.
  * \param slider The slider component.
  * \param min The minimum value.
@@ -628,7 +581,7 @@ ui_error_t ui_slider_base_set_min(struct ui_slider_base *slider, float min) {
   return update_dom_state(slider);
 }
 
-/**
+/*
  * \brief Sets the maximum value.
  * \param slider The slider component.
  * \param max The maximum value.
@@ -648,7 +601,7 @@ ui_error_t ui_slider_base_set_max(struct ui_slider_base *slider, float max) {
   return update_dom_state(slider);
 }
 
-/**
+/*
  * \brief Sets the current value.
  * \param slider The slider component.
  * \param value The value to set.
@@ -693,7 +646,7 @@ ui_error_t ui_slider_base_set_value(struct ui_slider_base *slider,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Gets the current value.
  * \param slider The slider component.
  * \param out_value Pointer to store the value.
@@ -707,7 +660,7 @@ ui_error_t ui_slider_base_get_value(const struct ui_slider_base *slider,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Sets the step value.
  * \param slider The slider component.
  * \param step The step value.
@@ -723,7 +676,7 @@ ui_error_t ui_slider_base_set_step(struct ui_slider_base *slider, float step) {
                                   slider->value); /* Re-snap if necessary */
 }
 
-/**
+/*
  * \brief Sets the disabled state.
  * \param slider The slider component.
  * \param disabled The disabled state.
@@ -737,7 +690,7 @@ ui_error_t ui_slider_base_set_disabled(struct ui_slider_base *slider,
   return update_dom_state(slider);
 }
 
-/**
+/*
  * \brief Sets the on change callback.
  * \param slider The slider component.
  * \param on_change The callback function.
@@ -754,7 +707,7 @@ ui_error_t ui_slider_base_set_on_change(struct ui_slider_base *slider,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Sets the value based on a normalized position (0.0 to 1.0).
  * \param slider The slider component.
  * \param normalized_position The normalized position.
@@ -785,7 +738,7 @@ ui_error_t ui_slider_base_set_normalized_value(struct ui_slider_base *slider,
   return ui_slider_base_set_value(slider, new_value);
 }
 
-/**
+/*
  * \brief Processes an event.
  * \param slider The slider component.
  * \param event The event.
@@ -843,7 +796,7 @@ ui_error_t ui_slider_base_process_event(struct ui_slider_base *slider,
 
   return UI_ERROR_NONE;
 }
-/**
+/*
  * \brief Gets the base component for the slider.
  * \param slider The slider component.
  * \param out_component Pointer to store the component.

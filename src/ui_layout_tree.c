@@ -254,7 +254,7 @@ cleanup:
   return err;
 }
 
-/**
+/*
  * @brief Generates a layout tree from a DOM root and stylesheet.
  * @param[in] dom_root The root DOM node.
  * @param[in] stylesheet The computed stylesheet.
@@ -271,7 +271,7 @@ ui_error_t ui_layout_tree_generate(const struct ui_dom_node *dom_root,
   return build_tree_recursive(dom_root, stylesheet, out_layout_root);
 }
 
-/**
+/*
  * @brief Destroys a layout node and all of its descendants.
  * @param node Root layout node to destroy.
  * @return UI_ERROR_NONE on success, or first error encountered during teardown.

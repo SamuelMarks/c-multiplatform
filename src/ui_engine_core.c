@@ -50,7 +50,7 @@ struct ui_engine {
   struct ui_timer *timer;     /**< Monotonic timer for the engine. */
 };
 
-/**
+/*
  * @brief Creates the UI engine.
  * @param[in] config Configuration for the engine.
  * @param[out] out_engine Pointer to store the created engine.
@@ -124,7 +124,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys the UI engine.
  * @param[in,out] engine The engine to destroy.
  * @return UI_ERROR_NONE on success, or an appropriate error code.
@@ -157,7 +157,7 @@ ui_error_t ui_engine_destroy(struct ui_engine *engine) {
   return rc;
 }
 
-/**
+/*
  * @brief Ticks the UI engine, advancing its state.
  * @param[in,out] engine The engine to tick.
  * @return UI_ERROR_NONE on success, or an appropriate error code.

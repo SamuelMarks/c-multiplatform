@@ -36,7 +36,6 @@ static ui_error_t mock_rtb_append_child(struct ui_dom_node *parent,
 /** @cond */
 #define ui_dom_node_append_child mock_rtb_append_child
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_component_destroy supporting fault injection.
  *
@@ -44,17 +43,16 @@ static ui_error_t mock_rtb_append_child(struct ui_dom_node *parent,
  * @return UI_ERROR_UNKNOWN when fault-injected, else real destructor status.
  */
 static ui_error_t mock_rtb_component_destroy(struct ui_component *comp) {
-  ui_error_t rc = (ui_component_destroy)(comp);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_rtb_mock_destroy_fail != 0) {
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 #undef ui_component_destroy
 /** @cond */
 #define ui_component_destroy mock_rtb_component_destroy
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_dom_node_destroy supporting fault injection.
  *
@@ -62,11 +60,11 @@ static ui_error_t mock_rtb_component_destroy(struct ui_component *comp) {
  * @return UI_ERROR_UNKNOWN when fault-injected, else real destructor status.
  */
 static ui_error_t mock_rtb_dom_node_destroy(struct ui_dom_node *node) {
-  ui_error_t rc = (ui_dom_node_destroy)(node);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_rtb_mock_node_destroy_fail != 0) {
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_dom_node_destroy)(node));
 }
 #undef ui_dom_node_destroy
 /** @cond */
@@ -141,9 +139,7 @@ static void free_history(struct ui_rich_text_history_entry *head) {
   struct ui_rich_text_history_entry *next = NULL;
   while (current) {
     next = current->next;
-    if (current->state_snapshot) {
-      C_MULTIPLATFORM_FREE(current->state_snapshot);
-    }
+    C_MULTIPLATFORM_FREE(current->state_snapshot);
     C_MULTIPLATFORM_FREE(current);
     current = next;
   }
@@ -230,7 +226,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a rich text editor base component.
  *
  * @param editor The rich text editor.
@@ -360,7 +356,7 @@ ui_error_t ui_rich_text_base_set_text(struct ui_rich_text_base *editor,
   }
 
 cleanup:
-  if (text_node && !text_node->parent) {
+  if (text_node) {
     rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(text_node));
   }
   return rc;
@@ -465,7 +461,7 @@ ui_error_t ui_rich_text_base_redo(struct ui_rich_text_base *editor) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Processes an input event (keyboard, mouse), freeing any truncated redo
  * tail when appending a new undo entry and propagating OOM errors.
  *
@@ -516,7 +512,7 @@ ui_error_t ui_rich_text_base_process_event(struct ui_rich_text_base *editor,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets the IME composition text.
  *
  * @param editor The rich text editor.

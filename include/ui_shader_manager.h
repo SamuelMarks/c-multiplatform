@@ -53,19 +53,19 @@ extern C_MULTIPLATFORM_EXPORT ui_error_t ui_shader_manager_get_program(
 /**
  * @brief Sets a matrix uniform for the current shader.
  * @param manager The shader manager.
- * @param location The uniform location.
- * @param name The uniform name (for debugging or fallback).
- * @param matrix The 4x4 matrix data.
+ * @param program_id The compiled shader program ID.
+ * @param uniform_name The uniform variable name.
+ * @param matrix4x4 The 4x4 matrix data.
  * @return ui_error_t `UI_ERROR_NONE` on success.
  */
 extern C_MULTIPLATFORM_EXPORT ui_error_t ui_shader_manager_set_uniform_matrix(
-    struct ui_shader_manager *manager, unsigned int location, const char *name,
-    const float *matrix);
+    struct ui_shader_manager *manager, unsigned int program_id,
+    const char *uniform_name, const float *matrix4x4);
 /**
  * @brief Sets a color uniform for the current shader.
  * @param manager The shader manager.
- * @param location The uniform location.
- * @param name The uniform name (for debugging or fallback).
+ * @param program_id The compiled shader program ID.
+ * @param uniform_name The uniform variable name.
  * @param r The red channel (0-1).
  * @param g The green channel (0-1).
  * @param b The blue channel (0-1).
@@ -73,19 +73,19 @@ extern C_MULTIPLATFORM_EXPORT ui_error_t ui_shader_manager_set_uniform_matrix(
  * @return ui_error_t `UI_ERROR_NONE` on success.
  */
 extern C_MULTIPLATFORM_EXPORT ui_error_t ui_shader_manager_set_uniform_color(
-    struct ui_shader_manager *manager, unsigned int location, const char *name,
-    float r, float g, float b, float a);
+    struct ui_shader_manager *manager, unsigned int program_id,
+    const char *uniform_name, float r, float g, float b, float a);
 /**
  * @brief Sets a float uniform for the current shader.
  * @param manager The shader manager.
- * @param location The uniform location.
- * @param name The uniform name (for debugging or fallback).
+ * @param program_id The compiled shader program ID.
+ * @param uniform_name The uniform variable name.
  * @param value The float value.
  * @return ui_error_t `UI_ERROR_NONE` on success.
  */
 extern C_MULTIPLATFORM_EXPORT ui_error_t ui_shader_manager_set_uniform_float(
-    struct ui_shader_manager *manager, unsigned int location, const char *name,
-    float value);
+    struct ui_shader_manager *manager, unsigned int program_id,
+    const char *uniform_name, float value);
 #ifdef __cplusplus
 }
 #endif /* __cplusplus */

@@ -29,39 +29,35 @@ int g_toast_destroy_counter = 0;
  * @return Return value.
  */
 static ui_error_t mock_toast_component_destroy(struct ui_component *comp) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_toast_mock_fail == 1) {
-    (ui_component_destroy)(comp);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_component_destroy)(comp);
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 /** @cond */
 #define ui_component_destroy mock_toast_component_destroy
 /** @endcond */
-
 /**
  * @brief mock_toast_dom_node_destroy.
  * @param node Node.
  * @return Return value.
  */
 static ui_error_t mock_toast_dom_node_destroy(struct ui_dom_node *node) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_toast_mock_fail == 2) {
-    (ui_dom_node_destroy)(node);
-    return UI_ERROR_UNKNOWN;
-  }
-  if (g_toast_mock_destroy_target > 0) {
+    mock_rc = UI_ERROR_UNKNOWN;
+  } else if (g_toast_mock_destroy_target > 0) {
     if (++g_toast_destroy_counter == g_toast_mock_destroy_target) {
       g_toast_destroy_counter = 0;
-      (ui_dom_node_destroy)(node);
-      return UI_ERROR_UNKNOWN;
+      mock_rc = UI_ERROR_UNKNOWN;
     }
   }
-  return (ui_dom_node_destroy)(node);
+  return ui_error_coalesce_destroy(mock_rc, (ui_dom_node_destroy)(node));
 }
 /** @cond */
 #define ui_dom_node_destroy mock_toast_dom_node_destroy
 /** @endcond */
-
 /**
  * @brief mock_toast_dom_node_create.
  * @param type Node type.
@@ -78,7 +74,6 @@ static ui_error_t mock_toast_dom_node_create(enum ui_dom_node_type type,
 /** @cond */
 #define ui_dom_node_create mock_toast_dom_node_create
 /** @endcond */
-
 /**
  * @brief mock_toast_overlay_director_unmount.
  * @param director Director.
@@ -96,7 +91,6 @@ mock_toast_overlay_director_unmount(struct ui_overlay_director *director,
 /** @cond */
 #define ui_overlay_director_unmount mock_toast_overlay_director_unmount
 /** @endcond */
-
 /**
  * @brief mock_toast_dom_node_append_child.
  * @param parent Parent node.
@@ -113,7 +107,6 @@ static ui_error_t mock_toast_dom_node_append_child(struct ui_dom_node *parent,
 /** @cond */
 #define ui_dom_node_append_child mock_toast_dom_node_append_child
 /** @endcond */
-
 /**
  * @brief mock_toast_dom_node_set_attribute.
  * @param node Node.
@@ -135,7 +128,6 @@ static ui_error_t mock_toast_dom_node_set_attribute(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_set_attribute mock_toast_dom_node_set_attribute
 /** @endcond */
-
 /**
  * @brief mock_toast_overlay_director_mount_component.
  * @param director Director.

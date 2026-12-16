@@ -15,6 +15,7 @@
 #define OMIT_MAIN 1
 #include "../examples/oauth2_sync_flow/main.c"
 #undef OMIT_MAIN
+/* clang-format on */
 
 extern int g_malloc_fail_countdown;
 extern int g_malloc_called;
@@ -42,4 +43,3 @@ int main(void) {
   }
   return 0;
 }
-/* clang-format on */

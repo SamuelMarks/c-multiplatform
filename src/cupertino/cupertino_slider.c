@@ -33,7 +33,6 @@ static ui_error_t mock_slider_base_set_min(struct ui_slider_base *s, float m) {
 /** @cond */
 #define ui_slider_base_set_min mock_slider_base_set_min
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_slider_base_set_max.
  * @param s Slider base pointer.
@@ -50,18 +49,17 @@ static ui_error_t mock_slider_base_set_max(struct ui_slider_base *s, float m) {
 /** @cond */
 #define ui_slider_base_set_max mock_slider_base_set_max
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_slider_base_destroy.
  * @param s Slider base pointer.
  * @return UI_ERROR_NONE or mocked error.
  */
 static ui_error_t mock_slider_base_destroy(struct ui_slider_base *s) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_cupertino_slider_mock_destroy_fail) {
-    (ui_slider_base_destroy)(s);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_slider_base_destroy)(s);
+  return ui_error_coalesce_destroy(mock_rc, (ui_slider_base_destroy)(s));
 }
 #undef ui_slider_base_destroy
 /** @cond */
@@ -69,7 +67,12 @@ static ui_error_t mock_slider_base_destroy(struct ui_slider_base *s) {
 /** @endcond */
 #endif
 
-/** @brief cupertino_slider_cva_write_value function. */
+/**
+ * @brief cupertino_slider_cva_write_value function.
+ * @param component Parameter `component`.
+ * @param value Parameter `value`.
+ * @return Result of `cupertino_slider_cva_write_value` (`ui_error_t`).
+ */
 static ui_error_t
 cupertino_slider_cva_write_value(void *component,
                                  union ui_signal_payload value) {
@@ -83,7 +86,12 @@ cupertino_slider_cva_write_value(void *component,
   return cupertino_slider_set_value(slider, value.float_val);
 }
 
-/** @brief cupertino_slider_cva_set_disabled_state function. */
+/**
+ * @brief cupertino_slider_cva_set_disabled_state function.
+ * @param component Parameter `component`.
+ * @param is_disabled Parameter `is_disabled`.
+ * @return Result of `cupertino_slider_cva_set_disabled_state` (`ui_error_t`).
+ */
 static ui_error_t
 cupertino_slider_cva_set_disabled_state(void *component,
                                         ui_bool_t is_disabled) {

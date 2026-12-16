@@ -41,13 +41,6 @@ mock_input_component_set_default_style(struct ui_component *comp,
 /** @cond */
 #define ui_component_set_default_style mock_input_component_set_default_style
 /** @endcond */
-
-/**
- * @brief mock_input_dom_node_remove_attribute.
- * @param node Parameter node.
- * @param name Parameter name.
- * @return Return value.
- */
 static ui_error_t mock_input_dom_node_remove_attribute(struct ui_dom_node *node,
                                                        const char *name) {
   if (g_input_mock_fail == 2) {
@@ -76,14 +69,6 @@ static ui_error_t mock_input_dom_node_remove_attribute(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_remove_attribute mock_input_dom_node_remove_attribute
 /** @endcond */
-
-/**
- * @brief mock_input_dom_node_set_attribute.
- * @param node Parameter node.
- * @param name Parameter name.
- * @param val Parameter val.
- * @return Return value.
- */
 static ui_error_t mock_input_dom_node_set_attribute(struct ui_dom_node *node,
                                                     const char *name,
                                                     const char *val) {
@@ -225,7 +210,7 @@ static ui_error_t update_dom_state(struct ui_input_base *input) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Creates a new input base widget.
  * @param[out] out_input Pointer to store the created widget.
  * @return UI_ERROR_NONE on success.
@@ -319,7 +304,7 @@ static ui_error_t input_cva_on_change_wrapper(struct ui_input_base *input,
                                               const char *text,
                                               void *user_data);
 
-/**
+/*
  * @brief Destroys an input base widget.
  * @param[in,out] input The widget to destroy.
  * @return UI_ERROR_NONE on success.
@@ -333,7 +318,7 @@ ui_error_t ui_input_base_destroy(struct ui_input_base *input) {
     C_MULTIPLATFORM_FREE(input->text);
   if (input->placeholder)
     C_MULTIPLATFORM_FREE(input->placeholder);
-  if (input->on_change == input_cva_on_change_wrapper && input->user_data) {
+  if (input->on_change == input_cva_on_change_wrapper) {
     C_MULTIPLATFORM_FREE(input->user_data);
     input->user_data = NULL;
   }
@@ -349,7 +334,7 @@ ui_error_t ui_input_base_destroy(struct ui_input_base *input) {
   return rc;
 }
 
-/**
+/*
  * @brief Sets the current text of the input widget.
  * @param[in,out] input The input widget.
  * @param[in] text The new text string.
@@ -392,7 +377,7 @@ ui_error_t ui_input_base_set_text(struct ui_input_base *input,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Gets the current text of the input widget.
  * @param[in] input The input widget.
  * @param[out] out_text Pointer to store the text string.
@@ -406,7 +391,7 @@ ui_error_t ui_input_base_get_text(const struct ui_input_base *input,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets the HTML type attribute (e.g. "text", "password").
  * @param[in,out] input The input widget.
  * @param[in] type The type string.
@@ -421,7 +406,7 @@ ui_error_t ui_input_base_set_type(struct ui_input_base *input,
   return ui_dom_node_set_attribute(input->component->shadow_root, "type", type);
 }
 
-/**
+/*
  * @brief Sets the placeholder text for the input widget.
  * @param[in,out] input The input widget.
  * @param[in] placeholder The placeholder text.
@@ -456,7 +441,7 @@ ui_error_t ui_input_base_set_placeholder(struct ui_input_base *input,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets the disabled state of the input widget.
  * @param[in,out] input The input widget.
  * @param[in] disabled 1 to disable, 0 to enable.
@@ -476,7 +461,7 @@ ui_error_t ui_input_base_set_disabled(struct ui_input_base *input,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets the change callback for the input widget.
  * @param[in,out] input The input widget.
  * @param[in] on_change The callback function.
@@ -489,7 +474,7 @@ ui_error_t ui_input_base_set_on_change(struct ui_input_base *input,
   if (!input)
     return UI_ERROR_INVALID_ARGUMENT;
   if (input->on_change == input_cva_on_change_wrapper &&
-      input->user_data != NULL && input->user_data != user_data) {
+      input->user_data != user_data) {
     C_MULTIPLATFORM_FREE(input->user_data);
   }
   input->on_change = on_change;
@@ -497,7 +482,7 @@ ui_error_t ui_input_base_set_on_change(struct ui_input_base *input,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Processes an incoming UI event (like keypresses) to update the input
  * state.
  * @param[in,out] input The input widget.
@@ -699,7 +684,7 @@ static ui_error_t input_cva_set_disabled_state(void *component,
   return ui_input_base_set_disabled(input, is_disabled ? 1 : 0);
 }
 
-/**
+/*
  * @brief Gets the Control Value Accessor (CVA) interface for the input.
  * @param[in,out] input The input widget.
  * @param[out] out_cva Pointer to store the populated CVA struct.
@@ -717,7 +702,7 @@ ui_error_t ui_input_base_get_cva(struct ui_input_base *input,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Retrieves the underlying generic DOM component.
  * @param[in] input The input widget.
  * @param[out] out_component Pointer to store the DOM component.

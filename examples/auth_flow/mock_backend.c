@@ -9,7 +9,7 @@
 #include <string.h>
 /* clang-format on */
 
-/**
+/*
  * @brief Authenticates credentials against the mock database.
  * @param state The application state.
  * @param username Entered username.
@@ -46,7 +46,7 @@ ui_error_t mock_login(struct app_state *state, const char *username,
   return UI_ERROR_INVALID_ARGUMENT;
 }
 
-/**
+/*
  * @brief Registers a new user in the mock database.
  * @param state The application state.
  * @param username Entered username.
@@ -95,7 +95,7 @@ ui_error_t mock_signup(struct app_state *state, const char *username,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Clears authentication credentials and resets user state.
  * @param state The application state.
  * @return UI_ERROR_NONE on success, or an error code on failure.

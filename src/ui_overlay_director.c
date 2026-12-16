@@ -33,7 +33,6 @@ static ui_error_t mock_overlay_dom_node_destroy(struct ui_dom_node *node) {
 /** @cond */
 #define ui_dom_node_destroy mock_overlay_dom_node_destroy
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_dom_node_set_tag_name for error injection.
  * @param node Target node.
@@ -52,7 +51,6 @@ static ui_error_t mock_overlay_dom_node_set_tag_name(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_set_tag_name mock_overlay_dom_node_set_tag_name
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_dom_node_set_attribute for error injection.
  * @param node Target node.
@@ -79,7 +77,6 @@ static ui_error_t mock_overlay_dom_node_set_attribute(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_set_attribute mock_overlay_dom_node_set_attribute
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_dom_node_append_child for error injection.
  * @param parent Parent node.
@@ -99,7 +96,6 @@ mock_overlay_dom_node_append_child(struct ui_dom_node *parent,
 /** @cond */
 #define ui_dom_node_append_child mock_overlay_dom_node_append_child
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_component_mount for error injection.
  * @param comp Target component.
@@ -118,7 +114,6 @@ static ui_error_t mock_overlay_component_mount(struct ui_component *comp,
 /** @cond */
 #define ui_component_mount mock_overlay_component_mount
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_dom_node_remove_child for error injection.
  * @param parent Parent node.
@@ -161,7 +156,7 @@ struct ui_overlay_director {
   struct ui_overlay *first_overlay; /**< Head of active overlays list */
 };
 
-/**
+/*
  * @brief Creates a new overlay director bound to a specific root DOM node.
  * @param[in,out] root_node The DOM node where overlays will be mounted.
  * @param[out] out_director Pointer to store the created director.
@@ -211,7 +206,7 @@ static ui_error_t overlay_unmount_destroy(struct ui_overlay_director *director,
   return ui_overlay_director_unmount(director, overlay);
 }
 
-/**
+/*
  * @brief Destroys an overlay director and unmounts all active overlays.
  * @param[in,out] director The director to destroy.
  * @return UI_ERROR_NONE on success.
@@ -237,7 +232,7 @@ ui_error_t ui_overlay_director_destroy(struct ui_overlay_director *director) {
   return rc;
 }
 
-/**
+/*
  * @brief Mounts a UI component as an overlay on top of the current view.
  * @param[in,out] director The overlay director.
  * @param[in,out] component The component to mount.
@@ -316,7 +311,7 @@ ui_overlay_director_mount_component(struct ui_overlay_director *director,
   attached = 0;
 
 cleanup:
-  if (attached && wrapper) {
+  if (attached) {
     err = ui_error_coalesce_destroy(
         err, overlay_detach_node_destroy(director->root_node, wrapper));
   }
@@ -329,7 +324,7 @@ cleanup:
   return err;
 }
 
-/**
+/*
  * @brief Unmounts a specific overlay.
  * @param[in,out] director The overlay director.
  * @param[in,out] overlay The overlay handle to unmount.

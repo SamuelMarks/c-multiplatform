@@ -34,12 +34,6 @@ static ui_error_t mock_scroll_spy_signal_set(struct ui_signal *signal,
 /** @cond */
 #define ui_signal_set mock_scroll_spy_signal_set
 /** @endcond */
-
-/**
- * @brief mock_scroll_spy_intersection_observer_destroy.
- * @param obs Parameter obs.
- * @return Return value.
- */
 static ui_error_t mock_scroll_spy_intersection_observer_destroy(
     struct ui_intersection_observer *obs) {
   if (g_scroll_spy_mock_fail == 2) {
@@ -53,14 +47,6 @@ static ui_error_t mock_scroll_spy_intersection_observer_destroy(
 #define ui_intersection_observer_destroy                                       \
   mock_scroll_spy_intersection_observer_destroy
 /** @endcond */
-
-/**
- * @brief mock_scroll_spy_subscribe.
- * @param obs Parameter obs.
- * @param cb Parameter cb.
- * @param user_data Parameter user_data.
- * @return Return value.
- */
 static ui_error_t
 mock_scroll_spy_subscribe(struct ui_intersection_observer *obs,
                           ui_intersection_observer_cb_t cb, void *user_data) {
@@ -73,13 +59,6 @@ mock_scroll_spy_subscribe(struct ui_intersection_observer *obs,
 /** @cond */
 #define ui_intersection_observer_subscribe mock_scroll_spy_subscribe
 /** @endcond */
-
-/**
- * @brief mock_scroll_spy_observe.
- * @param obs Parameter obs.
- * @param target Parameter target.
- * @return Return value.
- */
 static ui_error_t mock_scroll_spy_observe(struct ui_intersection_observer *obs,
                                           struct ui_dom_node *target) {
   if (g_scroll_spy_mock_fail == 4) {
@@ -91,13 +70,6 @@ static ui_error_t mock_scroll_spy_observe(struct ui_intersection_observer *obs,
 /** @cond */
 #define ui_intersection_observer_observe mock_scroll_spy_observe
 /** @endcond */
-
-/**
- * @brief mock_scroll_spy_unobserve.
- * @param obs Parameter obs.
- * @param target Parameter target.
- * @return Return value.
- */
 static ui_error_t
 mock_scroll_spy_unobserve(struct ui_intersection_observer *obs,
                           struct ui_dom_node *target) {
@@ -236,7 +208,7 @@ test_ui_scroll_spy_call_on_intersection(struct ui_scroll_spy *spy,
 }
 #endif
 
-/**
+/*
  * \brief Creates a new scroll spy behavior instance.
  *
  * \param out_spy Pointer to receive the allocated scroll spy.
@@ -265,7 +237,7 @@ ui_error_t ui_scroll_spy_create(struct ui_scroll_spy **out_spy) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Destroys a scroll spy instance.
  *
  * \param spy The scroll spy to destroy.
@@ -285,7 +257,7 @@ ui_error_t ui_scroll_spy_destroy(struct ui_scroll_spy *spy) {
   return rc;
 }
 
-/**
+/*
  * \brief Sets the root scrolling container and its observation margin.
  *
  * \param spy The scroll spy.
@@ -382,7 +354,7 @@ ui_error_t ui_scroll_spy_add_target(struct ui_scroll_spy *spy,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Removes a target section from the scroll spy.
  *
  * \param spy The scroll spy.
@@ -416,7 +388,7 @@ ui_error_t ui_scroll_spy_remove_target(struct ui_scroll_spy *spy,
   return UI_ERROR_NOT_FOUND;
 }
 
-/**
+/*
  * \brief Binds a signal that will receive the active section ID.
  * The payload of the signal should be castable to (int).
  *
@@ -433,7 +405,7 @@ ui_error_t ui_scroll_spy_bind_active_section(struct ui_scroll_spy *spy,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Triggers an evaluation of the underlying intersection observer.
  * Typically called during a layout or scroll event.
  *

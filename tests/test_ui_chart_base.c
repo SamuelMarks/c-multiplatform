@@ -112,6 +112,8 @@ static void test_chart_coord_missing(void) {
           {
             ui_error_t rc_cleanup = ui_chart_base_destroy(chart);
             assert(rc_cleanup == UI_ERROR_NONE);
+            rc_cleanup = ui_chart_base_destroy(chart);
+            assert(rc_cleanup == UI_ERROR_NONE);
           }
           {
             ui_error_t rc_cleanup = ui_arena_destroy(arena);

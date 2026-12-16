@@ -34,31 +34,31 @@ extern int g_malloc_called;
 #undef example_auth_flow_main
 
 #undef OMIT_MAIN
+/* clang-format on */
 
-void test_oom_example(int (*main_func)(void), const char* name) {
-    int i;
-    for (i = 1; i < 200; i++) {
-        g_malloc_called = 0;
-        g_malloc_fail_countdown = i;
-        main_func();
-        if (g_malloc_fail_countdown > 0) {
-            break;
-        }
+void test_oom_example(int (*main_func)(void), const char *name) {
+  int i;
+  for (i = 1; i < 200; i++) {
+    g_malloc_called = 0;
+    g_malloc_fail_countdown = i;
+    main_func();
+    if (g_malloc_fail_countdown > 0) {
+      break;
     }
-    g_malloc_fail_countdown = 0;
+  }
+  g_malloc_fail_countdown = 0;
 }
 
 int main(void) {
-    printf("Testing examples with OOM...\n");
-    test_oom_example(example_basic_main, "basic");
-    test_oom_example(example_window_main, "window_basic");
-    test_oom_example(example_responsive_main, "responsive_mosaic");
-    test_oom_example(example_unstyled_main, "unstyled_components");
-    /* Auth flow includes multiple files, might need to compile them together */
-    /* test_oom_example(example_auth_flow_main, "auth_flow"); */
-    return 0;
+  printf("Testing examples with OOM...\n");
+  test_oom_example(example_basic_main, "basic");
+  test_oom_example(example_window_main, "window_basic");
+  test_oom_example(example_responsive_main, "responsive_mosaic");
+  test_oom_example(example_unstyled_main, "unstyled_components");
+  /* Auth flow includes multiple files, might need to compile them together */
+  /* test_oom_example(example_auth_flow_main, "auth_flow"); */
+  return 0;
 }
-/* clang-format on */
 
 int g_mock_gles2_destroy_fail = 0;
 int g_mock_gles2_flush_fail = 0;

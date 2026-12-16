@@ -168,6 +168,30 @@ TEST test_transfer_lifecycle_and_moves(void) {
   rc = cva.write_value(&list, sp);
   ASSERT_EQ(UI_ERROR_NONE, rc);
 
+  /* write_value when list->left_list == NULL and list->right_list == NULL */
+  pl = (struct ui_transfer_list_payload *)C_MULTIPLATFORM_MALLOC(
+      sizeof(struct ui_transfer_list_payload));
+  ASSERT(pl != NULL);
+  pl->left_list = NULL;
+  pl->right_list = NULL;
+  sp.ptr_val = pl;
+  rc = cva.write_value(&list, sp);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+
+  /* write_value when pl lists match existing non-NULL left_list / right_list */
+  rc = ui_transfer_list_base_add_item(&list, 0, 5, NULL);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  rc = ui_transfer_list_base_add_item(&list, 1, 6, NULL);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  pl = (struct ui_transfer_list_payload *)C_MULTIPLATFORM_MALLOC(
+      sizeof(struct ui_transfer_list_payload));
+  ASSERT(pl != NULL);
+  pl->left_list = list.left_list;
+  pl->right_list = list.right_list;
+  sp.ptr_val = pl;
+  rc = cva.write_value(&list, sp);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+
   sp.ptr_val = NULL;
   rc = cva.write_value(&list, sp);
   ASSERT_EQ(UI_ERROR_NONE, rc);

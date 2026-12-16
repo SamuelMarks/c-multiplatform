@@ -71,17 +71,13 @@ ui_error_t md3_navigation_bar_destroy(struct md3_navigation_bar *bar) {
 
   if (bar->items) {
     for (i = 0; i < bar->item_count; ++i) {
-      if (bar->items[i]) {
-        rc = ui_error_coalesce_destroy(
-            rc, ui_bottom_nav_item_base_destroy(bar->items[i]));
-      }
+      rc = ui_error_coalesce_destroy(
+          rc, ui_bottom_nav_item_base_destroy(bar->items[i]));
     }
     C_MULTIPLATFORM_FREE(bar->items);
   }
 
-  if (bar->base) {
-    rc = ui_error_coalesce_destroy(rc, ui_bottom_nav_base_destroy(bar->base));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_bottom_nav_base_destroy(bar->base));
   C_MULTIPLATFORM_FREE(bar);
   return rc;
 }
@@ -216,9 +212,7 @@ ui_error_t md3_navigation_rail_destroy(struct md3_navigation_rail *rail) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (rail->base) {
-    rc = ui_error_coalesce_destroy(rc, ui_nav_rail_base_destroy(rail->base));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_nav_rail_base_destroy(rail->base));
   C_MULTIPLATFORM_FREE(rail);
   return rc;
 }
@@ -278,9 +272,7 @@ ui_error_t md3_navigation_drawer_destroy(struct md3_navigation_drawer *drawer) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (drawer->base) {
-    rc = ui_error_coalesce_destroy(rc, ui_sidenav_base_destroy(drawer->base));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_sidenav_base_destroy(drawer->base));
   C_MULTIPLATFORM_FREE(drawer);
   return rc;
 }
@@ -431,10 +423,7 @@ ui_error_t md3_bottom_app_bar_destroy(struct md3_bottom_app_bar *bar) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (bar->base) {
-    rc = ui_error_coalesce_destroy(rc,
-                                   ui_bottom_app_bar_base_destroy(bar->base));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_bottom_app_bar_base_destroy(bar->base));
   C_MULTIPLATFORM_FREE(bar);
   return rc;
 }
@@ -481,9 +470,7 @@ ui_error_t md3_tabs_destroy(struct md3_tabs *tabs) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (tabs->base) {
-    rc = ui_error_coalesce_destroy(rc, ui_tabs_base_destroy(tabs->base));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_tabs_base_destroy(tabs->base));
   C_MULTIPLATFORM_FREE(tabs);
   return rc;
 }

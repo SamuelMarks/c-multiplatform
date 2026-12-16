@@ -89,14 +89,10 @@ cleanup:
   if (linked) {
     if (prev_tail) {
       prev_tail->next = node->next;
-      if (engine->tail == node) {
-        engine->tail = prev_tail;
-      }
+      engine->tail = prev_tail;
     } else {
       engine->head = node->next;
-      if (engine->tail == node) {
-        engine->tail = NULL;
-      }
+      engine->tail = NULL;
     }
   }
   if (node != NULL) {
@@ -197,7 +193,7 @@ ui_error_t ui_tick_engine_schedule(struct ui_tick_engine *engine,
   return ui_tick_engine_enqueue(engine, callback, NULL, user_data);
 }
 
-/**
+/*
  * @brief Processes all scheduled tasks in the queue.
  *
  * @param engine The engine to tick.
@@ -244,7 +240,7 @@ ui_error_t ui_tick_engine_tick(struct ui_tick_engine *engine) {
   return tick_rc;
 }
 
-/**
+/*
  * @brief Registers an optional UI dirty-mark callback invoked whenever a task
  * is scheduled onto the tick engine.
  *

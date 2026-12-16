@@ -7,12 +7,12 @@
 #include "../include/ui_error.h"
 /* clang-format on */
 
-extern ui_error_t ui_test_font_manager_coverage_in_src(void);
+extern ui_error_t test_ui_font_manager_coverage_in_src(void);
 
 extern int g_malloc_fail_countdown;
 #ifdef UI_TEST_MOCK_ALLOC
 extern int g_mock_font_fseek_fail;
-#if defined(__APPLE__)
+#if defined(__APPLE__) && (defined(__clang__) || defined(__BLOCKS__))
 extern int g_mock_macos_font_cfname_fail;
 extern int g_mock_macos_font_desc_fail;
 extern int g_mock_macos_font_font_fail;
@@ -228,7 +228,7 @@ int main(void) {
   test_oom();
   run_font_methods_coverage();
 
-  ui_test_font_manager_coverage_in_src();
+  test_ui_font_manager_coverage_in_src();
 
   /* Test valid file load and macOS system font provider branches */
   {
@@ -253,7 +253,8 @@ int main(void) {
     ui_font_provider_load_system_font(f_mgr, "monospace", 400, 0, &f_loaded);
     ui_font_provider_load_system_font(f_mgr, "CustomNonGeneric", 400, 0,
                                       &f_loaded);
-#if defined(__APPLE__) && defined(UI_TEST_MOCK_ALLOC)
+#if defined(__APPLE__) && (defined(__clang__) || defined(__BLOCKS__)) &&       \
+    defined(UI_TEST_MOCK_ALLOC)
     g_mock_macos_font_cfname_fail = 1;
     ui_font_provider_load_system_font(f_mgr, "sans-serif", 400, 0, &f_loaded);
     g_mock_macos_font_cfname_fail = 0;

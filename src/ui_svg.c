@@ -21,11 +21,10 @@ int g_mock_svg_point_in_triangle_fail = 0;
 /** @cond */
 #define UI_SVG_ABS(x) ((x) < 0.0f ? -(x) : (x))
 /** @endcond */
-
 /**
- * @brief skip_whitespace_and_commas.
- * @param ptr Parameter ptr.
- * @return Return value.
+ * @brief Advances `*ptr` past ASCII whitespace and comma delimiters.
+ * @param ptr Non-NULL pointer to current SVG path/attribute cursor.
+ * @return UI_ERROR_NONE on success, or an error code.
  */
 static ui_error_t skip_whitespace_and_commas(const char **ptr) {
   if (!ptr || !*ptr) {
@@ -118,7 +117,7 @@ static ui_error_t reflect_point(struct ui_svg_point *out_p,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_svg_path_init.
  * @param path Parameter path.
  * @return Return value.
@@ -133,7 +132,7 @@ ui_error_t ui_svg_path_init(struct ui_svg_path *path) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_svg_path_destroy.
  * @param path Parameter path.
  * @return Return value.
@@ -150,7 +149,7 @@ ui_error_t ui_svg_path_destroy(struct ui_svg_path *path) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_svg_path_parse.
  * @param path Parameter path.
  * @param d_attr Parameter d_attr.
@@ -411,7 +410,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief ui_svg_flattened_path_init.
  * @param path Parameter path.
  * @return Return value.
@@ -425,7 +424,7 @@ ui_error_t ui_svg_flattened_path_init(struct ui_svg_flattened_path *path) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_svg_flattened_path_destroy.
  * @param path Parameter path.
  * @return Return value.
@@ -448,7 +447,7 @@ ui_error_t ui_svg_flattened_path_destroy(struct ui_svg_flattened_path *path) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_svg_geometry_init.
  * @param geom Parameter geom.
  * @return Return value.
@@ -465,7 +464,7 @@ ui_error_t ui_svg_geometry_init(struct ui_svg_geometry *geom) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_svg_geometry_destroy.
  * @param geom Parameter geom.
  * @return Return value.
@@ -755,7 +754,7 @@ static ui_error_t arc_to_lines(struct ui_svg_subpath *subpath,
   return append_point(subpath, p.x, p.y);
 }
 
-/**
+/*
  * @brief ui_svg_path_flatten.
  * @param flattened Parameter flattened.
  * @param path Parameter path.
@@ -983,7 +982,7 @@ static ui_error_t is_point_in_triangle(struct ui_svg_point p,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Tessellates a flattened SVG path into triangle fill geometry.
  * @param geom Output geometry receiving vertices and triangle indices.
  * @param flattened Flattened path to tessellate.
@@ -1140,7 +1139,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Tessellates a flattened SVG path into stroke quad geometry.
  * @param geom Output geometry receiving vertices and triangle indices.
  * @param flattened Flattened path to stroke.

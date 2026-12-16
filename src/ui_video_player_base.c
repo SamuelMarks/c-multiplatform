@@ -6,7 +6,7 @@
 #include "ui_video_player_base.h"
 /* clang-format on */
 
-/**
+/*
  * @brief ui_video_player_base_init.
  * @param player Parameter player.
  * @param component Parameter component.
@@ -32,7 +32,7 @@ ui_error_t ui_video_player_base_init(struct ui_video_player_base *player,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Toggles play/pause state on a video player base instance.
  * @param player Video player base pointer.
  * @return UI_ERROR_NONE.
@@ -45,7 +45,7 @@ ui_video_player_base_toggle_play(struct ui_video_player_base *player) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_video_player_base_seek.
  * @param player Parameter player.
  * @param time Parameter time.
@@ -64,7 +64,7 @@ ui_error_t ui_video_player_base_seek(struct ui_video_player_base *player,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Clamps and sets playback volume on a video player base instance.
  * @param player Video player base pointer.
  * @param volume Target volume in [0.0, 1.0].
@@ -83,7 +83,7 @@ ui_error_t ui_video_player_base_set_volume(struct ui_video_player_base *player,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Toggles fullscreen state on a video player base instance.
  * @param player Video player base pointer.
  * @return UI_ERROR_NONE.
@@ -96,7 +96,7 @@ ui_video_player_base_toggle_fullscreen(struct ui_video_player_base *player) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_video_player_base_bind_src.
  * @param widget Parameter widget.
  * @param signal Parameter signal.

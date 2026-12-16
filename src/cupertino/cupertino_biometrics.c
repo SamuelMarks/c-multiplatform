@@ -31,18 +31,17 @@ static ui_error_t mock_dialog_base_create(struct ui_dialog_base **out_dialog) {
 /** @cond */
 #define ui_dialog_base_create mock_dialog_base_create
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_dialog_base_destroy.
  * @param dialog Dialog base pointer.
  * @return UI_ERROR_NONE on success, or mocked error code.
  */
 static ui_error_t mock_dialog_base_destroy(struct ui_dialog_base *dialog) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_cupertino_biometrics_mock_dialog_destroy_fail) {
-    (ui_dialog_base_destroy)(dialog);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_dialog_base_destroy)(dialog);
+  return ui_error_coalesce_destroy(mock_rc, (ui_dialog_base_destroy)(dialog));
 }
 #undef ui_dialog_base_destroy
 /** @cond */

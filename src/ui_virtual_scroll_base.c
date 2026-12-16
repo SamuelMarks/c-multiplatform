@@ -60,7 +60,7 @@ struct ui_virtual_scroll_base {
   struct ui_computed *data_signal;    /**< data_signal */
 };
 
-/**
+/*
  * @brief Creates a virtual scroll base instance.
  * @param out_virtual_scroll Pointer to receive the virtual scroll base.
  * @param config Pointer to the configuration for the virtual scroll.
@@ -97,7 +97,7 @@ ui_error_t ui_virtual_scroll_base_create(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Destroys a virtual scroll base instance.
  * @param vs The virtual scroll instance to destroy.
  * @return UI_ERROR_NONE on success, or an error code on failure.
@@ -120,7 +120,7 @@ ui_error_t ui_virtual_scroll_base_destroy(struct ui_virtual_scroll_base *vs) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets the number of items in the virtual scroll view.
  * @param vs The virtual scroll instance.
  * @param count The number of items.
@@ -156,7 +156,7 @@ ui_virtual_scroll_base_set_item_count(struct ui_virtual_scroll_base *vs,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Sets the viewport size for the virtual scroll view.
  * @param vs The virtual scroll instance.
  * @param width The width of the viewport.
@@ -180,7 +180,7 @@ ui_virtual_scroll_base_set_viewport_size(struct ui_virtual_scroll_base *vs,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Gets the total height of all items in the virtual scroll view.
  * @param vs The virtual scroll instance.
  * @param out_height Pointer to receive the total height.
@@ -284,7 +284,7 @@ static void write_visible_range(const struct ui_virtual_scroll_base *vs,
   *out_offset_y = offset_y;
 }
 
-/**
+/*
  * @brief Gets the visible range of items based on scroll position.
  * @param vs The virtual scroll instance.
  * @param scroll_y The current vertical scroll position.
@@ -304,7 +304,7 @@ ui_error_t ui_virtual_scroll_base_get_visible_range(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Renders the virtual scroll view for a given scroll position.
  * @param vs The virtual scroll instance.
  * @param scroll_y The current vertical scroll position.
@@ -435,13 +435,13 @@ ui_error_t ui_virtual_scroll_base_render(struct ui_virtual_scroll_base *vs,
   return UI_ERROR_NONE;
 
 cleanup:
-  if (new_active_node && !new_active_node->parent) {
+  if (new_active_node) {
     rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(new_active_node));
   }
   return rc;
 }
 
-/**
+/*
  * @brief Mounts the virtual scroll onto a container DOM node.
  * @param vs The virtual scroll instance.
  * @param container The container DOM node.
@@ -456,7 +456,7 @@ ui_error_t ui_virtual_scroll_base_mount(struct ui_virtual_scroll_base *vs,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Binds a data signal to the virtual scroll instance.
  * @param widget The virtual scroll base widget.
  * @param signal The computed signal.

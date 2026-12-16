@@ -116,7 +116,7 @@ static ui_error_t search_bar_cva_set_disabled_state(void *component,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_search_bar_base_init.
  * @param search_bar Parameter search_bar.
  * @param component Parameter component.
@@ -144,7 +144,7 @@ ui_error_t ui_search_bar_base_init(struct ui_search_bar_base *search_bar,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_search_bar_base_set_query.
  * @param search_bar Parameter search_bar.
  * @param query Parameter query.
@@ -184,7 +184,7 @@ ui_error_t ui_search_bar_base_set_query(struct ui_search_bar_base *search_bar,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_search_bar_base_set_loading.
  * @param search_bar Parameter search_bar.
  * @param is_loading Parameter is_loading.
@@ -199,7 +199,7 @@ ui_error_t ui_search_bar_base_set_loading(struct ui_search_bar_base *search_bar,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_search_bar_base_cleanup.
  * @param search_bar Parameter search_bar.
  * @return Return value.

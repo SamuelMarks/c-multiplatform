@@ -447,9 +447,37 @@ TEST test_tab_scaffold_oom_simulation(void) {
   PASS();
 }
 
+TEST test_tab_scaffold_set_same_owned_controller(void) {
+  struct cupertino_tab_scaffold_descriptor desc;
+  struct cupertino_tab_scaffold *scaffold = NULL;
+  struct cupertino_tab_controller *existing_ctrl = NULL;
+  struct ui_engine *dummy_engine = (struct ui_engine *)0x1234;
+  ui_error_t rc;
+
+  memset(&desc, 0, sizeof(desc));
+  rc = cupertino_tab_scaffold_create(dummy_engine, &desc, &scaffold);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  ASSERT(scaffold != NULL);
+
+  rc = cupertino_tab_scaffold_get_controller(scaffold, &existing_ctrl);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  ASSERT(existing_ctrl != NULL);
+
+  rc = cupertino_tab_scaffold_set_controller(scaffold, existing_ctrl);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+
+  rc = cupertino_tab_scaffold_destroy(scaffold);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  rc = cupertino_tab_controller_destroy(existing_ctrl);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+
+  PASS();
+}
+
 SUITE(cupertino_tab_scaffold_suite) {
   RUN_TEST(test_tab_controller_lifecycle);
   RUN_TEST(test_tab_scaffold_lifecycle_and_views);
+  RUN_TEST(test_tab_scaffold_set_same_owned_controller);
   RUN_TEST(test_tab_scaffold_oom_simulation);
 }
 

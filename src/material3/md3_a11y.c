@@ -277,10 +277,8 @@ ui_error_t md3_announcer_destroy(struct md3_announcer *announcer) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (announcer->base) {
-    rc = ui_error_coalesce_destroy(rc,
-                                   ui_live_announcer_destroy(announcer->base));
-  }
+  rc =
+      ui_error_coalesce_destroy(rc, ui_live_announcer_destroy(announcer->base));
   C_MULTIPLATFORM_FREE(announcer);
   return rc;
 }

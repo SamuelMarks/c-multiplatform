@@ -40,35 +40,23 @@ static ui_error_t mock_rte_set_default_style(struct ui_component *comp,
 /** @cond */
 #define ui_component_set_default_style mock_rte_set_default_style
 /** @endcond */
-
-/**
- * @brief mock_rte_component_destroy.
- * @param comp Parameter comp.
- * @return Return value.
- */
 static ui_error_t mock_rte_component_destroy(struct ui_component *comp) {
-  ui_error_t rc = (ui_component_destroy)(comp);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_rte_mock_destroy_fail != 0) {
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 #undef ui_component_destroy
 /** @cond */
 #define ui_component_destroy mock_rte_component_destroy
 /** @endcond */
-
-/**
- * @brief mock_rte_dom_node_destroy.
- * @param node Parameter node.
- * @return Return value.
- */
 static ui_error_t mock_rte_dom_node_destroy(struct ui_dom_node *node) {
-  ui_error_t rc = (ui_dom_node_destroy)(node);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_rte_mock_node_destroy_fail != 0) {
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_dom_node_destroy)(node));
 }
 #undef ui_dom_node_destroy
 /** @cond */
@@ -111,11 +99,6 @@ struct ui_rich_text_editor_base {
  * \param rte The rich text editor component.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
-/**
- * @brief trigger_cva_change.
- * @param rte Parameter rte.
- * @return Return value.
- */
 static ui_error_t trigger_cva_change(struct ui_rich_text_editor_base *rte) {
   if (rte->cva_on_change) {
     union ui_signal_payload payload;
@@ -131,11 +114,6 @@ static ui_error_t trigger_cva_change(struct ui_rich_text_editor_base *rte) {
  * \param rte The rich text editor component.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
-/**
- * @brief trigger_cva_touched.
- * @param rte Parameter rte.
- * @return Return value.
- */
 static ui_error_t trigger_cva_touched(struct ui_rich_text_editor_base *rte) {
   if (rte->cva_on_touched) {
     return rte->cva_on_touched(rte->cva_on_touched_user_data);
@@ -149,12 +127,6 @@ static ui_error_t trigger_cva_touched(struct ui_rich_text_editor_base *rte) {
  * \param component The component.
  * \param value The new value (expected as a string pointer).
  * \return UI_ERROR_NONE on success, or an appropriate error code.
- */
-/**
- * @brief rte_cva_write_value.
- * @param component Parameter component.
- * @param value Parameter value.
- * @return Return value.
  */
 static ui_error_t rte_cva_write_value(void *component,
                                       union ui_signal_payload value) {
@@ -203,13 +175,6 @@ static ui_error_t rte_cva_write_value(void *component,
  * \param user_data Opaque pointer for the callback.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
-/**
- * @brief rte_cva_register_on_change.
- * @param component Parameter component.
- * @param callback Parameter callback.
- * @param user_data Parameter user_data.
- * @return Return value.
- */
 static ui_error_t rte_cva_register_on_change(
     void *component,
     ui_error_t (*callback)(union ui_signal_payload new_value, void *user_data),
@@ -231,13 +196,6 @@ static ui_error_t rte_cva_register_on_change(
  * \param user_data Opaque pointer for the callback.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
  */
-/**
- * @brief rte_cva_register_on_touched.
- * @param component Parameter component.
- * @param callback Parameter callback.
- * @param user_data Parameter user_data.
- * @return Return value.
- */
 static ui_error_t rte_cva_register_on_touched(
     void *component, ui_error_t (*callback)(void *user_data), void *user_data) {
   struct ui_rich_text_editor_base *rte =
@@ -255,12 +213,6 @@ static ui_error_t rte_cva_register_on_touched(
  * \param component The component.
  * \param is_disabled Non-zero if disabled.
  * \return UI_ERROR_NONE on success, or an appropriate error code.
- */
-/**
- * @brief rte_cva_set_disabled_state.
- * @param component Parameter component.
- * @param is_disabled Parameter is_disabled.
- * @return Return value.
  */
 static ui_error_t rte_cva_set_disabled_state(void *component, int is_disabled) {
   struct ui_rich_text_editor_base *rte =
@@ -287,7 +239,7 @@ static ui_error_t rte_cva_set_disabled_state(void *component, int is_disabled) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Creates a new unstyled rich text editor base component.
  *
  * \param out_rte Pointer to receive the allocated component.
@@ -387,7 +339,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a rich text editor base component.
  *
  * @param rte The component to destroy.
@@ -416,7 +368,7 @@ ui_rich_text_editor_base_destroy(struct ui_rich_text_editor_base *rte) {
   return rc;
 }
 
-/**
+/*
  * \brief Gets the underlying component instance.
  *
  * \param rte The rich text editor component.
@@ -433,7 +385,7 @@ ui_rich_text_editor_base_get_component(struct ui_rich_text_editor_base *rte,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Handles text insertion, updating the AST and caret position.
  *
  * \param rte The rich text editor component.
@@ -490,7 +442,7 @@ ui_rich_text_editor_base_insert_text(struct ui_rich_text_editor_base *rte,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Maps screen coordinates to an exact caret position.
  *
  * \param rte The rich text editor component.
@@ -505,7 +457,7 @@ ui_error_t ui_rich_text_editor_base_set_caret_from_point(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Performs an undo operation.
  *
  * \param rte The rich text editor component.
@@ -517,7 +469,7 @@ ui_error_t ui_rich_text_editor_base_undo(struct ui_rich_text_editor_base *rte) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Performs a redo operation.
  *
  * \param rte The rich text editor component.
@@ -529,7 +481,7 @@ ui_error_t ui_rich_text_editor_base_redo(struct ui_rich_text_editor_base *rte) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Starts IME composition.
  *
  * \param rte The rich text editor component.
@@ -542,7 +494,7 @@ ui_rich_text_editor_base_ime_start(struct ui_rich_text_editor_base *rte) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Updates IME composition.
  *
  * \param rte The rich text editor component.
@@ -557,7 +509,7 @@ ui_rich_text_editor_base_ime_update(struct ui_rich_text_editor_base *rte,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Ends IME composition, confirming the final text.
  *
  * \param rte The rich text editor component.

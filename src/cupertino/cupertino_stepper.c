@@ -47,7 +47,6 @@ static ui_error_t mock_spin_button_base_set_min(struct ui_spin_button_base *sb,
 /** @cond */
 #define ui_spin_button_base_set_min mock_spin_button_base_set_min
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_spin_button_base_set_max.
  * @param sb Spin button base pointer.
@@ -65,7 +64,6 @@ static ui_error_t mock_spin_button_base_set_max(struct ui_spin_button_base *sb,
 /** @cond */
 #define ui_spin_button_base_set_max mock_spin_button_base_set_max
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_spin_button_base_set_step.
  * @param sb Spin button base pointer.
@@ -83,7 +81,6 @@ static ui_error_t mock_spin_button_base_set_step(struct ui_spin_button_base *sb,
 /** @cond */
 #define ui_spin_button_base_set_step mock_spin_button_base_set_step
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_spin_button_base_set_value.
  * @param sb Spin button base pointer.
@@ -101,7 +98,6 @@ mock_spin_button_base_set_value(struct ui_spin_button_base *sb, double val) {
 /** @cond */
 #define ui_spin_button_base_set_value mock_spin_button_base_set_value
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_spin_button_base_destroy.
  * @param sb Spin button base pointer.
@@ -109,17 +105,16 @@ mock_spin_button_base_set_value(struct ui_spin_button_base *sb, double val) {
  */
 static ui_error_t
 mock_spin_button_base_destroy(struct ui_spin_button_base *sb) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_cupertino_stepper_mock_destroy_fail) {
-    (ui_spin_button_base_destroy)(sb);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_spin_button_base_destroy)(sb);
+  return ui_error_coalesce_destroy(mock_rc, (ui_spin_button_base_destroy)(sb));
 }
 #undef ui_spin_button_base_destroy
 /** @cond */
 #define ui_spin_button_base_destroy mock_spin_button_base_destroy
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_spin_button_base_increment.
  * @param sb Spin button base pointer.
@@ -136,7 +131,6 @@ mock_spin_button_base_increment(struct ui_spin_button_base *sb) {
 /** @cond */
 #define ui_spin_button_base_increment mock_spin_button_base_increment
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_spin_button_base_decrement.
  * @param sb Spin button base pointer.
@@ -153,7 +147,6 @@ mock_spin_button_base_decrement(struct ui_spin_button_base *sb) {
 /** @cond */
 #define ui_spin_button_base_decrement mock_spin_button_base_decrement
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_spin_button_base_set_disabled.
  * @param sb Spin button base pointer.
@@ -172,7 +165,6 @@ mock_spin_button_base_set_disabled(struct ui_spin_button_base *sb,
 /** @cond */
 #define ui_spin_button_base_set_disabled mock_spin_button_base_set_disabled
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_spin_button_base_on_tick.
  * @param sb Spin button base pointer.
@@ -192,7 +184,12 @@ static ui_error_t mock_spin_button_base_on_tick(struct ui_spin_button_base *sb,
 /** @endcond */
 #endif
 
-/** @brief cupertino_stepper_cva_write_value function. */
+/**
+ * @brief cupertino_stepper_cva_write_value function.
+ * @param component Parameter `component`.
+ * @param value Parameter `value`.
+ * @return Result of `cupertino_stepper_cva_write_value` (`ui_error_t`).
+ */
 static ui_error_t
 cupertino_stepper_cva_write_value(void *component,
                                   union ui_signal_payload value) {
@@ -206,7 +203,12 @@ cupertino_stepper_cva_write_value(void *component,
   return cupertino_stepper_set_value(stepper, (double)value.float_val);
 }
 
-/** @brief cupertino_stepper_cva_set_disabled_state function. */
+/**
+ * @brief cupertino_stepper_cva_set_disabled_state function.
+ * @param component Parameter `component`.
+ * @param is_disabled Parameter `is_disabled`.
+ * @return Result of `cupertino_stepper_cva_set_disabled_state` (`ui_error_t`).
+ */
 static ui_error_t
 cupertino_stepper_cva_set_disabled_state(void *component,
                                          ui_bool_t is_disabled) {

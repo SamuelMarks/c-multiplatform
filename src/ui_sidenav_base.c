@@ -45,7 +45,6 @@ static ui_error_t mock_sidenav_backdrop_process_event(
 /** @cond */
 #define ui_backdrop_process_event mock_sidenav_backdrop_process_event
 /** @endcond */
-
 /**
  * @brief mock_sidenav_set_style.
  * @param comp Component.
@@ -66,41 +65,38 @@ static ui_error_t mock_sidenav_set_style(struct ui_component *comp,
 /** @cond */
 #define ui_component_set_default_style mock_sidenav_set_style
 /** @endcond */
-
 /**
  * @brief mock_sidenav_backdrop_destroy.
  * @param backdrop Backdrop.
  * @return Return value.
  */
 static ui_error_t mock_sidenav_backdrop_destroy(struct ui_backdrop *backdrop) {
-  ui_error_t rc = (ui_backdrop_destroy)(backdrop);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_sidenav_mock_backdrop_destroy_fail != 0) {
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_backdrop_destroy)(backdrop));
 }
 #undef ui_backdrop_destroy
 /** @cond */
 #define ui_backdrop_destroy mock_sidenav_backdrop_destroy
 /** @endcond */
-
 /**
  * @brief mock_sidenav_comp_destroy.
  * @param comp Component.
  * @return Return value.
  */
 static ui_error_t mock_sidenav_comp_destroy(struct ui_component *comp) {
-  ui_error_t rc = (ui_component_destroy)(comp);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_sidenav_mock_comp_destroy_fail != 0) {
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 #undef ui_component_destroy
 /** @cond */
 #define ui_component_destroy mock_sidenav_comp_destroy
 /** @endcond */
-
 /**
  * @brief mock_sidenav_remove_attr.
  * @param node Node.
@@ -121,7 +117,6 @@ static ui_error_t mock_sidenav_remove_attr(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_remove_attribute mock_sidenav_remove_attr
 /** @endcond */
-
 /**
  * @brief mock_sidenav_remove_child.
  * @param parent Parent.
@@ -142,7 +137,6 @@ static ui_error_t mock_sidenav_remove_child(struct ui_dom_node *parent,
 /** @cond */
 #define ui_dom_node_remove_child mock_sidenav_remove_child
 /** @endcond */
-
 /**
  * @brief mock_sidenav_append_child.
  * @param parent Parent.
@@ -282,11 +276,6 @@ struct ui_sidenav_base {
  * \param sidenav The sidenav component.
  * \return UI_ERROR_NONE on success.
  */
-/**
- * @brief update_dom_state.
- * @param sidenav Parameter sidenav.
- * @return Return value.
- */
 static ui_error_t update_dom_state(struct ui_sidenav_base *sidenav) {
   const char *mode_str = "over";
   const char *pos_str = "start";
@@ -375,11 +364,6 @@ static ui_error_t update_dom_state(struct ui_sidenav_base *sidenav) {
  * \param sidenav The sidenav component.
  * \return UI_ERROR_NONE on success.
  */
-/**
- * @brief mount_backdrop.
- * @param sidenav Parameter sidenav.
- * @return Return value.
- */
 static ui_error_t mount_backdrop(struct ui_sidenav_base *sidenav) {
   ui_error_t rc = UI_ERROR_NONE;
   struct ui_component *b_comp = NULL;
@@ -446,11 +430,6 @@ cleanup:
  * \param sidenav The sidenav component.
  * \return UI_ERROR_NONE on success.
  */
-/**
- * @brief unmount_backdrop.
- * @param sidenav Parameter sidenav.
- * @return Return value.
- */
 static ui_error_t unmount_backdrop(struct ui_sidenav_base *sidenav) {
   if (sidenav->director && sidenav->backdrop_overlay) {
     ui_error_t rc = ui_overlay_director_unmount(sidenav->director,
@@ -492,14 +471,14 @@ static ui_error_t sidenav_remove_child_destroy(struct ui_dom_node *parent,
 static ui_error_t
 sidenav_detach_slot_children_destroy(struct ui_dom_node *slot) {
   ui_error_t rc = UI_ERROR_NONE;
-  while (slot && slot->first_child != NULL) {
+  while (slot->first_child != NULL) {
     rc = ui_error_coalesce_destroy(
         rc, sidenav_remove_child_destroy(slot, slot->first_child));
   }
   return rc;
 }
 
-/**
+/*
  * \brief Creates a new sidenav base component.
  * \param out_sidenav Pointer to store the created component.
  * \return UI_ERROR_NONE on success.
@@ -611,7 +590,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * \brief Destroys a sidenav base component.
  * \param sidenav The component to destroy.
  * \return UI_ERROR_NONE on success.
@@ -635,11 +614,11 @@ ui_error_t ui_sidenav_base_destroy(struct ui_sidenav_base *sidenav) {
   rc = ui_error_coalesce_destroy(
       rc, sidenav_detach_slot_children_destroy(sidenav->main_node));
 
-  if (sidenav->drawer_node && !sidenav->drawer_node->parent) {
+  if (!sidenav->drawer_node->parent) {
     rc = ui_error_coalesce_destroy(rc,
                                    ui_dom_node_destroy(sidenav->drawer_node));
   }
-  if (sidenav->main_node && !sidenav->main_node->parent) {
+  if (!sidenav->main_node->parent) {
     rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(sidenav->main_node));
   }
 
@@ -648,21 +627,16 @@ ui_error_t ui_sidenav_base_destroy(struct ui_sidenav_base *sidenav) {
         rc, ui_component_destroy(sidenav->backdrop_component));
     sidenav->backdrop_component = NULL;
   }
-  if (sidenav->backdrop_logic) {
-    rc = ui_error_coalesce_destroy(
-        rc, ui_backdrop_destroy(sidenav->backdrop_logic));
-    sidenav->backdrop_logic = NULL;
-  }
-  if (sidenav->component) {
-    rc =
-        ui_error_coalesce_destroy(rc, ui_component_destroy(sidenav->component));
-    sidenav->component = NULL;
-  }
+  rc = ui_error_coalesce_destroy(rc,
+                                 ui_backdrop_destroy(sidenav->backdrop_logic));
+  sidenav->backdrop_logic = NULL;
+  rc = ui_error_coalesce_destroy(rc, ui_component_destroy(sidenav->component));
+  sidenav->component = NULL;
   C_MULTIPLATFORM_FREE(sidenav);
   return rc;
 }
 
-/**
+/*
  * \brief Sets the mode of the sidenav.
  * \param sidenav The sidenav component.
  * \param mode The mode to set.
@@ -689,7 +663,7 @@ ui_error_t ui_sidenav_base_set_mode(struct ui_sidenav_base *sidenav,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Sets the position of the sidenav.
  * \param sidenav The sidenav component.
  * \param position The position to set.
@@ -703,7 +677,7 @@ ui_error_t ui_sidenav_base_set_position(struct ui_sidenav_base *sidenav,
   return update_dom_state(sidenav);
 }
 
-/**
+/*
  * \brief Sets the drawer content component.
  * \param sidenav The sidenav component.
  * \param content The drawer content component.
@@ -724,7 +698,7 @@ ui_error_t ui_sidenav_base_set_drawer_content(struct ui_sidenav_base *sidenav,
   return rc;
 }
 
-/**
+/*
  * \brief Sets the main content component.
  * \param sidenav The sidenav component.
  * \param content The main content component.
@@ -745,7 +719,7 @@ ui_error_t ui_sidenav_base_set_main_content(struct ui_sidenav_base *sidenav,
   return rc;
 }
 
-/**
+/*
  * \brief Sets whether the sidenav is open.
  * \param sidenav The sidenav component.
  * \param is_open 1 to open, 0 to close.
@@ -779,7 +753,7 @@ ui_error_t ui_sidenav_base_set_open(struct ui_sidenav_base *sidenav,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Checks if the sidenav is open.
  * \param sidenav The sidenav component.
  * \param out_is_open Pointer to store the result.
@@ -793,7 +767,7 @@ ui_error_t ui_sidenav_base_is_open(const struct ui_sidenav_base *sidenav,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Sets the overlay director.
  * \param sidenav The sidenav component.
  * \param director The overlay director.
@@ -813,7 +787,7 @@ ui_sidenav_base_set_overlay_director(struct ui_sidenav_base *sidenav,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Sets the on close callback.
  * \param sidenav The sidenav component.
  * \param on_close The callback function.
@@ -830,7 +804,7 @@ ui_error_t ui_sidenav_base_set_on_close(struct ui_sidenav_base *sidenav,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Processes an event for the sidenav.
  * \param sidenav The sidenav component.
  * \param event The event to process.
@@ -877,7 +851,7 @@ ui_error_t ui_sidenav_base_process_event(struct ui_sidenav_base *sidenav,
 
   return UI_ERROR_NONE;
 }
-/**
+/*
  * \brief Gets the base component for the sidenav.
  * \param sidenav The sidenav component.
  * \param out_component Pointer to store the component.
@@ -892,7 +866,7 @@ ui_error_t ui_sidenav_base_get_component(struct ui_sidenav_base *sidenav,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Binds the active index to a signal.
  * \param widget The sidenav component.
  * \param signal The signal to bind.

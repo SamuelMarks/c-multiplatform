@@ -23,20 +23,66 @@ int g_chart_signal_destroy_mock_fail = 0;
  * @return Return value.
  */
 static ui_error_t mock_chart_signal_destroy(ui_signal_t *signal) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_chart_signal_destroy_mock_fail == 1) {
-    (ui_signal_destroy)(signal);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_signal_destroy)(signal);
+  return ui_error_coalesce_destroy(mock_rc, (ui_signal_destroy)(signal));
 }
 #undef ui_signal_destroy
 /** @cond */
 #define ui_signal_destroy mock_chart_signal_destroy
 /** @endcond */
+
+/**
+ * @brief Mock wrapper for ui_arena_alloc.
+ * @param arena Arena handle.
+ * @param size Allocation size.
+ * @param align Alignment.
+ * @param out_ptr Output pointer.
+ * @return UI_ERROR_NONE or simulated OOM.
+ */
+static ui_error_t mock_chart_arena_alloc(struct ui_arena *arena, size_t size,
+                                         size_t align, void **out_ptr) {
+  void *dummy = C_MULTIPLATFORM_MALLOC(1);
+  if (!dummy) {
+    return UI_ERROR_OUT_OF_MEMORY;
+  }
+  C_MULTIPLATFORM_FREE(dummy);
+  return (ui_arena_alloc)(arena, size, align, out_ptr);
+}
+/** @cond */
+#define ui_arena_alloc mock_chart_arena_alloc
+/** @endcond */
+
+/**
+ * @brief Mock wrapper for ui_signal_create.
+ * @param arena Arena handle.
+ * @param initial Initial payload.
+ * @param type Payload type.
+ * @param eq Equality function.
+ * @param dtor Destructor function.
+ * @param mode Threading mode.
+ * @param out_sig Output signal pointer.
+ * @return UI_ERROR_NONE or simulated OOM.
+ */
+static ui_error_t mock_chart_signal_create(
+    struct ui_arena *arena, union ui_signal_payload initial,
+    enum ui_signal_type type, ui_equality_fn eq, ui_destructor_fn dtor,
+    enum ui_signal_mode mode, ui_signal_t **out_sig) {
+  void *dummy = C_MULTIPLATFORM_MALLOC(1);
+  if (!dummy) {
+    return UI_ERROR_OUT_OF_MEMORY;
+  }
+  C_MULTIPLATFORM_FREE(dummy);
+  return (ui_signal_create)(arena, initial, type, eq, dtor, mode, out_sig);
+}
+/** @cond */
+#define ui_signal_create mock_chart_signal_create
+/** @endcond */
 #endif
 
 /**
- * @struct ui_chart_base
  * @struct ui_chart_base
  * @brief Internal representation of a chart base component.
  */
@@ -67,7 +113,7 @@ static ui_error_t void_equality(union ui_signal_payload a,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_chart_base_create.
  * @param arena Parameter arena.
  * @param coord_system Parameter coord_system.
@@ -87,16 +133,6 @@ ui_error_t ui_chart_base_create(struct ui_arena *arena,
   }
 
   rc = ui_arena_alloc(arena, sizeof(struct ui_chart_base), 8, &ptr);
-#ifdef UI_TEST_MOCK_ALLOC
-  if (rc == UI_ERROR_NONE) {
-    void *dummy = C_MULTIPLATFORM_MALLOC(1);
-    if (!dummy) {
-      rc = UI_ERROR_OUT_OF_MEMORY;
-    } else {
-      C_MULTIPLATFORM_FREE(dummy);
-    }
-  }
-#endif
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
@@ -129,33 +165,15 @@ ui_error_t ui_chart_base_create(struct ui_arena *arena,
   rc = ui_signal_create(arena, initial_payload, UI_SIGNAL_TYPE_POINTER,
                         void_equality, NULL, UI_SIGNAL_MODE_SINGLE_THREADED,
                         &chart->topology_signal);
-#ifdef UI_TEST_MOCK_ALLOC
-  if (rc == UI_ERROR_NONE) {
-    void *dummy = C_MULTIPLATFORM_MALLOC(1);
-    if (!dummy) {
-      rc = UI_ERROR_OUT_OF_MEMORY;
-    } else {
-      C_MULTIPLATFORM_FREE(dummy);
-    }
-  }
-#endif
   if (rc != UI_ERROR_NONE) {
-    goto cleanup;
+    return rc;
   }
 
   *out_chart = chart;
   return UI_ERROR_NONE;
-
-cleanup:
-  if (chart && chart->topology_signal) {
-    rc = ui_error_coalesce_destroy(rc,
-                                   ui_signal_destroy(chart->topology_signal));
-    chart->topology_signal = NULL;
-  }
-  return rc;
 }
 
-/**
+/*
  * @brief ui_chart_base_destroy.
  * @param chart Parameter chart.
  * @return UI_ERROR_NONE on success.
@@ -172,7 +190,7 @@ ui_error_t ui_chart_base_destroy(struct ui_chart_base *chart) {
   return rc;
 }
 
-/**
+/*
  * @brief ui_chart_base_set_x_scale.
  * @param chart Parameter chart.
  * @param config Parameter config.
@@ -191,7 +209,7 @@ ui_chart_base_set_x_scale(struct ui_chart_base *chart,
   return ui_signal_set(chart->topology_signal, payload);
 }
 
-/**
+/*
  * @brief ui_chart_base_set_y_scale.
  * @param chart Parameter chart.
  * @param config Parameter config.
@@ -210,7 +228,7 @@ ui_chart_base_set_y_scale(struct ui_chart_base *chart,
   return ui_signal_set(chart->topology_signal, payload);
 }
 
-/**
+/*
  * @brief ui_chart_base_set_draw_bounds.
  * @param chart Parameter chart.
  * @param bounds Parameter bounds.
@@ -312,7 +330,7 @@ static ui_error_t unscale_value(double pixel,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_chart_base_data_to_pixel.
  * @param chart Parameter chart.
  * @param data_x Parameter data_x.
@@ -363,7 +381,7 @@ ui_error_t ui_chart_base_data_to_pixel(const struct ui_chart_base *chart,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_chart_base_pixel_to_data.
  * @param chart Parameter chart.
  * @param pixel_x Parameter pixel_x.
@@ -420,7 +438,7 @@ ui_error_t ui_chart_base_pixel_to_data(const struct ui_chart_base *chart,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_chart_base_get_topology_signal.
  * @param chart Parameter chart.
  * @param out_signal Parameter out_signal.

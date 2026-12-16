@@ -75,7 +75,7 @@ struct ui_os_color_task {
   struct ui_color_rgb result_color;    /**< Resulting RGB color */
 };
 
-/**
+/*
  * @brief Reactor callback triggered when the file picker completes.
  * @param[in,out] user_data Pointer to the file task context.
  * @return UI_ERROR_NONE on success.
@@ -136,9 +136,7 @@ static ui_error_t ui_os_file_worker(void *user_data) {
   return ui_reactor_wake(reactor);
 
 cleanup:
-  if (task) {
-    C_MULTIPLATFORM_FREE(task);
-  }
+  C_MULTIPLATFORM_FREE(task);
   return rc;
 }
 
@@ -188,13 +186,11 @@ static ui_error_t ui_os_color_worker(void *user_data) {
   return ui_reactor_wake(reactor);
 
 cleanup:
-  if (task) {
-    C_MULTIPLATFORM_FREE(task);
-  }
+  C_MULTIPLATFORM_FREE(task);
   return rc;
 }
 
-/**
+/*
  * @brief Shows a native OS message box (blocking).
  * @param[in] title The dialog title.
  * @param[in] message The dialog message.
@@ -236,7 +232,7 @@ ui_error_t ui_os_dialog_show_message_box(const char *title, const char *message,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Asynchronously opens a native OS file picker.
  * @param[in,out] uploader The file uploader base widget to receive the result.
  * @param[in] config Optional configuration (filters, multi-select).
@@ -284,7 +280,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Asynchronously opens a native OS color picker.
  * @param[in,out] picker The color picker base widget to receive the result.
  * @param[in,out] reactor The reactor to handle the result callback.

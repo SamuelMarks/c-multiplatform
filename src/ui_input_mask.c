@@ -43,13 +43,6 @@ static ui_error_t mock_input_mask_set_on_change(struct ui_input_base *input,
 /** @cond */
 #define ui_input_base_set_on_change mock_input_mask_set_on_change
 /** @endcond */
-
-/**
- * @brief mock_input_mask_get_text.
- * @param input Parameter input.
- * @param out_text Parameter out_text.
- * @return Return value.
- */
 static ui_error_t mock_input_mask_get_text(const struct ui_input_base *input,
                                            const char **out_text) {
   if (g_input_mask_mock_fail == 3) {
@@ -61,13 +54,6 @@ static ui_error_t mock_input_mask_get_text(const struct ui_input_base *input,
 /** @cond */
 #define ui_input_base_get_text mock_input_mask_get_text
 /** @endcond */
-
-/**
- * @brief mock_input_mask_set_text.
- * @param input Parameter input.
- * @param text Parameter text.
- * @return Return value.
- */
 static ui_error_t mock_input_mask_set_text(struct ui_input_base *input,
                                            const char *text) {
   if (g_input_mask_mock_fail == 4) {
@@ -108,13 +94,6 @@ struct ui_input_mask {
  * @param[in,out] user_data Pointer to the input mask context.
  * @return UI_ERROR_NONE on success.
  */
-/**
- * @brief on_input_change.
- * @param input Parameter input.
- * @param text Parameter text.
- * @param user_data Parameter user_data.
- * @return Return value.
- */
 static ui_error_t on_input_change(struct ui_input_base *input, const char *text,
                                   void *user_data) {
   struct ui_input_mask *mask = (struct ui_input_mask *)user_data;
@@ -127,7 +106,7 @@ static ui_error_t on_input_change(struct ui_input_base *input, const char *text,
   return ui_input_mask_process_text(mask, text);
 }
 
-/**
+/*
  * @brief Creates a new input mask context.
  * @param[out] out_mask Pointer to store the created mask context.
  * @return UI_ERROR_NONE on success.
@@ -168,7 +147,7 @@ static ui_error_t input_mask_set_on_change_destroy(struct ui_input_base *input,
   return ui_input_base_set_on_change(input, cb, user_data);
 }
 
-/**
+/*
  * @brief Destroys an input mask context.
  * @param[in,out] mask The mask context to destroy.
  * @return UI_ERROR_NONE on success.
@@ -188,7 +167,7 @@ ui_error_t ui_input_mask_destroy(struct ui_input_mask *mask) {
   return rc;
 }
 
-/**
+/*
  * @brief Binds an input mask to an input base widget.
  * @param[in,out] mask The mask context.
  * @param[in,out] input The input widget to bind to.
@@ -238,7 +217,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Sets the formatting pattern for the input mask.
  * @param[in,out] mask The mask context.
  * @param[in] pattern The mask pattern string (e.g. "999-999-9999").
@@ -265,7 +244,7 @@ ui_error_t ui_input_mask_set_pattern(struct ui_input_mask *mask,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Gets the unformatted raw value entered by the user.
  * @param[in] mask The mask context.
  * @param[out] out_raw Pointer to store the raw value string.
@@ -280,7 +259,7 @@ ui_error_t ui_input_mask_get_raw_value(struct ui_input_mask *mask,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Processes a new text string against the mask pattern.
  * @param[in,out] mask The mask context.
  * @param[in] text The input text string to process.

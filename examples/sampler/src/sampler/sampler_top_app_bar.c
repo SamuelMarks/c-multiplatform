@@ -31,7 +31,7 @@ static sampler_error_t sampler_from_ui_error(ui_error_t u_rc,
                                           : fallback;
 }
 
-/**
+/*
  * @brief Creates a Material 3 Top App Bar DOM node configured for the catalog.
  *
  * @param engine UI engine instance.
@@ -230,7 +230,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Updates the favorite pinned attribute on a top app bar DOM node.
  *
  * @param top_bar_node Top app bar root DOM node.

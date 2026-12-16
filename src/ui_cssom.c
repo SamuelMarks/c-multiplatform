@@ -99,7 +99,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief ui_css_stylesheet_destroy.
  * @param stylesheet Parameter stylesheet.
  * @return Return value.
@@ -236,7 +236,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief ui_css_rule_create.
  * @param type Parameter type.
  * @param out_rule Parameter out_rule.
@@ -276,7 +276,7 @@ ui_error_t ui_css_rule_create(enum ui_css_rule_type type,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_css_selector_destroy.
  * @param sel Parameter sel.
  * @return Return value.
@@ -302,7 +302,7 @@ ui_error_t ui_css_selector_destroy(struct ui_css_selector *sel) {
   return ret_rc;
 }
 
-/**
+/*
  * @brief ui_css_rule_destroy.
  * @param rule Parameter rule.
  * @return Return value.
@@ -326,12 +326,8 @@ ui_error_t ui_css_rule_destroy(struct ui_css_rule *rule) {
   decl = rule->declarations;
   while (decl) {
     next_decl = decl->next;
-    if (decl->property_name) {
-      C_MULTIPLATFORM_FREE(decl->property_name);
-    }
-    if (decl->property_value) {
-      C_MULTIPLATFORM_FREE(decl->property_value);
-    }
+    C_MULTIPLATFORM_FREE(decl->property_name);
+    C_MULTIPLATFORM_FREE(decl->property_value);
     C_MULTIPLATFORM_FREE(decl);
     decl = next_decl;
   }
@@ -377,7 +373,7 @@ ui_error_t ui_css_rule_destroy(struct ui_css_rule *rule) {
   return rc;
 }
 
-/**
+/*
  * @brief ui_css_rule_append_selector.
  * @param rule Parameter rule.
  * @param type Parameter type.
@@ -502,7 +498,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief ui_css_rule_append_declaration.
  * @param rule Parameter rule.
  * @param property_name Parameter property_name.
@@ -1159,12 +1155,11 @@ cleanup:
 }
 
 /**
- * @brief get_selector_specificity.
- * @param sel Parameter sel.
- * @param a Parameter a.
- * @param b Parameter b.
- * @param c Parameter c.
- * @return Return value.
+ * @brief Computes CSS selector specificity tuple `(a, b, c)`.
+ * @param sel Selector node.
+ * @param a Output count of ID selectors.
+ * @param b Output count of class, attribute, and pseudo-class selectors.
+ * @param c Output count of type and pseudo-element selectors.
  */
 static void get_selector_specificity(const struct ui_css_selector *sel, int *a,
                                      int *b, int *c) {
@@ -1556,7 +1551,7 @@ static ui_error_t resolve_rules_recursive(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_css_resolve_style.
  * @param stylesheet Parameter stylesheet.
  * @param node Parameter node.
@@ -1686,7 +1681,7 @@ ui_error_t ui_css_variable_store_destroy(struct ui_css_variable_store *store) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_css_variable_store_set.
  * @param store Parameter store.
  * @param name Parameter name.

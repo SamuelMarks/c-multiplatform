@@ -148,7 +148,7 @@ static ui_error_t sampler_update_pane_visibility(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Creates a new adaptive pane scaffold coordinator.
  * @param type Scaffold layout type.
  * @param out_scaffold Output pointer receiving the created scaffold.
@@ -285,32 +285,30 @@ ui_error_t ui_adaptive_pane_scaffold_base_create(
   return UI_ERROR_NONE;
 
 cleanup:
-  if (scaffold) {
-    if (scaffold->supporting_slot_node &&
-        scaffold->supporting_slot_node->parent == NULL) {
-      rc = ui_error_coalesce_destroy(
-          rc, ui_dom_node_destroy(scaffold->supporting_slot_node));
-      scaffold->supporting_slot_node = NULL;
-    }
-    if (scaffold->secondary_slot_node &&
-        scaffold->secondary_slot_node->parent == NULL) {
-      rc = ui_error_coalesce_destroy(
-          rc, ui_dom_node_destroy(scaffold->secondary_slot_node));
-      scaffold->secondary_slot_node = NULL;
-    }
-    if (scaffold->primary_slot_node &&
-        scaffold->primary_slot_node->parent == NULL) {
-      rc = ui_error_coalesce_destroy(
-          rc, ui_dom_node_destroy(scaffold->primary_slot_node));
-      scaffold->primary_slot_node = NULL;
-    }
+  if (scaffold->supporting_slot_node &&
+      scaffold->supporting_slot_node->parent == NULL) {
     rc = ui_error_coalesce_destroy(
-        rc, ui_adaptive_pane_scaffold_base_destroy(scaffold));
+        rc, ui_dom_node_destroy(scaffold->supporting_slot_node));
+    scaffold->supporting_slot_node = NULL;
   }
+  if (scaffold->secondary_slot_node &&
+      scaffold->secondary_slot_node->parent == NULL) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_dom_node_destroy(scaffold->secondary_slot_node));
+    scaffold->secondary_slot_node = NULL;
+  }
+  if (scaffold->primary_slot_node &&
+      scaffold->primary_slot_node->parent == NULL) {
+    rc = ui_error_coalesce_destroy(
+        rc, ui_dom_node_destroy(scaffold->primary_slot_node));
+    scaffold->primary_slot_node = NULL;
+  }
+  rc = ui_error_coalesce_destroy(
+      rc, ui_adaptive_pane_scaffold_base_destroy(scaffold));
   return rc;
 }
 
-/**
+/*
  * @brief Destroys an adaptive pane scaffold coordinator.
  * @param scaffold Scaffold instance to destroy.
  * @return UI_ERROR_NONE on success, or an error code.

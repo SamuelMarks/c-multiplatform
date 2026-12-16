@@ -8,7 +8,7 @@
 #include <string.h>
 /* clang-format on */
 
-/**
+/*
  * @brief ui_swipe_action_base_init.
  * @param swipe_action Parameter swipe_action.
  * @param component Parameter component.

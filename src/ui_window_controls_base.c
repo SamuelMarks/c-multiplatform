@@ -26,7 +26,6 @@ struct ui_region_rect {
 /** @cond */
 #define UI_MAX_WINDOW_REGIONS 16
 /** @endcond */
-
 /**
  * @struct ui_window_controls_base
  * @struct ui_window_controls_base

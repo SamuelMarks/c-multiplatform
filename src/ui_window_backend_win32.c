@@ -422,7 +422,7 @@ static ui_error_t win32_set_on_dpi_change_callback(struct ui_window_backend* bac
     return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief ui_window_backend_win32_create.
  * @param out_backend Parameter out_backend.
  * @return Return value.
@@ -476,7 +476,7 @@ ui_error_t ui_window_backend_win32_destroy(struct ui_window_backend* backend) {
 #include <stddef.h>
 /* clang-format on */
 
-/**
+/*
  * @brief ui_window_backend_win32_create.
  * @param out_backend Parameter out_backend.
  * @return Return value.

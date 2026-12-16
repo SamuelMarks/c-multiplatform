@@ -24,13 +24,9 @@
 /** @cond */
 #define UI_SPIN_BUTTON_REPEAT_RATE_MS 50.0
 /** @endcond */
-
 /**
  * \brief ui_spin_button_dir enum.
  * \details Spin button continuous scroll directions.
- */
-/**
- * @brief ui_spin_button_dir.
  */
 enum ui_spin_button_dir {
   UI_SPIN_BUTTON_DIR_NONE = 0, /**< No direction */
@@ -70,7 +66,6 @@ static ui_error_t mock_sb_set_attribute(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_set_attribute mock_sb_set_attribute
 /** @endcond */
-
 /**
  * @brief Mock ui_dom_node_remove_attribute for failure testing.
  * @param node DOM node.
@@ -92,7 +87,6 @@ static ui_error_t mock_sb_remove_attribute(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_remove_attribute mock_sb_remove_attribute
 /** @endcond */
-
 /**
  * @brief Mock ui_component_create for failure testing.
  * @param out_comp Output component pointer.
@@ -108,7 +102,6 @@ static ui_error_t mock_sb_component_create(struct ui_component **out_comp) {
 /** @cond */
 #define ui_component_create mock_sb_component_create
 /** @endcond */
-
 /**
  * @brief Mock ui_dom_node_create for failure testing.
  * @param type Node type.
@@ -126,7 +119,6 @@ static ui_error_t mock_sb_node_create(enum ui_dom_node_type type,
 /** @cond */
 #define ui_dom_node_create mock_sb_node_create
 /** @endcond */
-
 /**
  * @brief Mock ui_dom_node_set_tag_name for failure testing.
  * @param node DOM node.
@@ -174,19 +166,11 @@ struct ui_spin_button_base {
   void *cva_on_touched_user_data; /**< cva_on_touched_user_data */
 };
 
-/**
- * \brief Triggers a CVA change event.
- * \param spin_button The component.
- * \return UI_ERROR_NONE on success.
- */
+/* Triggers a CVA change event. */
 static ui_error_t trigger_cva_change(struct ui_spin_button_base *spin_button);
-/**
- * \brief Triggers a CVA touched event.
- * \param spin_button The component.
- * \return UI_ERROR_NONE on success.
- */
+/* Triggers a CVA touched event. */
 static ui_error_t trigger_cva_touched(struct ui_spin_button_base *spin_button);
-/**
+/*
  * \brief Sets the disabled state.
  * \param spin_button The spin button.
  * \param disabled The disabled state.
@@ -202,11 +186,6 @@ ui_spin_button_base_set_disabled(struct ui_spin_button_base *spin_button,
  * \return UI_ERROR_NONE on success.
  */
 static ui_error_t
-/**
- * @brief ui_spin_button_base_update_aria.
- * @param spin_button Parameter spin_button.
- * @return Return value.
- */
 ui_spin_button_base_update_aria(struct ui_spin_button_base *spin_button) {
   char buf[64];
   ui_error_t rc;
@@ -281,12 +260,6 @@ static ui_error_t trigger_cva_touched(struct ui_spin_button_base *spin_button) {
  * \param value The value to write.
  * \return UI_ERROR_NONE on success.
  */
-/**
- * @brief spin_button_cva_write_value.
- * @param component Parameter component.
- * @param value Parameter value.
- * @return Return value.
- */
 static ui_error_t spin_button_cva_write_value(void *component,
                                               union ui_signal_payload value) {
   struct ui_spin_button_base *spin_button =
@@ -310,13 +283,6 @@ static ui_error_t spin_button_cva_write_value(void *component,
  * \param user_data User data for the callback.
  * \return UI_ERROR_NONE on success.
  */
-/**
- * @brief spin_button_cva_register_on_change.
- * @param component Parameter component.
- * @param callback Parameter callback.
- * @param user_data Parameter user_data.
- * @return Return value.
- */
 static ui_error_t spin_button_cva_register_on_change(
     void *component,
     ui_error_t (*callback)(union ui_signal_payload new_value, void *user_data),
@@ -337,13 +303,6 @@ static ui_error_t spin_button_cva_register_on_change(
  * \param user_data User data for the callback.
  * \return UI_ERROR_NONE on success.
  */
-/**
- * @brief spin_button_cva_register_on_touched.
- * @param component Parameter component.
- * @param callback Parameter callback.
- * @param user_data Parameter user_data.
- * @return Return value.
- */
 static ui_error_t spin_button_cva_register_on_touched(
     void *component, ui_error_t (*callback)(void *user_data), void *user_data) {
   struct ui_spin_button_base *spin_button =
@@ -360,12 +319,6 @@ static ui_error_t spin_button_cva_register_on_touched(
  * \param component The spin button.
  * \param is_disabled The disabled state.
  * \return UI_ERROR_NONE on success.
- */
-/**
- * @brief spin_button_cva_set_disabled_state.
- * @param component Parameter component.
- * @param is_disabled Parameter is_disabled.
- * @return Return value.
  */
 static ui_error_t spin_button_cva_set_disabled_state(void *component,
                                                      int is_disabled) {
@@ -390,7 +343,7 @@ spin_button_stop_continuous_destroy(struct ui_spin_button_base *spin_button) {
   return ui_spin_button_base_stop_continuous(spin_button);
 }
 
-/**
+/*
  * \brief Creates a new spin button base component.
  * \param out_spin_button Pointer to store the component.
  * \param out_cva Optional pointer to store the CVA.
@@ -478,7 +431,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * \brief Destroys a spin button base component.
  * \param spin_button The component to destroy.
  * \return UI_ERROR_NONE on success.
@@ -500,52 +453,38 @@ ui_spin_button_base_destroy(struct ui_spin_button_base *spin_button) {
     rc = ui_error_coalesce_destroy(
         rc, spin_button_stop_continuous_destroy(spin_button));
   }
-  if (spin_button->component) {
-    rc = ui_error_coalesce_destroy(
-        rc, ui_component_destroy(spin_button->component));
-    spin_button->component = NULL;
-  }
+  rc = ui_error_coalesce_destroy(rc,
+                                 ui_component_destroy(spin_button->component));
+  spin_button->component = NULL;
   C_MULTIPLATFORM_FREE(spin_button);
   return rc;
 }
 
-/**
- * \brief Sets the minimum value.
- * \param spin_button The spin button.
- * \param min_val The minimum value.
- * \return UI_ERROR_NONE on success.
- */
 ui_error_t ui_spin_button_base_set_min(struct ui_spin_button_base *spin_button,
-                                       double min_val) {
+                                       double min) {
   if (!spin_button) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  spin_button->min_val = min_val;
+  spin_button->min_val = min;
   if (spin_button->value < spin_button->min_val) {
     return ui_spin_button_base_set_value(spin_button, spin_button->min_val);
   }
   return ui_spin_button_base_update_aria(spin_button);
 }
 
-/**
- * \brief Sets the maximum value.
- * \param spin_button The spin button.
- * \param max_val The maximum value.
- * \return UI_ERROR_NONE on success.
- */
 ui_error_t ui_spin_button_base_set_max(struct ui_spin_button_base *spin_button,
-                                       double max_val) {
+                                       double max) {
   if (!spin_button) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
-  spin_button->max_val = max_val;
+  spin_button->max_val = max;
   if (spin_button->value > spin_button->max_val) {
     return ui_spin_button_base_set_value(spin_button, spin_button->max_val);
   }
   return ui_spin_button_base_update_aria(spin_button);
 }
 
-/**
+/*
  * \brief Sets the current value.
  * \param spin_button The spin button.
  * \param value The value to set.
@@ -586,7 +525,7 @@ ui_spin_button_base_set_value(struct ui_spin_button_base *spin_button,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Gets the current value.
  * \param spin_button The spin button.
  * \param out_val Pointer to store the value.
@@ -601,7 +540,7 @@ ui_spin_button_base_get_value(const struct ui_spin_button_base *spin_button,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Sets the step value.
  * \param spin_button The spin button.
  * \param step The step value.
@@ -616,7 +555,7 @@ ui_error_t ui_spin_button_base_set_step(struct ui_spin_button_base *spin_button,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Sets the disabled state.
  * \param spin_button The spin button.
  * \param disabled The disabled state.
@@ -659,7 +598,7 @@ ui_spin_button_base_set_disabled(struct ui_spin_button_base *spin_button,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Sets the on change callback.
  * \param spin_button The spin button.
  * \param on_change The callback function.
@@ -678,7 +617,7 @@ ui_spin_button_base_set_on_change(struct ui_spin_button_base *spin_button,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Increments the spin button value.
  * \param spin_button The spin button.
  * \return UI_ERROR_NONE on success.
@@ -692,7 +631,7 @@ ui_spin_button_base_increment(struct ui_spin_button_base *spin_button) {
                                        spin_button->value + spin_button->step);
 }
 
-/**
+/*
  * \brief Decrements the spin button value.
  * \param spin_button The spin button.
  * \return UI_ERROR_NONE on success.
@@ -706,7 +645,7 @@ ui_spin_button_base_decrement(struct ui_spin_button_base *spin_button) {
                                        spin_button->value - spin_button->step);
 }
 
-/**
+/*
  * \brief Starts continuous incrementation.
  * \param spin_button The spin button.
  * \return UI_ERROR_NONE on success.
@@ -722,7 +661,7 @@ ui_error_t ui_spin_button_base_start_continuous_increment(
   return ui_spin_button_base_increment(spin_button);
 }
 
-/**
+/*
  * \brief Starts continuous decrementation.
  * \param spin_button The spin button.
  * \return UI_ERROR_NONE on success.
@@ -738,7 +677,7 @@ ui_error_t ui_spin_button_base_start_continuous_decrement(
   return ui_spin_button_base_decrement(spin_button);
 }
 
-/**
+/*
  * \brief Stops continuous value change.
  * \param spin_button The spin button.
  * \return UI_ERROR_NONE on success.
@@ -759,7 +698,7 @@ ui_spin_button_base_stop_continuous(struct ui_spin_button_base *spin_button) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Triggers a tick update for continuous scrolling.
  * \param spin_button The spin button.
  * \param delta_ms The time since the last tick in ms.
@@ -800,7 +739,7 @@ ui_error_t ui_spin_button_base_on_tick(struct ui_spin_button_base *spin_button,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Processes an event.
  * \param spin_button The spin button.
  * \param event The event.
@@ -851,7 +790,7 @@ ui_spin_button_base_process_event(struct ui_spin_button_base *spin_button,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Gets the base component for the spin button.
  * \param spin_button The spin button.
  * \param out_component Pointer to store the component.

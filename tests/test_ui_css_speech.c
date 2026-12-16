@@ -223,6 +223,7 @@ int main(void) {
   test_properties("pause-after", "x-strong", verify_pause3);
   test_properties("rest-before", "none", NULL);
   test_properties("rest-after", "none", verify_rest);
+  test_properties("cue-after", "url(a)", NULL);
   test_properties("cue-after", "url(a.wav)", verify_cue);
   test_properties("cue-before", "url(\"b.wav\")", verify_cue_quotes);
   test_properties("cue-after", "none", NULL);

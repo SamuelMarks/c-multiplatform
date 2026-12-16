@@ -12,16 +12,18 @@
 #include <string.h>
 /* clang-format on */
 
-/* URLs defined in AOSP reference */
+/** @brief Reference URL constant for M3_GUIDELINES_URL. */
 #define M3_GUIDELINES_URL "https://m3.material.io"
+/** @brief Reference URL constant for M3_DOCS_URL. */
 #define M3_DOCS_URL                                                            \
   "https://developer.android.com/reference/kotlin/androidx/compose/material3/" \
   "package-summary"
+/** @brief Reference URL constant for M3_SOURCE_URL. */
 #define M3_SOURCE_URL                                                          \
   "https://cs.android.com/androidx/platform/frameworks/support/+/"             \
   "androidx-main:compose/material3/material3/"
 
-/* Buttons examples */
+/** @brief Buttons examples. */
 static const struct sampler_example g_buttons_examples[] = {
     {1, "Filled Button",
      "Filled button with primary container color and onPrimary label.", 0,
@@ -44,7 +46,7 @@ static const struct sampler_example g_buttons_examples[] = {
      "Expressive button morphing between rounded rectangle and pill on press.",
      1, "Button.kt", sample_button_animated_shape}};
 
-/* Button Groups examples */
+/** @brief Button Groups examples. */
 static const struct sampler_example g_button_groups_examples[] = {
     {1, "Button Group",
      "Connected button group with unified 1dp divider and zero double-line "
@@ -54,7 +56,7 @@ static const struct sampler_example g_button_groups_examples[] = {
      "Group with mixed icons and text labels.", 1, "ButtonGroup.kt",
      sample_stub_create}};
 
-/* Split Buttons examples */
+/** @brief Split Buttons examples. */
 static const struct sampler_example g_split_buttons_examples[] = {
     {1, "Filled Split Button",
      "Main action button + trailing chevron button with dropdown menu.", 1,
@@ -66,7 +68,7 @@ static const struct sampler_example g_split_buttons_examples[] = {
      "Prominent expressive split button with enlarged touch target.", 1,
      "SplitButton.kt", sample_stub_create}};
 
-/* Card examples */
+/** @brief Card examples. */
 static const struct sampler_example g_card_examples[] = {
     {1, "Card", "Standard filled card with surface variant container.", 0,
      "Card.kt", sample_stub_create},
@@ -79,7 +81,7 @@ static const struct sampler_example g_card_examples[] = {
      "Interactive clickable cards with state layer ripple on press.", 0,
      "Card.kt", sample_stub_create}};
 
-/* Checkboxes examples */
+/** @brief Checkboxes examples. */
 static const struct sampler_example g_checkboxes_examples[] = {
     {1, "Checkbox", "Standard checkbox with animated checkmark vector draw.", 0,
      "Checkbox.kt", sample_stub_create},
@@ -90,7 +92,7 @@ static const struct sampler_example g_checkboxes_examples[] = {
      "Expressive checkbox with rounded cap strokes.", 1, "Checkbox.kt",
      sample_stub_create}};
 
-/* Dialogs examples */
+/** @brief Dialogs examples. */
 static const struct sampler_example g_dialogs_examples[] = {
     {1, "Alert Dialog",
      "Standard alert dialog with title, body, confirm button, and dismiss "
@@ -103,7 +105,7 @@ static const struct sampler_example g_dialogs_examples[] = {
      "Custom content surface with freeform layout slots.", 0, "AlertDialog.kt",
      sample_stub_create}};
 
-/* Floating Action Buttons examples */
+/** @brief Floating Action Buttons examples. */
 static const struct sampler_example g_fabs_examples[] = {
     {1, "Floating Action Button",
      "Standard 56x56dp FAB with icon and elevation.", 0,
@@ -115,7 +117,7 @@ static const struct sampler_example g_fabs_examples[] = {
     {4, "Animated FAB", "FAB with shape-morphing geometry on state transition.",
      1, "FloatingActionButton.kt", sample_stub_create}};
 
-/* Extended FAB examples */
+/** @brief Extended FAB examples. */
 static const struct sampler_example g_extended_fabs_examples[] = {
     {1, "Extended FAB", "Extended FAB with icon and text label.", 0,
      "FloatingActionButton.kt", sample_stub_create},
@@ -123,14 +125,14 @@ static const struct sampler_example g_extended_fabs_examples[] = {
      "Extended FAB collapsing to icon-only FAB on list scroll.", 0,
      "FloatingActionButton.kt", sample_stub_create}};
 
-/* Navigation Bar examples */
+/** @brief Navigation Bar examples. */
 static const struct sampler_example g_navigation_bar_examples[] = {
     {1, "Navigation Bar",
      "Bottom navigation bar with 3 to 5 destinations and active pill "
      "indicator.",
      0, "NavigationBar.kt", sample_stub_create}};
 
-/* Navigation Drawer examples */
+/** @brief Navigation Drawer examples. */
 static const struct sampler_example g_navigation_drawer_examples[] = {
     {1, "Modal Navigation Drawer",
      "Slide-out drawer with dark scrim overlay and drawer header.", 0,
@@ -140,7 +142,7 @@ static const struct sampler_example g_navigation_drawer_examples[] = {
     {3, "Permanent Navigation Drawer", "Persistent desktop side drawer.", 0,
      "NavigationDrawer.kt", sample_stub_create}};
 
-/* Navigation Rail examples */
+/** @brief Navigation Rail examples. */
 static const struct sampler_example g_navigation_rail_examples[] = {
     {1, "Navigation Rail",
      "Vertical navigation rail for tablet and desktop screens with top FAB.", 0,
@@ -149,126 +151,155 @@ static const struct sampler_example g_navigation_rail_examples[] = {
      "Wide expandable rail with labels and secondary actions.", 1,
      "NavigationRail.kt", sample_stub_create}};
 
-/* Generic single sample for other components */
+/** @brief Generic single sample for other components. */
 static const struct sampler_example g_generic_adaptive_examples[] = {
     {1, "List Detail Pane Scaffold",
      "Two-pane list-detail layout adapting to window resizing.", 0,
      "ThreePaneScaffold.kt", sample_stub_create}};
+/** @brief Static Compose Material Catalog registry table entry. */
 static const struct sampler_example g_generic_badge_examples[] = {
     {1, "Badge",
      "Badges with icon only or dynamic text/number notification count.", 0,
      "Badge.kt", sample_stub_create}};
+/** @brief Static Compose Material Catalog registry table entry. */
 static const struct sampler_example g_generic_bottom_app_bar_examples[] = {
     {1, "Bottom App Bar",
      "Bottom app bar displaying navigation and key actions at the bottom of "
      "screens.",
      0, "AppBar.kt", sample_stub_create}};
+/** @brief Static Compose Material Catalog registry table entry. */
 static const struct sampler_example g_generic_bottom_sheet_examples[] = {
     {1, "Bottom Sheet",
      "Surfaces containing supplementary content anchored to the bottom of the "
      "screen.",
      0, "ModalBottomSheet.kt", sample_stub_create}};
+/** @brief Static Compose Material Catalog registry table entry. */
 static const struct sampler_example g_generic_carousel_examples[] = {
     {1, "Carousel",
      "Stylized lists providing unique viewing for large imagery.", 1,
      "Carousel.kt", sample_stub_create}};
+/** @brief Static Compose Material Catalog registry table entry. */
 static const struct sampler_example g_generic_chips_examples[] = {
     {1, "Chips",
      "Chips allowing users to enter information, filter, or trigger actions.",
      0, "Chip.kt", sample_stub_create}};
+/** @brief Static Compose Material Catalog registry table entry. */
 static const struct sampler_example g_generic_date_pickers_examples[] = {
     {1, "Date Picker",
      "Date pickers letting users select a date or range of dates.", 0,
      "DatePicker.kt", sample_stub_create}};
+/** @brief Static Compose Material Catalog registry table entry. */
 static const struct sampler_example g_generic_fab_menu_examples[] = {
     {1, "FAB Menu",
      "Speed dial FAB menu displaying additional key actions on click of a FAB.",
      1, "FloatingActionButtonMenu.kt", sample_stub_create}};
+/** @brief Static Compose Material Catalog registry table entry. */
 static const struct sampler_example g_generic_floating_toolbars_examples[] = {
     {1, "Floating Toolbar",
      "Floating toolbar displaying key actions above content.", 1,
      "FloatingToolbar.kt", sample_stub_create}};
+/** @brief Static Compose Material Catalog registry table entry. */
 static const struct sampler_example g_generic_icon_buttons_examples[] = {
     {1, "Icon Buttons",
      "Icon buttons allowing users to take actions with a single tap.", 0,
      "IconButton.kt", sample_stub_create}};
+/** @brief Static Compose Material Catalog registry table entry. */
 static const struct sampler_example g_generic_lists_examples[] = {
     {1, "Lists", "Lists are continuous, vertical indexes of text or images.", 0,
      "ListItem.kt", sample_stub_create}};
+/** @brief Static Compose Material Catalog registry table entry. */
 static const struct sampler_example g_generic_loading_indicators_examples[] = {
     {1, "Loading Indicators",
      "Loading indicators expressing wait time or process progress.", 1,
      "LoadingIndicator.kt", sample_stub_create}};
+/** @brief Static Compose Material Catalog registry table entry. */
 static const struct sampler_example g_generic_menus_examples[] = {
     {1, "Menus", "Menus displaying choices on temporary surfaces.", 0,
      "Menu.kt", sample_stub_create}};
+/** @brief Static Compose Material Catalog registry table entry. */
 static const struct sampler_example g_generic_nav_suite_examples[] = {
     {1, "Navigation Suite Scaffold",
      "Adaptive navigation suite choosing between bar, rail, and drawer.", 0,
      "NavigationSuiteScaffold.kt", sample_stub_create}};
+/** @brief Static Compose Material Catalog registry table entry. */
 static const struct sampler_example g_generic_progress_examples[] = {
     {1, "Progress Indicators", "Linear and circular progress indicators.", 0,
      "ProgressIndicator.kt", sample_stub_create}};
+/** @brief Static Compose Material Catalog registry table entry. */
 static const struct sampler_example g_generic_pull_refresh_examples[] = {
     {1, "Pull to Refresh",
      "Swipe gesture at beginning of lists to refresh content.", 0,
      "PullToRefresh.kt", sample_stub_create}};
+/** @brief Static Compose Material Catalog registry table entry. */
 static const struct sampler_example g_generic_radio_buttons_examples[] = {
     {1, "Radio Buttons",
      "Radio buttons allowing users to select one option from a set.", 0,
      "RadioButton.kt", sample_stub_create}};
+/** @brief Static Compose Material Catalog registry table entry. */
 static const struct sampler_example g_generic_scroll_field_examples[] = {
     {1, "Scroll Field",
      "Scroll field allowing user to select a value like time or numbers.", 1,
      "ScrollField.kt", sample_stub_create}};
+/** @brief Static Compose Material Catalog registry table entry. */
 static const struct sampler_example g_generic_search_bars_examples[] = {
     {1, "Search Bars",
      "Search bars allowing users to enter a keyword or phrase.", 0,
      "SearchBar.kt", sample_stub_create}};
+/** @brief Static Compose Material Catalog registry table entry. */
 static const struct sampler_example g_generic_segmented_buttons_examples[] = {
     {1, "Segmented Button",
      "Segmented buttons helping people select options or sort elements.", 0,
      "SegmentedButton.kt", sample_stub_create}};
+/** @brief Static Compose Material Catalog registry table entry. */
 static const struct sampler_example g_generic_sliders_examples[] = {
     {1, "Sliders",
      "Sliders allowing selections from a continuous or discrete range of "
      "values.",
      0, "Slider.kt", sample_stub_create}};
+/** @brief Static Compose Material Catalog registry table entry. */
 static const struct sampler_example g_generic_snackbars_examples[] = {
     {1, "Snackbars",
      "Brief messages about app processes at the bottom of the screen.", 0,
      "Snackbar.kt", sample_stub_create}};
+/** @brief Static Compose Material Catalog registry table entry. */
 static const struct sampler_example g_generic_switches_examples[] = {
     {1, "Switches", "Switches toggle the state of a single setting on or off.",
      0, "Switch.kt", sample_stub_create}};
+/** @brief Static Compose Material Catalog registry table entry. */
 static const struct sampler_example g_generic_tabs_examples[] = {
     {1, "Tabs", "Tabs organize content across different screens and data sets.",
      0, "Tab.kt", sample_stub_create}};
+/** @brief Static Compose Material Catalog registry table entry. */
 static const struct sampler_example g_generic_text_fields_examples[] = {
     {1, "Text Fields",
      "Filled and outlined text fields letting users enter and edit text.", 0,
      "TextField.kt", sample_stub_create}};
+/** @brief Static Compose Material Catalog registry table entry. */
 static const struct sampler_example g_generic_time_pickers_examples[] = {
     {1, "Time Picker", "Interactive circular clock dial and input time picker.",
      0, "TimePicker.kt", sample_stub_create}};
+/** @brief Static Compose Material Catalog registry table entry. */
 static const struct sampler_example g_generic_toggle_buttons_examples[] = {
     {1, "Toggle Buttons", "Selectable button that animates on press.", 1,
      "ToggleButton.kt", sample_stub_create}};
+/** @brief Static Compose Material Catalog registry table entry. */
 static const struct sampler_example g_generic_tooltips_examples[] = {
     {1, "Tooltips", "Tooltips calling user attention to an anchor component.",
      0, "Tooltip.kt", sample_stub_create}};
+/** @brief Static Compose Material Catalog registry table entry. */
 static const struct sampler_example g_generic_top_app_bar_examples[] = {
     {1, "Top App Bar",
      "Top app bars displaying information and actions at the top of a screen.",
      0, "AppBar.kt", sample_stub_create}};
+/** @brief Static Compose Material Catalog registry table entry. */
 static const struct sampler_example g_generic_typography_examples[] = {
     {1, "Typography",
      "Material Design type scale contrasting styles supporting product "
      "content.",
      0, "Typography.kt", sample_stub_create}};
 
-/* The full 41 Components in exact alphabetical order matching Compose catalog
- */
+/** @brief The full 41 Components in exact alphabetical order matching Compose
+ * catalog . */
 static const struct sampler_component
     g_all_components[SAMPLER_TOTAL_COMPONENTS] = {
         {1, "Adaptive",
@@ -472,8 +503,10 @@ static const struct sampler_component
          1, 1, M3_GUIDELINES_URL, M3_DOCS_URL, M3_SOURCE_URL, 0,
          g_generic_typography_examples, 1}};
 
+/** @brief Static Compose Material Catalog registry table entry. */
 static const struct sampler_component
     *g_component_ptrs[SAMPLER_TOTAL_COMPONENTS];
+/** @brief Static Compose Material Catalog registry table entry. */
 static int g_ptrs_initialized = 0;
 
 /**

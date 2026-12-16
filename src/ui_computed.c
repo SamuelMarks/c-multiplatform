@@ -104,7 +104,7 @@ static ui_error_t ui_computed_arena_cleanup(void *user_data) {
   return ui_error_map_cfc(cfc_computed_destroy(&comp->cfc_comp));
 }
 
-/**
+/*
  * @brief Creates a new computed derived signal backed by `cfc_computed_t`.
  *
  * @param arena Optional arena to allocate from (NULL uses default allocator).
@@ -188,7 +188,7 @@ ui_error_t ui_computed_create(struct ui_arena *arena, ui_compute_fn compute_fn,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Gets the current derived value and tracks reactive dependency edges.
  *
  * @param computed Non-NULL live computed signal handle.
@@ -211,7 +211,7 @@ ui_error_t ui_computed_get(ui_computed_t *computed,
   return ui_comp_payload_from_cfc_destroy(computed->type, cfc_val, out_value);
 }
 
-/**
+/*
  * @brief Reads the cached derived value without registering a dependency edge.
  *
  * @param computed Non-NULL live computed signal handle.
@@ -234,7 +234,7 @@ ui_error_t ui_computed_peek(ui_computed_t *computed,
   return ui_comp_payload_from_cfc_destroy(computed->type, cfc_val, out_value);
 }
 
-/**
+/*
  * @brief Retrieves the underlying `cfc_computed_t` handle owned by `computed`.
  *
  * @param computed Non-NULL UI computed signal handle.
@@ -250,7 +250,7 @@ ui_error_t ui_computed_get_cfc(ui_computed_t *computed,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Destroys the computed signal.
  *
  * @param computed Computed signal handle to destroy.

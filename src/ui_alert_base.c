@@ -127,7 +127,7 @@ struct ui_alert_base {
   struct ui_computed *animating_signal; /**< animating_signal */
 };
 
-/**
+/*
  * @brief Creates a new base alert component.
  * @param out_alert Output pointer receiving the created alert.
  * @return UI_ERROR_NONE on success, or an error code.
@@ -185,7 +185,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a base alert component.
  * @param alert Alert instance to destroy.
  * @return UI_ERROR_NONE on success, or an error code.

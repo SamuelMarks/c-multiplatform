@@ -30,7 +30,7 @@ struct ui_ink_base {
   size_t smoothed_count;                /**< smoothed_count */
 };
 
-/**
+/*
  * @brief Creates a new ink base component.
  * @param[out] out_ink Pointer to store the created ink component.
  * @return UI_ERROR_NONE on success.
@@ -87,7 +87,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys an ink base component.
  * @param[in,out] ink The ink component to destroy.
  * @return UI_ERROR_NONE on success.
@@ -111,7 +111,7 @@ ui_error_t ui_ink_base_destroy(struct ui_ink_base *ink) {
   return rc;
 }
 
-/**
+/*
  * @brief Retrieves the underlying DOM component of the ink widget.
  * @param[in,out] ink The ink component.
  * @param[out] out_component Pointer to store the DOM component.
@@ -177,7 +177,7 @@ static ui_error_t append_smoothed_segment(struct ui_ink_base *ink,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Adds a raw pointer event to the ink stroke and smooths it.
  * @param[in,out] ink The ink context.
  * @param[in] event The raw ink event to add.
@@ -224,7 +224,7 @@ ui_error_t ui_ink_base_add_event(struct ui_ink_base *ink,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Completes the current ink stroke, finalizing the smoothing.
  * @param[in,out] ink The ink context.
  * @return UI_ERROR_NONE on success.
@@ -247,19 +247,6 @@ ui_error_t ui_ink_base_finish_stroke(struct ui_ink_base *ink) {
   return UI_ERROR_NONE;
 }
 
-/**
- * @brief Retrieves the count of smoothed points in the ink stroke.
- * @param[in] ink The ink context.
- * @param[out] out_count Pointer to store the point count.
- * @return UI_ERROR_NONE on success.
- */
-/**
- * @brief Retrieves a specific smoothed point from the ink stroke.
- * @param[in] ink The ink context.
- * @param[in] index The index of the point.
- * @param[out] out_point Pointer to store the retrieved point.
- * @return UI_ERROR_NONE on success.
- */
 ui_error_t ui_ink_base_get_smoothed_points_count(struct ui_ink_base *ink,
                                                  size_t *out_count) {
   if (!ink || !out_count) {
@@ -269,7 +256,7 @@ ui_error_t ui_ink_base_get_smoothed_points_count(struct ui_ink_base *ink,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Retrieves a specific smoothed point from the ink stroke.
  * @param[in] ink The ink context.
  * @param[in] index The index of the point.

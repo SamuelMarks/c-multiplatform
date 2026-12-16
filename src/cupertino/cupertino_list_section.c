@@ -34,16 +34,16 @@ static ui_error_t mock_list_base_create(struct ui_list_base **out_base) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
   rc = ui_list_base_create(out_base);
-  if (rc == UI_ERROR_NONE) {
-    g_cupertino_list_section_last_created_base = *out_base;
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
-  return rc;
+  g_cupertino_list_section_last_created_base = *out_base;
+  return UI_ERROR_NONE;
 }
 #undef ui_list_base_create
 /** @cond */
 #define ui_list_base_create mock_list_base_create
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_list_base_set_orientation.
  * @param list List base pointer.
@@ -62,27 +62,25 @@ mock_list_base_set_orientation(struct ui_list_base *list,
 /** @cond */
 #define ui_list_base_set_orientation mock_list_base_set_orientation
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_list_base_destroy.
  * @param list List base pointer.
  * @return UI_ERROR_NONE or mocked error.
  */
 static ui_error_t mock_list_base_destroy(struct ui_list_base *list) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (list == g_cupertino_list_section_last_created_base) {
     g_cupertino_list_section_last_created_base = NULL;
   }
   if (g_cupertino_list_section_mock_base_destroy_fail) {
-    (ui_list_base_destroy)(list);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_list_base_destroy)(list);
+  return ui_error_coalesce_destroy(mock_rc, (ui_list_base_destroy)(list));
 }
 #undef ui_list_base_destroy
 /** @cond */
 #define ui_list_base_destroy mock_list_base_destroy
 /** @endcond */
-
 /**
  * @brief Mock wrapper for cupertino_list_tile_get_base.
  * @param tile List tile pointer.
@@ -101,7 +99,6 @@ mock_cupertino_list_tile_get_base(struct cupertino_list_tile *tile,
 /** @cond */
 #define cupertino_list_tile_get_base mock_cupertino_list_tile_get_base
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_list_base_append_item.
  * @param list List base pointer.

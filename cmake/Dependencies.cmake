@@ -55,49 +55,65 @@ endif()
 
 foreach(_crt_bool_var
     C_CDD_STATIC_CRT CDD_USE_STATIC_CRT C_ABSTRACT_HTTP_STATIC_CRT
-    C_ORM_STATIC_CRT GREATEST_USE_STATIC_CRT)
+    CFS_MSVC_CRT_STATIC C_ORM_STATIC_CRT GREATEST_USE_STATIC_CRT)
     set(${_crt_bool_var} ${UI_CRT_STATIC} CACHE BOOL "" FORCE)
 endforeach()
 set(C_ABSTRACT_HTTP_SHARED_CRT ${_ui_cah_shared_crt} CACHE BOOL "" FORCE)
 
 foreach(_crt_str_var
-    CFC_CRT_LINKAGE CDD_CRT_LINKAGE C_CDD_CRT_LINKAGE C_ABSTRACT_HTTP_CRT_LINKAGE
+    CFC_CRT_LINKAGE CFS_CRT_LINKAGE C_FS_CRT_LINKAGE C_STR_SPAN_CRT_LINKAGE
+    CDD_CRT_LINKAGE C_CDD_CRT_LINKAGE C_ABSTRACT_HTTP_CRT_LINKAGE
     C89STRINGUTILS_CRT_LINKAGE C_ORM_CRT_LINKAGE)
     set(${_crt_str_var} "${_ui_crt_str}" CACHE STRING "" FORCE)
 endforeach()
 
 if(UI_ENABLE_UNICODE)
     set(CFC_CHARSET "UNICODE" CACHE STRING "" FORCE)
+    set(CFS_CHARSET "Unicode" CACHE STRING "" FORCE)
+    set(C_FS_CHARSET "Unicode" CACHE STRING "" FORCE)
     set(C_ORM_CHARSET "UNICODE" CACHE STRING "" FORCE)
     set(C_CDD_CHARSET "Unicode" CACHE STRING "" FORCE)
     set(C_ABSTRACT_HTTP_CHARSET "Unicode" CACHE STRING "" FORCE)
 else()
     set(CFC_CHARSET "ANSI" CACHE STRING "" FORCE)
+    set(CFS_CHARSET "ANSI" CACHE STRING "" FORCE)
+    set(C_FS_CHARSET "ANSI" CACHE STRING "" FORCE)
     set(C_ORM_CHARSET "ANSI" CACHE STRING "" FORCE)
     set(C_CDD_CHARSET "ANSI" CACHE STRING "" FORCE)
     set(C_ABSTRACT_HTTP_CHARSET "ANSI" CACHE STRING "" FORCE)
 endif()
 
 if(UI_SINGLE_THREADED)
+    set(CDD_THREADING "OFF" CACHE STRING "" FORCE)
     set(CFC_THREADING "Single-threaded" CACHE STRING "" FORCE)
+    set(CFS_THREADING "Single-threaded" CACHE STRING "" FORCE)
+    set(C_FS_THREADING "Single-threaded" CACHE STRING "" FORCE)
     set(C_CDD_THREADING "Single-threaded" CACHE STRING "" FORCE)
     set(C_ABSTRACT_HTTP_THREADING "Single-threaded" CACHE STRING "" FORCE)
     set(C_ORM_THREADING OFF CACHE BOOL "" FORCE)
 else()
+    set(CDD_THREADING "ON" CACHE STRING "" FORCE)
     set(CFC_THREADING "Multi-threaded" CACHE STRING "" FORCE)
+    set(CFS_THREADING "Multi-threaded" CACHE STRING "" FORCE)
+    set(C_FS_THREADING "Multi-threaded" CACHE STRING "" FORCE)
     set(C_CDD_THREADING "Multi-threaded" CACHE STRING "" FORCE)
     set(C_ABSTRACT_HTTP_THREADING "Multi-threaded" CACHE STRING "" FORCE)
     set(C_ORM_THREADING ON CACHE BOOL "" FORCE)
 endif()
 
-foreach(_lto_var CFC_LTO C89STRINGUTILS_LTO C_CDD_LTO C_ABSTRACT_HTTP_LTO C_ORM_LTO)
+foreach(_lto_var
+    CFC_LTO CFS_LTO C_FS_LTO C_STR_SPAN_LTO
+    C89STRINGUTILS_LTO C_CDD_LTO C_ABSTRACT_HTTP_LTO C_ORM_LTO)
     set(${_lto_var} ${UI_ENABLE_LTO} CACHE BOOL "" FORCE)
 endforeach()
 
 if(NOT _UI_RTC_FLAG STREQUAL "")
     string(REGEX REPLACE "^/" "" _ui_rtc_name "${_UI_RTC_FLAG}")
     string(REGEX REPLACE "^RTC" "" _ui_rtc_short "${_ui_rtc_name}")
-    set(CFC_MSVC_RTC "${_UI_RTC_FLAG}" CACHE STRING "" FORCE)
+    set(CFC_MSVC_RTC "${_ui_rtc_name}" CACHE STRING "" FORCE)
+    set(CFS_MSVC_RTC "${_ui_rtc_name}" CACHE STRING "" FORCE)
+    set(C_FS_MSVC_RTC "${_ui_rtc_name}" CACHE STRING "" FORCE)
+    set(C_STR_SPAN_MSVC_RTC "${_ui_rtc_name}" CACHE STRING "" FORCE)
     set(C89STRINGUTILS_MSVC_RTC "${_ui_rtc_name}" CACHE STRING "" FORCE)
     set(C_CDD_MSVC_RTC "${_ui_rtc_name}" CACHE STRING "" FORCE)
     set(C_ABSTRACT_HTTP_MSVC_RTC "${_ui_rtc_name}" CACHE STRING "" FORCE)
@@ -106,7 +122,8 @@ if(NOT _UI_RTC_FLAG STREQUAL "")
     unset(_ui_rtc_short)
 else()
     foreach(_rtc_var
-        CFC_MSVC_RTC C89STRINGUTILS_MSVC_RTC C_CDD_MSVC_RTC
+        CFC_MSVC_RTC CFS_MSVC_RTC C_FS_MSVC_RTC C_STR_SPAN_MSVC_RTC
+        C89STRINGUTILS_MSVC_RTC C_CDD_MSVC_RTC
         C_ABSTRACT_HTTP_MSVC_RTC C_ORM_MSVC_RTC)
         set(${_rtc_var} "OFF" CACHE STRING "" FORCE)
     endforeach()
@@ -268,6 +285,9 @@ foreach(_sub_exe cdd-c cdd-c-transform c_orm_standalone_fixtures c_orm_legacy_cd
 endforeach()
 
 foreach(_dep_tgt
+    cfs
+    c_str_span
+    parson
     c89stringutils
     c_cdd
     c-abstract-http
@@ -318,6 +338,8 @@ foreach(_dep_tgt
 endforeach()
 
 foreach(_flag_tgt
+    cfs_build_flags
+    c_str_span_compiler_flags
     c89stringutils_compiler_flags
     c_cdd_internal_flags
     c_cdd_compiler_flags
@@ -325,7 +347,8 @@ foreach(_flag_tgt
     cah_build_flags
     cah_lib_flags
     c_orm_build_flags
-    c_orm_compiler_flags)
+    c_orm_compiler_flags
+    cfc_build_flags)
     ui_strip_werror_flags(${_flag_tgt} INTERFACE_COMPILE_OPTIONS -Wcast-qual)
 endforeach()
 

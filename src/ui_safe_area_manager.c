@@ -15,6 +15,75 @@
 #include <string.h>
 /* clang-format on */
 
+#ifdef UI_TEST_MOCK_ALLOC
+/**
+ * @brief Mock wrapper for ui_arena_alloc.
+ * @param arena Arena handle.
+ * @param size Allocation size.
+ * @param align Alignment.
+ * @param out_ptr Output pointer.
+ * @return UI_ERROR_NONE or simulated OOM.
+ */
+static ui_error_t mock_sam_arena_alloc(struct ui_arena *arena, size_t size,
+                                       size_t align, void **out_ptr) {
+  void *dummy = C_MULTIPLATFORM_MALLOC(1);
+  if (!dummy) {
+    return UI_ERROR_OUT_OF_MEMORY;
+  }
+  C_MULTIPLATFORM_FREE(dummy);
+  return (ui_arena_alloc)(arena, size, align, out_ptr);
+}
+/** @cond */
+#define ui_arena_alloc mock_sam_arena_alloc
+/** @endcond */
+
+/**
+ * @brief Mock wrapper for ui_signal_create.
+ * @param arena Arena handle.
+ * @param initial Initial payload.
+ * @param type Payload type.
+ * @param eq Equality function.
+ * @param dtor Destructor function.
+ * @param mode Threading mode.
+ * @param out_sig Output signal pointer.
+ * @return UI_ERROR_NONE or simulated OOM.
+ */
+static ui_error_t
+mock_sam_signal_create(struct ui_arena *arena, union ui_signal_payload initial,
+                       enum ui_signal_type type, ui_equality_fn eq,
+                       ui_destructor_fn dtor, enum ui_signal_mode mode,
+                       ui_signal_t **out_sig) {
+  void *dummy = C_MULTIPLATFORM_MALLOC(1);
+  if (!dummy) {
+    return UI_ERROR_OUT_OF_MEMORY;
+  }
+  C_MULTIPLATFORM_FREE(dummy);
+  return (ui_signal_create)(arena, initial, type, eq, dtor, mode, out_sig);
+}
+/** @cond */
+#define ui_signal_create mock_sam_signal_create
+/** @endcond */
+
+/**
+ * @brief Mock wrapper for ui_signal_set.
+ * @param sig Signal handle.
+ * @param payload New payload.
+ * @return UI_ERROR_NONE or simulated error.
+ */
+static ui_error_t mock_sam_signal_set(ui_signal_t *sig,
+                                      union ui_signal_payload payload) {
+  void *dummy = C_MULTIPLATFORM_MALLOC(1);
+  if (!dummy) {
+    return UI_ERROR_UNKNOWN;
+  }
+  C_MULTIPLATFORM_FREE(dummy);
+  return (ui_signal_set)(sig, payload);
+}
+/** @cond */
+#define ui_signal_set mock_sam_signal_set
+/** @endcond */
+#endif
+
 /**
  * @struct ui_safe_area_manager
  * \brief Internal structure representing a safe area manager.
@@ -33,13 +102,6 @@ struct ui_safe_area_manager {
  * \param out_equal Pointer to receive the equality result.
  * \return UI_ERROR_NONE on success.
  */
-/**
- * @brief insets_equality.
- * @param a Parameter a.
- * @param b Parameter b.
- * @param out_equal Parameter out_equal.
- * @return Return value.
- */
 static ui_error_t insets_equality(union ui_signal_payload a,
                                   union ui_signal_payload b,
                                   ui_bool_t *out_equal) {
@@ -55,7 +117,7 @@ static ui_error_t insets_equality(union ui_signal_payload a,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Creates a safe area manager.
  *
  * \param arena The memory arena to use for allocation.
@@ -75,18 +137,8 @@ ui_safe_area_manager_create(struct ui_arena *arena,
   }
 
   err = ui_arena_alloc(arena, sizeof(struct ui_safe_area_manager), 8, &ptr);
-#ifdef UI_TEST_MOCK_ALLOC
-  {
-    void *dummy = C_MULTIPLATFORM_MALLOC(1);
-    if (!dummy) {
-      err = UI_ERROR_OUT_OF_MEMORY;
-    } else {
-      C_MULTIPLATFORM_FREE(dummy);
-    }
-  }
-#endif
   if (err != UI_ERROR_NONE) {
-    goto cleanup;
+    return err;
   }
 
   mgr = (struct ui_safe_area_manager *)ptr;
@@ -101,29 +153,12 @@ ui_safe_area_manager_create(struct ui_arena *arena,
   err = ui_signal_create(arena, initial_payload, UI_SIGNAL_TYPE_POINTER,
                          insets_equality, NULL, UI_SIGNAL_MODE_SINGLE_THREADED,
                          &mgr->change_signal);
-#ifdef UI_TEST_MOCK_ALLOC
-  {
-    void *dummy = C_MULTIPLATFORM_MALLOC(1);
-    if (!dummy) {
-      err = UI_ERROR_OUT_OF_MEMORY;
-    } else {
-      C_MULTIPLATFORM_FREE(dummy);
-    }
-  }
-#endif
   if (err != UI_ERROR_NONE) {
-    goto cleanup;
+    return err;
   }
 
   *out_manager = mgr;
-  mgr = NULL;
-
-cleanup:
-  if (err != UI_ERROR_NONE && mgr && mgr->change_signal) {
-    err = ui_error_coalesce_destroy(err, ui_signal_destroy(mgr->change_signal));
-    mgr->change_signal = NULL;
-  }
-  return err;
+  return UI_ERROR_NONE;
 }
 
 /**
@@ -179,16 +214,6 @@ ui_safe_area_manager_set_insets(struct ui_safe_area_manager *manager,
 
   new_payload.ptr_val = &manager->current_insets;
   err = ui_signal_set(manager->change_signal, new_payload);
-#ifdef UI_TEST_MOCK_ALLOC
-  {
-    void *dummy = C_MULTIPLATFORM_MALLOC(1);
-    if (!dummy) {
-      err = UI_ERROR_UNKNOWN;
-    } else {
-      C_MULTIPLATFORM_FREE(dummy);
-    }
-  }
-#endif
   if (err != UI_ERROR_NONE) {
     manager->current_insets = prev_insets;
     return err;
@@ -197,7 +222,7 @@ ui_safe_area_manager_set_insets(struct ui_safe_area_manager *manager,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Gets the current safe area insets.
  *
  * \param manager The safe area manager.
@@ -215,7 +240,7 @@ ui_safe_area_manager_get_insets(struct ui_safe_area_manager *manager,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Gets the signal emitted when insets change.
  * Payload is a pointer to a struct ui_safe_area_insets.
  *

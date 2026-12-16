@@ -35,7 +35,12 @@ static ui_error_t mock_md3_segmented_control_base_set_mode(
 /** @endcond */
 #endif
 
-/** @brief md3_segmented_button_cva_write_value function. */
+/**
+ * @brief md3_segmented_button_cva_write_value function.
+ * @param component Parameter `component`.
+ * @param payload Parameter `payload`.
+ * @return Result of `md3_segmented_button_cva_write_value` (`ui_error_t`).
+ */
 static ui_error_t
 md3_segmented_button_cva_write_value(void *component,
                                      union ui_signal_payload payload) {
@@ -47,7 +52,12 @@ md3_segmented_button_cva_write_value(void *component,
   return md3_segmented_button_select_segment(btn, payload.int_val);
 }
 
-/** @brief md3_segmented_button_cva_set_disabled function. */
+/**
+ * @brief md3_segmented_button_cva_set_disabled function.
+ * @param component Parameter `component`.
+ * @param is_disabled Parameter `is_disabled`.
+ * @return Result of `md3_segmented_button_cva_set_disabled` (`ui_error_t`).
+ */
 static ui_error_t md3_segmented_button_cva_set_disabled(void *component,
                                                         ui_bool_t is_disabled) {
   struct md3_segmented_button *btn;
@@ -106,9 +116,7 @@ md3_segmented_button_create(struct ui_engine *engine,
   return UI_ERROR_NONE;
 
 cleanup:
-  if (btn) {
-    md3_segmented_button_destroy(btn);
-  }
+  rc = ui_error_coalesce_destroy(rc, md3_segmented_button_destroy(btn));
   return rc;
 }
 
@@ -192,9 +200,7 @@ ui_error_t md3_segmented_button_add_segment(
   return UI_ERROR_NONE;
 
 cleanup:
-  if (seg) {
-    ui_segmented_button_base_destroy(seg);
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_segmented_button_base_destroy(seg));
   return rc;
 }
 

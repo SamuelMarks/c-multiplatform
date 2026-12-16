@@ -62,9 +62,7 @@ ui_error_t md2_bottom_navigation_destroy(struct md2_bottom_navigation *nav) {
     return UI_ERROR_INVALID_ARGUMENT;
   }
 
-  if (nav->base) {
-    rc = ui_error_coalesce_destroy(rc, ui_bottom_nav_base_destroy(nav->base));
-  }
+  rc = ui_error_coalesce_destroy(rc, ui_bottom_nav_base_destroy(nav->base));
 
   C_MULTIPLATFORM_FREE(nav);
   return rc;

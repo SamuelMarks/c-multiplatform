@@ -45,7 +45,7 @@ struct ui_modifier {
   struct ui_modifier_style *last_style;  /**< Tail of style list */
 };
 
-/**
+/*
  * @brief Creates a new modifier configuration.
  * @param[out] out_modifier Pointer to store the created modifier.
  * @return UI_ERROR_NONE on success.
@@ -72,7 +72,7 @@ ui_error_t ui_modifier_create(struct ui_modifier **out_modifier) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Destroys a modifier configuration.
  * @param[in,out] modifier The modifier to destroy.
  * @return UI_ERROR_NONE on success.
@@ -140,7 +140,7 @@ static ui_error_t str_dup(const char *src, char **out_dest) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Adds a CSS class to the modifier.
  * @param[in,out] modifier The modifier configuration.
  * @param[in] class_name The CSS class name to add.
@@ -180,7 +180,7 @@ ui_error_t ui_modifier_add_class(struct ui_modifier *modifier,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Adds an inline CSS style to the modifier.
  * @param[in,out] modifier The modifier configuration.
  * @param[in] property_name The CSS property name.
@@ -230,7 +230,7 @@ ui_error_t ui_modifier_add_style(struct ui_modifier *modifier,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Applies the modifier's classes and styles to a target component's
  * shadow root.
  * @param[in] modifier The modifier configuration.

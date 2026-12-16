@@ -45,7 +45,7 @@ ui_error_t oauth2_view_profile_factory(const struct ui_route_request *req,
                                        struct ui_component **out_screen);
 
 /**
- * @brief View factory for the Admin Directory (<dl> description list view).
+ * @brief View factory for the Admin Directory (`<dl>` description list view).
  *
  * @param req The router request.
  * @param user_data Pointer to the app_state context.

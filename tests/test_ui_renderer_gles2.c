@@ -15,6 +15,7 @@ extern int g_mock_gles2_destroy_fail;
 extern int g_mock_gles2_create_shader_fail;
 extern int g_mock_gles2_compile_status_fail;
 extern int g_mock_gles2_create_program_fail;
+extern int g_mock_gles2_link_status_fail;
 extern int g_mock_cgl_context_null;
 #ifdef UI_TEST_MOCK_ALLOC
 extern ui_error_t ui_test_gles2_compile_shader(unsigned int type,
@@ -680,7 +681,6 @@ void dummy_test_destroy_fail(void) {
   }
 
   if (ui_renderer_gles2_create(&backend) == 0) {
-    extern int g_mock_gles2_link_status_fail;
     g_mock_gles2_link_status_fail = 1;
     if (backend->init(backend, NULL, NULL) == UI_ERROR_NONE) {
       /* handled */

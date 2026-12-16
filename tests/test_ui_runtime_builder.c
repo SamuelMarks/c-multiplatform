@@ -834,6 +834,36 @@ static void run_builder_edge_and_mock_tests(void) {
   assert(rc == UI_ERROR_NOT_FOUND);
   node.first_child = NULL;
 
+  /* Rollback after custom vtable->append_child (was_attached == 1 with
+   * dom_root->parent == NULL) and rollback of headless widget without vtable
+   * destroy (vtable->destroy == NULL with dom_root == NULL) */
+  {
+    struct ui_runtime_node sib_bad;
+    memset(&child_node, 0, sizeof(child_node));
+    memset(&sib_bad, 0, sizeof(sib_bad));
+    child_node.type = (char *)"mock-widget";
+    child_node.next_sibling = &sib_bad;
+    sib_bad.type = (char *)"non_existent_child_type";
+    node.type = (char *)"mock-widget";
+    node.first_child = &child_node;
+    rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
+                               &dom);
+    assert(rc == UI_ERROR_NOT_FOUND);
+
+    node.type = (char *)"null-dom-widget";
+    node.first_child = &sib_bad;
+    s_last_mock_inst = NULL;
+    rc = ui_runtime_build_tree(&node, custom_reg, ctx, app_state, NULL, NULL,
+                               &dom);
+    assert(rc == UI_ERROR_NOT_FOUND);
+    if (s_last_mock_inst) {
+      free(s_last_mock_inst);
+      s_last_mock_inst = NULL;
+    }
+    node.type = (char *)"mock-widget";
+    node.first_child = NULL;
+  }
+
   /* 13. Preview viewport edge cases */
   rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &test_dom);
   assert(rc == UI_ERROR_NONE);

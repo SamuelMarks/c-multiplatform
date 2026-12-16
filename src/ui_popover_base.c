@@ -35,54 +35,51 @@ int g_popover_unmount_mock_fail = 0;
  * @return Error code.
  */
 static ui_error_t mock_popover_component_destroy(struct ui_component *comp) {
-  ui_error_t rc = (ui_component_destroy)(comp);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_popover_component_destroy_mock_fail > 0) {
     g_popover_component_destroy_mock_fail--;
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 #undef ui_component_destroy
 /** @cond */
 #define ui_component_destroy mock_popover_component_destroy
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_backdrop_destroy for error injection.
  * @param backdrop Backdrop to destroy.
  * @return Error code.
  */
 static ui_error_t mock_popover_backdrop_destroy(struct ui_backdrop *backdrop) {
-  ui_error_t rc = (ui_backdrop_destroy)(backdrop);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_popover_backdrop_destroy_mock_fail > 0) {
     g_popover_backdrop_destroy_mock_fail--;
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_backdrop_destroy)(backdrop));
 }
 #undef ui_backdrop_destroy
 /** @cond */
 #define ui_backdrop_destroy mock_popover_backdrop_destroy
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_dom_node_destroy for error injection.
  * @param node Node to destroy.
  * @return Error code.
  */
 static ui_error_t mock_popover_dom_node_destroy(struct ui_dom_node *node) {
-  ui_error_t rc = (ui_dom_node_destroy)(node);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_popover_dom_node_destroy_mock_fail > 0) {
     g_popover_dom_node_destroy_mock_fail--;
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_dom_node_destroy)(node));
 }
 #undef ui_dom_node_destroy
 /** @cond */
 #define ui_dom_node_destroy mock_popover_dom_node_destroy
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_backdrop_create for error injection.
  * @param out_backdrop Output backdrop pointer.
@@ -100,7 +97,6 @@ mock_popover_backdrop_create(struct ui_backdrop **out_backdrop) {
 /** @cond */
 #define ui_backdrop_create mock_popover_backdrop_create
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_geometry_anchor_compute for error injection.
  * @param target Target layout node.
@@ -127,7 +123,6 @@ static ui_error_t mock_popover_geometry_anchor_compute(
 /** @cond */
 #define ui_geometry_anchor_compute mock_popover_geometry_anchor_compute
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_dom_node_set_attribute for error injection.
  * @param node Target node.
@@ -162,7 +157,6 @@ static ui_error_t mock_popover_dom_node_set_attribute(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_set_attribute mock_popover_dom_node_set_attribute
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_overlay_director_mount_component for error
  * injection.
@@ -187,7 +181,6 @@ static ui_error_t mock_popover_overlay_director_mount_component(
 #define ui_overlay_director_mount_component                                    \
   mock_popover_overlay_director_mount_component
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_focus_manager_push_trap for error injection.
  * @param mgr Focus manager.
@@ -207,7 +200,6 @@ mock_popover_focus_manager_push_trap(struct ui_focus_manager *mgr,
 /** @cond */
 #define ui_focus_manager_push_trap mock_popover_focus_manager_push_trap
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_backdrop_process_event for error injection.
  * @param backdrop Backdrop.
@@ -233,7 +225,6 @@ static ui_error_t mock_popover_backdrop_process_event(
 /** @cond */
 #define ui_backdrop_process_event mock_popover_backdrop_process_event
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_focus_manager_pop_trap for error injection.
  * @param mgr Focus manager.
@@ -251,7 +242,6 @@ mock_popover_focus_manager_pop_trap(struct ui_focus_manager *mgr) {
 /** @cond */
 #define ui_focus_manager_pop_trap mock_popover_focus_manager_pop_trap
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_overlay_director_unmount for error
  * injection.
@@ -262,18 +252,18 @@ mock_popover_focus_manager_pop_trap(struct ui_focus_manager *mgr) {
 static ui_error_t
 mock_popover_overlay_director_unmount(struct ui_overlay_director *director,
                                       struct ui_overlay *overlay) {
-  ui_error_t rc = (ui_overlay_director_unmount)(director, overlay);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_popover_unmount_mock_fail > 0) {
     g_popover_unmount_mock_fail--;
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(
+      mock_rc, (ui_overlay_director_unmount)(director, overlay));
 }
 #undef ui_overlay_director_unmount
 /** @cond */
 #define ui_overlay_director_unmount mock_popover_overlay_director_unmount
 /** @endcond */
-
 /**
  * @brief Mock implementation of ui_dom_node_remove_child for error injection.
  * @param parent Parent node.
@@ -283,12 +273,13 @@ mock_popover_overlay_director_unmount(struct ui_overlay_director *director,
 static ui_error_t
 mock_popover_dom_node_remove_child(struct ui_dom_node *parent,
                                    struct ui_dom_node *child) {
-  ui_error_t rc = (ui_dom_node_remove_child)(parent, child);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_popover_remove_child_mock_fail > 0) {
     g_popover_remove_child_mock_fail--;
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc,
+                                   (ui_dom_node_remove_child)(parent, child));
 }
 #undef ui_dom_node_remove_child
 /** @cond */
@@ -363,7 +354,7 @@ static ui_error_t popover_close_on_destroy(struct ui_popover_base *popover) {
   return ui_popover_base_close(popover);
 }
 
-/**
+/*
  * @brief Creates a new popover base widget.
  * @param[out] out_popover Pointer to store the created widget.
  * @return UI_ERROR_NONE on success, or an error code.
@@ -403,7 +394,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a popover base widget.
  * @param[in,out] popover The widget to destroy.
  * @return UI_ERROR_NONE on success, or the first teardown error code.
@@ -437,7 +428,7 @@ ui_error_t ui_popover_base_destroy(struct ui_popover_base *popover) {
   return rc;
 }
 
-/**
+/*
  * @brief Opens the popover, anchoring it to a specific layout node.
  * @param[in,out] popover The popover widget.
  * @param[in] content The DOM node containing the popover's visual content.
@@ -555,7 +546,7 @@ cleanup:
         rc, popover_unmount_overlay_destroy(director, popover->active_overlay));
     popover->active_overlay = NULL;
   }
-  if (content_attached && root_node) {
+  if (content_attached) {
     ui_error_t rm_rc = detach_content_for_destroy(root_node, content);
     if (rm_rc != UI_ERROR_NONE) {
       rc = ui_error_coalesce_destroy(rc, rm_rc);
@@ -573,7 +564,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Processes an incoming UI event (like clicks outside) for the popover.
  * @param[in,out] popover The popover widget.
  * @param[in] event The UI event to process.
@@ -604,7 +595,7 @@ ui_error_t ui_popover_base_process_event(struct ui_popover_base *popover,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Closes the popover and cleans up its overlay/focus state.
  * @param[in,out] popover The popover widget.
  * @return UI_ERROR_NONE on success.
@@ -632,8 +623,7 @@ ui_error_t ui_popover_base_close(struct ui_popover_base *popover) {
                                           popover->active_overlay));
 
   /* Unlink the caller-owned content node to prevent its destruction */
-  root = popover->overlay_component ? popover->overlay_component->shadow_root
-                                    : NULL;
+  root = popover->overlay_component->shadow_root;
   if (root) {
     while (root->first_child) {
       struct ui_dom_node *child = root->first_child;
@@ -663,7 +653,7 @@ ui_error_t ui_popover_base_close(struct ui_popover_base *popover) {
   return rc;
 }
 
-/**
+/*
  * @brief Checks if the popover is currently open.
  * @param[in] popover The popover widget.
  * @param[out] out_is_open Set to 1 if open, 0 otherwise.
@@ -677,7 +667,7 @@ ui_error_t ui_popover_base_is_open(const struct ui_popover_base *popover,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Binds the open state of the popover to a reactive signal.
  * @param[in,out] widget The popover widget.
  * @param[in,out] open_signal The signal representing the open state.
@@ -692,7 +682,7 @@ ui_error_t ui_popover_base_bind_open(struct ui_popover_base *widget,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * @brief Gets the computed signal indicating if the popover is currently
  * animating.
  * @param[in,out] widget The popover widget.

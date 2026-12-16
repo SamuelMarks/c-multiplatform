@@ -21,6 +21,8 @@ extern "C" {
  */
 #if defined(_MSC_VER)
 #define UI_FMT_I64 "%I64d"
+#elif defined(__LP64__) || defined(_LP64)
+#define UI_FMT_I64 "%ld"
 #else
 #define UI_FMT_I64 "%lld"
 #endif
@@ -30,6 +32,8 @@ extern "C" {
  */
 #if defined(_MSC_VER)
 #define UI_FMT_U64 "%I64u"
+#elif defined(__LP64__) || defined(_LP64)
+#define UI_FMT_U64 "%lu"
 #else
 #define UI_FMT_U64 "%llu"
 #endif

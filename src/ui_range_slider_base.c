@@ -58,7 +58,6 @@ static ui_error_t mock_range_slider_set_attribute(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_set_attribute mock_range_slider_set_attribute
 /** @endcond */
-
 /**
  * @brief mock_range_slider_remove_attribute.
  * @param node Node pointer.
@@ -76,7 +75,6 @@ static ui_error_t mock_range_slider_remove_attribute(struct ui_dom_node *node,
 /** @cond */
 #define ui_dom_node_remove_attribute mock_range_slider_remove_attribute
 /** @endcond */
-
 /**
  * @brief mock_range_slider_append_child.
  * @param parent Parent node.
@@ -97,7 +95,6 @@ static ui_error_t mock_range_slider_append_child(struct ui_dom_node *parent,
 /** @cond */
 #define ui_dom_node_append_child mock_range_slider_append_child
 /** @endcond */
-
 /**
  * @brief mock_range_slider_parse_css.
  * @param css CSS string.
@@ -116,7 +113,6 @@ mock_range_slider_parse_css(const char *css,
 /** @cond */
 #define ui_css_parse_stylesheet mock_range_slider_parse_css
 /** @endcond */
-
 /**
  * @brief mock_range_slider_set_style.
  * @param comp Component.
@@ -134,7 +130,6 @@ static ui_error_t mock_range_slider_set_style(struct ui_component *comp,
 /** @cond */
 #define ui_component_set_default_style mock_range_slider_set_style
 /** @endcond */
-
 /**
  * @brief mock_range_slider_gesture_destroy.
  * @param recognizer Recognizer.
@@ -142,34 +137,33 @@ static ui_error_t mock_range_slider_set_style(struct ui_component *comp,
  */
 static ui_error_t
 mock_range_slider_gesture_destroy(struct ui_gesture_recognizer *recognizer) {
-  ui_error_t rc = (ui_gesture_recognizer_destroy)(recognizer);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_range_slider_mock_gesture_destroy_fail != 0) {
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc,
+                                   (ui_gesture_recognizer_destroy)(recognizer));
 }
 #undef ui_gesture_recognizer_destroy
 /** @cond */
 #define ui_gesture_recognizer_destroy mock_range_slider_gesture_destroy
 /** @endcond */
-
 /**
  * @brief mock_range_slider_comp_destroy.
  * @param comp Component.
  * @return Return value.
  */
 static ui_error_t mock_range_slider_comp_destroy(struct ui_component *comp) {
-  ui_error_t rc = (ui_component_destroy)(comp);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_range_slider_mock_comp_destroy_fail != 0) {
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_component_destroy)(comp));
 }
 #undef ui_component_destroy
 /** @cond */
 #define ui_component_destroy mock_range_slider_comp_destroy
 /** @endcond */
-
 /** @brief Fault-injection flag for DOM node destruction. */
 int g_range_slider_mock_dom_destroy_fail = 0;
 
@@ -179,17 +173,16 @@ int g_range_slider_mock_dom_destroy_fail = 0;
  * @return Return value.
  */
 static ui_error_t mock_range_slider_dom_destroy(struct ui_dom_node *node) {
-  ui_error_t rc = (ui_dom_node_destroy)(node);
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_range_slider_mock_dom_destroy_fail != 0) {
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return rc;
+  return ui_error_coalesce_destroy(mock_rc, (ui_dom_node_destroy)(node));
 }
 #undef ui_dom_node_destroy
 /** @cond */
 #define ui_dom_node_destroy mock_range_slider_dom_destroy
 /** @endcond */
-
 /**
  * @brief mock_range_slider_bidi.
  * @param key Key.
@@ -279,11 +272,6 @@ struct ui_range_slider_base {
  *
  * \param slider The component.
  * \return UI_ERROR_NONE on success.
- */
-/**
- * @brief update_dom_state.
- * @param slider Parameter slider.
- * @return Return value.
  */
 static ui_error_t update_dom_state(struct ui_range_slider_base *slider) {
   char buf[64];
@@ -381,7 +369,7 @@ static ui_error_t update_dom_state(struct ui_range_slider_base *slider) {
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Creates a new unstyled range slider base component.
  *
  * \param out_slider Pointer to receive the allocated range slider base.
@@ -549,7 +537,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Destroys a range slider base component.
  *
  * @param slider The range slider to destroy.
@@ -580,7 +568,7 @@ ui_error_t ui_range_slider_base_destroy(struct ui_range_slider_base *slider) {
   return rc;
 }
 
-/**
+/*
  * \brief Sets the minimum value of the range slider.
  *
  * \param slider The range slider component.
@@ -605,7 +593,7 @@ ui_error_t ui_range_slider_base_set_min(struct ui_range_slider_base *slider,
   return update_dom_state(slider);
 }
 
-/**
+/*
  * \brief Sets the maximum value of the range slider.
  *
  * \param slider The range slider component.
@@ -630,7 +618,7 @@ ui_error_t ui_range_slider_base_set_max(struct ui_range_slider_base *slider,
   return update_dom_state(slider);
 }
 
-/**
+/*
  * \brief Sets the current values of the range slider.
  *
  * \param slider The range slider component.
@@ -692,7 +680,7 @@ ui_error_t ui_range_slider_base_set_values(struct ui_range_slider_base *slider,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Gets the current values of the range slider.
  *
  * \param slider The range slider component.
@@ -710,7 +698,7 @@ ui_range_slider_base_get_values(const struct ui_range_slider_base *slider,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Sets the step increment. If 0.0, the slider is continuous.
  *
  * \param slider The range slider component.
@@ -728,7 +716,7 @@ ui_error_t ui_range_slider_base_set_step(struct ui_range_slider_base *slider,
                                          slider->high_value);
 }
 
-/**
+/*
  * \brief Sets the disabled state of the range slider.
  *
  * \param slider The range slider component.
@@ -744,7 +732,7 @@ ui_range_slider_base_set_disabled(struct ui_range_slider_base *slider,
   return update_dom_state(slider);
 }
 
-/**
+/*
  * \brief Sets the change handler for the range slider.
  *
  * \param slider The range slider component.
@@ -763,7 +751,7 @@ ui_range_slider_base_set_on_change(struct ui_range_slider_base *slider,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Processes an incoming input event to trigger slider interactions based
  * on normalized pointer position.
  *
@@ -811,7 +799,7 @@ ui_range_slider_base_set_normalized_value(struct ui_range_slider_base *slider,
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Processes an incoming input event (e.g., keyboard interactions like
  * Arrow Keys).
  *
@@ -882,7 +870,7 @@ ui_error_t ui_range_slider_base_process_event(
   return UI_ERROR_NONE;
 }
 
-/**
+/*
  * \brief Gets the underlying component instance for style injection and DOM
  * mounting.
  *

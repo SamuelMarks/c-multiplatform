@@ -109,7 +109,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Creates the Material 3 Catalog Home Screen.
  *
  * @param engine UI engine instance.
@@ -245,7 +245,7 @@ cleanup:
   return rc;
 }
 
-/**
+/*
  * @brief Retrieves the root DOM node of the Material 3 home screen.
  *
  * @param screen M3 home screen instance.
@@ -262,7 +262,7 @@ sampler_error_t sampler_home_get_root(const struct sampler_home *screen,
   return SAMPLER_SUCCESS;
 }
 
-/**
+/*
  * @brief Destroys the Material 3 home screen and all owned widgets and DOM
  * nodes.
  *

@@ -167,6 +167,8 @@ static int test_coachmark(void) {
                                     &ev); /* ESCAPE but skip not allowed */
 
     /* Test invalid steps */
+    assert(ui_coachmark_tour_set_steps(tour, steps, -1) ==
+           UI_ERROR_INVALID_ARGUMENT);
     ui_coachmark_tour_set_steps(tour, NULL, 5);
 
     ui_coachmark_tour_skip(

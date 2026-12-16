@@ -29,17 +29,16 @@ int g_cupertino_text_field_mock_set_type_fail = 0;
  * @return UI_ERROR_NONE on success, or mocked error code.
  */
 static ui_error_t mock_input_base_destroy(struct ui_input_base *input) {
+  ui_error_t mock_rc = UI_ERROR_NONE;
   if (g_cupertino_text_field_mock_destroy_fail) {
-    (ui_input_base_destroy)(input);
-    return UI_ERROR_UNKNOWN;
+    mock_rc = UI_ERROR_UNKNOWN;
   }
-  return (ui_input_base_destroy)(input);
+  return ui_error_coalesce_destroy(mock_rc, (ui_input_base_destroy)(input));
 }
 #undef ui_input_base_destroy
 /** @cond */
 #define ui_input_base_destroy mock_input_base_destroy
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_input_base_set_placeholder.
  * @param input Input base pointer.
@@ -57,7 +56,6 @@ static ui_error_t mock_input_base_set_placeholder(struct ui_input_base *input,
 /** @cond */
 #define ui_input_base_set_placeholder mock_input_base_set_placeholder
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_input_base_get_text.
  * @param input Input base pointer.
@@ -79,7 +77,6 @@ static ui_error_t mock_input_base_get_text(const struct ui_input_base *input,
 /** @cond */
 #define ui_input_base_get_text mock_input_base_get_text
 /** @endcond */
-
 /**
  * @brief Mock wrapper for ui_input_base_set_type.
  * @param input Input base pointer.
@@ -99,7 +96,12 @@ static ui_error_t mock_input_base_set_type(struct ui_input_base *input,
 /** @endcond */
 #endif
 
-/** @brief write_copied_string function. */
+/**
+ * @brief write_copied_string function.
+ * @param dst Parameter `dst`.
+ * @param sz Parameter `sz`.
+ * @param src Parameter `src`.
+ */
 static void write_copied_string(char *dst, size_t sz, const char *src) {
 #if defined(_MSC_VER)
   strcpy_s(dst, sz, src);
@@ -111,7 +113,12 @@ static void write_copied_string(char *dst, size_t sz, const char *src) {
 
 /* --- CVA Helper Callbacks for Cupertino Text Field --- */
 
-/** @brief cupertino_text_field_cva_write_value function. */
+/**
+ * @brief cupertino_text_field_cva_write_value function.
+ * @param component Parameter `component`.
+ * @param value Parameter `value`.
+ * @return Result of `cupertino_text_field_cva_write_value` (`ui_error_t`).
+ */
 static ui_error_t
 cupertino_text_field_cva_write_value(void *component,
                                      union ui_signal_payload value) {
@@ -127,7 +134,13 @@ cupertino_text_field_cva_write_value(void *component,
   return cupertino_text_field_set_text(field, str ? str : "");
 }
 
-/** @brief cupertino_text_field_cva_set_disabled_state function. */
+/**
+ * @brief cupertino_text_field_cva_set_disabled_state function.
+ * @param component Parameter `component`.
+ * @param is_disabled Parameter `is_disabled`.
+ * @return Result of `cupertino_text_field_cva_set_disabled_state`
+ * (`ui_error_t`).
+ */
 static ui_error_t
 cupertino_text_field_cva_set_disabled_state(void *component,
                                             ui_bool_t is_disabled) {
@@ -143,7 +156,16 @@ cupertino_text_field_cva_set_disabled_state(void *component,
 
 /* --- Internal Construction Helper --- */
 
-/** @brief cupertino_text_field_init_internal function. */
+/**
+ * @brief cupertino_text_field_init_internal function.
+ * @param engine Parameter `engine`.
+ * @param is_multiline Parameter `is_multiline`.
+ * @param min_lines Parameter `min_lines`.
+ * @param max_lines Parameter `max_lines`.
+ * @param out_field Parameter `out_field`.
+ * @param out_cva Parameter `out_cva`.
+ * @return Result of `cupertino_text_field_init_internal` (`ui_error_t`).
+ */
 static ui_error_t
 cupertino_text_field_init_internal(struct ui_engine *engine, int is_multiline,
                                    size_t min_lines, size_t max_lines,
