@@ -1064,7 +1064,7 @@ static ui_error_t gles2_init(struct ui_renderer_backend *backend,
 #elif defined(__APPLE__)
   if (CGLGetCurrentContext() != NULL) {
 #else
-  if (1) {
+  {
 #endif
     rc = compile_shader(GL_VERTEX_SHADER, vertex_shader_source, &vs);
     if (rc != UI_ERROR_NONE) {

@@ -686,8 +686,6 @@ static ui_error_t parse_function(const char **p_str,
     struct ui_css_value scalar;
     rc = ui_css_parse_value_internal(p_str, &scalar);
     if (rc != UI_ERROR_NONE) {
-      if (0)
-        return rc;
       return rc;
     }
     {

@@ -8,8 +8,10 @@ add_library(ui_test_mock_mem OBJECT
 )
 ui_configure_target(ui_test_mock_mem)
 target_include_directories(ui_test_mock_mem PRIVATE
+    "${C_MULTIPLATFORM_SOURCE_DIR}/include"
     "${C_MULTIPLATFORM_SOURCE_DIR}/tests"
 )
+target_link_libraries(ui_test_mock_mem PRIVATE cfc::cfc)
 
 function(ui_add_test test_name)
     cmake_parse_arguments(ARG

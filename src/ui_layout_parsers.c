@@ -24,24 +24,22 @@ static ui_error_t resolve_length(const char *val_str, float *out_length) {
     if (pv_rc != UI_ERROR_NONE)
       return pv_rc;
   }
-  if (1) {
-    if (val.unit != UI_CSS_UNIT_PERCENT && val.unit != UI_CSS_UNIT_REM &&
-        val.unit != UI_CSS_UNIT_EM && val.unit != UI_CSS_UNIT_VH &&
-        val.unit != UI_CSS_UNIT_VW) {
-      *out_length = val.value;
-      return UI_ERROR_NONE;
-    }
-    /* We assume 1em = 16px for now */
-    if (val.unit == UI_CSS_UNIT_EM || val.unit == UI_CSS_UNIT_REM) {
-      *out_length = val.value * 16.0f;
-      return UI_ERROR_NONE;
-    }
-    if (val.unit == UI_CSS_UNIT_PERCENT) {
-      /* Percentage resolution needs parent dimensions, but for simple tests
-       * return 0 or approx */
-      *out_length = 0.0f; /* Not fully supported without tree context */
-      return UI_ERROR_NONE;
-    }
+  if (val.unit != UI_CSS_UNIT_PERCENT && val.unit != UI_CSS_UNIT_REM &&
+      val.unit != UI_CSS_UNIT_EM && val.unit != UI_CSS_UNIT_VH &&
+      val.unit != UI_CSS_UNIT_VW) {
+    *out_length = val.value;
+    return UI_ERROR_NONE;
+  }
+  /* We assume 1em = 16px for now */
+  if (val.unit == UI_CSS_UNIT_EM || val.unit == UI_CSS_UNIT_REM) {
+    *out_length = val.value * 16.0f;
+    return UI_ERROR_NONE;
+  }
+  if (val.unit == UI_CSS_UNIT_PERCENT) {
+    /* Percentage resolution needs parent dimensions, but for simple tests
+     * return 0 or approx */
+    *out_length = 0.0f; /* Not fully supported without tree context */
+    return UI_ERROR_NONE;
   }
   return UI_ERROR_NONE;
 }
@@ -928,11 +926,9 @@ parse_text_size_adjust(const char *val,
     ui_error_t pv_rc = ui_css_parse_value(val, &parsed_val);
     if (pv_rc != UI_ERROR_NONE)
       return pv_rc;
-    if (1) {
-      if (parsed_val.unit == UI_CSS_UNIT_PERCENT) {
-        out_adjust->type = UI_LAYOUT_TEXT_SIZE_ADJUST_PERCENTAGE;
-        out_adjust->percentage = parsed_val.value;
-      }
+    if (parsed_val.unit == UI_CSS_UNIT_PERCENT) {
+      out_adjust->type = UI_LAYOUT_TEXT_SIZE_ADJUST_PERCENTAGE;
+      out_adjust->percentage = parsed_val.value;
     }
   }
   return UI_ERROR_NONE;

@@ -414,38 +414,36 @@ ui_error_t ui_toggle_base_set_disabled(struct ui_toggle_base *toggle,
 
   toggle->disabled = disabled;
 
-  if (1) {
-    if (disabled) {
-      rc = ui_dom_node_set_attribute(toggle->component->shadow_root,
-                                     "aria-disabled", "true");
-      if (rc != UI_ERROR_NONE)
-        return rc;
+  if (disabled) {
+    rc = ui_dom_node_set_attribute(toggle->component->shadow_root,
+                                   "aria-disabled", "true");
+    if (rc != UI_ERROR_NONE)
+      return rc;
 
-      rc = ui_dom_node_set_attribute(toggle->component->shadow_root, "disabled",
-                                     "");
-      if (rc != UI_ERROR_NONE)
-        return rc;
+    rc = ui_dom_node_set_attribute(toggle->component->shadow_root, "disabled",
+                                   "");
+    if (rc != UI_ERROR_NONE)
+      return rc;
 
-      rc = ui_dom_node_set_attribute(toggle->component->shadow_root, "tabindex",
-                                     "-1");
-      if (rc != UI_ERROR_NONE)
-        return rc;
-    } else {
-      rc = ui_dom_node_set_attribute(toggle->component->shadow_root,
-                                     "aria-disabled", "false");
-      if (rc != UI_ERROR_NONE)
-        return rc;
+    rc = ui_dom_node_set_attribute(toggle->component->shadow_root, "tabindex",
+                                   "-1");
+    if (rc != UI_ERROR_NONE)
+      return rc;
+  } else {
+    rc = ui_dom_node_set_attribute(toggle->component->shadow_root,
+                                   "aria-disabled", "false");
+    if (rc != UI_ERROR_NONE)
+      return rc;
 
-      rc = ui_dom_node_remove_attribute(toggle->component->shadow_root,
-                                        "disabled");
-      if (rc != UI_ERROR_NONE)
-        return rc;
+    rc = ui_dom_node_remove_attribute(toggle->component->shadow_root,
+                                      "disabled");
+    if (rc != UI_ERROR_NONE)
+      return rc;
 
-      rc = ui_dom_node_set_attribute(toggle->component->shadow_root, "tabindex",
-                                     "0");
-      if (rc != UI_ERROR_NONE)
-        return rc;
-    }
+    rc = ui_dom_node_set_attribute(toggle->component->shadow_root, "tabindex",
+                                   "0");
+    if (rc != UI_ERROR_NONE)
+      return rc;
   }
 
   return UI_ERROR_NONE;

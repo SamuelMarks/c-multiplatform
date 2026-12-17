@@ -64,3 +64,25 @@ int g_mock_strcpy_fail = 0;
 int g_mock_lock_contention = 0;
 int g_mock_cg_fail = 0;
 int g_md2_theme_mock_color_init_fail = 0;
+
+ui_error_t ui_mock_strcpy_check(void) {
+  static int calls = 0;
+  if (g_mock_strcpy_fail == 0) {
+    calls = 0;
+    return UI_ERROR_NONE;
+  }
+  if (g_mock_strcpy_fail == 1) {
+    calls = 0;
+    g_mock_strcpy_fail = 0;
+    return UI_ERROR_OUT_OF_MEMORY;
+  }
+  if (g_mock_strcpy_fail == 2) {
+    if (++calls == 2) {
+      calls = 0;
+      g_mock_strcpy_fail = 0;
+      return UI_ERROR_OUT_OF_MEMORY;
+    }
+    return UI_ERROR_NONE;
+  }
+  return UI_ERROR_NONE;
+}

@@ -8,6 +8,7 @@
 /* clang-format off */
 #include <stdlib.h>
 #include <string.h>
+#include "../include/ui_error.h"
 /* clang-format on */
 
 #ifdef __cplusplus
@@ -86,36 +87,19 @@ char *strdup(const char *s);
 
 #ifdef UI_TEST_MOCK_ALLOC
 extern int g_mock_strcpy_fail;
-#if defined(__GNUC__) || defined(__clang__)
-static int mock_strcpy_fail_check(void) __attribute__((unused));
-#endif
 /**
- * @brief mock_strcpy_fail_check.
- * @return Return value.
+ * @brief Checks whether fault injection should fail the current UI_STRCPY call.
+ * @return UI_ERROR_NONE when allowed, or UI_ERROR_OUT_OF_MEMORY when faulted.
  */
-static int mock_strcpy_fail_check(void) {
-  if (g_mock_strcpy_fail == 1) {
-    g_mock_strcpy_fail = 0;
-    return 1;
-  }
-  if (g_mock_strcpy_fail == 2) {
-    /* fail on the second call */
-    static int calls = 0;
-    if (++calls == 2) {
-      calls = 0;
-      g_mock_strcpy_fail = 0;
-      return 1;
-    }
-    return 0;
-  }
-  return 0;
-}
+extern ui_error_t ui_mock_strcpy_check(void);
 #if defined(_MSC_VER)
 /** @def UI_STRCPY
  * @brief Safe strcpy wrapper
  */
 #define UI_STRCPY(dest, destsz, src)                                           \
-  (mock_strcpy_fail_check() ? -1 : strcpy_s((dest), (destsz), (src)))
+  (ui_mock_strcpy_check() != UI_ERROR_NONE                                     \
+       ? -1                                                                    \
+       : strcpy_s((dest), (destsz), (src)))
 /** @def UI_STRNCPY
  * @brief Safe strncpy wrapper
  */
@@ -130,7 +114,9 @@ static int mock_strcpy_fail_check(void) {
  * @brief Safe strcpy wrapper
  */
 #define UI_STRCPY(dest, destsz, src)                                           \
-  (mock_strcpy_fail_check() ? -1 : (strcpy((dest), (src)) == (dest) ? 0 : -1))
+  (ui_mock_strcpy_check() != UI_ERROR_NONE                                     \
+       ? -1                                                                    \
+       : (strcpy((dest), (src)) == (dest) ? 0 : -1))
 /** @def UI_STRNCPY
  * @brief Safe strncpy wrapper
  */

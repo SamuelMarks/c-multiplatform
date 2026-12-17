@@ -7,6 +7,7 @@ extern "C" {
 
 /* clang-format off */
 #include <stddef.h>
+#include "../include/ui_error.h"
 /* clang-format on */
 
 extern int g_malloc_fail_countdown;
@@ -32,6 +33,7 @@ void *ui_mock_malloc(size_t size);
 void *ui_mock_realloc(void *ptr, size_t size);
 void ui_mock_free(void *ptr);
 char *ui_mock_strdup(const char *src);
+ui_error_t ui_mock_strcpy_check(void);
 
 #ifdef __cplusplus
 }
