@@ -6,14 +6,14 @@
 #ifndef UI_AUTH_H
 #define UI_AUTH_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_promise.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief Represents the result of an authentication request.

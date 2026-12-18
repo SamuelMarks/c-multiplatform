@@ -7,16 +7,16 @@
 #ifndef UI_RUNTIME_EJECT_H
 #define UI_RUNTIME_EJECT_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_runtime_schema.h"
 #include "ui_types.h"
 #include <stddef.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief Traverses an AST node tree and emits equivalent C89 source and header

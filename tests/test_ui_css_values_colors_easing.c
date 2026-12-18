@@ -1,3 +1,11 @@
+/**
+ * @file test_ui_css_values_colors_easing.c
+ * @brief CSS color, image, and easing value parser unit tests.
+ */
+/* clang-format off */
+#include "test_ui_css_values_common.h"
+/* clang-format on */
+
 int test_css_values_colors_easing(void) {
 
   test_more_branches_6();

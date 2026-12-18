@@ -1,15 +1,11 @@
+/**
+ * @file test_ui_layout_main_tests.c
+ * @brief Primary layout tree and box constraint suite runner.
+ */
 
 /* clang-format off */
-#include "../include/ui_cssom.h"
-#include "../include/ui_dom_node.h"
-#include "../include/ui_layout.h"
-#include <assert.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
+#include "test_ui_layout_common.h"
 /* clang-format on */
-
-extern ui_error_t run_layout_tree_coverage(void);
 
 static void test_extra_coverage_3(void) {
   struct ui_dom_node *root = NULL;
@@ -82,7 +78,7 @@ static void test_extra_coverage_3(void) {
   }
 }
 
-int main(void) {
+int run_ui_layout_suite_main(void) {
   test_extra_coverage_3();
   test_clamp_negative_content();
   test_flex_col_justify();

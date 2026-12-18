@@ -10,10 +10,6 @@
 #ifndef UI_LAYOUT_H
 #define UI_LAYOUT_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_dom_node.h"
@@ -21,6 +17,10 @@ extern "C" {
 #include "ui_css_values.h"
 #include <stddef.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief Represents the box model edge indices.

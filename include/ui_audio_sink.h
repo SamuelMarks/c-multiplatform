@@ -6,16 +6,16 @@
 #ifndef UI_AUDIO_SINK_H
 #define UI_AUDIO_SINK_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include <stddef.h>
 
 #include "ui_types.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief Opaque handle representing an active audio sink.

@@ -7,10 +7,6 @@
 #ifndef UI_RUNTIME_BUILDER_H
 #define UI_RUNTIME_BUILDER_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_runtime_schema.h"
@@ -20,6 +16,10 @@ extern "C" {
 #include "ui_dom_node.h"
 #include <stddef.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 struct ui_runtime_router;
 

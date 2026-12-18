@@ -6,15 +6,15 @@
 #ifndef UI_SEARCH_BAR_BASE_H
 #define UI_SEARCH_BAR_BASE_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_control_value_accessor.h"
 #include <stddef.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 struct ui_component;
 struct ui_icon_base;

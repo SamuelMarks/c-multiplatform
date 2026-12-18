@@ -7,16 +7,16 @@
 #ifndef UI_DL_LIST_H
 #define UI_DL_LIST_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include <stddef.h>
 #include "ui_error.h"
 #include "ui_component.h"
 #include "oauth2_types.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief Callback signature invoked when a `<dl>` row is clicked or activated.

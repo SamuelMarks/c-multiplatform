@@ -9,13 +9,13 @@
 #ifndef UI_CSS_PAGE_H
 #define UI_CSS_PAGE_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief Represents predefined page sizes (CSS Paged Media).

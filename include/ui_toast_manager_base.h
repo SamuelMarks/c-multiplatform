@@ -5,15 +5,15 @@
 #ifndef UI_TOAST_MANAGER_BASE_H
 #define UI_TOAST_MANAGER_BASE_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_event.h"
 #include <stddef.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @struct ui_toast_manager_base

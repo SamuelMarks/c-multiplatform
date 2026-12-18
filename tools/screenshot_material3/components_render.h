@@ -7,14 +7,14 @@
 #ifndef MD3_COMPONENTS_RENDER_H
 #define MD3_COMPONENTS_RENDER_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "material3/md3_color.h"
 #include "ui_error.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @struct render_options

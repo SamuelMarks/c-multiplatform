@@ -6,15 +6,16 @@
 #ifndef UI_FOCUS_MANAGER_H
 #define UI_FOCUS_MANAGER_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
 /* clang-format off */
 #include "ui_types.h"
 #include "ui_error.h"
 #include "ui_dom_node.h"
 #include "ui_layout.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief Direction for spatial navigation (D-pad/arrow keys).

@@ -7,10 +7,6 @@
 #ifndef UI_DYNAMIC_CONTEXT_H
 #define UI_DYNAMIC_CONTEXT_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_signal.h"
@@ -21,6 +17,10 @@ extern "C" {
 #include "ui_arena.h"
 #include <stddef.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 struct ui_dynamic_context;
 

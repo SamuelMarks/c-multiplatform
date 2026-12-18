@@ -6,16 +6,16 @@
 #ifndef UI_ALERT_BASE_H
 #define UI_ALERT_BASE_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_component.h"
 #include "ui_signal.h"
 #include "ui_computed.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /** @brief Opaque handle to an alert base component. */
 struct ui_alert_base;

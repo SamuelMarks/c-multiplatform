@@ -1,59 +1,83 @@
 /**
  * @file ui_layout.c
- * @brief ui_layout.c implementation.
+ * @brief Viewport solver, containment sanity checks, and top-level layout
+ * dispatch.
  */
-/*
- * @file ui_layout.c
- * @brief Implementation of the UI layout engine (Flexbox & Block).
- */
+
 /* clang-format off */
-#include "ui_layout.h"
-#include "ui_css_values.h"
-#include "ui_internal_mem.h"
-#include "ui_web_bridge.h"
-#include <string.h>
-#include <stdlib.h>
-#include <ctype.h>
-#include "ui_layout_parsers.c"
-#include "ui_layout_compute.c"
-#include "ui_layout_algorithms.c"
-#include "ui_layout_tree.c"
+#include "ui_layout_internal.h"
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC
 int g_layout_compute_mock_fail = 0;
 int g_layout_compute_countdown_fail = 0;
+ui_layout_get_prop_fn g_ui_layout_mock_get_prop = NULL;
+ui_layout_resolve_style_fn g_ui_layout_mock_resolve_style = NULL;
+ui_layout_destroy_style_fn g_ui_layout_mock_destroy_style = NULL;
+#endif /* UI_TEST_MOCK_ALLOC */
 
-/**
- * @brief mock_layout_flex.
- * @param node Parameter node.
- * @param available_width Parameter available_width.
- * @return Return value.
- */
-static ui_error_t mock_layout_flex(struct ui_layout_node *node,
-                                   float available_width) {
-  if (g_layout_compute_mock_fail == 1) {
-    return UI_ERROR_UNKNOWN;
+/** @brief Queries a property from a computed CSS style. */
+ui_error_t
+ui_layout_style_get_property(const struct ui_css_computed_style *style,
+                             const char *name, const char **out_value) {
+#ifdef UI_TEST_MOCK_ALLOC
+  if (g_ui_layout_mock_get_prop) {
+    return g_ui_layout_mock_get_prop(style, name, out_value);
   }
-  return layout_flex(node, available_width);
-}
-#undef layout_flex
-/** @cond */
-#define layout_flex mock_layout_flex
-/** @endcond */
-static ui_error_t mock_layout_block(struct ui_layout_node *node,
-                                    float available_width) {
-  if (g_layout_compute_mock_fail == 2) {
-    return UI_ERROR_UNKNOWN;
-  }
-  return layout_block(node, available_width);
-}
-#undef layout_block
-/** @cond */
-#define layout_block mock_layout_block
-/** @endcond */
 #endif
-/** @brief ui_layout_solve_viewport function. */
+  return ui_css_computed_style_get_property(style, name, out_value);
+}
+
+/** @brief Resolves computed CSS style for a DOM node. */
+ui_error_t ui_layout_style_resolve(const struct ui_css_stylesheet *sheet,
+                                   const struct ui_dom_node *node,
+                                   struct ui_css_computed_style **out_style) {
+#ifdef UI_TEST_MOCK_ALLOC
+  if (g_ui_layout_mock_resolve_style) {
+    return g_ui_layout_mock_resolve_style(sheet, node, out_style);
+  }
+#endif
+  return ui_css_resolve_style(sheet, node, out_style);
+}
+
+/** @brief Destroys a computed CSS style. */
+ui_error_t ui_layout_style_destroy(struct ui_css_computed_style *style) {
+#ifdef UI_TEST_MOCK_ALLOC
+  if (g_ui_layout_mock_destroy_style) {
+    return g_ui_layout_mock_destroy_style(style);
+  }
+#endif
+  return ui_css_computed_style_destroy(style);
+}
+
+/** @brief Queries an optional CSS property, normalizing NOT_FOUND to NULL. */
+ui_error_t
+ui_layout_get_optional_prop(const struct ui_css_computed_style *style,
+                            const char *name, const char **out_val) {
+  ui_error_t rc;
+  *out_val = NULL;
+  rc = ui_layout_style_get_property(style, name, out_val);
+  if (rc != UI_ERROR_NONE) {
+    if (rc == UI_ERROR_NOT_FOUND) {
+      *out_val = NULL;
+      return UI_ERROR_NONE;
+    }
+    return rc;
+  }
+  return UI_ERROR_NONE;
+}
+
+/** @brief Copies a NUL-terminated string into a fixed-capacity buffer. */
+void write_layout_copy_str(char *dst, size_t dst_size, const char *src) {
+#if defined(_MSC_VER)
+  strncpy_s(dst, dst_size, src, dst_size - 1);
+#else
+  UI_STRNCPY(dst, dst_size, src, dst_size - 1);
+  dst[dst_size - 1] = '\0';
+#endif
+}
+
+/** @brief Solves root viewport dimensions and triggers recursive layout. */
 ui_error_t ui_layout_solve_viewport(struct ui_layout_node *root,
                                     float window_width, float window_height) {
   if (!root) {
@@ -107,12 +131,7 @@ ui_error_t ui_layout_solve_viewport(struct ui_layout_node *root,
   return ui_layout_compute(root, window_width, window_height);
 }
 
-/*
- * @brief Checks the computed layout tree for bounding box violations.
- * @param[in] node The layout node to check recursively.
- * @return UI_ERROR_NONE if valid, UI_ERROR_LAYOUT_VIOLATION if elements
- * improperly exceed bounds.
- */
+/** @brief Checks the computed layout tree for bounding box violations. */
 ui_error_t ui_layout_sanity_check(const struct ui_layout_node *node) {
   struct ui_layout_node *child;
 
@@ -122,33 +141,14 @@ ui_error_t ui_layout_sanity_check(const struct ui_layout_node *node) {
 
   child = node->first_child;
   while (child) {
-    /*
-     * The task explicitly asks to assert:
-     * `child_rect.x + child_rect.width <= parent_rect.width`
-     * (accounting for margins/overflow)
-     */
     float child_max_x = child->x + child->width + child->margin[1];
     float parent_max_x = node->width;
-
     float child_max_y = child->y + child->height + child->margin[2];
     float parent_max_y = node->height;
+    ui_error_t check_rc;
 
-    /* If overflow is visible, CSS allows children to bleed structurally.
-       If overflow is scroll/auto, the scrollbar acts as the containment
-       mechanism. But if it is hidden, we strictly prove they do not bleed into
-       neighbor regions without being explicitly handled by the engine.
-       Actually, to prove the engine "holds under stress testing", we can flag a
-       violation if the layout constraints resulted in an unhandled bleed. For
-       this engine, we consider it a violation if a child exceeds parent bounds
-       UNLESS the parent explicitly manages overflow via SCROLL, AUTO, or
-       VISIBLE. Actually, if it's VISIBLE it's allowed. If it's HIDDEN, it's
-       clipped visually, but we can assert the intrinsic math here. Wait, let's
-       just assert exactly what's requested: children do not exceed parent
-       bounds unless overflow handles it.
-     */
     if (node->overflow_x == UI_LAYOUT_OVERFLOW_HIDDEN) {
       if (child_max_x > parent_max_x + 0.5f) {
-        /* allow tiny float drift */
         return UI_ERROR_LAYOUT_VIOLATION;
       }
     }
@@ -161,11 +161,9 @@ ui_error_t ui_layout_sanity_check(const struct ui_layout_node *node) {
       }
     }
 
-    {
-      ui_error_t check_rc = ui_layout_sanity_check(child);
-      if (check_rc != UI_ERROR_NONE) {
-        return check_rc;
-      }
+    check_rc = ui_layout_sanity_check(child);
+    if (check_rc != UI_ERROR_NONE) {
+      return check_rc;
     }
     child = child->next_sibling;
   }
@@ -173,15 +171,10 @@ ui_error_t ui_layout_sanity_check(const struct ui_layout_node *node) {
   return UI_ERROR_NONE;
 }
 
-/*
- * @brief Computes layout for a node based on its display properties.
- * @param[in,out] node The layout node.
- * @param[in] available_width The available width.
- * @param[in] available_height The available height.
- * @return UI_ERROR_NONE on success.
- */
+/** @brief Computes layout for a node based on its display properties. */
 ui_error_t ui_layout_compute(struct ui_layout_node *node, float available_width,
                              float available_height) {
+  ui_error_t rc;
 
   if (!node) {
     return UI_ERROR_INVALID_ARGUMENT;
@@ -201,21 +194,26 @@ ui_error_t ui_layout_compute(struct ui_layout_node *node, float available_width,
   }
 
   if (node->display_inside == UI_LAYOUT_DISPLAY_INSIDE_FLEX) {
-    ui_error_t rc;
-    rc = layout_flex(node, available_width);
+#ifdef UI_TEST_MOCK_ALLOC
+    if (g_layout_compute_mock_fail == 1) {
+      return UI_ERROR_UNKNOWN;
+    }
+#endif
+    rc = ui_layout_compute_flex(node, available_width);
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
     return UI_ERROR_NONE;
   }
 
-  /* Basic block layout */
-  {
-    ui_error_t rc;
-    rc = layout_block(node, available_width);
-    if (rc != UI_ERROR_NONE) {
-      return rc;
-    }
+#ifdef UI_TEST_MOCK_ALLOC
+  if (g_layout_compute_mock_fail == 2) {
+    return UI_ERROR_UNKNOWN;
+  }
+#endif
+  rc = ui_layout_compute_block(node, available_width);
+  if (rc != UI_ERROR_NONE) {
+    return rc;
   }
 
 #if defined(__EMSCRIPTEN__)

@@ -5,14 +5,14 @@
 #ifndef UI_WEB_ANIMATION_H
 #define UI_WEB_ANIMATION_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_dom_node.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @enum ui_web_animation_play_state

@@ -6,16 +6,16 @@
 #ifndef UI_MEDIA_H
 #define UI_MEDIA_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include <stddef.h>
 
 #include "ui_types.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @enum ui_media_stream_type

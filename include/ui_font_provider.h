@@ -6,15 +6,15 @@
 #ifndef UI_FONT_PROVIDER_H
 #define UI_FONT_PROVIDER_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_font_manager.h"
 #include <stddef.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief Locates and loads a native system font into the font manager.

@@ -1,3 +1,11 @@
+/**
+ * @file test_ui_css_values_clip_math.c
+ * @brief CSS clip-path and math expression parser unit tests.
+ */
+/* clang-format off */
+#include "test_ui_css_values_common.h"
+/* clang-format on */
+
 int test_css_values_clip_math(void) {
 
   /* Test basic clip-path syntax missing geometries */

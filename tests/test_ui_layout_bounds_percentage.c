@@ -1,3 +1,12 @@
+/**
+ * @file test_ui_layout_bounds_percentage.c
+ * @brief Layout bounds, sequences, negative percentages, and NULL API unit
+ * tests.
+ */
+
+/* clang-format off */
+#include "test_ui_layout_common.h"
+/* clang-format on */
 
 void test_more_layout(void) {
   struct ui_dom_node *root = NULL;
@@ -135,14 +144,6 @@ void test_coverage_layout(void) {
   }
   ui_css_stylesheet_destroy(sheet);
 }
-/* clang-format off */
-#include "../include/ui_cssom.h"
-#include "../include/ui_dom_node.h"
-#include "../include/ui_layout.h"
-#include <assert.h>
-#include <stdio.h>
-#include <string.h>
-/* clang-format on */
 
 void test_bounds(void) {
   struct ui_dom_node *root, *c1, *c2, *c3;

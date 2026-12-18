@@ -10,15 +10,15 @@
 #ifndef UI_TEXT_LAYOUT_HB_H
 #define UI_TEXT_LAYOUT_HB_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_text_layout.h"
 #include "ui_font_manager.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief Initialize the HarfBuzz shaping subsystem if available.

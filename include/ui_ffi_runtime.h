@@ -7,10 +7,6 @@
 #ifndef UI_FFI_RUNTIME_H
 #define UI_FFI_RUNTIME_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_dom_node.h"
@@ -18,6 +14,10 @@ extern "C" {
 #include "ui_types.h"
 #include <stddef.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief FFI entry point to mount an application from a serialized JSON schema.

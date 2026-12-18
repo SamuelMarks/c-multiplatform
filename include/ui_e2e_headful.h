@@ -7,15 +7,15 @@
 #ifndef UI_E2E_HEADFUL_H
 #define UI_E2E_HEADFUL_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_event.h"
 #include "ui_window_backend.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief Opaque context for a Headful E2E testing session.

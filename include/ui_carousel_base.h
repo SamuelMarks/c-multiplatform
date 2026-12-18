@@ -12,10 +12,6 @@ struct ui_computed;
 /** @brief Forward declaration of ui_signal. */
 struct ui_signal;
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_component.h"
@@ -23,6 +19,10 @@ extern "C" {
 #include "ui_gesture.h"
 #include <stddef.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /** @brief Opaque handle to a carousel base component. */
 struct ui_carousel_base;

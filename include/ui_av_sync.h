@@ -6,15 +6,15 @@
 #ifndef UI_AV_SYNC_H
 #define UI_AV_SYNC_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 
 #include "ui_types.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief A/V Synchronization clock manager.

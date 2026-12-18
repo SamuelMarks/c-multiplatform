@@ -8,16 +8,16 @@
 #ifndef CUPERTINO_CUPERTINO_A11Y_H
 #define CUPERTINO_CUPERTINO_A11Y_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_aria.h"
 #include "ui_error.h"
 #include "ui_types.h"
 #include <stddef.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @enum cupertino_a11y_trait

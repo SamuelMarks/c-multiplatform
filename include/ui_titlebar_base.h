@@ -5,14 +5,14 @@
 #ifndef UI_TITLEBAR_BASE_H
 #define UI_TITLEBAR_BASE_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_signal.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @struct ui_titlebar_base

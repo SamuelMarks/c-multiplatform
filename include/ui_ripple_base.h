@@ -6,14 +6,14 @@
 #ifndef UI_RIPPLE_BASE_H
 #define UI_RIPPLE_BASE_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include <stddef.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief Configuration for a ripple effect.

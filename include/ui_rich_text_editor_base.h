@@ -11,15 +11,15 @@
  * This file contains definitions for a rich text editor component.
  */
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_component.h"
 #include "ui_control_value_accessor.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief Opaque handle representing a rich text editor component.

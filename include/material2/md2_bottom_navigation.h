@@ -7,15 +7,15 @@
 #ifndef MATERIAL2_MD2_BOTTOM_NAVIGATION_H
 #define MATERIAL2_MD2_BOTTOM_NAVIGATION_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_bottom_nav_base.h"
 #include <stddef.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 struct ui_engine;
 struct md2_bottom_navigation;

@@ -12,10 +12,6 @@
  * allowing selection of a sub-range (low and high values) within bounds.
  */
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_component.h"
@@ -23,6 +19,10 @@ extern "C" {
 #include "ui_event.h"
 #include "ui_control_value_accessor.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /** \brief Opaque handle representing a range slider base component. */
 struct ui_range_slider_base;

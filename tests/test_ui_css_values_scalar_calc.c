@@ -1,3 +1,11 @@
+/**
+ * @file test_ui_css_values_scalar_calc.c
+ * @brief CSS scalar unit and calc/min/max/clamp AST parser unit tests.
+ */
+/* clang-format off */
+#include "test_ui_css_values_common.h"
+/* clang-format on */
+
 int test_css_values_scalar_calc(void) {
   g_malloc_fail_countdown = -1;
 

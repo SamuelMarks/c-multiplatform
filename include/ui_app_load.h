@@ -7,10 +7,6 @@
 #ifndef UI_APP_LOAD_H
 #define UI_APP_LOAD_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_dom_node.h"
@@ -20,6 +16,10 @@ extern "C" {
 #include "ui_types.h"
 #include <stddef.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @enum ui_app_load_mode

@@ -7,15 +7,15 @@
 #ifndef MATERIAL2_MD2_FAB_H
 #define MATERIAL2_MD2_FAB_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_fab_base.h"
 #include <stddef.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 struct ui_engine;
 struct md2_fab;

@@ -1,3 +1,11 @@
+/**
+ * @file test_ui_css_values_animation.c
+ * @brief CSS animation value parser unit tests.
+ */
+/* clang-format off */
+#include "test_ui_css_values_common.h"
+/* clang-format on */
+
 int test_css_values_animation(void) {
 
   /* Animation Tests */

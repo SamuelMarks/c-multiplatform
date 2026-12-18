@@ -6,13 +6,13 @@
 #ifndef UI_CLIPBOARD_H
 #define UI_CLIPBOARD_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief Sets the clipboard text using OS-specific APIs, falling back to a

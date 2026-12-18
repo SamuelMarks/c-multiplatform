@@ -1,3 +1,12 @@
+/**
+ * @file test_ui_layout_content_invalid.c
+ * @brief Layout negative content clamping, flex justification, OOM loop, and
+ * invalid property tests.
+ */
+
+/* clang-format off */
+#include "test_ui_layout_common.h"
+/* clang-format on */
 
 void test_content_negative(void) {
   struct ui_dom_node *root, *c1, *c2;
@@ -59,13 +68,8 @@ void test_content_negative(void) {
     assert(rc_cleanup == UI_ERROR_NONE);
   }
 }
-/* clang-format off */
-#include "../include/ui_cssom.h"
-#include "../include/ui_dom_node.h"
-#include "../include/ui_layout.h"
-/* clang-format on */
 
-static void test_flex_grow_shrink(void) {
+void test_flex_grow_shrink(void) {
   struct ui_dom_node *root = NULL, *c1 = NULL, *c2 = NULL;
   struct ui_css_stylesheet *sheet = NULL;
   struct ui_css_rule *rule = NULL;
@@ -143,7 +147,7 @@ static void test_flex_grow_shrink(void) {
   ui_dom_node_destroy(root);
 }
 
-static void test_oom_loop(void) {
+void test_oom_loop(void) {
   struct ui_dom_node *root = NULL, *c1 = NULL, *c2 = NULL, *c3 = NULL;
   struct ui_css_stylesheet *sheet = NULL;
   struct ui_css_rule *rule = NULL;
@@ -211,7 +215,7 @@ static void test_oom_loop(void) {
   }
 }
 
-static void test_clamp_negative_content(void) {
+void test_clamp_negative_content(void) {
   struct ui_dom_node *root = NULL;
   struct ui_css_stylesheet *sheet = NULL;
   struct ui_css_rule *rule = NULL;
@@ -240,7 +244,7 @@ static void test_clamp_negative_content(void) {
   ui_dom_node_destroy(root);
 }
 
-static void test_flex_col_justify(void) {
+void test_flex_col_justify(void) {
   struct ui_dom_node *root = NULL;
   struct ui_dom_node *c1 = NULL, *c2 = NULL;
   struct ui_css_stylesheet *sheet = NULL;

@@ -7,13 +7,13 @@
 #ifndef UI_LIVE_ANNOUNCER_H
 #define UI_LIVE_ANNOUNCER_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 struct ui_live_announcer;
 

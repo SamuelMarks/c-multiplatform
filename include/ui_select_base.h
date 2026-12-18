@@ -8,10 +8,6 @@
  * Provides a primitive unstyled select/dropdown component with state tracking.
  */
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_component.h"
@@ -19,6 +15,10 @@ extern "C" {
 #include "ui_event.h"
 #include "ui_control_value_accessor.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief Opaque structure representing an unstyled select base component.

@@ -6,16 +6,16 @@
 #ifndef APP_STATE_H
 #define APP_STATE_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include <stddef.h>
 #include "oauth2_types.h"
 #include "offline_store.h"
 #include "oauth2_client.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /** @brief Forward declaration of UI arena allocator. */
 struct ui_arena;

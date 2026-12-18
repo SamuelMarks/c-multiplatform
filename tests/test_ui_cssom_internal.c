@@ -1,11 +1,14 @@
+/**
+ * @file test_ui_cssom_internal.c
+ * @brief Internal unit tests for CSSOM cascade, selector specificity, and
+ * `@supports` condition helpers.
+ */
 /* clang-format off */
-#include "ui_export.h"
-#undef C_MULTIPLATFORM_EXPORT
-#define C_MULTIPLATFORM_EXPORT
-#include "../src/ui_cssom.c"
+#include "../src/ui_cssom_internal.h"
 #include "../src/ui_internal_mem.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 /* clang-format on */
 
 #ifndef TEST_ASSERT
@@ -25,13 +28,12 @@ static void test_cascade_internal(void) {
   style->properties = NULL;
 
   /* Insert a dummy property to be the current one */
-  TEST_ASSERT(append_computed_declaration(style, "color", "red", 0, 0, 1, 2, 3,
-                                          10) == UI_ERROR_NONE);
+  TEST_ASSERT(ui_cssom_append_computed_declaration(
+                  style, "color", "red", 0, 0, 1, 2, 3, 10) == UI_ERROR_NONE);
 
-  /* Now test all the cascade branches against it! */
   /* new has higher important */
-  TEST_ASSERT(append_computed_declaration(style, "color", "red2", 1, 0, 1, 2, 3,
-                                          10) == UI_ERROR_NONE);
+  TEST_ASSERT(ui_cssom_append_computed_declaration(
+                  style, "color", "red2", 1, 0, 1, 2, 3, 10) == UI_ERROR_NONE);
 
   {
     ui_error_t rc_cleanup = ui_css_computed_style_destroy(style);
@@ -40,10 +42,10 @@ static void test_cascade_internal(void) {
   style = (struct ui_css_computed_style *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_css_computed_style));
   style->properties = NULL;
-  TEST_ASSERT(append_computed_declaration(style, "color", "red", 1, 0, 1, 2, 3,
-                                          10) == UI_ERROR_NONE);
-  TEST_ASSERT(append_computed_declaration(style, "color", "red2", 0, 0, 1, 2, 3,
-                                          10) == UI_ERROR_NONE);
+  TEST_ASSERT(ui_cssom_append_computed_declaration(
+                  style, "color", "red", 1, 0, 1, 2, 3, 10) == UI_ERROR_NONE);
+  TEST_ASSERT(ui_cssom_append_computed_declaration(
+                  style, "color", "red2", 0, 0, 1, 2, 3, 10) == UI_ERROR_NONE);
 
   /* layer order */
   {
@@ -53,12 +55,12 @@ static void test_cascade_internal(void) {
   style = (struct ui_css_computed_style *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_css_computed_style));
   style->properties = NULL;
-  TEST_ASSERT(append_computed_declaration(style, "color", "red", 0, 1, 1, 2, 3,
-                                          10) == UI_ERROR_NONE);
-  TEST_ASSERT(append_computed_declaration(style, "color", "red2", 0, 2, 1, 2, 3,
-                                          10) == UI_ERROR_NONE);
-  TEST_ASSERT(append_computed_declaration(style, "color", "red3", 0, 0, 1, 2, 3,
-                                          10) == UI_ERROR_NONE);
+  TEST_ASSERT(ui_cssom_append_computed_declaration(
+                  style, "color", "red", 0, 1, 1, 2, 3, 10) == UI_ERROR_NONE);
+  TEST_ASSERT(ui_cssom_append_computed_declaration(
+                  style, "color", "red2", 0, 2, 1, 2, 3, 10) == UI_ERROR_NONE);
+  TEST_ASSERT(ui_cssom_append_computed_declaration(
+                  style, "color", "red3", 0, 0, 1, 2, 3, 10) == UI_ERROR_NONE);
 
   /* layer order important inverted */
   {
@@ -68,12 +70,12 @@ static void test_cascade_internal(void) {
   style = (struct ui_css_computed_style *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_css_computed_style));
   style->properties = NULL;
-  TEST_ASSERT(append_computed_declaration(style, "color", "red", 1, 1, 1, 2, 3,
-                                          10) == UI_ERROR_NONE);
-  TEST_ASSERT(append_computed_declaration(style, "color", "red2", 1, 2, 1, 2, 3,
-                                          10) == UI_ERROR_NONE);
-  TEST_ASSERT(append_computed_declaration(style, "color", "red3", 1, 0, 1, 2, 3,
-                                          10) == UI_ERROR_NONE);
+  TEST_ASSERT(ui_cssom_append_computed_declaration(
+                  style, "color", "red", 1, 1, 1, 2, 3, 10) == UI_ERROR_NONE);
+  TEST_ASSERT(ui_cssom_append_computed_declaration(
+                  style, "color", "red2", 1, 2, 1, 2, 3, 10) == UI_ERROR_NONE);
+  TEST_ASSERT(ui_cssom_append_computed_declaration(
+                  style, "color", "red3", 1, 0, 1, 2, 3, 10) == UI_ERROR_NONE);
 
   /* spec a */
   {
@@ -83,12 +85,12 @@ static void test_cascade_internal(void) {
   style = (struct ui_css_computed_style *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_css_computed_style));
   style->properties = NULL;
-  TEST_ASSERT(append_computed_declaration(style, "color", "red", 0, 0, 2, 2, 3,
-                                          10) == UI_ERROR_NONE);
-  TEST_ASSERT(append_computed_declaration(style, "color", "red2", 0, 0, 3, 2, 3,
-                                          10) == UI_ERROR_NONE);
-  TEST_ASSERT(append_computed_declaration(style, "color", "red3", 0, 0, 1, 2, 3,
-                                          10) == UI_ERROR_NONE);
+  TEST_ASSERT(ui_cssom_append_computed_declaration(
+                  style, "color", "red", 0, 0, 2, 2, 3, 10) == UI_ERROR_NONE);
+  TEST_ASSERT(ui_cssom_append_computed_declaration(
+                  style, "color", "red2", 0, 0, 3, 2, 3, 10) == UI_ERROR_NONE);
+  TEST_ASSERT(ui_cssom_append_computed_declaration(
+                  style, "color", "red3", 0, 0, 1, 2, 3, 10) == UI_ERROR_NONE);
 
   /* spec b */
   {
@@ -98,12 +100,12 @@ static void test_cascade_internal(void) {
   style = (struct ui_css_computed_style *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_css_computed_style));
   style->properties = NULL;
-  TEST_ASSERT(append_computed_declaration(style, "color", "red", 0, 0, 1, 2, 3,
-                                          10) == UI_ERROR_NONE);
-  TEST_ASSERT(append_computed_declaration(style, "color", "red2", 0, 0, 1, 3, 3,
-                                          10) == UI_ERROR_NONE);
-  TEST_ASSERT(append_computed_declaration(style, "color", "red3", 0, 0, 1, 1, 3,
-                                          10) == UI_ERROR_NONE);
+  TEST_ASSERT(ui_cssom_append_computed_declaration(
+                  style, "color", "red", 0, 0, 1, 2, 3, 10) == UI_ERROR_NONE);
+  TEST_ASSERT(ui_cssom_append_computed_declaration(
+                  style, "color", "red2", 0, 0, 1, 3, 3, 10) == UI_ERROR_NONE);
+  TEST_ASSERT(ui_cssom_append_computed_declaration(
+                  style, "color", "red3", 0, 0, 1, 1, 3, 10) == UI_ERROR_NONE);
 
   /* spec c */
   {
@@ -113,12 +115,12 @@ static void test_cascade_internal(void) {
   style = (struct ui_css_computed_style *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_css_computed_style));
   style->properties = NULL;
-  TEST_ASSERT(append_computed_declaration(style, "color", "red", 0, 0, 1, 1, 3,
-                                          10) == UI_ERROR_NONE);
-  TEST_ASSERT(append_computed_declaration(style, "color", "red2", 0, 0, 1, 1, 4,
-                                          10) == UI_ERROR_NONE);
-  TEST_ASSERT(append_computed_declaration(style, "color", "red3", 0, 0, 1, 1, 2,
-                                          10) == UI_ERROR_NONE);
+  TEST_ASSERT(ui_cssom_append_computed_declaration(
+                  style, "color", "red", 0, 0, 1, 1, 3, 10) == UI_ERROR_NONE);
+  TEST_ASSERT(ui_cssom_append_computed_declaration(
+                  style, "color", "red2", 0, 0, 1, 1, 4, 10) == UI_ERROR_NONE);
+  TEST_ASSERT(ui_cssom_append_computed_declaration(
+                  style, "color", "red3", 0, 0, 1, 1, 2, 10) == UI_ERROR_NONE);
 
   /* source order */
   {
@@ -128,12 +130,12 @@ static void test_cascade_internal(void) {
   style = (struct ui_css_computed_style *)C_MULTIPLATFORM_MALLOC(
       sizeof(struct ui_css_computed_style));
   style->properties = NULL;
-  TEST_ASSERT(append_computed_declaration(style, "color", "red", 0, 0, 1, 1, 1,
-                                          10) == UI_ERROR_NONE);
-  TEST_ASSERT(append_computed_declaration(style, "color", "red2", 0, 0, 1, 1, 1,
-                                          11) == UI_ERROR_NONE);
-  TEST_ASSERT(append_computed_declaration(style, "color", "red3", 0, 0, 1, 1, 1,
-                                          9) == UI_ERROR_NONE);
+  TEST_ASSERT(ui_cssom_append_computed_declaration(
+                  style, "color", "red", 0, 0, 1, 1, 1, 10) == UI_ERROR_NONE);
+  TEST_ASSERT(ui_cssom_append_computed_declaration(
+                  style, "color", "red2", 0, 0, 1, 1, 1, 11) == UI_ERROR_NONE);
+  TEST_ASSERT(ui_cssom_append_computed_declaration(
+                  style, "color", "red3", 0, 0, 1, 1, 1, 9) == UI_ERROR_NONE);
 
   {
     ui_error_t rc_cleanup = ui_css_computed_style_destroy(style);
@@ -142,30 +144,40 @@ static void test_cascade_internal(void) {
 }
 
 static void test_node_has_class_whitespace(void) {
-  TEST_ASSERT(is_class_in_list("\t\r\nfoo\t\r\nbar\t\r\n", "foo") == 1);
-  TEST_ASSERT(is_class_in_list("\t\r\nfoo\t\r\nbar\t\r\n", "bar") == 1);
-  TEST_ASSERT(is_class_in_list("\t\r\nfoo\t\r\nbar\t\r\n", "baz") == 0);
+  int found = 0;
+  is_cssom_class_in_list("\t\r\nfoo\t\r\nbar\t\r\n", "foo", &found);
+  TEST_ASSERT(found == 1);
+  is_cssom_class_in_list("\t\r\nfoo\t\r\nbar\t\r\n", "bar", &found);
+  TEST_ASSERT(found == 1);
+  is_cssom_class_in_list("\t\r\nfoo\t\r\nbar\t\r\n", "baz", &found);
+  TEST_ASSERT(found == 0);
 }
 
 static void test_cond_is_word_whitespace(void) {
-  TEST_ASSERT(is_cond_word("word\t", "word") == 1);
-  TEST_ASSERT(is_cond_word("word\r", "word") == 1);
-  TEST_ASSERT(is_cond_word("word\n", "word") == 1);
+  int matched = 0;
+  is_cssom_cond_word("word\t", "word", &matched);
+  TEST_ASSERT(matched == 1);
+  is_cssom_cond_word("word\r", "word", &matched);
+  TEST_ASSERT(matched == 1);
+  is_cssom_cond_word("word\n", "word", &matched);
+  TEST_ASSERT(matched == 1);
 }
 
 static void test_specificity_extra(void) {
   struct ui_css_selector sel_attr;
   struct ui_css_selector sel_pe;
-  int a, b, c;
+  int a;
+  int b;
+  int c;
 
   memset(&sel_attr, 0, sizeof(sel_attr));
   sel_attr.type = UI_CSS_SELECTOR_TYPE_ATTRIBUTE;
-  get_selector_specificity(&sel_attr, &a, &b, &c);
+  get_cssom_selector_specificity(&sel_attr, &a, &b, &c);
   TEST_ASSERT(b == 1);
 
   memset(&sel_pe, 0, sizeof(sel_pe));
   sel_pe.type = UI_CSS_SELECTOR_TYPE_PSEUDO_ELEMENT;
-  get_selector_specificity(&sel_pe, &a, &b, &c);
+  get_cssom_selector_specificity(&sel_pe, &a, &b, &c);
   TEST_ASSERT(c == 1);
 }
 
@@ -215,11 +227,11 @@ static void test_supports_mock_branches(void) {
   int res = 1;
   ui_error_t rc;
 
-  rc = eval_supports_condition("(display: grid)", &res);
+  rc = ui_cssom_eval_supports_condition("(display: grid)", &res);
   TEST_ASSERT(rc == UI_ERROR_NONE);
   TEST_ASSERT(res == 0);
 
-  rc = eval_supports_condition("selector(:invalid)", &res);
+  rc = ui_cssom_eval_supports_condition("selector(:invalid)", &res);
   TEST_ASSERT(rc == UI_ERROR_NONE);
   TEST_ASSERT(res == 0);
 }

@@ -6,13 +6,13 @@
 #ifndef UI_HAPTICS_H
 #define UI_HAPTICS_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief Represents different types of haptic feedback for OS integration.

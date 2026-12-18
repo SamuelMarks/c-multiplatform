@@ -7,15 +7,15 @@
 #ifndef MD3_RASTERIZER_H
 #define MD3_RASTERIZER_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "material3/md3_color.h"
 #include "ui_error.h"
 #include <stddef.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @enum icon_type

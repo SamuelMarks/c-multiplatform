@@ -9,14 +9,14 @@
 #ifndef UI_FONT_MANAGER_H
 #define UI_FONT_MANAGER_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include <stddef.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief Forward declaration of the font manager structure.

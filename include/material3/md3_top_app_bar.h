@@ -5,15 +5,15 @@
 #ifndef MATERIAL3_MD3_TOP_APP_BAR_H
 #define MATERIAL3_MD3_TOP_APP_BAR_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_top_app_bar_base.h"
 #include <stddef.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 struct ui_engine;
 struct ui_arena;

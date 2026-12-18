@@ -6,16 +6,16 @@
 #ifndef UI_FOCUS_TRAP_H
 #define UI_FOCUS_TRAP_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_dom_node.h"
 #include "ui_focus_manager.h"
 #include "ui_keyboard_responder.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief Represents a focus trap instance.

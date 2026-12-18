@@ -6,15 +6,15 @@
 #ifndef UI_CSSOM_API_H
 #define UI_CSSOM_API_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_cssom.h"
 #include <stddef.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief CSSOM Level 1: Inserts a new CSS rule into the stylesheet at the

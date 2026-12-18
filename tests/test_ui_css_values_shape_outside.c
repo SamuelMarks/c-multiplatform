@@ -1,3 +1,11 @@
+/**
+ * @file test_ui_css_values_shape_outside.c
+ * @brief CSS shape-outside, filter, shadow, and transition parser unit tests.
+ */
+/* clang-format off */
+#include "test_ui_css_values_common.h"
+/* clang-format on */
+
 int test_css_values_shape_outside(void) {
 
   {

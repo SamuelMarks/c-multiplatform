@@ -6,16 +6,16 @@
 #ifndef VIEWS_H
 #define VIEWS_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_component.h"
 #include "ui_router.h"
 #include <stddef.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /** @brief Forward declaration of application state coordinator. */
 struct app_state;

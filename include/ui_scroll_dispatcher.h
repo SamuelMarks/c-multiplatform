@@ -13,15 +13,15 @@
  * scrolling container that triggered it.
  */
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_event.h"
 #include <stddef.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /** \brief Forward declaration of ui_layout_observer */
 struct ui_layout_observer;

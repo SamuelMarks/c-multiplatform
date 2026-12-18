@@ -6,14 +6,14 @@
 #ifndef UI_RENDERER_H
 #define UI_RENDERER_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_css_values.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 struct ui_window_backend;
 struct ui_window;

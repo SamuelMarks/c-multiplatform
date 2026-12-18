@@ -6,14 +6,14 @@
 #ifndef UI_TEXT_LAYOUT_INTERNAL_H
 #define UI_TEXT_LAYOUT_INTERNAL_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_text_layout.h"
 #include <stddef.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @struct ui_text_layout

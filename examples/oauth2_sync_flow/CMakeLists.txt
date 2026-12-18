@@ -17,10 +17,12 @@ if(NOT TARGET oauth2_sync_flow_example)
     add_library(oauth2_sync_flow_core STATIC
         oauth2_types.c
         offline_store.c
+        offline_store_sync.c
         oauth2_client.c
         app_state.c
         ui_dl_list.c
         views.c
+        oauth2_controller.c
     )
     ui_configure_target(oauth2_sync_flow_core)
     target_include_directories(oauth2_sync_flow_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")

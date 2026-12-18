@@ -6,14 +6,14 @@
 #ifndef UI_ARIA_H
 #define UI_ARIA_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_dom_node.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief Standard ARIA roles for FFI synchronization to OS screen readers.

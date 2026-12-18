@@ -4,14 +4,14 @@
 #ifndef UI_WEB_BRIDGE_H
 #define UI_WEB_BRIDGE_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_types.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * \file ui_web_bridge.h

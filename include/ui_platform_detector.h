@@ -6,13 +6,13 @@
 #ifndef UI_PLATFORM_DETECTOR_H
 #define UI_PLATFORM_DETECTOR_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief Platform capability flags.

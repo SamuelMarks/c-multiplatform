@@ -5,13 +5,13 @@
 #ifndef UI_THREAD_POOL_H
 #define UI_THREAD_POOL_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief Opaque handle representing a thread pool task executor.

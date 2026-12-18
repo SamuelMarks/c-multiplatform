@@ -1,14 +1,14 @@
 #ifndef UI_TEST_MOCK_MEM_H
 #define UI_TEST_MOCK_MEM_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include <stddef.h>
 #include "../include/ui_error.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 extern int g_malloc_fail_countdown;
 extern int g_malloc_called;

@@ -9,14 +9,14 @@
 #ifndef UI_CSS_SCROLLBARS_H
 #define UI_CSS_SCROLLBARS_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_css_values.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief Represents the css scrollbar-width property.

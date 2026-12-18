@@ -6,15 +6,15 @@
 #ifndef UI_CSSOM_VIEW_H
 #define UI_CSSOM_VIEW_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_geometry.h"
 #include "ui_layout.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief Retrieves the size of an element and its position relative to the

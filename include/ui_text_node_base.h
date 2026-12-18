@@ -9,16 +9,16 @@ struct ui_computed;
 
 struct ui_signal;
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_component.h"
 #include "ui_text_layout.h"
 #include "ui_font_manager.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 struct ui_text_node_base;
 

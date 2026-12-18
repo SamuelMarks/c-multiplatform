@@ -12,14 +12,14 @@ struct ui_computed;
 /** @brief Forward declaration of ui_signal. */
 struct ui_signal;
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_disclosure_base.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /** @brief Opaque handle to an accordion base component. */
 struct ui_accordion_base;

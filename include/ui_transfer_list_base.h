@@ -10,15 +10,15 @@
 #ifndef UI_TRANSFER_LIST_BASE_H
 #define UI_TRANSFER_LIST_BASE_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_control_value_accessor.h"
 #include <stddef.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief Opaque structure representing a UI component.

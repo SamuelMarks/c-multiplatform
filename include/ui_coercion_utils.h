@@ -6,15 +6,15 @@
 #ifndef UI_COERCION_UTILS_H
 #define UI_COERCION_UTILS_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_color_space.h"
 #include <stddef.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief Abstract format specifier macro for signed 64-bit integer.

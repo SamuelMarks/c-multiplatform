@@ -303,12 +303,20 @@ if(C_MULTIPLATFORM_BUILD_TOOLS)
         ui_add_tool(screenshot_tool
             SOURCES
                 tools/screenshot_tool/main.c
-                tools/screenshot_tool/rasterizer.c
+                tools/screenshot_tool/rasterizer_canvas.c
+                tools/screenshot_tool/rasterizer_shapes.c
+                tools/screenshot_tool/rasterizer_text.c
+                tools/screenshot_tool/rasterizer_io.c
                 tools/screenshot_tool/design_system_registry.c
                 tools/screenshot_tool/ds_material3.c
-                tools/screenshot_tool/ds_cupertino.c
-                tools/screenshot_tool/ds_fluent2.c
-                tools/screenshot_material3/components_render.c
+                tools/screenshot_tool/ds_cupertino_controls.c
+                tools/screenshot_tool/ds_cupertino_surfaces.c
+                tools/screenshot_tool/ds_fluent2_controls.c
+                tools/screenshot_tool/ds_fluent2_surfaces.c
+                tools/screenshot_material3/render_common.c
+                tools/screenshot_material3/render_actions_inputs.c
+                tools/screenshot_material3/render_surfaces_nav.c
+                tools/screenshot_material3/render_data_workspace.c
             INCLUDES
                 tools/screenshot_tool
                 tools/screenshot_material3
@@ -319,9 +327,16 @@ if(C_MULTIPLATFORM_BUILD_TOOLS)
         ui_add_tool(screenshot_material3
             SOURCES
                 tools/screenshot_material3/main.c
-                tools/screenshot_material3/rasterizer.c
-                tools/screenshot_material3/components_render.c
+                tools/screenshot_tool/rasterizer_canvas.c
+                tools/screenshot_tool/rasterizer_shapes.c
+                tools/screenshot_tool/rasterizer_text.c
+                tools/screenshot_tool/rasterizer_io.c
+                tools/screenshot_material3/render_common.c
+                tools/screenshot_material3/render_actions_inputs.c
+                tools/screenshot_material3/render_surfaces_nav.c
+                tools/screenshot_material3/render_data_workspace.c
             INCLUDES
+                tools/screenshot_tool
                 tools/screenshot_material3
         )
     endif()

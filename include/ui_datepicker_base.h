@@ -6,15 +6,15 @@
 #ifndef UI_DATEPICKER_BASE_H
 #define UI_DATEPICKER_BASE_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_calendar_base.h"
 #include "ui_control_value_accessor.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /** @brief Opaque handle representing a datepicker base component. */
 struct ui_datepicker_base;

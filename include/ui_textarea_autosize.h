@@ -11,14 +11,14 @@
 #ifndef UI_TEXTAREA_AUTOSIZE_H
 #define UI_TEXTAREA_AUTOSIZE_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include <stddef.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief Configuration for textarea autosize calculations.

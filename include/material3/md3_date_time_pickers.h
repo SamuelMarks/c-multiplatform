@@ -6,10 +6,6 @@
 #ifndef MATERIAL3_MD3_DATE_TIME_PICKERS_H
 #define MATERIAL3_MD3_DATE_TIME_PICKERS_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_datepicker_base.h"
@@ -17,6 +13,10 @@ extern "C" {
 #include "ui_timepicker_base.h"
 #include <stddef.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 struct ui_engine;
 

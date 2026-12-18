@@ -12,14 +12,14 @@
  * a legacy OpenGL 1.1 renderer backend.
  */
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_renderer.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief Creates a legacy OpenGL 1.1 renderer backend.

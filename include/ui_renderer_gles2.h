@@ -12,14 +12,14 @@
  * a GLES 2.0 / WebGL 1.0 renderer backend.
  */
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_renderer.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief Creates a GLES 2.0 / WebGL 1.0 renderer backend.

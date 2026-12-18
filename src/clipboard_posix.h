@@ -6,13 +6,13 @@
 #ifndef CLIPBOARD_POSIX_H
 #define CLIPBOARD_POSIX_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include <stdio.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @addtogroup ui_clipboard Clipboard

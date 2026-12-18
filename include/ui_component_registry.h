@@ -7,10 +7,6 @@
 #ifndef UI_COMPONENT_REGISTRY_H
 #define UI_COMPONENT_REGISTRY_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_types.h"
@@ -18,6 +14,10 @@ extern "C" {
 #include "ui_control_value_accessor.h"
 #include <stddef.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 struct ui_component_registry;
 

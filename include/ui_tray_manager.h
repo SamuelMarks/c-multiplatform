@@ -5,15 +5,15 @@
 #ifndef UI_TRAY_MANAGER_H
 #define UI_TRAY_MANAGER_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_menu_base.h"
 #include "ui_image_base.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief Opaque handle representing a system tray / app indicator instance.

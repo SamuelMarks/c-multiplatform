@@ -7,15 +7,15 @@
 #ifndef UI_CHIPS_BASE_H
 #define UI_CHIPS_BASE_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_control_value_accessor.h"
 #include <stddef.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /** @brief Opaque handle representing a chips collection manager. */
 struct ui_chips_base;

@@ -1,6 +1,13 @@
-extern int g_layout_compute_mock_fail;
+/**
+ * @file test_ui_layout_extra_coverage.c
+ * @brief Layout engine edge-case and overflow violation unit tests.
+ */
 
-static void test_extra_coverage(void) {
+/* clang-format off */
+#include "test_ui_layout_common.h"
+/* clang-format on */
+
+void test_extra_coverage(void) {
   struct ui_dom_node *root = NULL;
   struct ui_css_stylesheet *sheet = NULL;
   struct ui_layout_node *lroot = NULL;
@@ -199,14 +206,7 @@ static void test_extra_coverage(void) {
   }
 }
 
-void test_more_layout(void);
-void test_coverage_layout(void);
-static void test_flex_col_justify(void);
-static void test_clamp_negative_content(void);
-static void test_flex_grow_shrink(void);
-static void test_oom_loop(void);
-
-static void test_nested_overflow_violation(void) {
+void test_nested_overflow_violation(void) {
   struct ui_dom_node *root = NULL, *child = NULL, *grandchild = NULL;
   struct ui_css_stylesheet *sheet = NULL;
   struct ui_layout_node *lroot = NULL;
@@ -269,7 +269,7 @@ static void test_nested_overflow_violation(void) {
   }
 }
 
-static int test_overflow_violation(void) {
+int test_overflow_violation(void) {
   struct ui_dom_node *root = NULL, *child = NULL;
   struct ui_css_stylesheet *sheet = NULL;
   struct ui_layout_node *lroot = NULL;
@@ -327,7 +327,7 @@ static int test_overflow_violation(void) {
   return 0;
 }
 
-static void test_extra_coverage_2(void) {
+void test_extra_coverage_2(void) {
   struct ui_dom_node *root = NULL, *child1 = NULL, *child2 = NULL;
   struct ui_dom_node *grandchild = NULL, *flex_child = NULL,
                      *flex_child2 = NULL;

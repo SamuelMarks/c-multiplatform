@@ -12,14 +12,14 @@ struct ui_computed;
 /** @brief Forward declaration of ui_signal. */
 struct ui_signal;
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include <stddef.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /** @brief Forward declaration of ui_component. */
 struct ui_component;

@@ -13,7 +13,7 @@ if(NOT COMMAND ui_add_example)
     endif()
 endif()
 
-add_library(auth_flow_core STATIC mock_backend.c views.c i18n_dict.c)
+add_library(auth_flow_core STATIC mock_backend.c views.c i18n_dict.c auth_controller.c)
 ui_configure_target(auth_flow_core)
 target_include_directories(auth_flow_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(auth_flow_core PUBLIC c-multiplatform-sdk)

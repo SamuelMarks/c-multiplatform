@@ -10,15 +10,15 @@
 #ifndef UI_CSSOM_H
 #define UI_CSSOM_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_dom_node.h"
 #include <stddef.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief Basic types of CSS selectors for the initial engine implementation.

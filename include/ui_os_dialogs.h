@@ -6,10 +6,6 @@
 #ifndef UI_OS_DIALOGS_H
 #define UI_OS_DIALOGS_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_file_uploader_base.h"
@@ -17,6 +13,10 @@ extern "C" {
 #include "ui_reactor.h"
 #include "ui_thread_pool.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @enum ui_os_message_box_type

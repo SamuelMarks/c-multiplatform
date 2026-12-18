@@ -13,4 +13,4 @@ if(NOT COMMAND ui_add_example)
     endif()
 endif()
 
-ui_add_example(unstyled_example SOURCES main.c)
+ui_add_example(unstyled_example SOURCES main.c unstyled_showcase.c)

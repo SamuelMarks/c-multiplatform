@@ -8,15 +8,15 @@
 #ifndef DESIGN_SYSTEM_RENDERER_H
 #define DESIGN_SYSTEM_RENDERER_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "rasterizer.h"
 #include "ui_error.h"
 #include <stddef.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @struct design_system_options

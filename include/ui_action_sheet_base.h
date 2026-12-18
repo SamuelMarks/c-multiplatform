@@ -5,10 +5,6 @@
 #ifndef UI_ACTION_SHEET_BASE_H
 #define UI_ACTION_SHEET_BASE_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_component.h"
@@ -19,6 +15,10 @@ extern "C" {
 #include "ui_signal.h"
 #include "ui_computed.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 struct ui_action_sheet_base;
 

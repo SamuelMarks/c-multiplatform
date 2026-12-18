@@ -101,6 +101,7 @@ foreach(_ui_test IN ITEMS
     test_ui_button_base
     test_ui_button_group_base
     test_ui_calendar_base
+    test_ui_calendar_navigation
     test_ui_camera_base
     test_ui_canonical_layout_base
     test_ui_card_base
@@ -134,7 +135,9 @@ foreach(_ui_test IN ITEMS
     test_ui_css_overflow
     test_ui_css_page
     test_ui_css_page_floats
-    test_ui_css_parser
+    test_ui_css_parser_at_rules
+    test_ui_css_parser_recovery_oom
+    test_ui_css_parser_selectors
     test_ui_css_round_display
     test_ui_css_scroll_anchoring
     test_ui_css_scroll_snap
@@ -142,10 +145,10 @@ foreach(_ui_test IN ITEMS
     test_ui_css_spatial_nav
     test_ui_css_speech
     test_ui_css_ui
-    test_ui_css_values
     test_ui_css_view_transition
     test_ui_cssom_api
     test_ui_cssom_view
+    test_ui_cva_bridge
     test_ui_data_source
     test_ui_datagrid_base
     test_ui_date_range_picker_base
@@ -159,6 +162,7 @@ foreach(_ui_test IN ITEMS
     test_ui_dom_node
     test_ui_dpi_scaling
     test_ui_drag_drop
+    test_ui_drag_drop_targets
     test_ui_dynamic_context
     test_ui_e2e_headful
     test_ui_e2e_headless
@@ -212,17 +216,18 @@ foreach(_ui_test IN ITEMS
     test_ui_key_manager
     test_ui_keyboard_responder
     test_ui_label_base
-    test_ui_layout
     test_ui_layout_observer
     test_ui_link_base
     test_ui_list_base
     test_ui_listbox_base
+    test_ui_listbox_base_oom
     test_ui_live_announcer
     test_ui_loupe_base
     test_ui_map_view_base
     test_ui_masonry_layout_base
     test_ui_media
     test_ui_menu_base
+    test_ui_menu_base_oom
     test_ui_menubar_base
     test_ui_meter_base
     test_ui_miller_columns_base
@@ -264,6 +269,7 @@ foreach(_ui_test IN ITEMS
     test_ui_ripple_base
     test_ui_router
     test_ui_runtime_builder
+    test_ui_runtime_builder_bindings
     test_ui_runtime_eject
     test_ui_runtime_equivalence
     test_ui_runtime_fuzz
@@ -278,6 +284,7 @@ foreach(_ui_test IN ITEMS
     test_ui_section_index_base
     test_ui_segmented_control_base
     test_ui_select_base
+    test_ui_select_base_oom
     test_ui_selection_model
     test_ui_sensor_manager
     test_ui_shader_manager
@@ -299,7 +306,8 @@ foreach(_ui_test IN ITEMS
     test_ui_state_layer
     test_ui_stepper_base
     test_ui_surface_base
-    test_ui_svg
+    test_ui_svg_elements
+    test_ui_svg_paths
     test_ui_swipe_action_base
     test_ui_syntax_surface_base
     test_ui_table_base
@@ -366,14 +374,31 @@ ui_add_test(test_ui_reactor_real REAL_SDK)
 ui_add_test(test_ui_window_creation_screenshots REAL_SDK NO_MOCK_MEM)
 ui_add_test(test_ui_runtime_schema LIBS c_cdd)
 
+ui_add_test(test_ui_css_values
+    SOURCES
+        "${C_MULTIPLATFORM_SOURCE_DIR}/tests/test_ui_css_values_animation.c"
+        "${C_MULTIPLATFORM_SOURCE_DIR}/tests/test_ui_css_values_clip_math.c"
+        "${C_MULTIPLATFORM_SOURCE_DIR}/tests/test_ui_css_values_colors_easing.c"
+        "${C_MULTIPLATFORM_SOURCE_DIR}/tests/test_ui_css_values_missing_branches.c"
+        "${C_MULTIPLATFORM_SOURCE_DIR}/tests/test_ui_css_values_scalar_calc.c"
+        "${C_MULTIPLATFORM_SOURCE_DIR}/tests/test_ui_css_values_shape_outside.c"
+)
+
 ui_add_test(test_ui_cssom
     SOURCES
-        "${C_MULTIPLATFORM_SOURCE_DIR}/tests/test_ui_cssom_selectors.c"
-        "${C_MULTIPLATFORM_SOURCE_DIR}/tests/test_ui_cssom_rules.c"
+        "${C_MULTIPLATFORM_SOURCE_DIR}/tests/test_ui_cssom_cascade_coverage.c"
         "${C_MULTIPLATFORM_SOURCE_DIR}/tests/test_ui_cssom_declarations.c"
-        "${C_MULTIPLATFORM_SOURCE_DIR}/tests/test_ui_cssom_stylesheets.c"
-        "${C_MULTIPLATFORM_SOURCE_DIR}/tests/test_ui_cssom_serialization.c"
+        "${C_MULTIPLATFORM_SOURCE_DIR}/tests/test_ui_cssom_declarations_ops.c"
         "${C_MULTIPLATFORM_SOURCE_DIR}/tests/test_ui_cssom_memory.c"
+        "${C_MULTIPLATFORM_SOURCE_DIR}/tests/test_ui_cssom_memory_oom.c"
+        "${C_MULTIPLATFORM_SOURCE_DIR}/tests/test_ui_cssom_rules.c"
+        "${C_MULTIPLATFORM_SOURCE_DIR}/tests/test_ui_cssom_rules_eval.c"
+        "${C_MULTIPLATFORM_SOURCE_DIR}/tests/test_ui_cssom_selectors.c"
+        "${C_MULTIPLATFORM_SOURCE_DIR}/tests/test_ui_cssom_selectors_dom.c"
+        "${C_MULTIPLATFORM_SOURCE_DIR}/tests/test_ui_cssom_serialization.c"
+        "${C_MULTIPLATFORM_SOURCE_DIR}/tests/test_ui_cssom_serialization_layers.c"
+        "${C_MULTIPLATFORM_SOURCE_DIR}/tests/test_ui_cssom_stylesheets.c"
+        "${C_MULTIPLATFORM_SOURCE_DIR}/tests/test_ui_cssom_stylesheets_scope.c"
         "${C_MULTIPLATFORM_SOURCE_DIR}/tests/test_ui_cssom_vars.c"
 )
 
@@ -383,7 +408,19 @@ if(BUILD_VISUAL_TESTS)
     )
 endif()
 
-ui_add_test(test_ui_layout_internal REAL_SDK)
+ui_add_test(test_ui_layout
+    SOURCES
+        "${C_MULTIPLATFORM_SOURCE_DIR}/tests/test_ui_layout_boxes_flex.c"
+        "${C_MULTIPLATFORM_SOURCE_DIR}/tests/test_ui_layout_css_props_box.c"
+        "${C_MULTIPLATFORM_SOURCE_DIR}/tests/test_ui_layout_css_props_align.c"
+        "${C_MULTIPLATFORM_SOURCE_DIR}/tests/test_ui_layout_css_props_font.c"
+        "${C_MULTIPLATFORM_SOURCE_DIR}/tests/test_ui_layout_extra_coverage.c"
+        "${C_MULTIPLATFORM_SOURCE_DIR}/tests/test_ui_layout_main_tests.c"
+        "${C_MULTIPLATFORM_SOURCE_DIR}/tests/test_ui_layout_bounds_percentage.c"
+        "${C_MULTIPLATFORM_SOURCE_DIR}/tests/test_ui_layout_content_invalid.c"
+)
+
+ui_add_test(test_ui_layout_internal)
 ui_add_test(test_ui_cssom_internal REAL_SDK)
 
 # ==============================================================================
@@ -395,25 +432,36 @@ if(UI_ENABLE_DESIGN_SYSTEM_M3)
         test_material3_action_widgets
         test_material3_adaptive
         test_material3_bidi
+        test_material3_buttons
         test_material3_color_hct
-        test_material3_components
-        test_material3_containment
         test_material3_cva
-        test_material3_data_hierarchy
         test_material3_date_time_pickers
         test_material3_fab_menu
         test_material3_floating_toolbar
         test_material3_init
-        test_material3_media_workspace
-        test_material3_oom_mock
+        test_material3_inputs_indicators
+        test_material3_nav_overlays
+        test_material3_oom_controls
+        test_material3_oom_suites
         test_material3_overlay_menus
         test_material3_selection_controls
-        test_material3_shell_layout
+        test_material3_shape_morph
         test_material3_spring_physics
         test_material3_state_delegation
+        test_material3_surfaces_lists
         test_material3_tokens
         test_material3_top_app_bar
         test_material3_visual_catalog
+        test_md3_containment_display
+        test_md3_containment_flow
+        test_md3_media_widgets
+        test_md3_paginator_sort
+        test_md3_panes_docking
+        test_md3_scaffold_nav
+        test_md3_table
+        test_md3_transfer_list
+        test_md3_tree_grid
+        test_md3_workspace_editors
     )
         ui_add_test(${_ui_test})
     endforeach()
@@ -521,7 +569,10 @@ if(UI_ENABLE_DESIGN_SYSTEM_M3 AND UI_ENABLE_DESIGN_SYSTEM_CUPERTINO)
         REAL_SDK
         MOCK_ALLOC_DEFS
         SOURCES
-            "${C_MULTIPLATFORM_SOURCE_DIR}/tools/screenshot_tool/rasterizer.c"
+            "${C_MULTIPLATFORM_SOURCE_DIR}/tools/screenshot_tool/rasterizer_canvas.c"
+            "${C_MULTIPLATFORM_SOURCE_DIR}/tools/screenshot_tool/rasterizer_shapes.c"
+            "${C_MULTIPLATFORM_SOURCE_DIR}/tools/screenshot_tool/rasterizer_text.c"
+            "${C_MULTIPLATFORM_SOURCE_DIR}/tools/screenshot_tool/rasterizer_io.c"
             "${C_MULTIPLATFORM_SOURCE_DIR}/tools/screenshot_tool/design_system_registry.c"
         INCLUDES
             "${C_MULTIPLATFORM_SOURCE_DIR}/tools/screenshot_tool"
@@ -531,7 +582,10 @@ if(UI_ENABLE_DESIGN_SYSTEM_M3 AND UI_ENABLE_DESIGN_SYSTEM_CUPERTINO)
         REAL_SDK
         MOCK_ALLOC_DEFS
         SOURCES
-            "${C_MULTIPLATFORM_SOURCE_DIR}/tools/screenshot_tool/rasterizer.c"
+            "${C_MULTIPLATFORM_SOURCE_DIR}/tools/screenshot_tool/rasterizer_canvas.c"
+            "${C_MULTIPLATFORM_SOURCE_DIR}/tools/screenshot_tool/rasterizer_shapes.c"
+            "${C_MULTIPLATFORM_SOURCE_DIR}/tools/screenshot_tool/rasterizer_text.c"
+            "${C_MULTIPLATFORM_SOURCE_DIR}/tools/screenshot_tool/rasterizer_io.c"
         INCLUDES
             "${C_MULTIPLATFORM_SOURCE_DIR}/tools/screenshot_tool"
     )
@@ -544,12 +598,18 @@ if(TARGET screenshot_material3)
     add_test(NAME test_cli_screenshot_material3 COMMAND screenshot_material3 --help)
 endif()
 
-foreach(_ui_ex basic window_basic responsive_mosaic unstyled_components)
+foreach(_ui_ex basic window_basic responsive_mosaic)
     ui_add_test(test_example_${_ui_ex}
         INCLUDES "${C_MULTIPLATFORM_SOURCE_DIR}/examples/${_ui_ex}"
         COMPILE_DEFINITIONS CI_TEST_RUN=1
     )
 endforeach()
+
+ui_add_test(test_example_unstyled_components
+    SOURCES ${UI_UNSTYLED_CORE_SOURCES}
+    INCLUDES "${C_MULTIPLATFORM_SOURCE_DIR}/examples/unstyled_components"
+    COMPILE_DEFINITIONS CI_TEST_RUN=1
+)
 
 ui_add_test(test_example_auth_flow
     SOURCES ${UI_AUTH_FLOW_CORE_SOURCES}

@@ -6,14 +6,14 @@
 #ifndef UI_HANDLE_MANAGER_H
 #define UI_HANDLE_MANAGER_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_types.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @brief Opaque handle representing the thread-safe handle manager context.

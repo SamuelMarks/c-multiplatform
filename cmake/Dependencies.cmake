@@ -135,6 +135,29 @@ endif()
 option(UI_FORCE_GITHUB_DEPS "Ignore local ../${PROJECT_NAME} directories and fetch from GitHub master" OFF)
 mark_as_advanced(UI_FORCE_GITHUB_DEPS)
 
+if(UI_FORCE_GITHUB_DEPS)
+    foreach(_fc_clear_var
+        FETCHCONTENT_SOURCE_DIR_CFS
+        FETCHCONTENT_SOURCE_DIR_C_FS
+        FETCHCONTENT_SOURCE_DIR_C-STR-SPAN
+        FETCHCONTENT_SOURCE_DIR_C_STR_SPAN
+        FETCHCONTENT_SOURCE_DIR_PARSON
+        FETCHCONTENT_SOURCE_DIR_C89STRINGUTILS
+        FETCHCONTENT_SOURCE_DIR_CDD-C
+        FETCHCONTENT_SOURCE_DIR_CDD_C
+        FETCHCONTENT_SOURCE_DIR_C_CDD
+        FETCHCONTENT_SOURCE_DIR_C-ABSTRACT-HTTP
+        FETCHCONTENT_SOURCE_DIR_C_ABSTRACT_HTTP
+        FETCHCONTENT_SOURCE_DIR_C-ORM
+        FETCHCONTENT_SOURCE_DIR_C_ORM
+        FETCHCONTENT_SOURCE_DIR_C-FRONTEND-CORE
+        FETCHCONTENT_SOURCE_DIR_C_FRONTEND_CORE
+        FETCHCONTENT_SOURCE_DIR_GREATEST)
+        unset(${_fc_clear_var})
+        unset(${_fc_clear_var} CACHE)
+    endforeach()
+endif()
+
 macro(ui_fetch_dependency fc_name project_dir gh_repo target_name)
     if(NOT TARGET "${target_name}")
         string(TOUPPER "${fc_name}" _ui_fc_upper)

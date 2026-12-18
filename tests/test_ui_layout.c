@@ -1,33 +1,10 @@
+/**
+ * @file test_ui_layout.c
+ * @brief Entry point and compute-error fault injection tests for ui_layout.
+ */
+
 /* clang-format off */
-#include <assert.h>
-#include <stdio.h>
-#include <string.h>
-#include "../include/ui_layout.h"
-#include "../include/ui_dom_node.h"
-#include "../include/ui_cssom.h"
-#include "../src/ui_internal_mem.h"
-
-extern int g_malloc_fail_countdown;
-extern int g_malloc_called;
-#ifdef UI_TEST_MOCK_ALLOC
-extern int g_layout_compute_countdown_fail;
-#endif
-
-void test_bounds(void);
-void test_sequences_and_overflow(void);
-void test_null_api_calls(void);
-void test_percentage_negative(void);
-void test_percentage_negative_block(void);
-void test_content_negative(void);
-int run_ui_layout_suite_main(void);
-
-#define main run_ui_layout_suite_main
-#include "both_tests.h"
-#include "test_ui_layout_extra_coverage.c"
-#include "test_ui_layout_main_tests.c"
-#include "test_ui_layout_bounds_percentage.c"
-#include "test_ui_layout_content_invalid.c"
-#undef main
+#include "test_ui_layout_common.h"
 /* clang-format on */
 
 #ifdef UI_TEST_MOCK_ALLOC

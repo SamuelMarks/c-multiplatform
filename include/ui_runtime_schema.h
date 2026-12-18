@@ -7,16 +7,16 @@
 #ifndef UI_RUNTIME_SCHEMA_H
 #define UI_RUNTIME_SCHEMA_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_arena.h"
 #include "ui_types.h"
 #include <stddef.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @enum ui_runtime_binding_type

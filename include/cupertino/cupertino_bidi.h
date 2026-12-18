@@ -8,15 +8,15 @@
 #ifndef CUPERTINO_CUPERTINO_BIDI_H
 #define CUPERTINO_CUPERTINO_BIDI_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_bidi_manager.h"
 #include "ui_error.h"
 #include <stddef.h>
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /**
  * @enum cupertino_calendar_type

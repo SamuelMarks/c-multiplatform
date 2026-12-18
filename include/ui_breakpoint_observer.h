@@ -6,14 +6,14 @@
 #ifndef UI_BREAKPOINT_OBSERVER_H
 #define UI_BREAKPOINT_OBSERVER_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif /* __cplusplus */
-
 /* clang-format off */
 #include "ui_error.h"
 #include "ui_signal.h"
 /* clang-format on */
+
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
 
 /** @brief Opaque handle to a breakpoint observer. */
 struct ui_breakpoint_observer;
