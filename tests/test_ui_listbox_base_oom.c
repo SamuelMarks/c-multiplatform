@@ -4,6 +4,7 @@
  */
 
 /* clang-format off */
+#include "ui_test_greatest_oom.h"
 #include "../src/ui_internal_mem.h"
 #include "ui_listbox_base.h"
 #include "ui_selection_model.h"
@@ -341,21 +342,48 @@ static int test_ui_listbox_base_mock_failures(void) {
 }
 #endif
 
-int main(void) {
-  int failed = 0;
+static greatest_err_t sweep_listbox_base_lifecycle(void *udata) {
+  void *unused_udata = udata;
+  struct ui_listbox_base *listbox = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
+  ui_error_t d_rc = UI_ERROR_NONE;
 
-  printf("Running ui_listbox_base_oom tests...\n");
+  udata = unused_udata;
+  rc = ui_listbox_base_create(&listbox, NULL);
+  if (rc != UI_ERROR_NONE) {
+    return UI_GREATEST_OOM_MAP_ERR(rc);
+  }
+  d_rc = ui_listbox_base_destroy(listbox);
+  return d_rc == UI_ERROR_NONE ? GREATEST_ERR_SUCCESS : GREATEST_ERR_FAILURE;
+}
 
-  failed |= run_oom_tests();
+TEST test_listbox_oom_sweeps(void) {
+  ASSERT_EQ(0, run_oom_tests());
 #ifdef UI_TEST_MOCK_ALLOC
-  failed |= test_ui_listbox_base_mock_failures();
+  UI_ASSERT_OOM_SWEEP(sweep_listbox_base_lifecycle, NULL, 1);
+  UI_ASSERT_OOM_SWEEP(sweep_listbox_base_lifecycle, NULL, 0);
+#endif
+  PASS();
+}
+
+#ifdef UI_TEST_MOCK_ALLOC
+TEST test_listbox_mock_failure_paths(void) {
+  ASSERT_EQ(0, test_ui_listbox_base_mock_failures());
+  PASS();
+}
 #endif
 
-  if (failed) {
-    printf("Tests failed. failed=%d\n", failed);
-    return __LINE__;
-  }
+SUITE(ui_listbox_base_oom_suite) {
+  RUN_TEST(test_listbox_oom_sweeps);
+#ifdef UI_TEST_MOCK_ALLOC
+  RUN_TEST(test_listbox_mock_failure_paths);
+#endif
+}
 
-  printf("All tests passed.\n");
-  return 0;
+GREATEST_MAIN_DEFS();
+
+int main(int argc, char **argv) {
+  GREATEST_MAIN_BEGIN();
+  RUN_SUITE(ui_listbox_base_oom_suite);
+  GREATEST_MAIN_END();
 }

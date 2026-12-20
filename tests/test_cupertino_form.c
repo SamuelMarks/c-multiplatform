@@ -711,16 +711,18 @@ TEST test_cupertino_form_coverage_branches(void) {
   PASS();
 }
 
-GREATEST_MAIN_DEFS();
-
-int main(int argc, char **argv) {
-  GREATEST_MAIN_BEGIN();
-
+SUITE(cupertino_form_suite) {
   RUN_TEST(test_cupertino_form_section_lifecycle);
   RUN_TEST(test_cupertino_form_row_lifecycle);
   RUN_TEST(test_cupertino_text_form_field_row_lifecycle);
   RUN_TEST(test_cupertino_form_oom);
   RUN_TEST(test_cupertino_form_coverage_branches);
+}
 
+GREATEST_MAIN_DEFS();
+
+int main(int argc, char **argv) {
+  GREATEST_MAIN_BEGIN();
+  RUN_SUITE(cupertino_form_suite);
   GREATEST_MAIN_END();
 }

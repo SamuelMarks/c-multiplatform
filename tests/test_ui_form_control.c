@@ -152,7 +152,7 @@ static ui_error_t drain_pool_barrier(struct ui_thread_pool *pool) {
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
-  for (spin = 0; spin < 500; ++spin) {
+  for (spin = 0; spin < 30000; ++spin) {
     rc = ui_thread_pool_tick(pool);
     if (rc != UI_ERROR_NONE) {
       return rc;
@@ -283,20 +283,28 @@ TEST test_form_control_debounce_sync_and_async_tickets(void) {
                 ui_form_control_add_async_validator(
                     actrl, async_gt_20_validator, NULL, pool, reactor));
     }
-    for (iter = 0; iter < 50; ++iter) {
+    ASSERT_EQ(UI_ERROR_NONE, ui_form_control_get_status_signal(actrl, &st_sig));
+    for (iter = 0; iter < 30000; ++iter) {
       ASSERT_EQ(UI_ERROR_NONE, ui_thread_pool_tick(pool));
-      ASSERT_EQ(UI_ERROR_NONE, ui_reactor_poll(reactor, 2));
+      ASSERT_EQ(UI_ERROR_NONE, ui_reactor_poll(reactor, 0));
+      ASSERT_EQ(UI_ERROR_NONE, ui_signal_get(st_sig, &val));
+      if (val.int_val != (ui_int32)UI_FORM_STATUS_PENDING) {
+        break;
+      }
       test_sleep_us(1000);
     }
-    ASSERT_EQ(UI_ERROR_NONE, ui_form_control_get_status_signal(actrl, &st_sig));
     ASSERT_EQ(UI_ERROR_NONE, ui_signal_get(st_sig, &val));
     ASSERT_EQ((ui_int32)UI_FORM_STATUS_VALID, val.int_val);
 
     val.int_val = 15;
     ASSERT_EQ(UI_ERROR_NONE, ui_form_control_set_value(actrl, val));
-    for (iter = 0; iter < 50; ++iter) {
+    for (iter = 0; iter < 30000; ++iter) {
       ASSERT_EQ(UI_ERROR_NONE, ui_thread_pool_tick(pool));
-      ASSERT_EQ(UI_ERROR_NONE, ui_reactor_poll(reactor, 2));
+      ASSERT_EQ(UI_ERROR_NONE, ui_reactor_poll(reactor, 0));
+      ASSERT_EQ(UI_ERROR_NONE, ui_signal_get(st_sig, &val));
+      if (val.int_val != (ui_int32)UI_FORM_STATUS_PENDING) {
+        break;
+      }
       test_sleep_us(1000);
     }
     ASSERT_EQ(UI_ERROR_NONE, ui_signal_get(st_sig, &val));
@@ -306,8 +314,12 @@ TEST test_form_control_debounce_sync_and_async_tickets(void) {
     ASSERT_EQ(UI_ERROR_NONE, ui_form_control_set_value(actrl, val));
     ASSERT_EQ(UI_ERROR_NONE, ui_form_control_add_async_validator(
                                  actrl, async_err_validator, NULL, pool, NULL));
-    for (iter = 0; iter < 50; ++iter) {
+    for (iter = 0; iter < 30000; ++iter) {
       ASSERT_EQ(UI_ERROR_NONE, ui_thread_pool_tick(pool));
+      ASSERT_EQ(UI_ERROR_NONE, ui_signal_get(st_sig, &val));
+      if (val.int_val != (ui_int32)UI_FORM_STATUS_PENDING) {
+        break;
+      }
       test_sleep_us(1000);
     }
     ASSERT_EQ(UI_ERROR_NONE, ui_signal_get(st_sig, &val));
@@ -317,13 +329,14 @@ TEST test_form_control_debounce_sync_and_async_tickets(void) {
     ASSERT_EQ(UI_ERROR_NONE,
               ui_thread_pool_schedule(pool, pool_blocker_task, &gate));
 #ifndef UI_SINGLE_THREADED
-    for (iter = 0; iter < 100; ++iter) {
+    for (iter = 0; iter < 30000; ++iter) {
       ASSERT_EQ(UI_ERROR_NONE, ui_atomic_load(&gate.entered, &entered));
       if (entered != 0) {
         break;
       }
       test_sleep_us(1000);
     }
+    ASSERT(entered != 0);
 #else
     if (entered) {
     }
@@ -338,11 +351,16 @@ TEST test_form_control_debounce_sync_and_async_tickets(void) {
                   dead_actrl, async_gt_20_validator, NULL, pool, reactor));
     ASSERT_EQ(UI_ERROR_NONE, ui_form_control_destroy(dead_actrl));
     ASSERT_EQ(UI_ERROR_NONE, ui_atomic_store(&gate.release_gate, 1));
+#ifdef UI_TEST_MOCK_ALLOC
+    ASSERT_EQ(UI_ERROR_NONE, drain_pool_barrier(pool));
+    ASSERT_EQ(UI_ERROR_NONE, ui_reactor_poll(reactor, 0));
+#else
     for (iter = 0; iter < 50; ++iter) {
       ASSERT_EQ(UI_ERROR_NONE, ui_thread_pool_tick(pool));
       ASSERT_EQ(UI_ERROR_NONE, ui_reactor_poll(reactor, 2));
       test_sleep_us(1000);
     }
+#endif
 
 #ifdef UI_TEST_MOCK_ALLOC
     for (k = 0; k < 12; ++k) {
@@ -356,10 +374,25 @@ TEST test_form_control_debounce_sync_and_async_tickets(void) {
                 ui_form_control_add_async_validator(
                     oactrl, async_gt_20_validator, NULL, pool, NULL));
       ASSERT_EQ(UI_ERROR_NONE, drain_pool_barrier(pool));
+      memset(&gate, 0, sizeof(gate));
+      entered = 0;
+      ASSERT_EQ(UI_ERROR_NONE,
+                ui_thread_pool_schedule(pool, pool_blocker_task, &gate));
+#ifndef UI_SINGLE_THREADED
+      for (iter = 0; iter < 30000; ++iter) {
+        ASSERT_EQ(UI_ERROR_NONE, ui_atomic_load(&gate.entered, &entered));
+        if (entered != 0) {
+          break;
+        }
+        test_sleep_us(1000);
+      }
+      ASSERT(entered != 0);
+#endif
       val.int_val = 60;
       g_malloc_fail_countdown = k;
       async_oom_rc = ui_form_control_set_value(oactrl, val);
       g_malloc_fail_countdown = -1;
+      ASSERT_EQ(UI_ERROR_NONE, ui_atomic_store(&gate.release_gate, 1));
       ASSERT_EQ(UI_ERROR_NONE, drain_pool_barrier(pool));
       ASSERT_EQ(UI_ERROR_NONE, ui_form_control_destroy(oactrl));
       if (async_oom_rc == UI_ERROR_NONE) {
@@ -380,13 +413,14 @@ TEST test_form_control_debounce_sync_and_async_tickets(void) {
       ASSERT_EQ(UI_ERROR_NONE,
                 ui_thread_pool_schedule(pool, pool_blocker_task, &gate));
 #ifndef UI_SINGLE_THREADED
-      for (iter = 0; iter < 100; ++iter) {
+      for (iter = 0; iter < 30000; ++iter) {
         ASSERT_EQ(UI_ERROR_NONE, ui_atomic_load(&gate.entered, &entered));
         if (entered != 0) {
           break;
         }
         test_sleep_us(1000);
       }
+      ASSERT(entered != 0);
 #endif
       val.int_val = 45;
       ASSERT_EQ(UI_ERROR_NONE, ui_form_control_create(
@@ -398,7 +432,7 @@ TEST test_form_control_debounce_sync_and_async_tickets(void) {
       before_mallocs = g_malloc_called;
       g_malloc_fail_countdown = 0;
       ASSERT_EQ(UI_ERROR_NONE, ui_atomic_store(&gate.release_gate, 1));
-      for (iter = 0; iter < 500; ++iter) {
+      for (iter = 0; iter < 30000; ++iter) {
         tick_rc = ui_thread_pool_tick(pool);
         ASSERT(tick_rc == UI_ERROR_NONE || tick_rc == UI_ERROR_OUT_OF_MEMORY);
         if (g_malloc_called > before_mallocs) {
@@ -409,7 +443,7 @@ TEST test_form_control_debounce_sync_and_async_tickets(void) {
       g_malloc_fail_countdown = -1;
       ASSERT_EQ(UI_ERROR_NONE,
                 ui_thread_pool_schedule(pool, pool_barrier_task, &barrier_ctx));
-      for (iter = 0; iter < 500; ++iter) {
+      for (iter = 0; iter < 30000; ++iter) {
         ASSERT_EQ(UI_ERROR_NONE, ui_thread_pool_tick(pool));
         ASSERT_EQ(UI_ERROR_NONE,
                   ui_atomic_load(&barrier_ctx.entered, &done_val));

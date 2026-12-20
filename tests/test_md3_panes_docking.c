@@ -732,7 +732,9 @@ TEST test_md3_shell_layout_mock_failures(void) {
   PASS();
 }
 
-/** @brief Test suite for Material 3 shell layout branches and mock failures. */
+/**
+ * @brief Test suite for Material 3 shell layout branches and mock failures.
+ */
 SUITE(md3_panes_docking_suite) {
   RUN_TEST(test_md3_shell_layout_branches);
   RUN_TEST(test_md3_shell_layout_mock_failures);

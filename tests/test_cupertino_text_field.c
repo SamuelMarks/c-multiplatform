@@ -385,14 +385,16 @@ TEST test_cupertino_text_field_oom(void) {
   PASS();
 }
 
+SUITE(cupertino_text_field_suite) {
+  RUN_TEST(test_cupertino_text_field_lifecycle);
+  RUN_TEST(test_cupertino_text_view_lifecycle);
+  RUN_TEST(test_cupertino_text_field_oom);
+}
+
 GREATEST_MAIN_DEFS();
 
 int main(int argc, char **argv) {
   GREATEST_MAIN_BEGIN();
-
-  RUN_TEST(test_cupertino_text_field_lifecycle);
-  RUN_TEST(test_cupertino_text_view_lifecycle);
-  RUN_TEST(test_cupertino_text_field_oom);
-
+  RUN_SUITE(cupertino_text_field_suite);
   GREATEST_MAIN_END();
 }

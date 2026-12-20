@@ -139,7 +139,7 @@ md3_page_indicator_create(struct ui_engine *engine, int page_count,
 
 cleanup:
   if (ind) {
-    md3_page_indicator_destroy(ind);
+    rc = ui_error_coalesce_destroy(rc, md3_page_indicator_destroy(ind));
   }
   return rc;
 }
@@ -156,8 +156,10 @@ ui_error_t md3_page_indicator_destroy(struct md3_page_indicator *indicator) {
     if (indicator->base->base.shadow_root) {
       rc = ui_error_coalesce_destroy(
           rc, ui_dom_node_destroy(indicator->base->base.shadow_root));
+      indicator->base->base.shadow_root = NULL;
     }
-    C_MULTIPLATFORM_FREE(indicator->base);
+    rc = ui_error_coalesce_destroy(
+        rc, ui_page_control_base_destroy(indicator->base));
   }
 
   C_MULTIPLATFORM_FREE(indicator);

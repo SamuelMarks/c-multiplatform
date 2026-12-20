@@ -3,12 +3,19 @@
  * @brief Unit tests for application state and synchronization coordinator.
  */
 
+/** @brief Instantiate single-header greatest.h runner definitions. */
+#define GREATEST_IMPLEMENTATION
 /* clang-format off */
+#include "greatest.h"
 #include "../app_state.h"
 #include <stdio.h>
 #include <string.h>
 /* clang-format on */
 
+/**
+ * @brief Executes end-to-end offline/online state synchronization assertions.
+ * @return `OAUTH2_APP_OK` on success, or an error code on assertion failure.
+ */
 static enum oauth2_app_error test_state_flow(void) {
   struct app_state *state;
   size_t synced_count = 0;
@@ -183,16 +190,28 @@ static enum oauth2_app_error test_state_flow(void) {
   return OAUTH2_APP_OK;
 }
 
-int main(void) {
-  enum oauth2_app_error rc;
+/**
+ * @brief Greatest test case verifying end-to-end app_state offline/online flow.
+ * @return greatest_test_res status.
+ */
+TEST test_app_state_flow_case(void) {
+  ASSERT_EQ(OAUTH2_APP_OK, test_state_flow());
+  PASS();
+}
 
-  printf("Running test_app_state...\n");
-  rc = test_state_flow();
-  if (rc != OAUTH2_APP_OK) {
-    fprintf(stderr, "test_app_state failed with code %d\n", (int)rc);
-    return 1;
-  }
+/**
+ * @brief Test suite for OAuth2 application state and synchronization.
+ */
+SUITE(test_app_state_suite) { RUN_TEST(test_app_state_flow_case); }
 
-  printf("test_app_state passed successfully!\n");
-  return 0;
+/**
+ * @brief Entry point for `test_app_state` unit test executable.
+ * @param argc Command-line argument count.
+ * @param argv Command-line argument vector.
+ * @return Zero on success, non-zero on failure.
+ */
+int main(int argc, char **argv) {
+  GREATEST_MAIN_BEGIN();
+  RUN_SUITE(test_app_state_suite);
+  GREATEST_MAIN_END();
 }

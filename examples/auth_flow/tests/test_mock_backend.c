@@ -1,9 +1,12 @@
 /**
  * @file test_mock_backend.c
- * @brief Unit tests for the auth_flow mock backend.
+ * @brief greatest.h unit tests for the auth_flow mock backend.
  */
 
+/** @brief Instantiate single-header greatest.h runner definitions. */
+#define GREATEST_IMPLEMENTATION
 /* clang-format off */
+#include "greatest.h"
 #include "../mock_backend.h"
 #include "../auth_app_state.h"
 #include "../../../src/ui_internal_mem.h"
@@ -13,67 +16,66 @@
 
 /**
  * @brief Tests mock_login behavior with valid and invalid credentials.
- * @return Number of failed assertions.
+ * @return greatest_test_res status.
  */
-static int test_mock_login(void) {
+TEST test_mock_login_case(void) {
   struct app_state state;
-  ui_error_t err;
-  int fails = 0;
+  ui_error_t err = UI_ERROR_NONE;
 
   memset(&state, 0, sizeof(state));
 
   err = mock_login(&state, "admin", "password");
-  fails |= ((err != UI_ERROR_NONE) || (state.is_authenticated != 1) ||
-            (strcmp(state.current_user, "admin") != 0));
+  ASSERT_EQ(UI_ERROR_NONE, err);
+  EXPECT_EQ_INT(1, state.is_authenticated);
+  EXPECT_STR_EQ("admin", state.current_user);
 
   err = mock_login(&state, "admin", "wrong");
-  fails |=
-      ((err != UI_ERROR_INVALID_ARGUMENT) || (state.is_authenticated != 0) ||
-       (strcmp(state.auth_error_message, "err_invalid_credentials") != 0));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, err);
+  EXPECT_EQ_INT(0, state.is_authenticated);
+  EXPECT_STR_EQ("err_invalid_credentials", state.auth_error_message);
 
   err = mock_login(&state, "wrong", "password");
-  fails |=
-      ((err != UI_ERROR_INVALID_ARGUMENT) || (state.is_authenticated != 0));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, err);
+  EXPECT_EQ_INT(0, state.is_authenticated);
 
-  return fails;
+  PASS();
 }
 
 /**
  * @brief Tests mock_signup behavior with duplicate, short, and valid inputs.
- * @return Number of failed assertions.
+ * @return greatest_test_res status.
  */
-static int test_mock_signup(void) {
+TEST test_mock_signup_case(void) {
   struct app_state state;
-  ui_error_t err;
-  int fails = 0;
+  ui_error_t err = UI_ERROR_NONE;
 
   memset(&state, 0, sizeof(state));
 
   err = mock_signup(&state, "admin", "newpass");
-  fails |=
-      ((err != UI_ERROR_INVALID_ARGUMENT) || (state.is_authenticated != 0) ||
-       (strcmp(state.auth_error_message, "err_user_exists") != 0));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, err);
+  EXPECT_EQ_INT(0, state.is_authenticated);
+  EXPECT_STR_EQ("err_user_exists", state.auth_error_message);
 
   err = mock_signup(&state, "newuser", "12");
-  fails |=
-      ((err != UI_ERROR_INVALID_ARGUMENT) || (state.is_authenticated != 0) ||
-       (strcmp(state.auth_error_message, "err_invalid_credentials") != 0));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT, err);
+  EXPECT_EQ_INT(0, state.is_authenticated);
+  EXPECT_STR_EQ("err_invalid_credentials", state.auth_error_message);
 
   err = mock_signup(&state, "newuser", "goodpass");
-  fails |= ((err != UI_ERROR_NONE) || (state.is_authenticated != 1) ||
-            (strcmp(state.current_user, "newuser") != 0));
+  ASSERT_EQ(UI_ERROR_NONE, err);
+  EXPECT_EQ_INT(1, state.is_authenticated);
+  EXPECT_STR_EQ("newuser", state.current_user);
 
-  return fails;
+  PASS();
 }
 
 /**
  * @brief Tests mock_logout state reset behavior.
- * @return Number of failed assertions.
+ * @return greatest_test_res status.
  */
-static int test_mock_logout(void) {
+TEST test_mock_logout_case(void) {
   struct app_state state;
-  ui_error_t err;
-  int fails = 0;
+  ui_error_t err = UI_ERROR_NONE;
 
   memset(&state, 0, sizeof(state));
   state.is_authenticated = 1;
@@ -82,25 +84,31 @@ static int test_mock_logout(void) {
             "some error");
 
   err = mock_logout(&state);
-  fails |= ((err != UI_ERROR_NONE) || (state.is_authenticated != 0) ||
-            (state.current_user[0] != '\0') ||
-            (state.auth_error_message[0] != '\0'));
+  ASSERT_EQ(UI_ERROR_NONE, err);
+  EXPECT_EQ_INT(0, state.is_authenticated);
+  EXPECT_STR_EQ("", state.current_user);
+  EXPECT_STR_EQ("", state.auth_error_message);
 
-  return fails;
+  PASS();
+}
+
+/**
+ * @brief Test suite for auth_flow mock backend operations.
+ */
+SUITE(test_mock_backend_suite) {
+  RUN_TEST(test_mock_login_case);
+  RUN_TEST(test_mock_signup_case);
+  RUN_TEST(test_mock_logout_case);
 }
 
 /**
  * @brief Unit test runner entry point for auth_flow mock backend.
- * @return 0 on success, non-zero on failure.
+ * @param argc Command-line argument count.
+ * @param argv Command-line argument vector.
+ * @return EXIT_SUCCESS on success, EXIT_FAILURE on failure.
  */
-int main(void) {
-  int total_fails = 0;
-
-  printf("Running Auth Flow mock backend tests...\n");
-
-  total_fails += test_mock_login();
-  total_fails += test_mock_signup();
-  total_fails += test_mock_logout();
-
-  return total_fails;
+int main(int argc, char **argv) {
+  GREATEST_MAIN_BEGIN();
+  RUN_SUITE(test_mock_backend_suite);
+  GREATEST_MAIN_END();
 }

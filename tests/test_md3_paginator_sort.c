@@ -523,7 +523,9 @@ TEST test_md3_paginator_sort_mock_and_oom(void) {
   PASS();
 }
 
-/** @brief Test suite for Material 3 Paginator and Sort Header. */
+/**
+ * @brief Test suite for Material 3 Paginator and Sort Header.
+ */
 SUITE(suite_md3_paginator_sort) {
   RUN_TEST(test_md3_paginator_lifecycle_and_navigation);
   RUN_TEST(test_md3_sort_header_lifecycle_and_cycling);

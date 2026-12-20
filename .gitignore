@@ -49,6 +49,7 @@ build.ninja
 Testing/
 _deps/
 build*/
+/build*
 build_gcc
 out*/
 bin/

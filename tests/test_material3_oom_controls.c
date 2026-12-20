@@ -6,9 +6,8 @@
  */
 
 /* clang-format off */
-#include "greatest.h"
+#include "ui_test_greatest_oom.h"
 #include "../src/ui_internal_mem.h"
-#include "ui_test_mock_mem.h"
 #include "ui_focus_manager.h"
 #include "ui_focus_trap.h"
 #include "ui_dom_node.h"
@@ -539,7 +538,56 @@ TEST test_md3_oom_dialog(void) {
   PASS();
 }
 
-/** @brief Test suite for core Material 3 control OOM resilience. */
+#ifdef UI_TEST_MOCK_ALLOC
+static greatest_err_t sweep_md3_controls_lifecycle(void *udata) {
+  void *unused_udata = udata;
+  struct ui_engine *dummy_engine = (struct ui_engine *)0x1234;
+  struct md3_button *btn = NULL;
+  struct md3_list *list = NULL;
+  struct md3_dialog *dialog = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
+  ui_error_t d_rc = UI_ERROR_NONE;
+
+  udata = unused_udata;
+  rc = md3_button_create(dummy_engine, MD3_BUTTON_FILLED, &btn);
+  if (rc != UI_ERROR_NONE) {
+    return UI_GREATEST_OOM_MAP_ERR(rc);
+  }
+  d_rc = md3_button_destroy(btn);
+  if (d_rc != UI_ERROR_NONE) {
+    return GREATEST_ERR_FAILURE;
+  }
+
+  rc = md3_list_create(dummy_engine, &list);
+  if (rc != UI_ERROR_NONE) {
+    return UI_GREATEST_OOM_MAP_ERR(rc);
+  }
+  d_rc = md3_list_destroy(list);
+  if (d_rc != UI_ERROR_NONE) {
+    return GREATEST_ERR_FAILURE;
+  }
+
+  rc = md3_dialog_create(dummy_engine, MD3_DIALOG_ALERT, &dialog);
+  if (rc != UI_ERROR_NONE) {
+    return UI_GREATEST_OOM_MAP_ERR(rc);
+  }
+  d_rc = md3_dialog_destroy(dialog);
+  if (d_rc != UI_ERROR_NONE) {
+    return GREATEST_ERR_FAILURE;
+  }
+  return GREATEST_ERR_SUCCESS;
+}
+
+TEST test_md3_greatest_oom_sweeps(void) {
+  UI_ASSERT_OOM_SWEEP(sweep_md3_controls_lifecycle, NULL, 1);
+  UI_ASSERT_OOM_SWEEP(sweep_md3_controls_lifecycle, NULL, 0);
+  PASS();
+}
+#endif
+
+/**
+ * @brief Test suite for core Material 3 control OOM resilience.
+ */
 SUITE(md3_oom_controls_suite) {
   RUN_TEST(test_md3_oom_button);
   RUN_TEST(test_md3_oom_list);
@@ -551,6 +599,9 @@ SUITE(md3_oom_controls_suite) {
   RUN_TEST(test_md3_oom_chip);
   RUN_TEST(test_md3_oom_navigation_bar);
   RUN_TEST(test_md3_oom_dialog);
+#ifdef UI_TEST_MOCK_ALLOC
+  RUN_TEST(test_md3_greatest_oom_sweeps);
+#endif
 }
 
 GREATEST_MAIN_DEFS();

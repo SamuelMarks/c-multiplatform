@@ -4,12 +4,20 @@
  * directory.
  */
 
+/** @brief Instantiate single-header greatest.h runner definitions. */
+#define GREATEST_IMPLEMENTATION
 /* clang-format off */
+#include "greatest.h"
 #include "../oauth2_client.h"
 #include <stdio.h>
 #include <string.h>
 /* clang-format on */
 
+/**
+ * @brief Exercises OAuth2 client authentication, session refresh, and profile
+ * APIs.
+ * @return `OAUTH2_APP_OK` on success, or an error code on assertion failure.
+ */
 static enum oauth2_app_error test_client_flow(void) {
   struct oauth2_client *cli;
   struct oauth2_session session_admin;
@@ -280,16 +288,28 @@ static enum oauth2_app_error test_client_flow(void) {
   return OAUTH2_APP_OK;
 }
 
-int main(void) {
-  enum oauth2_app_error rc;
+/**
+ * @brief Greatest test case verifying OAuth2 client auth, refresh, and profile.
+ * @return greatest_test_res status.
+ */
+TEST test_oauth2_client_flow_case(void) {
+  ASSERT_EQ(OAUTH2_APP_OK, test_client_flow());
+  PASS();
+}
 
-  printf("Running test_oauth2_client...\n");
-  rc = test_client_flow();
-  if (rc != OAUTH2_APP_OK) {
-    fprintf(stderr, "test_oauth2_client failed with code %d\n", (int)rc);
-    return 1;
-  }
+/**
+ * @brief Test suite for OAuth2 client operations.
+ */
+SUITE(test_oauth2_client_suite) { RUN_TEST(test_oauth2_client_flow_case); }
 
-  printf("test_oauth2_client passed successfully!\n");
-  return 0;
+/**
+ * @brief Entry point for `test_oauth2_client` unit test executable.
+ * @param argc Command-line argument count.
+ * @param argv Command-line argument vector.
+ * @return Zero on success, non-zero on failure.
+ */
+int main(int argc, char **argv) {
+  GREATEST_MAIN_BEGIN();
+  RUN_SUITE(test_oauth2_client_suite);
+  GREATEST_MAIN_END();
 }

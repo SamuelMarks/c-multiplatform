@@ -287,7 +287,9 @@ TEST test_md3_transfer_list_mock_and_oom(void) {
   PASS();
 }
 
-/** @brief Test suite for Material 3 Transfer List. */
+/**
+ * @brief Test suite for Material 3 Transfer List.
+ */
 SUITE(suite_md3_transfer_list) {
   RUN_TEST(test_md3_transfer_list_lifecycle_and_moves);
   RUN_TEST(test_md3_transfer_list_branches);

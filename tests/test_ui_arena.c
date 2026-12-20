@@ -6,7 +6,7 @@
 /* clang-format off */
 #include <stdio.h>
 #include <string.h>
-#include "greatest.h"
+#include "ui_test_greatest_oom.h"
 #include "../include/ui_arena.h"
 #include "../include/ui_types.h"
 /* clang-format on */
@@ -255,10 +255,45 @@ TEST test_arena_alloc_save_restore_and_adapters(void) {
   PASS();
 }
 
+static greatest_err_t sweep_arena_multiblock_lifecycle(void *udata) {
+  void *unused_udata = udata;
+  struct ui_arena *arena = NULL;
+  void *p1 = NULL;
+  void *p2 = NULL;
+  int cleanup_log = 0;
+  ui_error_t rc = UI_ERROR_NONE;
+  ui_error_t d_rc = UI_ERROR_NONE;
+
+  udata = unused_udata;
+  rc = ui_arena_create(64U, &arena);
+  if (rc != UI_ERROR_NONE) {
+    return UI_GREATEST_OOM_MAP_ERR(rc);
+  }
+  rc = ui_arena_alloc(arena, 48U, 8U, &p1);
+  if (rc == UI_ERROR_NONE) {
+    rc = ui_arena_alloc(arena, 96U, 16U, &p2);
+  }
+  if (rc == UI_ERROR_NONE) {
+    rc = ui_arena_register_cleanup(arena, arena_cleanup_ok, &cleanup_log);
+  }
+  d_rc = ui_arena_destroy(arena);
+  if (d_rc != UI_ERROR_NONE) {
+    return GREATEST_ERR_FAILURE;
+  }
+  return UI_GREATEST_OOM_MAP_ERR(rc);
+}
+
+TEST test_arena_greatest_oom_sweeps(void) {
+  UI_ASSERT_OOM_SWEEP(sweep_arena_multiblock_lifecycle, NULL, 1);
+  UI_ASSERT_OOM_SWEEP(sweep_arena_multiblock_lifecycle, NULL, 0);
+  PASS();
+}
+
 SUITE(ui_arena_suite) {
   RUN_TEST(test_arena_invalid_args_and_create_oom);
   RUN_TEST(test_arena_alloc_save_restore_and_adapters);
   RUN_TEST(test_arena_cleanup_hooks);
+  RUN_TEST(test_arena_greatest_oom_sweeps);
 }
 
 GREATEST_MAIN_DEFS();

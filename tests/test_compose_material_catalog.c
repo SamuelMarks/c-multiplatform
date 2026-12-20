@@ -25,7 +25,7 @@
 extern int g_malloc_fail_countdown;
 #endif
 
-enum greatest_test_res test_sampler_home_create(void);
+SUITE_EXTERN(sampler_home_suite);
 
 SUITE(sampler_catalog_suite);
 
@@ -640,7 +640,6 @@ SUITE(sampler_catalog_suite) {
   RUN_TEST(test_sampler_nav_routing);
   RUN_TEST(test_sampler_top_app_bar);
   RUN_TEST(test_sampler_specification_screen);
-  RUN_TEST(test_sampler_home_create);
 #ifdef UI_TEST_MOCK_ALLOC
   RUN_TEST(test_sampler_oom_mocking);
 #endif
@@ -651,5 +650,6 @@ GREATEST_MAIN_DEFS();
 int main(int argc, char **argv) {
   GREATEST_MAIN_BEGIN();
   RUN_SUITE(sampler_catalog_suite);
+  RUN_SUITE(sampler_home_suite);
   GREATEST_MAIN_END();
 }

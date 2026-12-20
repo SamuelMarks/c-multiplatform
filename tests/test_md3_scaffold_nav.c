@@ -552,7 +552,9 @@ TEST test_md3_shell_layout_oom_alloc(void) {
   PASS();
 }
 
-/** @brief Test suite for Material 3 scaffold and shell widget lifecycles. */
+/**
+ * @brief Test suite for Material 3 scaffold and shell widget lifecycles.
+ */
 SUITE(md3_scaffold_nav_suite) {
   RUN_TEST(test_md3_loading_indicator_lifecycle);
   RUN_TEST(test_md3_stepper_lifecycle);

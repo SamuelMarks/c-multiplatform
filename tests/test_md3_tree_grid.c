@@ -673,7 +673,9 @@ TEST test_md3_tree_and_grid_mock_and_oom(void) {
   PASS();
 }
 
-/** @brief Test suite for Material 3 Tree and Tree Grid. */
+/**
+ * @brief Test suite for Material 3 Tree and Tree Grid.
+ */
 SUITE(suite_md3_tree_grid) {
   RUN_TEST(test_md3_tree_lifecycle_and_features);
   RUN_TEST(test_md3_tree_grid_lifecycle_and_features);

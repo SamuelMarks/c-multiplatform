@@ -3,13 +3,20 @@
  * @brief Unit tests for OAuth2 sync flow UI view factories.
  */
 
+/** @brief Instantiate single-header greatest.h runner definitions. */
+#define GREATEST_IMPLEMENTATION
 /* clang-format off */
+#include "greatest.h"
 #include "../views.h"
 #include "../app_state.h"
 #include <stdio.h>
 #include <string.h>
 /* clang-format on */
 
+/**
+ * @brief Exercises login, profile, admin directory, and detail view factories.
+ * @return `UI_ERROR_NONE` on success, or an error code on assertion failure.
+ */
 static ui_error_t test_view_factories(void) {
   struct app_state *state;
   struct ui_component *comp_login = NULL;
@@ -232,16 +239,28 @@ static ui_error_t test_view_factories(void) {
   return UI_ERROR_NONE;
 }
 
-int main(void) {
-  ui_error_t err;
+/**
+ * @brief Greatest test case verifying OAuth2 UI view factories and actions.
+ * @return greatest_test_res status.
+ */
+TEST test_oauth2_view_factories_case(void) {
+  ASSERT_EQ(UI_ERROR_NONE, test_view_factories());
+  PASS();
+}
 
-  printf("Running test_views...\n");
-  err = test_view_factories();
-  if (err != UI_ERROR_NONE) {
-    fprintf(stderr, "test_views failed with code %d\n", (int)err);
-    return 1;
-  }
+/**
+ * @brief Test suite for OAuth2 sync flow UI view factories.
+ */
+SUITE(test_views_suite) { RUN_TEST(test_oauth2_view_factories_case); }
 
-  printf("test_views passed successfully!\n");
-  return 0;
+/**
+ * @brief Entry point for `test_views` unit test executable.
+ * @param argc Command-line argument count.
+ * @param argv Command-line argument vector.
+ * @return Zero on success, non-zero on failure.
+ */
+int main(int argc, char **argv) {
+  GREATEST_MAIN_BEGIN();
+  RUN_SUITE(test_views_suite);
+  GREATEST_MAIN_END();
 }

@@ -621,7 +621,9 @@ TEST test_md3_aspect_ratio_lifecycle(void) {
   PASS();
 }
 
-/** @brief Test suite for Material 3 containment widget lifecycles. */
+/**
+ * @brief Test suite for Material 3 containment widget lifecycles.
+ */
 SUITE(md3_containment_display_suite) {
   RUN_TEST(test_md3_accordion_and_panel);
   RUN_TEST(test_md3_grid_list_lifecycle);

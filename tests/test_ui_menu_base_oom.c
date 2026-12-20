@@ -5,6 +5,7 @@
  */
 
 /* clang-format off */
+#include "ui_test_greatest_oom.h"
 #include "../include/ui_dom_node.h"
 #include "../include/ui_error.h"
 #include "../include/ui_menu_base.h"
@@ -353,14 +354,67 @@ static void test_menu_mock_coverage(void) {
 }
 #endif
 
-int main(void) {
-  printf("Running ui_menu_base_oom tests...\n");
+static greatest_err_t sweep_menu_base_lifecycle(void *udata) {
+  void *unused_udata = udata;
+  struct ui_menu_base *menu = NULL;
+  struct ui_dom_node *item_node = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
+  ui_error_t d_rc = UI_ERROR_NONE;
 
+  udata = unused_udata;
+  rc = ui_menu_base_create(&menu);
+  if (rc != UI_ERROR_NONE) {
+    return UI_GREATEST_OOM_MAP_ERR(rc);
+  }
+  rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &item_node);
+  if (rc != UI_ERROR_NONE) {
+    d_rc = ui_menu_base_destroy(menu);
+    if (d_rc != UI_ERROR_NONE) {
+      return GREATEST_ERR_FAILURE;
+    }
+    return UI_GREATEST_OOM_MAP_ERR(rc);
+  }
+  rc = ui_menu_base_add_item(menu, "open_file", item_node, NULL);
+  if (rc != UI_ERROR_NONE && item_node->parent == NULL) {
+    d_rc = ui_dom_node_destroy(item_node);
+    if (d_rc != UI_ERROR_NONE) {
+      return GREATEST_ERR_FAILURE;
+    }
+  }
+  d_rc = ui_menu_base_destroy(menu);
+  if (d_rc != UI_ERROR_NONE) {
+    return GREATEST_ERR_FAILURE;
+  }
+  return UI_GREATEST_OOM_MAP_ERR(rc);
+}
+
+TEST test_menu_errors_and_oom_sweeps(void) {
   test_menu_errors();
 #ifdef UI_TEST_MOCK_ALLOC
+  UI_ASSERT_OOM_SWEEP(sweep_menu_base_lifecycle, NULL, 1);
+  UI_ASSERT_OOM_SWEEP(sweep_menu_base_lifecycle, NULL, 0);
+#endif
+  PASS();
+}
+
+#ifdef UI_TEST_MOCK_ALLOC
+TEST test_menu_mock_coverage_case(void) {
   test_menu_mock_coverage();
+  PASS();
+}
 #endif
 
-  printf("SUCCESS: All ui_menu_base_oom tests passed.\n");
-  return 0;
+SUITE(ui_menu_base_oom_suite) {
+  RUN_TEST(test_menu_errors_and_oom_sweeps);
+#ifdef UI_TEST_MOCK_ALLOC
+  RUN_TEST(test_menu_mock_coverage_case);
+#endif
+}
+
+GREATEST_MAIN_DEFS();
+
+int main(int argc, char **argv) {
+  GREATEST_MAIN_BEGIN();
+  RUN_SUITE(ui_menu_base_oom_suite);
+  GREATEST_MAIN_END();
 }

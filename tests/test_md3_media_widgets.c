@@ -537,7 +537,9 @@ TEST test_md3_dockable_layout_lifecycle_and_features(void) {
   PASS();
 }
 
-/** @brief Test suite for Material 3 media and workspace widget lifecycles. */
+/**
+ * @brief Test suite for Material 3 media and workspace widget lifecycles.
+ */
 SUITE(suite_md3_media_widgets) {
   RUN_TEST(test_md3_icon_lifecycle_and_features);
   RUN_TEST(test_md3_chat_bubble_lifecycle_and_features);

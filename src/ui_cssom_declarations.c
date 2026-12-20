@@ -212,6 +212,27 @@ ui_css_computed_style_get_property(const struct ui_css_computed_style *style,
   return UI_ERROR_NOT_FOUND;
 }
 
+/** @brief Allocates and zero-initializes an empty computed CSS style object. */
+ui_error_t
+ui_cssom_computed_style_create(struct ui_css_computed_style **out_style) {
+  struct ui_css_computed_style *style;
+
+  if (!out_style) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+
+  style = (struct ui_css_computed_style *)C_MULTIPLATFORM_MALLOC(
+      sizeof(struct ui_css_computed_style));
+  if (!style) {
+    *out_style = NULL;
+    return UI_ERROR_OUT_OF_MEMORY;
+  }
+
+  style->properties = NULL;
+  *out_style = style;
+  return UI_ERROR_NONE;
+}
+
 /** @brief Destroys a computed style object. */
 ui_error_t ui_css_computed_style_destroy(struct ui_css_computed_style *style) {
   struct ui_css_computed_property *prop;

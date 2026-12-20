@@ -4,10 +4,13 @@
  * toggling, profile editing, description list navigation, and synchronization.
  */
 
+/** @brief Instantiate single-header greatest.h runner definitions. */
+#define GREATEST_IMPLEMENTATION
 /* clang-format off */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "greatest.h"
 #include "../oauth2_types.h"
 #include "../offline_store.h"
 #include "../oauth2_client.h"
@@ -432,8 +435,14 @@ static ui_error_t run_e2e_user_journey(void) {
   }
 
   /* Teardown */
-  ui_router_destroy(router);
-  ui_arena_destroy(arena);
+  err = ui_router_destroy(router);
+  if (err != UI_ERROR_NONE) {
+    return err;
+  }
+  err = ui_arena_destroy(arena);
+  if (err != UI_ERROR_NONE) {
+    return err;
+  }
   app_rc = app_state_destroy(state);
   if (app_rc != OAUTH2_APP_OK) {
     return UI_ERROR_UNKNOWN;
@@ -442,16 +451,28 @@ static ui_error_t run_e2e_user_journey(void) {
   return UI_ERROR_NONE;
 }
 
-int main(void) {
-  ui_error_t err;
+/**
+ * @brief Greatest test case verifying full OAuth2 E2E user journey.
+ * @return greatest_test_res status.
+ */
+TEST test_oauth2_e2e_journey_case(void) {
+  ASSERT_EQ(UI_ERROR_NONE, run_e2e_user_journey());
+  PASS();
+}
 
-  printf("Running test_oauth2_e2e...\n");
-  err = run_e2e_user_journey();
-  if (err != UI_ERROR_NONE) {
-    fprintf(stderr, "test_oauth2_e2e failed with code %d\n", (int)err);
-    return 1;
-  }
+/**
+ * @brief Test suite for OAuth2 E2E integration tests.
+ */
+SUITE(test_oauth2_e2e_suite) { RUN_TEST(test_oauth2_e2e_journey_case); }
 
-  printf("test_oauth2_e2e passed successfully!\n");
-  return 0;
+/**
+ * @brief Entry point for `test_oauth2_e2e` integration test executable.
+ * @param argc Command-line argument count.
+ * @param argv Command-line argument vector.
+ * @return Zero on success, non-zero on failure.
+ */
+int main(int argc, char **argv) {
+  GREATEST_MAIN_BEGIN();
+  RUN_SUITE(test_oauth2_e2e_suite);
+  GREATEST_MAIN_END();
 }

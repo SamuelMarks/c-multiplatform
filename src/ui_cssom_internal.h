@@ -22,9 +22,8 @@ extern "C" {
  * @param class_name Target class name to search for.
  * @param out_found Output flag set to 1 if found, 0 otherwise.
  */
-extern C_MULTIPLATFORM_EXPORT void
-is_cssom_class_in_list(const char *class_list, const char *class_name,
-                       int *out_found);
+void is_cssom_class_in_list(const char *class_list, const char *class_name,
+                            int *out_found);
 
 /**
  * @brief Checks whether a condition string starts with a standalone keyword.
@@ -33,8 +32,7 @@ is_cssom_class_in_list(const char *class_list, const char *class_name,
  * @param word Keyword to test (e.g. "not", "and", "or", "selector").
  * @param out_matched Output flag set to 1 if matched, 0 otherwise.
  */
-extern C_MULTIPLATFORM_EXPORT void
-is_cssom_cond_word(const char *p, const char *word, int *out_matched);
+void is_cssom_cond_word(const char *p, const char *word, int *out_matched);
 
 /**
  * @brief Computes CSS selector specificity tuple `(a, b, c)`.
@@ -44,9 +42,8 @@ is_cssom_cond_word(const char *p, const char *word, int *out_matched);
  * @param b Output count of class, attribute, and pseudo-class selectors.
  * @param c Output count of type and pseudo-element selectors.
  */
-extern C_MULTIPLATFORM_EXPORT void
-get_cssom_selector_specificity(const struct ui_css_selector *sel, int *a,
-                               int *b, int *c);
+void get_cssom_selector_specificity(const struct ui_css_selector *sel, int *a,
+                                    int *b, int *c);
 
 /**
  * @brief Checks whether a DOM node falls within an `@scope` start/end boundary.
@@ -83,6 +80,16 @@ void is_cssom_selector_matching(const struct ui_css_selector *selector,
                                 int *out_matched);
 
 /**
+ * @brief Allocates and zero-initializes an empty computed CSS style object.
+ *
+ * @param out_style Non-NULL output pointer receiving the allocated style.
+ * @return `UI_ERROR_NONE` on success, `UI_ERROR_INVALID_ARGUMENT` if
+ * `out_style` is NULL, or `UI_ERROR_OUT_OF_MEMORY` on allocation failure.
+ */
+ui_error_t
+ui_cssom_computed_style_create(struct ui_css_computed_style **out_style);
+
+/**
  * @brief Inserts or updates a computed property according to CSS cascade rules.
  *
  * @param style Target computed style object.
@@ -96,7 +103,7 @@ void is_cssom_selector_matching(const struct ui_css_selector *selector,
  * @param source_order Document source order counter.
  * @return `UI_ERROR_NONE` on success, or an error code on allocation failure.
  */
-extern C_MULTIPLATFORM_EXPORT ui_error_t ui_cssom_append_computed_declaration(
+ui_error_t ui_cssom_append_computed_declaration(
     struct ui_css_computed_style *style, const char *property_name,
     const char *property_value, int is_important, int layer_order, int spec_a,
     int spec_b, int spec_c, int source_order);
@@ -109,8 +116,8 @@ extern C_MULTIPLATFORM_EXPORT ui_error_t ui_cssom_append_computed_declaration(
  * @return `UI_ERROR_NONE` on success, or `UI_ERROR_PARSE_FAILED` on invalid
  * syntax.
  */
-extern C_MULTIPLATFORM_EXPORT ui_error_t
-ui_cssom_eval_supports_condition(const char *condition, int *out_matched);
+ui_error_t ui_cssom_eval_supports_condition(const char *condition,
+                                            int *out_matched);
 
 #ifdef __cplusplus
 }

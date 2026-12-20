@@ -52,9 +52,8 @@ TEST test_scroll_anchoring_invalid_args(void) {
   PASS();
 }
 
-static enum greatest_test_res
-check_scroll_anchoring_value(struct ui_dom_node *node, const char *val_str,
-                             enum ui_css_overflow_anchor expected_anchor) {
+TEST check_scroll_anchoring_value(struct ui_dom_node *node, const char *val_str,
+                                  enum ui_css_overflow_anchor expected_anchor) {
   struct ui_css_stylesheet *sh = NULL;
   struct ui_css_rule *r = NULL;
   struct ui_css_computed_style *s = NULL;

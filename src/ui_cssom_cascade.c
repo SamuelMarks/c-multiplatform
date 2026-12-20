@@ -387,7 +387,7 @@ static ui_error_t resolve_rules_recursive(
 ui_error_t ui_css_resolve_style(const struct ui_css_stylesheet *stylesheet,
                                 const struct ui_dom_node *node,
                                 struct ui_css_computed_style **out_style) {
-  struct ui_css_computed_style *style;
+  struct ui_css_computed_style *style = NULL;
   int source_order = 0;
   ui_error_t err;
 
@@ -396,18 +396,15 @@ ui_error_t ui_css_resolve_style(const struct ui_css_stylesheet *stylesheet,
   }
   *out_style = NULL;
 
-  style = (struct ui_css_computed_style *)C_MULTIPLATFORM_MALLOC(
-      sizeof(struct ui_css_computed_style));
-  if (!style) {
-    return UI_ERROR_OUT_OF_MEMORY;
+  err = ui_cssom_computed_style_create(&style);
+  if (err != UI_ERROR_NONE) {
+    return err;
   }
-  style->properties = NULL;
 
   err = resolve_rules_recursive(stylesheet, stylesheet->rules, node, style,
                                 &source_order, 0x7FFFFFFF);
   if (err != UI_ERROR_NONE) {
-    ui_css_computed_style_destroy(style);
-    return err;
+    return ui_error_coalesce_destroy(err, ui_css_computed_style_destroy(style));
   }
 
   *out_style = style;

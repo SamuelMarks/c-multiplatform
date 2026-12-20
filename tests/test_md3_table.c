@@ -486,7 +486,9 @@ TEST test_md3_table_mock_and_oom(void) {
   PASS();
 }
 
-/** @brief Test suite for Material 3 Data Table. */
+/**
+ * @brief Test suite for Material 3 Data Table.
+ */
 SUITE(suite_md3_table) {
   RUN_TEST(test_md3_table_lifecycle_and_features);
   RUN_TEST(test_md3_table_branches);

@@ -5,9 +5,8 @@
  */
 
 /* clang-format off */
-#include "greatest.h"
 #include "ui_error.h"
-#include "ui_test_mock_mem.h"
+#include "ui_test_greatest_oom.h"
 /* clang-format on */
 
 extern int g_malloc_fail_countdown;
@@ -173,10 +172,69 @@ TEST test_cfc_allocator_binding_and_oom(void) {
   PASS();
 }
 
+static greatest_err_t sweep_cfc_allocator_bridge(void *udata) {
+  void *unused_udata = udata;
+  void *block = NULL;
+  void *grown = NULL;
+  cfc_error_e cfc_rc = CFC_OK;
+
+  udata = unused_udata;
+  cfc_rc = cfc_malloc(24U, &block);
+  if (cfc_rc != CFC_OK) {
+    return cfc_rc == CFC_ERR_NOMEM ? GREATEST_ERR_OUT_OF_MEMORY
+                                   : GREATEST_ERR_FAILURE;
+  }
+  cfc_rc = cfc_realloc(block, 96U, &grown);
+  if (cfc_rc != CFC_OK) {
+    cfc_error_e f_rc = cfc_free(&block);
+    if (f_rc != CFC_OK) {
+      return GREATEST_ERR_FAILURE;
+    }
+    return cfc_rc == CFC_ERR_NOMEM ? GREATEST_ERR_OUT_OF_MEMORY
+                                   : GREATEST_ERR_FAILURE;
+  }
+  cfc_rc = cfc_free(&grown);
+  return cfc_rc == CFC_OK ? GREATEST_ERR_SUCCESS : GREATEST_ERR_FAILURE;
+}
+
+TEST test_cfc_allocator_greatest_oom_sweeps_and_hooks(void) {
+  ui_error_t rc = UI_ERROR_NONE;
+  void *ptr = NULL;
+  cfc_error_e cfc_rc = CFC_OK;
+
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_mock_set_alloc_hooks(NULL, ui_greatest_oom_bridge_realloc,
+                                    ui_greatest_oom_bridge_free));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_mock_set_alloc_hooks(ui_greatest_oom_bridge_malloc, NULL,
+                                    ui_greatest_oom_bridge_free));
+  ASSERT_EQ(UI_ERROR_INVALID_ARGUMENT,
+            ui_mock_set_alloc_hooks(ui_greatest_oom_bridge_malloc,
+                                    ui_greatest_oom_bridge_realloc, NULL));
+
+  rc = ui_memory_bind_cfc_allocator();
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+
+  UI_ASSERT_OOM_SWEEP(sweep_cfc_allocator_bridge, NULL, 1);
+  UI_ASSERT_OOM_SWEEP(sweep_cfc_allocator_bridge, NULL, 0);
+
+  UI_OOM_SCOPED();
+  ASSERT_ZERO_ALLOCS(
+      rc = ui_error_coalesce_destroy(UI_ERROR_NONE, UI_ERROR_NONE));
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  OOM_SET_MAX_SINGLE(16U);
+  cfc_rc = cfc_malloc(64U, &ptr);
+  ASSERT_EQ(CFC_ERR_NOMEM, cfc_rc);
+  ASSERT_NULL(ptr);
+  ASSERT_NO_LEAKS();
+  PASS();
+}
+
 SUITE(ui_error_suite) {
   RUN_TEST(test_cfc_to_ui_error_mappings);
   RUN_TEST(test_ui_to_cfc_error_mappings);
   RUN_TEST(test_cfc_allocator_binding_and_oom);
+  RUN_TEST(test_cfc_allocator_greatest_oom_sweeps_and_hooks);
 }
 
 GREATEST_MAIN_DEFS();

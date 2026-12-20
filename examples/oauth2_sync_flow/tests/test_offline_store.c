@@ -5,9 +5,12 @@
  * CmpProgressBinding cancellation, and SSE/WebSocket real-time invalidation.
  */
 
+/** @brief Instantiate single-header greatest.h runner definitions. */
+#define GREATEST_IMPLEMENTATION
 /* clang-format off */
 #include <stdio.h>
 #include <string.h>
+#include "greatest.h"
 #include "c_abstract_http/cmp_integration.h"
 #include "c_abstract_http/http_sse.h"
 #include "c_abstract_http/http_ws.h"
@@ -268,25 +271,39 @@ cleanup:
 }
 
 /**
- * @brief Test suite entry point for `offline_store`.
- * @return 0 on success, 1 on failure.
+ * @brief Greatest test case verifying offline store CRUD and persistence.
+ * @return greatest_test_res status.
  */
-int main(void) {
-  enum oauth2_app_error rc;
+TEST test_offline_store_lifecycle_case(void) {
+  ASSERT_EQ(OAUTH2_APP_OK, test_store_lifecycle());
+  PASS();
+}
 
-  printf("Running test_offline_store...\n");
-  rc = test_store_lifecycle();
-  if (rc != OAUTH2_APP_OK) {
-    fprintf(stderr, "test_store_lifecycle failed with code %d\n", (int)rc);
-    return 1;
-  }
-  rc = test_room_sync_oauth2_conflicts_and_realtime();
-  if (rc != OAUTH2_APP_OK) {
-    fprintf(stderr,
-            "test_room_sync_oauth2_conflicts_and_realtime failed with %d\n",
-            (int)rc);
-    return 1;
-  }
-  printf("test_offline_store passed successfully!\n");
-  return 0;
+/**
+ * @brief Greatest test case verifying OAuth2 sync conflicts and SSE/WS events.
+ * @return greatest_test_res status.
+ */
+TEST test_offline_store_sync_conflicts_case(void) {
+  ASSERT_EQ(OAUTH2_APP_OK, test_room_sync_oauth2_conflicts_and_realtime());
+  PASS();
+}
+
+/**
+ * @brief Test suite for Room-backed OAuth2 offline store.
+ */
+SUITE(test_offline_store_suite) {
+  RUN_TEST(test_offline_store_lifecycle_case);
+  RUN_TEST(test_offline_store_sync_conflicts_case);
+}
+
+/**
+ * @brief Test suite entry point for `offline_store`.
+ * @param argc Command-line argument count.
+ * @param argv Command-line argument vector.
+ * @return 0 on success, non-zero on failure.
+ */
+int main(int argc, char **argv) {
+  GREATEST_MAIN_BEGIN();
+  RUN_SUITE(test_offline_store_suite);
+  GREATEST_MAIN_END();
 }

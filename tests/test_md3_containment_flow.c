@@ -400,7 +400,9 @@ TEST test_md3_containment_oom_alloc(void) {
   PASS();
 }
 
-/** @brief Test suite for Material 3 containment mock failures and OOM. */
+/**
+ * @brief Test suite for Material 3 containment mock failures and OOM.
+ */
 SUITE(md3_containment_flow_suite) {
   RUN_TEST(test_md3_containment_mock_failures);
   RUN_TEST(test_md3_containment_oom_alloc);

@@ -663,7 +663,9 @@ TEST test_md3_oom_components_batch(void) {
   PASS();
 }
 
-/** @brief Test suite for Material 3 multi-widget suite OOM resilience. */
+/**
+ * @brief Test suite for Material 3 multi-widget suite OOM resilience.
+ */
 SUITE(md3_oom_suites_suite) {
   RUN_TEST(test_md3_oom_action_widgets);
   RUN_TEST(test_md3_oom_a11y);

@@ -5,6 +5,7 @@
  */
 
 /* clang-format off */
+#include "ui_test_greatest_oom.h"
 #include "ui_select_base.h"
 #include <assert.h>
 #include <stdio.h>
@@ -458,27 +459,53 @@ static int test_ui_select_base_mock_failures(void) {
 }
 #endif
 
-int main(void) {
-  int failed = 0;
-  if (test_cva_and_edge_cases()) {
-    printf("test_cva_and_edge_cases failed\n");
-    failed |= 1;
+static greatest_err_t sweep_select_base_lifecycle(void *udata) {
+  void *unused_udata = udata;
+  struct ui_select_base *select = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
+  ui_error_t d_rc = UI_ERROR_NONE;
+
+  udata = unused_udata;
+  rc = ui_select_base_create(&select);
+  if (rc != UI_ERROR_NONE) {
+    return UI_GREATEST_OOM_MAP_ERR(rc);
   }
-  if (run_oom_tests()) {
-    printf("run_oom_tests failed\n");
-    failed |= 1;
+  rc = ui_select_base_add_option(select, "Label", "Value");
+  d_rc = ui_select_base_destroy(select);
+  if (d_rc != UI_ERROR_NONE) {
+    return GREATEST_ERR_FAILURE;
   }
+  return UI_GREATEST_OOM_MAP_ERR(rc);
+}
+
+TEST test_select_cva_and_oom_sweeps(void) {
+  ASSERT_EQ(0, test_cva_and_edge_cases());
+  ASSERT_EQ(0, run_oom_tests());
 #ifdef UI_TEST_MOCK_ALLOC
-  if (test_ui_select_base_mock_failures()) {
-    printf("test_ui_select_base_mock_failures failed\n");
-    failed |= 1;
-  }
+  UI_ASSERT_OOM_SWEEP(sweep_select_base_lifecycle, NULL, 1);
+  UI_ASSERT_OOM_SWEEP(sweep_select_base_lifecycle, NULL, 0);
+#endif
+  PASS();
+}
+
+#ifdef UI_TEST_MOCK_ALLOC
+TEST test_select_mock_failures_case(void) {
+  ASSERT_EQ(0, test_ui_select_base_mock_failures());
+  PASS();
+}
 #endif
 
-  if (failed) {
-    printf("Tests failed at line %d\n", __LINE__);
-    return 1;
-  }
-  printf("All ui_select_base_oom tests passed.\n");
-  return 0;
+SUITE(ui_select_base_oom_suite) {
+  RUN_TEST(test_select_cva_and_oom_sweeps);
+#ifdef UI_TEST_MOCK_ALLOC
+  RUN_TEST(test_select_mock_failures_case);
+#endif
+}
+
+GREATEST_MAIN_DEFS();
+
+int main(int argc, char **argv) {
+  GREATEST_MAIN_BEGIN();
+  RUN_SUITE(ui_select_base_oom_suite);
+  GREATEST_MAIN_END();
 }

@@ -40,8 +40,13 @@ function(ui_add_test test_name)
         $<BUILD_INTERFACE:ui_test_flags>
         ${ARG_LIBS}
     )
-    if(TARGET greatest)
+    if(TARGET greatest::greatest)
+        target_link_libraries(${test_name} PRIVATE greatest::greatest)
+    elseif(TARGET greatest)
         target_link_libraries(${test_name} PRIVATE greatest)
+    endif()
+    if(NOT CMAKE_SYSTEM_NAME STREQUAL "DOS")
+        target_compile_definitions(${test_name} PRIVATE GREATEST_OOM_TRACK_SLOTS=1024)
     endif()
 
     target_include_directories(${test_name} PRIVATE
@@ -421,7 +426,7 @@ ui_add_test(test_ui_layout
 )
 
 ui_add_test(test_ui_layout_internal)
-ui_add_test(test_ui_cssom_internal REAL_SDK)
+ui_add_test(test_ui_cssom_internal)
 
 # ==============================================================================
 # Design System Unit Tests (Material 3, Material 2, Cupertino)

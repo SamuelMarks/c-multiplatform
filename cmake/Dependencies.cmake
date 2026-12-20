@@ -175,8 +175,6 @@ macro(ui_fetch_dependency fc_name project_dir gh_repo target_name)
                 endif()
             elseif(NOT "${project_dir}" STREQUAL "cdd-c" AND EXISTS "${_ui_local_dir}/include")
                 set(_ui_use_local TRUE)
-            elseif("${project_dir}" STREQUAL "greatest" AND EXISTS "${_ui_local_dir}/greatest.h")
-                set(_ui_use_local TRUE)
             endif()
         endif()
 
@@ -257,8 +255,66 @@ set(BUILD_SHARED_LIBS "${_UI_SAVED_BUILD_SHARED_LIBS}" CACHE BOOL "" FORCE)
 
 ui_fetch_dependency(c-frontend-core c-frontend-core SamuelMarks/c-frontend-core c-frontend-core)
 
-if(UI_BUILD_TESTING)
-    ui_fetch_dependency(greatest greatest SamuelMarks/greatest greatest)
+if(UI_BUILD_TESTING AND NOT TARGET greatest)
+    get_filename_component(_ui_local_greatest "${C_MULTIPLATFORM_SOURCE_DIR}/../greatest" ABSOLUTE)
+    if("${FETCHCONTENT_SOURCE_DIR_GREATEST}" STREQUAL "${_ui_local_greatest}")
+        unset(FETCHCONTENT_SOURCE_DIR_GREATEST)
+        unset(FETCHCONTENT_SOURCE_DIR_GREATEST CACHE)
+    endif()
+    if(NOT EXISTS "${CMAKE_BINARY_DIR}/_deps/greatest-src/greatest.h")
+        file(REMOVE_RECURSE
+            "${CMAKE_BINARY_DIR}/_deps/greatest-src"
+            "${CMAKE_BINARY_DIR}/_deps/greatest-tmp"
+            "${CMAKE_BINARY_DIR}/_deps/greatest-subbuild"
+            "${CMAKE_BINARY_DIR}/_deps/greatest-build"
+            "${CMAKE_BINARY_DIR}/CMakeFiles/fc-stamp/greatest"
+            "${CMAKE_BINARY_DIR}/CMakeFiles/fc-tmp/greatest"
+        )
+        unset(greatest_SOURCE_DIR CACHE)
+        unset(greatest_BINARY_DIR CACHE)
+    elseif(EXISTS "${_ui_local_greatest}/.git" AND
+           EXISTS "${CMAKE_BINARY_DIR}/_deps/greatest-src/.git" AND
+           EXISTS "${CMAKE_BINARY_DIR}/CMakeFiles/fc-stamp/greatest/update.stamp")
+        find_package(Git QUIET)
+        if(GIT_FOUND)
+            execute_process(
+                COMMAND "${GIT_EXECUTABLE}" -C "${_ui_local_greatest}" rev-parse refs/remotes/origin/master
+                RESULT_VARIABLE _ui_gr_rem_rc
+                OUTPUT_VARIABLE _ui_gr_rem_sha
+                OUTPUT_STRIP_TRAILING_WHITESPACE
+                ERROR_QUIET
+            )
+            execute_process(
+                COMMAND "${GIT_EXECUTABLE}" -C "${CMAKE_BINARY_DIR}/_deps/greatest-src" rev-parse HEAD
+                RESULT_VARIABLE _ui_gr_loc_rc
+                OUTPUT_VARIABLE _ui_gr_loc_sha
+                OUTPUT_STRIP_TRAILING_WHITESPACE
+                ERROR_QUIET
+            )
+            if(_ui_gr_rem_rc EQUAL 0 AND _ui_gr_loc_rc EQUAL 0 AND
+               NOT "${_ui_gr_rem_sha}" STREQUAL "" AND
+               NOT "${_ui_gr_rem_sha}" STREQUAL "${_ui_gr_loc_sha}")
+                file(REMOVE "${CMAKE_BINARY_DIR}/CMakeFiles/fc-stamp/greatest/update.stamp")
+            endif()
+            unset(_ui_gr_rem_rc)
+            unset(_ui_gr_rem_sha)
+            unset(_ui_gr_loc_rc)
+            unset(_ui_gr_loc_sha)
+        endif()
+    endif()
+    unset(_ui_local_greatest)
+    set(_ui_saved_fc_disc "${FETCHCONTENT_UPDATES_DISCONNECTED}")
+    set(FETCHCONTENT_UPDATES_DISCONNECTED OFF)
+    set(FETCHCONTENT_UPDATES_DISCONNECTED_GREATEST OFF CACHE BOOL "" FORCE)
+    set(BUILD_TESTING_greatest OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(
+        greatest
+        GIT_REPOSITORY "https://github.com/SamuelMarks/greatest.git"
+        GIT_TAG        "master"
+    )
+    FetchContent_MakeAvailable(greatest)
+    set(FETCHCONTENT_UPDATES_DISCONNECTED "${_ui_saved_fc_disc}")
+    unset(_ui_saved_fc_disc)
 endif()
 
 # Restore top-level settings after subprojects finish configuring

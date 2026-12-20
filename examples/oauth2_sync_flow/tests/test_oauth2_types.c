@@ -3,12 +3,20 @@
  * @brief Unit tests for core types, safe strcpy, and initializers.
  */
 
+/** @brief Instantiate single-header greatest.h runner definitions. */
+#define GREATEST_IMPLEMENTATION
 /* clang-format off */
+#include "greatest.h"
 #include "../oauth2_types.h"
 #include <stdio.h>
 #include <string.h>
 /* clang-format on */
 
+/**
+ * @brief Validates core OAuth2 user/session initializers and bounded string
+ * copy.
+ * @return `OAUTH2_APP_OK` on success, or an error code on assertion failure.
+ */
 static enum oauth2_app_error test_types_init(void) {
   struct oauth2_user user;
   struct oauth2_session session;
@@ -83,16 +91,28 @@ static enum oauth2_app_error test_types_init(void) {
   return OAUTH2_APP_OK;
 }
 
-int main(void) {
-  enum oauth2_app_error rc;
+/**
+ * @brief Greatest test case verifying OAuth2 core type initializers and copies.
+ * @return greatest_test_res status.
+ */
+TEST test_oauth2_types_init_case(void) {
+  ASSERT_EQ(OAUTH2_APP_OK, test_types_init());
+  PASS();
+}
 
-  printf("Running test_oauth2_types...\n");
-  rc = test_types_init();
-  if (rc != OAUTH2_APP_OK) {
-    fprintf(stderr, "test_oauth2_types failed with code %d\n", (int)rc);
-    return 1;
-  }
+/**
+ * @brief Test suite for OAuth2 core types and bounded string helpers.
+ */
+SUITE(test_oauth2_types_suite) { RUN_TEST(test_oauth2_types_init_case); }
 
-  printf("test_oauth2_types passed successfully!\n");
-  return 0;
+/**
+ * @brief Entry point for `test_oauth2_types` unit test executable.
+ * @param argc Command-line argument count.
+ * @param argv Command-line argument vector.
+ * @return Zero on success, non-zero on failure.
+ */
+int main(int argc, char **argv) {
+  GREATEST_MAIN_BEGIN();
+  RUN_SUITE(test_oauth2_types_suite);
+  GREATEST_MAIN_END();
 }

@@ -13,9 +13,7 @@
 extern int g_malloc_fail_countdown;
 #endif
 
-enum greatest_test_res test_sampler_home_create(void);
-
-enum greatest_test_res test_sampler_home_create(void) {
+TEST test_sampler_home_create(void) {
   struct sampler_home *screen = NULL;
   struct ui_dom_node *root = NULL;
   struct ui_engine *dummy_engine = NULL;

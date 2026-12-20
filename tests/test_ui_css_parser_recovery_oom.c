@@ -7,6 +7,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
+#include "ui_test_greatest_oom.h"
 #include "../include/ui_css_parser.h"
 #include "../include/ui_cssom.h"
 #include "../include/ui_css_values.h"
@@ -804,8 +805,45 @@ static void test_parser_branches(void) {
   sheet = NULL;
 }
 
-int main(void) {
+static greatest_err_t sweep_css_parser_small(void *udata) {
+  const char *src =
+      udata != NULL ? (const char *)udata
+                    : "div.card:hover { color: red !important; margin: 8px; }";
+  struct ui_css_stylesheet *sheet = NULL;
+  ui_error_t rc = UI_ERROR_NONE;
+  ui_error_t d_rc = UI_ERROR_NONE;
+
+  rc = ui_css_parse_stylesheet(src, &sheet);
+  if (rc != UI_ERROR_NONE) {
+    return UI_GREATEST_OOM_MAP_ERR(rc);
+  }
+  d_rc = ui_css_stylesheet_destroy(sheet);
+  return d_rc == UI_ERROR_NONE ? GREATEST_ERR_SUCCESS : GREATEST_ERR_FAILURE;
+}
+
+TEST test_css_parser_oom_and_sweeps(void) {
   test_oom();
+#ifdef UI_TEST_MOCK_ALLOC
+  UI_ASSERT_OOM_SWEEP(sweep_css_parser_small, NULL, 1);
+  UI_ASSERT_OOM_SWEEP(sweep_css_parser_small, NULL, 0);
+#endif
+  PASS();
+}
+
+TEST test_css_parser_recovery_branches_case(void) {
   test_parser_branches();
-  return 0;
+  PASS();
+}
+
+SUITE(ui_css_parser_recovery_oom_suite) {
+  RUN_TEST(test_css_parser_oom_and_sweeps);
+  RUN_TEST(test_css_parser_recovery_branches_case);
+}
+
+GREATEST_MAIN_DEFS();
+
+int main(int argc, char **argv) {
+  GREATEST_MAIN_BEGIN();
+  RUN_SUITE(ui_css_parser_recovery_oom_suite);
+  GREATEST_MAIN_END();
 }

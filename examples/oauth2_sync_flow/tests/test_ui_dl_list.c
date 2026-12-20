@@ -3,13 +3,18 @@
  * @brief Unit tests for the <dl> description list component.
  */
 
+/** @brief Instantiate single-header greatest.h runner definitions. */
+#define GREATEST_IMPLEMENTATION
 /* clang-format off */
+#include "greatest.h"
 #include "../ui_dl_list.h"
 #include <stdio.h>
 #include <string.h>
 /* clang-format on */
 
+/** @brief Counter tracking invocations of `mock_on_user_click`. */
 static int g_clicked = 0;
+/** @brief Buffer storing the most recently clicked user identifier. */
 static char g_last_clicked_user[64] = {0};
 
 /**
@@ -46,6 +51,11 @@ static ui_error_t mock_on_user_click(const char *user_id, void *user_data) {
   return UI_ERROR_NONE;
 }
 
+/**
+ * @brief Exercises `<dl>` description list creation, binding, click events, and
+ * teardown.
+ * @return `UI_ERROR_NONE` on success, or an error code on assertion failure.
+ */
 static ui_error_t test_dl_list_flow(void) {
   struct ui_dl_list *dl;
   struct ui_component *comp;
@@ -173,16 +183,29 @@ static ui_error_t test_dl_list_flow(void) {
   return UI_ERROR_NONE;
 }
 
-int main(void) {
-  ui_error_t err;
+/**
+ * @brief Greatest test case verifying `<dl>` description list rendering and
+ * click delegation.
+ * @return greatest_test_res status.
+ */
+TEST test_ui_dl_list_flow_case(void) {
+  ASSERT_EQ(UI_ERROR_NONE, test_dl_list_flow());
+  PASS();
+}
 
-  printf("Running test_ui_dl_list...\n");
-  err = test_dl_list_flow();
-  if (err != UI_ERROR_NONE) {
-    fprintf(stderr, "test_ui_dl_list failed with code %d\n", (int)err);
-    return 1;
-  }
+/**
+ * @brief Test suite for OAuth2 `<dl>` description list component.
+ */
+SUITE(test_ui_dl_list_suite) { RUN_TEST(test_ui_dl_list_flow_case); }
 
-  printf("test_ui_dl_list passed successfully!\n");
-  return 0;
+/**
+ * @brief Entry point for `test_ui_dl_list` unit test executable.
+ * @param argc Command-line argument count.
+ * @param argv Command-line argument vector.
+ * @return Zero on success, non-zero on failure.
+ */
+int main(int argc, char **argv) {
+  GREATEST_MAIN_BEGIN();
+  RUN_SUITE(test_ui_dl_list_suite);
+  GREATEST_MAIN_END();
 }
