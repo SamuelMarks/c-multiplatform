@@ -224,6 +224,18 @@ static void mock_glDeleteBuffers(int n, const unsigned int *b) {
   b = ub;
 }
 
+/**
+ * @brief Mock OpenGL entry point `mock_glDeleteTextures`.
+ * @param[in] n Number of textures.
+ * @param[in] t Texture ID array.
+ */
+static void mock_glDeleteTextures(int n, const unsigned int *t) {
+  int un = n;
+  const unsigned int *ut = t;
+  n = un;
+  t = ut;
+}
+
 #undef glCreateProgram
 #undef glCreateShader
 #undef glShaderSource
@@ -238,6 +250,7 @@ static void mock_glDeleteBuffers(int n, const unsigned int *b) {
 #undef glGenBuffers
 #undef glDeleteProgram
 #undef glDeleteBuffers
+#undef glDeleteTextures
 /** @cond */
 #define glCreateProgram mock_glCreateProgram
 #define glCreateShader mock_glCreateShader
@@ -253,31 +266,44 @@ static void mock_glDeleteBuffers(int n, const unsigned int *b) {
 #define glGenBuffers mock_glGenBuffers
 #define glDeleteProgram mock_glDeleteProgram
 #define glDeleteBuffers mock_glDeleteBuffers
+#define glDeleteTextures mock_glDeleteTextures
 /** @endcond */
 #endif /* HAS_GLES2_MOCK */
 
-/** @brief Simple passthrough 2D clip-space vertex shader. */
+/** @brief 2D clip-space vertex shader supporting vertex color and UVs. */
 static const char *g_vertex_shader_source =
     "attribute vec2 a_position;\n"
+    "attribute vec2 a_texcoord;\n"
     "attribute vec4 a_color;\n"
     "uniform vec2 u_resolution;\n"
     "varying vec4 v_color;\n"
+    "varying vec2 v_texcoord;\n"
     "void main() {\n"
     "  vec2 zeroToOne = a_position / u_resolution;\n"
     "  vec2 zeroToTwo = zeroToOne * 2.0;\n"
     "  vec2 clipSpace = zeroToTwo - 1.0;\n"
     "  gl_Position = vec4(clipSpace.x, -clipSpace.y, 0.0, 1.0);\n"
     "  v_color = a_color;\n"
+    "  v_texcoord = a_texcoord;\n"
     "}\n";
 
-/** @brief Simple passthrough vertex-color fragment shader. */
-static const char *g_fragment_shader_source = "#ifdef GL_ES\n"
-                                              "precision mediump float;\n"
-                                              "#endif\n"
-                                              "varying vec4 v_color;\n"
-                                              "void main() {\n"
-                                              "  gl_FragColor = v_color;\n"
-                                              "}\n";
+/** @brief Fragment shader supporting untextured color and RGBA/glyph sampling.
+ */
+static const char *g_fragment_shader_source =
+    "#ifdef GL_ES\n"
+    "precision mediump float;\n"
+    "#endif\n"
+    "varying vec4 v_color;\n"
+    "varying vec2 v_texcoord;\n"
+    "uniform sampler2D u_texture;\n"
+    "uniform float u_use_texture;\n"
+    "void main() {\n"
+    "  if (u_use_texture > 0.5) {\n"
+    "    gl_FragColor = v_color * texture2D(u_texture, v_texcoord);\n"
+    "  } else {\n"
+    "    gl_FragColor = v_color;\n"
+    "  }\n"
+    "}\n";
 
 ui_error_t ui_gles2_compile_shader(unsigned int type, const char *source,
                                    unsigned int *out_shader) {
@@ -366,8 +392,11 @@ ui_error_t ui_gles2_init_program_and_buffers(struct gles2_renderer_data *data) {
 #endif
 
     data->a_position = glGetAttribLocation(data->program, "a_position");
+    data->a_texcoord = glGetAttribLocation(data->program, "a_texcoord");
     data->a_color = glGetAttribLocation(data->program, "a_color");
     data->u_resolution = glGetUniformLocation(data->program, "u_resolution");
+    data->u_texture = glGetUniformLocation(data->program, "u_texture");
+    data->u_use_texture = glGetUniformLocation(data->program, "u_use_texture");
 
     glDeleteShader(vs);
     vs = 0;
@@ -400,8 +429,13 @@ cleanup:
   return rc;
 }
 
-void ui_gles2_destroy_program_and_buffers(struct gles2_renderer_data *data) {
+ui_error_t
+ui_gles2_destroy_program_and_buffers(struct gles2_renderer_data *data) {
 #if (defined(_WIN32) || defined(__CYGWIN__)) && !defined(HAS_GLES2_MOCK)
+  if (data->glyph_tex_id && data->program) {
+    glDeleteTextures(1, &data->glyph_tex_id);
+    data->glyph_tex_id = 0;
+  }
   if (data->program && glDeleteProgram) {
     glDeleteProgram(data->program);
   }
@@ -412,6 +446,16 @@ void ui_gles2_destroy_program_and_buffers(struct gles2_renderer_data *data) {
     glDeleteBuffers(1, &data->ibo);
   }
 #else
+  if (data->glyph_tex_id) {
+#if defined(__APPLE__)
+    if (CGLGetCurrentContext() != NULL) {
+      glDeleteTextures(1, &data->glyph_tex_id);
+    }
+#else
+    glDeleteTextures(1, &data->glyph_tex_id);
+#endif
+    data->glyph_tex_id = 0;
+  }
   if (data->program) {
     glDeleteProgram(data->program);
   }
@@ -422,6 +466,8 @@ void ui_gles2_destroy_program_and_buffers(struct gles2_renderer_data *data) {
     glDeleteBuffers(1, &data->ibo);
   }
 #endif
+  C_MULTIPLATFORM_FREE(data);
+  return UI_ERROR_NONE;
 }
 
 #ifdef UI_TEST_MOCK_ALLOC

@@ -10,6 +10,8 @@
 #if (defined(_WIN32) || defined(__CYGWIN__)) && !defined(UI_TEST_MOCK_ALLOC)
 PFNGLUSEPROGRAMPROC ui_gles2_glUseProgram = NULL;
 PFNGLUNIFORM2FPROC ui_gles2_glUniform2f = NULL;
+PFNGLUNIFORM1IPROC ui_gles2_glUniform1i = NULL;
+PFNGLUNIFORM1FPROC ui_gles2_glUniform1f = NULL;
 PFNGLBINDBUFFERPROC ui_gles2_glBindBuffer = NULL;
 PFNGLBUFFERDATAPROC ui_gles2_glBufferData = NULL;
 PFNGLENABLEVERTEXATTRIBARRAYPROC ui_gles2_glEnableVertexAttribArray = NULL;
@@ -34,14 +36,17 @@ PFNGLDELETEBUFFERSPROC ui_gles2_glDeleteBuffers = NULL;
 #if defined(_WIN32) || defined(__CYGWIN__)
 /**
  * @brief Resolves OpenGL 2.0 entry points dynamically via `wglGetProcAddress`.
+ * @return `UI_ERROR_NONE`.
  */
-static void load_gl_extensions(void) {
+static ui_error_t load_gl_extensions(void) {
 #if !defined(UI_TEST_MOCK_ALLOC)
   if (glCreateProgram) {
-    return;
+    return UI_ERROR_NONE;
   }
   glUseProgram = (PFNGLUSEPROGRAMPROC)(size_t)wglGetProcAddress("glUseProgram");
   glUniform2f = (PFNGLUNIFORM2FPROC)(size_t)wglGetProcAddress("glUniform2f");
+  glUniform1i = (PFNGLUNIFORM1IPROC)(size_t)wglGetProcAddress("glUniform1i");
+  glUniform1f = (PFNGLUNIFORM1FPROC)(size_t)wglGetProcAddress("glUniform1f");
   glBindBuffer = (PFNGLBINDBUFFERPROC)(size_t)wglGetProcAddress("glBindBuffer");
   glBufferData = (PFNGLBUFFERDATAPROC)(size_t)wglGetProcAddress("glBufferData");
   glEnableVertexAttribArray =
@@ -81,6 +86,7 @@ static void load_gl_extensions(void) {
   glDeleteBuffers =
       (PFNGLDELETEBUFFERSPROC)(size_t)wglGetProcAddress("glDeleteBuffers");
 #endif
+  return UI_ERROR_NONE;
 }
 #endif
 
@@ -159,7 +165,10 @@ static ui_error_t gles2_init(struct ui_renderer_backend *backend,
   }
 
 #if defined(_WIN32) || defined(__CYGWIN__)
-  load_gl_extensions();
+  rc = load_gl_extensions();
+  if (rc != UI_ERROR_NONE) {
+    return rc;
+  }
 #endif
 
   data = (struct gles2_renderer_data *)C_MULTIPLATFORM_MALLOC(
@@ -167,13 +176,15 @@ static ui_error_t gles2_init(struct ui_renderer_backend *backend,
   if (!data) {
     return UI_ERROR_OUT_OF_MEMORY;
   }
-  data->vertex_count = 0;
-  data->index_count = 0;
+  memset(data, 0, sizeof(struct gles2_renderer_data));
   data->viewport_width = 800.0f;
   data->viewport_height = 600.0f;
-  data->program = 0;
-  data->vbo = 0;
-  data->ibo = 0;
+  data->a_position = -1;
+  data->a_color = -1;
+  data->a_texcoord = -1;
+  data->u_resolution = -1;
+  data->u_texture = -1;
+  data->u_use_texture = -1;
 
   rc = ui_gles2_init_program_and_buffers(data);
   if (rc != UI_ERROR_NONE) {
@@ -202,9 +213,8 @@ static ui_error_t gles2_destroy(struct ui_renderer_backend *backend) {
   }
   if (backend->user_data) {
     data = (struct gles2_renderer_data *)backend->user_data;
-    ui_gles2_destroy_program_and_buffers(data);
-    C_MULTIPLATFORM_FREE(backend->user_data);
     backend->user_data = NULL;
+    return ui_gles2_destroy_program_and_buffers(data);
   }
   return UI_ERROR_NONE;
 }

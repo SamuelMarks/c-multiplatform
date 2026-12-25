@@ -28,9 +28,11 @@
 #include "../include/ui_renderer.h"
 #include "../include/ui_renderer_gles2.h"
 #include "../include/ui_window_backend.h"
+#include "ui_font_manager_internal.h"
 #include "ui_internal_mem.h"
 #if defined(_WIN32) || defined(__CYGWIN__)
 #include <winsock2.h>
+#include <wingdi.h>
 #include <GL/gl.h>
 #elif defined(__APPLE__)
 #include <OpenGL/OpenGL.h>
@@ -81,6 +83,10 @@ typedef ptrdiff_t GLsizeiptr;
 typedef void(__stdcall *PFNGLUSEPROGRAMPROC)(unsigned int program);
 /** @brief Win32 OpenGL extension pointer for `glUniform2f`. */
 typedef void(__stdcall *PFNGLUNIFORM2FPROC)(int location, float v0, float v1);
+/** @brief Win32 OpenGL extension pointer for `glUniform1i`. */
+typedef void(__stdcall *PFNGLUNIFORM1IPROC)(int location, int v0);
+/** @brief Win32 OpenGL extension pointer for `glUniform1f`. */
+typedef void(__stdcall *PFNGLUNIFORM1FPROC)(int location, float v0);
 /** @brief Win32 OpenGL extension pointer for `glBindBuffer`. */
 typedef void(__stdcall *PFNGLBINDBUFFERPROC)(unsigned int target,
                                              unsigned int buffer);
@@ -138,6 +144,10 @@ typedef void(__stdcall *PFNGLDELETEBUFFERSPROC)(int n,
 extern PFNGLUSEPROGRAMPROC ui_gles2_glUseProgram;
 /** @brief Shared Win32 `glUniform2f` dispatch pointer. */
 extern PFNGLUNIFORM2FPROC ui_gles2_glUniform2f;
+/** @brief Shared Win32 `glUniform1i` dispatch pointer. */
+extern PFNGLUNIFORM1IPROC ui_gles2_glUniform1i;
+/** @brief Shared Win32 `glUniform1f` dispatch pointer. */
+extern PFNGLUNIFORM1FPROC ui_gles2_glUniform1f;
 /** @brief Shared Win32 `glBindBuffer` dispatch pointer. */
 extern PFNGLBINDBUFFERPROC ui_gles2_glBindBuffer;
 /** @brief Shared Win32 `glBufferData` dispatch pointer. */
@@ -180,6 +190,8 @@ extern PFNGLDELETEBUFFERSPROC ui_gles2_glDeleteBuffers;
 /** @cond */
 #define glUseProgram ui_gles2_glUseProgram
 #define glUniform2f ui_gles2_glUniform2f
+#define glUniform1i ui_gles2_glUniform1i
+#define glUniform1f ui_gles2_glUniform1f
 #define glBindBuffer ui_gles2_glBindBuffer
 #define glBufferData ui_gles2_glBufferData
 #define glEnableVertexAttribArray ui_gles2_glEnableVertexAttribArray
@@ -281,17 +293,66 @@ typedef ptrdiff_t GLintptr;
 #define GL_UNSIGNED_BYTE 0x1401
 #endif
 
+#ifndef GL_BLEND
+/** @brief Fallback `GL_BLEND` enable token. */
+#define GL_BLEND 0x0BE2
+#endif
+#ifndef GL_SRC_ALPHA
+/** @brief Fallback `GL_SRC_ALPHA` blend factor. */
+#define GL_SRC_ALPHA 0x0302
+#endif
+#ifndef GL_ONE_MINUS_SRC_ALPHA
+/** @brief Fallback `GL_ONE_MINUS_SRC_ALPHA` blend factor. */
+#define GL_ONE_MINUS_SRC_ALPHA 0x0303
+#endif
+#ifndef GL_TEXTURE_2D
+/** @brief Fallback `GL_TEXTURE_2D` target token. */
+#define GL_TEXTURE_2D 0x0DE1
+#endif
+#ifndef GL_TEXTURE_MIN_FILTER
+/** @brief Fallback `GL_TEXTURE_MIN_FILTER` parameter token. */
+#define GL_TEXTURE_MIN_FILTER 0x2801
+#endif
+#ifndef GL_TEXTURE_MAG_FILTER
+/** @brief Fallback `GL_TEXTURE_MAG_FILTER` parameter token. */
+#define GL_TEXTURE_MAG_FILTER 0x2800
+#endif
+#ifndef GL_TEXTURE_WRAP_S
+/** @brief Fallback `GL_TEXTURE_WRAP_S` parameter token. */
+#define GL_TEXTURE_WRAP_S 0x2802
+#endif
+#ifndef GL_TEXTURE_WRAP_T
+/** @brief Fallback `GL_TEXTURE_WRAP_T` parameter token. */
+#define GL_TEXTURE_WRAP_T 0x2803
+#endif
+#ifndef GL_LINEAR
+/** @brief Fallback `GL_LINEAR` filter mode token. */
+#define GL_LINEAR 0x2601
+#endif
+#ifndef GL_CLAMP_TO_EDGE
+/** @brief Fallback `GL_CLAMP_TO_EDGE` wrap mode token. */
+#define GL_CLAMP_TO_EDGE 0x812F
+#endif
+#ifndef GL_UNPACK_ALIGNMENT
+/** @brief Fallback `GL_UNPACK_ALIGNMENT` pixel store token. */
+#define GL_UNPACK_ALIGNMENT 0x0CF5
+#endif
+
 /** @brief Maximum vertices accumulated per GLES2 draw batch. */
 #define GLES2_MAX_VERTICES 8192
 /** @brief Maximum triangle indices accumulated per GLES2 draw batch. */
 #define GLES2_MAX_INDICES 24576
+/** @brief Number of printable ASCII glyphs cached in the GLES2 glyph atlas. */
+#define GLES2_GLYPH_COUNT 95
+/** @brief Width and height in pixels of the cached GLES2 glyph atlas. */
+#define GLES2_GLYPH_ATLAS_DIM 512
 
 /**
  * @struct gles2_renderer_data
  * @brief Internal state for the GLES2 renderer backend.
  *
- * Note: Field order is part of the internal test ABI
- * (`test_ui_renderer_gles2`).
+ * Note: Leading field order (`vertices`, `indices`, `vertex_count`,
+ * `index_count`, `program`) is preserved for `test_ui_renderer_gles2`.
  */
 struct gles2_renderer_data {
   struct ui_vertex vertices[GLES2_MAX_VERTICES]; /**< Batch vertices */
@@ -308,17 +369,30 @@ struct gles2_renderer_data {
 
   float viewport_width;  /**< Viewport width */
   float viewport_height; /**< Viewport height */
+
+  int a_texcoord;             /**< Texture UV attribute loc */
+  int u_texture;              /**< Texture sampler2D uniform loc */
+  int u_use_texture;          /**< Texture enable float uniform loc */
+  unsigned int active_tex_id; /**< Active GL texture ID for current batch */
+
+  const struct ui_font *cached_font; /**< Cached glyph atlas font pointer */
+  float cached_font_size;            /**< Cached glyph atlas pixel size */
+  unsigned int glyph_tex_id;         /**< OpenGL texture ID for glyph atlas */
+  stbtt_packedchar
+      glyph_chars[GLES2_GLYPH_COUNT]; /**< Packed ASCII 32..126 UV quads */
 };
 
 /**
  * @struct gles2_texture
- * @brief Internal structure representing an offscreen GLES2 FBO texture.
+ * @brief Internal structure representing an offscreen/uploaded GLES2 texture.
  */
 struct gles2_texture {
-  unsigned int fbo_id; /**< Framebuffer object ID */
-  unsigned int tex_id; /**< Color attachment texture ID */
-  int width;           /**< Texture width in pixels */
-  int height;          /**< Texture height in pixels */
+  unsigned int fbo_id;  /**< Framebuffer object ID */
+  unsigned int tex_id;  /**< OpenGL 2D texture ID */
+  int width;            /**< Texture width in pixels */
+  int height;           /**< Texture height in pixels */
+  int owns_gl_resource; /**< Non-zero if `tex_id` was allocated by
+                           `glGenTextures` */
 };
 
 #ifdef UI_TEST_MOCK_ALLOC
@@ -374,10 +448,13 @@ ui_error_t ui_gles2_compile_shader(unsigned int type, const char *source,
 ui_error_t ui_gles2_init_program_and_buffers(struct gles2_renderer_data *data);
 
 /**
- * @brief Releases any allocated GL program and vertex/index buffers on `data`.
+ * @brief Releases any allocated GL program, cached glyph atlas texture, and
+ * vertex/index buffers on `data`.
  * @param[in,out] data GLES2 renderer state being destroyed.
+ * @return `UI_ERROR_NONE` on success, or `UI_ERROR_INVALID_ARGUMENT`.
  */
-void ui_gles2_destroy_program_and_buffers(struct gles2_renderer_data *data);
+ui_error_t
+ui_gles2_destroy_program_and_buffers(struct gles2_renderer_data *data);
 
 /**
  * @brief Flushes accumulated vertices and indices to the GPU.
@@ -400,6 +477,27 @@ ui_error_t ui_gles2_draw_triangles(struct ui_renderer_backend *backend,
                                    int vertex_count,
                                    const unsigned short *indices,
                                    int index_count);
+
+/**
+ * @brief Appends a textured axis-aligned quad bound to `tex_id`.
+ * @param[in,out] backend GLES2 renderer backend.
+ * @param[in] tex_id OpenGL 2D texture handle (must be > 0).
+ * @param[in] x0 Left coordinate.
+ * @param[in] y0 Top coordinate.
+ * @param[in] x1 Right coordinate.
+ * @param[in] y1 Bottom coordinate.
+ * @param[in] u0 Left UV coordinate.
+ * @param[in] v0 Top UV coordinate.
+ * @param[in] u1 Right UV coordinate.
+ * @param[in] v1 Bottom UV coordinate.
+ * @param[in] color Vertex modulation color.
+ * @return `UI_ERROR_NONE` on success, or an error code.
+ */
+ui_error_t ui_gles2_draw_textured_quad(struct ui_renderer_backend *backend,
+                                       unsigned int tex_id, float x0, float y0,
+                                       float x1, float y1, float u0, float v0,
+                                       float u1, float v1,
+                                       struct ui_color color);
 
 /**
  * @brief Appends an axis-aligned filled rectangle to the active batch.
@@ -472,7 +570,7 @@ ui_error_t ui_gles2_push_stencil_clip(struct ui_renderer_backend *backend,
 ui_error_t ui_gles2_pop_stencil_clip(struct ui_renderer_backend *backend);
 
 /**
- * @brief Creates an offscreen FBO texture handle.
+ * @brief Creates an offscreen/uploadable texture handle.
  * @param[in,out] backend GLES2 renderer backend.
  * @param[in] width Texture width in pixels.
  * @param[in] height Texture height in pixels.
@@ -484,7 +582,7 @@ ui_error_t ui_gles2_create_texture(struct ui_renderer_backend *backend,
                                    void **out_texture_handle);
 
 /**
- * @brief Destroys an offscreen FBO texture handle.
+ * @brief Destroys an offscreen/uploaded texture handle.
  * @param[in,out] backend GLES2 renderer backend.
  * @param[in] texture_handle Texture handle to release.
  * @return `UI_ERROR_NONE` on success, or an error code.
@@ -502,7 +600,7 @@ ui_error_t ui_gles2_set_render_target(struct ui_renderer_backend *backend,
                                       void *texture_handle);
 
 /**
- * @brief Draws an offscreen texture quad with an opacity multiplier.
+ * @brief Draws an uploaded texture quad with an opacity multiplier.
  * @param[in,out] backend GLES2 renderer backend.
  * @param[in] texture_handle Texture handle to draw.
  * @param[in] x Destination X coordinate.
@@ -517,7 +615,8 @@ ui_error_t ui_gles2_draw_texture(struct ui_renderer_backend *backend,
                                  float width, float height, float opacity);
 
 /**
- * @brief Renders a UTF-8/ASCII text run using glyph metrics from `f`.
+ * @brief Renders a UTF-8/ASCII text run using cached TrueType glyph atlas
+ * textures or fallback glyph metrics from `f`.
  * @param[in,out] backend GLES2 renderer backend.
  * @param[in] text Null-terminated text string.
  * @param[in] f Loaded font face.

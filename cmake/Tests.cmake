@@ -566,14 +566,27 @@ if(UI_ENABLE_DESIGN_SYSTEM_CUPERTINO)
     endforeach()
 endif()
 
+if(UI_ENABLE_DESIGN_SYSTEM_FLUENT2)
+    foreach(_ui_test IN ITEMS
+        test_fluent2_controls
+        test_fluent2_surfaces_motion
+    )
+        ui_add_test(${_ui_test})
+    endforeach()
+endif()
+
 # ==============================================================================
 # Screenshot Tool & Example Integration Tests
 # ==============================================================================
-if(UI_ENABLE_DESIGN_SYSTEM_M3 AND UI_ENABLE_DESIGN_SYSTEM_CUPERTINO)
+if(UI_ENABLE_DESIGN_SYSTEM_M3 AND UI_ENABLE_DESIGN_SYSTEM_CUPERTINO AND UI_ENABLE_DESIGN_SYSTEM_FLUENT2)
     ui_add_test(test_screenshot_tool
         REAL_SDK
         MOCK_ALLOC_DEFS
         SOURCES
+            "${C_MULTIPLATFORM_SOURCE_DIR}/tools/screenshot_tool/gif_encoder.c"
+            "${C_MULTIPLATFORM_SOURCE_DIR}/tools/screenshot_tool/native_window_capture.c"
+            "${C_MULTIPLATFORM_SOURCE_DIR}/tools/screenshot_tool/web_dom_capture.c"
+            "${C_MULTIPLATFORM_SOURCE_DIR}/tools/screenshot_tool/scenes_physics_telemetry.c"
             "${C_MULTIPLATFORM_SOURCE_DIR}/tools/screenshot_tool/rasterizer_canvas.c"
             "${C_MULTIPLATFORM_SOURCE_DIR}/tools/screenshot_tool/rasterizer_shapes.c"
             "${C_MULTIPLATFORM_SOURCE_DIR}/tools/screenshot_tool/rasterizer_text.c"
@@ -591,6 +604,15 @@ if(UI_ENABLE_DESIGN_SYSTEM_M3 AND UI_ENABLE_DESIGN_SYSTEM_CUPERTINO)
             "${C_MULTIPLATFORM_SOURCE_DIR}/tools/screenshot_tool/rasterizer_shapes.c"
             "${C_MULTIPLATFORM_SOURCE_DIR}/tools/screenshot_tool/rasterizer_text.c"
             "${C_MULTIPLATFORM_SOURCE_DIR}/tools/screenshot_tool/rasterizer_io.c"
+        INCLUDES
+            "${C_MULTIPLATFORM_SOURCE_DIR}/tools/screenshot_tool"
+    )
+
+    ui_add_test(test_gif_encoder
+        REAL_SDK
+        MOCK_ALLOC_DEFS
+        SOURCES
+            "${C_MULTIPLATFORM_SOURCE_DIR}/tools/screenshot_tool/gif_encoder.c"
         INCLUDES
             "${C_MULTIPLATFORM_SOURCE_DIR}/tools/screenshot_tool"
     )

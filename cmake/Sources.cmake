@@ -478,6 +478,13 @@ set(UI_CUPERTINO_SOURCES
     "${C_MULTIPLATFORM_SOURCE_DIR}/src/cupertino/cupertino_status_bar.c"
 )
 
+set(UI_FLUENT2_SOURCES
+    "${C_MULTIPLATFORM_SOURCE_DIR}/src/fluent2/fluent2_tokens.c"
+    "${C_MULTIPLATFORM_SOURCE_DIR}/src/fluent2/fluent2_motion.c"
+    "${C_MULTIPLATFORM_SOURCE_DIR}/src/fluent2/fluent2_controls.c"
+    "${C_MULTIPLATFORM_SOURCE_DIR}/src/fluent2/fluent2_surfaces.c"
+)
+
 set(UI_SAMPLER_SOURCES
     "${C_MULTIPLATFORM_SOURCE_DIR}/examples/sampler/src/sampler/sampler_error.c"
     "${C_MULTIPLATFORM_SOURCE_DIR}/examples/sampler/src/sampler/sampler_models.c"

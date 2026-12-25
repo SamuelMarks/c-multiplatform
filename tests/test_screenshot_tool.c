@@ -8,8 +8,11 @@
 #include "greatest.h"
 #include "ui_test_mock_mem.h"
 #include "design_system_renderer.h"
+#include "native_window_capture.h"
 #include "rasterizer.h"
+#include "scenes_physics_telemetry.h"
 #include "ui_error.h"
+#include "web_dom_capture.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -319,6 +322,61 @@ TEST test_design_system_registry(void) {
   PASS();
 }
 
+TEST test_capture_helpers_and_physics_residual(void) {
+  static const char *const css =
+      "#root { display: flex; flex-direction: row; width: 200px; height: 80px; "
+      "}"
+      "#left { width: 80px; height: 80px; }"
+      "#right { width: 120px; height: 80px; }";
+  static const char *const ids[2] = {"left", "right"};
+  struct ui_dom_rect rects[2];
+  struct canvas *c = NULL;
+  struct native_capture_session *sess = NULL;
+  float tri_pts[6] = {10.0f, 10.0f, 40.0f, 12.0f, 24.0f, 42.0f};
+  float max_res = 1.0f;
+  ui_error_t rc;
+
+  rc = native_capture_solve_css_boxes(css, ids, 2, 200.0f, 80.0f, rects);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  ASSERT(rects[0].width > 79.0f && rects[1].width > 119.0f);
+
+  rc = canvas_create(60, 60, &c);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  rc = canvas_clear(c, UI_COLOR_ARGB(255, 255, 255, 255));
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  rc = native_capture_draw_polygon_aa(c, tri_pts, 3,
+                                      UI_COLOR_ARGB(255, 15, 108, 189), 1.5f,
+                                      UI_COLOR_ARGB(255, 0, 0, 0));
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  rc = native_capture_draw_squircle(c, 8.0f, 8.0f, 44.0f, 36.0f, 10.0f,
+                                    UI_COLOR_ARGB(255, 0, 122, 255), 1.0f,
+                                    UI_COLOR_ARGB(255, 255, 255, 255));
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  rc = canvas_destroy(c);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+
+  rc = web_dom_capture_emit_html(".");
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  remove("./web_light.html");
+  remove("./web_dark.html");
+
+  rc = native_capture_open("UnitTestCapture", 900, 380, 1, &sess);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  rc = scenes_render_physics_telemetry(sess, ".", 0, &max_res);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+  ASSERT(max_res < 1e-5f);
+  remove("./spring_oscillator_light.gif");
+  remove("./spring_oscillator_light.webp");
+  remove("./scroll_rubberband_wheel_light.gif");
+  remove("./scroll_rubberband_wheel_light.webp");
+  remove("./predictive_back_morph_light.gif");
+  remove("./predictive_back_morph_light.webp");
+  rc = native_capture_close(sess);
+  ASSERT_EQ(UI_ERROR_NONE, rc);
+
+  PASS();
+}
+
 SUITE(screenshot_tool_suite) {
   RUN_TEST(test_canvas_create_and_destroy);
   RUN_TEST(test_canvas_create_oom);
@@ -327,6 +385,7 @@ SUITE(screenshot_tool_suite) {
   RUN_TEST(test_text_and_icons);
   RUN_TEST(test_save_png);
   RUN_TEST(test_design_system_registry);
+  RUN_TEST(test_capture_helpers_and_physics_residual);
 }
 
 GREATEST_MAIN_DEFS();

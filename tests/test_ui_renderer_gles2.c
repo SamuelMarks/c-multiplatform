@@ -48,6 +48,50 @@ static const unsigned char test_ttf_bytes[] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
 
+/* 544-byte valid TrueType font where 'A' (U+0041) has a 500x700 contour box */
+static const unsigned char test_atlas_ttf_bytes[] = {
+    0x00, 0x01, 0x00, 0x00, 0x00, 0x07, 0x00, 0x40, 0x00, 0x02, 0x00, 0x30,
+    0x63, 0x6d, 0x61, 0x70, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x7c,
+    0x00, 0x00, 0x00, 0x2c, 0x67, 0x6c, 0x79, 0x66, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0xa8, 0x00, 0x00, 0x00, 0x48, 0x68, 0x65, 0x61, 0x64,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xf0, 0x00, 0x00, 0x00, 0x36,
+    0x68, 0x68, 0x65, 0x61, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x28,
+    0x00, 0x00, 0x00, 0x24, 0x68, 0x6d, 0x74, 0x78, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x01, 0x4c, 0x00, 0x00, 0x00, 0x08, 0x6c, 0x6f, 0x63, 0x61,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x54, 0x00, 0x00, 0x00, 0x06,
+    0x6d, 0x61, 0x78, 0x70, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x5c,
+    0x00, 0x00, 0x00, 0x06, 0x00, 0x00, 0x00, 0x01, 0x00, 0x03, 0x00, 0x01,
+    0x00, 0x00, 0x00, 0x0c, 0x00, 0x04, 0x00, 0x20, 0x00, 0x00, 0x00, 0x04,
+    0x00, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00, 0x42, 0xff, 0xff, 0x00, 0x00,
+    0x00, 0x41, 0xff, 0xff, 0xff, 0xc0, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x01, 0xf4, 0x02, 0xbc, 0x00, 0x03,
+    0x00, 0x00, 0x01, 0x01, 0x01, 0x01, 0x00, 0x00, 0x01, 0xf4, 0x00, 0x00,
+    0xfe, 0x0c, 0x00, 0x00, 0x00, 0x00, 0x02, 0xbc, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x01, 0xf4, 0x02, 0xbc, 0x00, 0x03,
+    0x00, 0x00, 0x01, 0x01, 0x01, 0x01, 0x00, 0x00, 0x01, 0xf4, 0x00, 0x00,
+    0xfe, 0x0c, 0x00, 0x00, 0x00, 0x00, 0x02, 0xbc, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x5f, 0x0f, 0x3c, 0xf5, 0x00, 0x00, 0x03, 0xe8, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x01, 0xf4, 0x02, 0xbc, 0x00, 0x00, 0x00, 0x08,
+    0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00,
+    0x03, 0x20, 0xff, 0x38, 0x00, 0x00, 0x02, 0x58, 0x00, 0x00, 0x00, 0x00,
+    0x02, 0x58, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x02, 0x58, 0x00, 0x00,
+    0x02, 0x58, 0x00, 0x00, 0x00, 0x00, 0x00, 0x12, 0x00, 0x24, 0x00, 0x00,
+    0x00, 0x00, 0x50, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+
 void dummy_test_destroy_fail(void);
 
 int main(void) {
@@ -110,16 +154,67 @@ int main(void) {
     return 1;
   }
 
-  rc = backend->destroy_texture(backend, tex_handle);
-  if (rc != UI_ERROR_NONE) {
-    printf("Failed to destroy texture.\n");
-    return 1;
+  /* Upload RGBA data into texture and test textured->untextured batch flush */
+  {
+    unsigned char rgba4[16];
+    memset(rgba4, 255, sizeof(rgba4));
+    if (ui_renderer_gles2_upload_texture_rgba(NULL, tex_handle, 2, 2, rgba4) !=
+        UI_ERROR_INVALID_ARGUMENT) {
+      return 1;
+    }
+    if (ui_renderer_gles2_upload_texture_rgba(backend, NULL, 2, 2, rgba4) !=
+        UI_ERROR_INVALID_ARGUMENT) {
+      return 1;
+    }
+    if (ui_renderer_gles2_upload_texture_rgba(
+            backend, tex_handle, 0, 2, rgba4) != UI_ERROR_INVALID_ARGUMENT) {
+      return 1;
+    }
+    if (ui_renderer_gles2_upload_texture_rgba(
+            backend, tex_handle, 2, 0, rgba4) != UI_ERROR_INVALID_ARGUMENT) {
+      return 1;
+    }
+    if (ui_renderer_gles2_upload_texture_rgba(
+            backend, tex_handle, 2, 2, NULL) != UI_ERROR_INVALID_ARGUMENT) {
+      return 1;
+    }
+    if (ui_renderer_gles2_upload_texture_rgba(backend, tex_handle, 2, 2,
+                                              rgba4) != UI_ERROR_NONE) {
+      return 1;
+    }
+    /* Upload into a handle initially created with 0x0 size */
+    {
+      void *tex0 = NULL;
+      if (backend->create_texture(backend, 0, 0, &tex0) != UI_ERROR_NONE) {
+        return 1;
+      }
+      if (ui_renderer_gles2_upload_texture_rgba(backend, tex0, 2, 2, rgba4) !=
+          UI_ERROR_NONE) {
+        return 1;
+      }
+      if (backend->destroy_texture(backend, tex0) != UI_ERROR_NONE) {
+        return 1;
+      }
+    }
   }
 
-  /* Test VBO batching (merging quads) */
+  /* Test VBO batching (switching from textured quad back to untextured rect) */
   rc = backend->draw_rect(backend, 0.0f, 0.0f, 10.0f, 10.0f, clear_color);
   if (rc != UI_ERROR_NONE) {
     printf("Failed to draw rect for batching test.\n");
+    return 1;
+  }
+
+  /* Switch untextured -> textured to cover active_tex_id transition flush */
+  rc = backend->draw_texture(backend, tex_handle, 10.0f, 10.0f, 20.0f, 20.0f,
+                             0.5f);
+  if (rc != UI_ERROR_NONE) {
+    return 1;
+  }
+
+  rc = backend->destroy_texture(backend, tex_handle);
+  if (rc != UI_ERROR_NONE) {
+    printf("Failed to destroy texture.\n");
     return 1;
   }
 
@@ -262,6 +357,114 @@ int main(void) {
       backend->flush(backend);
     }
 #endif
+
+    /* Test real TrueType glyph atlas packing, cache hit, size change, & OOM */
+    {
+      struct ui_font *atlas_font = NULL;
+      if (ui_font_manager_load_font_memory(fm, test_atlas_ttf_bytes,
+                                           sizeof(test_atlas_ttf_bytes),
+                                           &atlas_font) != UI_ERROR_NONE) {
+        ui_font_manager_destroy(fm);
+        return 1;
+      }
+
+#ifdef UI_TEST_MOCK_ALLOC
+      /* OOM sweeps on glyph atlas packing */
+      {
+        int cd;
+        for (cd = 0; cd <= 5; ++cd) {
+          g_malloc_fail_countdown = cd;
+          rc = backend->draw_text(backend, "AA", atlas_font, 0.0f, 20.0f, 16.0f,
+                                  text_col);
+          g_malloc_fail_countdown = -1;
+          if (rc != UI_ERROR_OUT_OF_MEMORY && rc != UI_ERROR_NONE) {
+            ui_font_manager_destroy(fm);
+            return 1;
+          }
+        }
+      }
+      /* Oversized font (PackFontRange returns 0 -> graceful fallback) */
+      rc = backend->draw_text(backend, "AA", atlas_font, 0.0f, 20.0f, 600.0f,
+                              text_col);
+      if (rc != UI_ERROR_NONE) {
+        ui_font_manager_destroy(fm);
+        return 1;
+      }
+      /* Zero-sized texture upgraded by upload_texture_rgba + texture-switch
+       * flush failure */
+      {
+        void *zero_tex = NULL;
+        unsigned char px4[16];
+        memset(px4, 255, sizeof(px4));
+        if (backend->create_texture(backend, 0, 0, &zero_tex) !=
+            UI_ERROR_NONE) {
+          ui_font_manager_destroy(fm);
+          return 1;
+        }
+        if (ui_renderer_gles2_upload_texture_rgba(backend, zero_tex, 2, 2,
+                                                  px4) != UI_ERROR_NONE) {
+          ui_font_manager_destroy(fm);
+          return 1;
+        }
+        if (backend->draw_texture(backend, zero_tex, 0.0f, 0.0f, 4.0f, 4.0f,
+                                  1.0f) != UI_ERROR_NONE) {
+          ui_font_manager_destroy(fm);
+          return 1;
+        }
+        g_mock_gles2_flush_fail = 1;
+        rc = backend->draw_rect(backend, 0.0f, 0.0f, 4.0f, 4.0f, text_col);
+        g_mock_gles2_flush_fail = 0;
+        if (rc != UI_ERROR_UNKNOWN) {
+          ui_font_manager_destroy(fm);
+          return 1;
+        }
+        backend->flush(backend);
+        backend->destroy_texture(backend, zero_tex);
+      }
+#endif
+      /* Atlas build (cache miss) + control char skip + kerning */
+      rc = backend->draw_text(backend, "A\nA ", atlas_font, 4.0f, 24.0f, 18.0f,
+                              text_col);
+      if (rc != UI_ERROR_NONE) {
+        ui_font_manager_destroy(fm);
+        return 1;
+      }
+      /* Atlas cache hit (same font & size) */
+      rc = backend->draw_text(backend, "AA", atlas_font, 4.0f, 44.0f, 18.0f,
+                              text_col);
+      if (rc != UI_ERROR_NONE) {
+        ui_font_manager_destroy(fm);
+        return 1;
+      }
+      /* Atlas re-pack on font_size change (glyph_tex_id already != 0) */
+      rc = backend->draw_text(backend, "AA", atlas_font, 4.0f, 64.0f, 22.0f,
+                              text_col);
+      if (rc != UI_ERROR_NONE) {
+        ui_font_manager_destroy(fm);
+        return 1;
+      }
+#ifdef UI_TEST_MOCK_ALLOC
+      /* Overflow textured quad batch inside atlas draw_text loop */
+      {
+        char long_atlas_text[2055];
+        memset(long_atlas_text, 'A', 2050);
+        long_atlas_text[2050] = '\0';
+        g_mock_gles2_flush_fail = 2;
+        rc = backend->draw_text(backend, long_atlas_text, atlas_font, 0.0f,
+                                20.0f, 22.0f, text_col);
+        g_mock_gles2_flush_fail = 0;
+        if (rc != UI_ERROR_UNKNOWN) {
+          ui_font_manager_destroy(fm);
+          return 1;
+        }
+      }
+#endif
+      rc = backend->flush(backend);
+      if (rc != UI_ERROR_NONE) {
+        ui_font_manager_destroy(fm);
+        return 1;
+      }
+    }
 
     rc = ui_font_manager_destroy(fm);
     if (rc != UI_ERROR_NONE) {
@@ -580,20 +783,29 @@ int main(void) {
         *prog_ptr = tmp_prog;
       }
 
-      /* Hit the !program check in flush */
+      /* Hit the !program check in flush and upload_texture_rgba */
       {
+        void *tmp_tex = NULL;
         unsigned int *prog_ptr =
             (unsigned int *)((char *)backend->user_data +
                              sizeof(struct ui_vertex) * 8192 +
                              sizeof(unsigned short) * 24576 + sizeof(int) * 2);
         unsigned int tmp_prog = *prog_ptr;
+        if (backend->create_texture(backend, 1, 1, &tmp_tex) != UI_ERROR_NONE)
+          return 1;
         *prog_ptr = 0;
+        if (ui_renderer_gles2_upload_texture_rgba(
+                backend, tmp_tex, 1, 1,
+                (const unsigned char *)"\xff\xff\xff\xff") != UI_ERROR_NONE)
+          return 1;
         if (backend->draw_triangles(backend, dummy_verts, 1, dummy_indices,
                                     1) != UI_ERROR_NONE)
           return 1;
         if (backend->flush(backend) != UI_ERROR_NONE)
           return 1;
         *prog_ptr = tmp_prog;
+        if (backend->destroy_texture(backend, tmp_tex) != UI_ERROR_NONE)
+          return 1;
       }
 
       g_mock_gles2_flush_fail = 0;

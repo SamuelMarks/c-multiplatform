@@ -105,3 +105,4 @@ fix_*.py
 ...
 node_modules/
 test_artifacts/
+.vagrant/

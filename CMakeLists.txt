@@ -68,6 +68,7 @@ option(UI_ENABLE_DESIGN_SYSTEM_M3 "Enable Material Design 3 system" ON)
 option(UI_ENABLE_DESIGN_SYSTEM_M3_EXPRESSIVE "Enable Material 3 Expressive system" ON)
 option(UI_ENABLE_DESIGN_SYSTEM_M2 "Enable Material Design 2 system" ON)
 option(UI_ENABLE_DESIGN_SYSTEM_CUPERTINO "Enable Cupertino (Apple HIG) design system" ON)
+option(UI_ENABLE_DESIGN_SYSTEM_FLUENT2 "Enable Microsoft Fluent 2 design system" ON)
 option(BUILD_VISUAL_TESTS "Build and run visual fuzzy-match tests" ON)
 option(UI_ENABLE_ASAN "Enable AddressSanitizer (ASAN)" OFF)
 option(UI_ENABLE_COVERAGE "Enable code coverage instrumentation (GCC/Clang)" OFF)
@@ -201,6 +202,9 @@ function(ui_define_sdk_suite suffix lib_type is_mock)
     if(UI_ENABLE_DESIGN_SYSTEM_CUPERTINO)
         target_compile_definitions(${_cdk_tgt} PUBLIC UI_HAS_DESIGN_SYSTEM_CUPERTINO)
     endif()
+    if(UI_ENABLE_DESIGN_SYSTEM_FLUENT2)
+        target_compile_definitions(${_cdk_tgt} PUBLIC UI_HAS_DESIGN_SYSTEM_FLUENT2)
+    endif()
     if(is_mock)
         target_compile_definitions(${_cdk_tgt} PUBLIC ${UI_MOCK_ALLOC_DEFINITIONS})
     endif()
@@ -232,7 +236,8 @@ function(ui_define_sdk_suite suffix lib_type is_mock)
     foreach(_ds_spec
         "material2:UI_ENABLE_DESIGN_SYSTEM_M2:UI_M2_SOURCES"
         "material3:UI_ENABLE_DESIGN_SYSTEM_M3:UI_M3_SOURCES"
-        "cupertino:UI_ENABLE_DESIGN_SYSTEM_CUPERTINO:UI_CUPERTINO_SOURCES")
+        "cupertino:UI_ENABLE_DESIGN_SYSTEM_CUPERTINO:UI_CUPERTINO_SOURCES"
+        "fluent2:UI_ENABLE_DESIGN_SYSTEM_FLUENT2:UI_FLUENT2_SOURCES")
         string(REPLACE ":" ";" _ds_parts "${_ds_spec}")
         list(GET _ds_parts 0 _ds_short)
         list(GET _ds_parts 1 _ds_opt)
@@ -262,6 +267,7 @@ function(ui_define_sdk_suite suffix lib_type is_mock)
         c-multiplatform-material2${suffix}
         c-multiplatform-material3${suffix}
         c-multiplatform-cupertino${suffix}
+        c-multiplatform-fluent2${suffix}
     )
 
     if(suffix STREQUAL "")
@@ -269,6 +275,7 @@ function(ui_define_sdk_suite suffix lib_type is_mock)
         add_library(c-multiplatform::material2 ALIAS c-multiplatform-material2)
         add_library(c-multiplatform::material3 ALIAS c-multiplatform-material3)
         add_library(c-multiplatform::cupertino ALIAS c-multiplatform-cupertino)
+        add_library(c-multiplatform::fluent2 ALIAS c-multiplatform-fluent2)
         add_library(c-multiplatform::sdk ALIAS c-multiplatform-sdk)
     endif()
 endfunction()
@@ -299,10 +306,17 @@ if(C_MULTIPLATFORM_BUILD_TOOLS)
         target_link_libraries(${tool_name} PRIVATE c-multiplatform-sdk)
     endfunction()
 
-    if(UI_ENABLE_DESIGN_SYSTEM_M3 AND UI_ENABLE_DESIGN_SYSTEM_CUPERTINO)
+    if(UI_ENABLE_DESIGN_SYSTEM_M3 AND UI_ENABLE_DESIGN_SYSTEM_CUPERTINO AND UI_ENABLE_DESIGN_SYSTEM_FLUENT2)
         ui_add_tool(screenshot_tool
             SOURCES
                 tools/screenshot_tool/main.c
+                tools/screenshot_tool/gif_encoder.c
+                tools/screenshot_tool/native_window_capture.c
+                tools/screenshot_tool/web_dom_capture.c
+                tools/screenshot_tool/scenes_platform_showcase.c
+                tools/screenshot_tool/scenes_widget_anim.c
+                tools/screenshot_tool/scenes_widget_static.c
+                tools/screenshot_tool/scenes_physics_telemetry.c
                 tools/screenshot_tool/rasterizer_canvas.c
                 tools/screenshot_tool/rasterizer_shapes.c
                 tools/screenshot_tool/rasterizer_text.c

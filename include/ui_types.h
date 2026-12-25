@@ -221,6 +221,24 @@ typedef ui_uint32 ui_uintptr;
 #endif
 
 /**
+ * @brief Full printf format string (`"%I64d"` / `"%ld"` / `"%lld"`) for
+ * `ui_int64`.
+ */
+#define UI_INT64_FMT "%" UI_PRId64
+
+/**
+ * @brief Full printf format string (`"%I64u"` / `"%lu"` / `"%llu"`) for
+ * `ui_uint64`.
+ */
+#define UI_UINT64_FMT "%" UI_PRIu64
+
+/**
+ * @brief Portable C89 printf format string (`"%lu"`) for `size_t` values cast
+ * to `(unsigned long)`.
+ */
+#define UI_SIZE_FMT "%lu"
+
+/**
  * @brief Thread-local storage qualifier.
  */
 #if defined(UI_SINGLE_THREADED) || defined(__DOS__) || defined(__MSDOS__)
