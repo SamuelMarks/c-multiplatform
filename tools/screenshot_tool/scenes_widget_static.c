@@ -58,8 +58,7 @@ static ui_error_t save_and_destroy_canvas(struct native_capture_session *sess,
 #endif
   rc = native_capture_save_png(sess, c, path);
   if (rc != UI_ERROR_NONE) {
-    canvas_destroy(c);
-    return rc;
+    return ui_error_coalesce_destroy(rc, canvas_destroy(c));
   }
   return canvas_destroy(c);
 }
@@ -89,7 +88,7 @@ render_buttons_hierarchy(struct native_capture_session *sess,
   return save_and_destroy_canvas(sess, c, dir, "buttons_hierarchy.png");
 
 cleanup:
-  canvas_destroy(c);
+  rc = ui_error_coalesce_destroy(rc, canvas_destroy(c));
   return rc;
 }
 
@@ -110,13 +109,11 @@ static ui_error_t render_checkbox_radio(struct native_capture_session *sess,
   }
   rc = fluent2_checkbox_set_state(fcb, UI_CHECKBOX_STATE_INDETERMINATE);
   if (rc != UI_ERROR_NONE) {
-    fluent2_checkbox_destroy(fcb);
-    return rc;
+    return ui_error_coalesce_destroy(rc, fluent2_checkbox_destroy(fcb));
   }
   rc = fluent2_checkbox_get_state(fcb, &st);
   if (rc != UI_ERROR_NONE) {
-    fluent2_checkbox_destroy(fcb);
-    return rc;
+    return ui_error_coalesce_destroy(rc, fluent2_checkbox_destroy(fcb));
   }
   rc = fluent2_checkbox_destroy(fcb);
   if (rc != UI_ERROR_NONE) {
@@ -147,7 +144,7 @@ static ui_error_t render_checkbox_radio(struct native_capture_session *sess,
   return save_and_destroy_canvas(sess, c, dir, "checkbox_radio.png");
 
 cleanup:
-  canvas_destroy(c);
+  rc = ui_error_coalesce_destroy(rc, canvas_destroy(c));
   return rc;
 }
 
@@ -180,7 +177,7 @@ static ui_error_t render_textfield_search(struct native_capture_session *sess,
   return save_and_destroy_canvas(sess, c, dir, "textfield_search.png");
 
 cleanup:
-  canvas_destroy(c);
+  rc = ui_error_coalesce_destroy(rc, canvas_destroy(c));
   return rc;
 }
 
@@ -219,7 +216,7 @@ static ui_error_t render_card_surface(struct native_capture_session *sess,
   return save_and_destroy_canvas(sess, c, dir, "card_surface.png");
 
 cleanup:
-  canvas_destroy(c);
+  rc = ui_error_coalesce_destroy(rc, canvas_destroy(c));
   return rc;
 }
 
@@ -252,7 +249,7 @@ static ui_error_t render_top_navigation(struct native_capture_session *sess,
   return save_and_destroy_canvas(sess, c, dir, "top_navigation.png");
 
 cleanup:
-  canvas_destroy(c);
+  rc = ui_error_coalesce_destroy(rc, canvas_destroy(c));
   return rc;
 }
 
@@ -289,7 +286,7 @@ static ui_error_t render_tabs_bottom_nav(struct native_capture_session *sess,
   return save_and_destroy_canvas(sess, c, dir, "tabs_bottom_nav.png");
 
 cleanup:
-  canvas_destroy(c);
+  rc = ui_error_coalesce_destroy(rc, canvas_destroy(c));
   return rc;
 }
 
@@ -331,7 +328,7 @@ static ui_error_t render_alert_dialog(struct native_capture_session *sess,
   return save_and_destroy_canvas(sess, c, dir, "alert_dialog.png");
 
 cleanup:
-  canvas_destroy(c);
+  rc = ui_error_coalesce_destroy(rc, canvas_destroy(c));
   return rc;
 }
 
@@ -366,7 +363,7 @@ render_alert_banner_badge(struct native_capture_session *sess,
   return save_and_destroy_canvas(sess, c, dir, "alert_banner_badge.png");
 
 cleanup:
-  canvas_destroy(c);
+  rc = ui_error_coalesce_destroy(rc, canvas_destroy(c));
   return rc;
 }
 
@@ -404,7 +401,7 @@ static ui_error_t render_data_table(struct native_capture_session *sess,
   return save_and_destroy_canvas(sess, c, dir, "data_table.png");
 
 cleanup:
-  canvas_destroy(c);
+  rc = ui_error_coalesce_destroy(rc, canvas_destroy(c));
   return rc;
 }
 
@@ -542,7 +539,7 @@ static ui_error_t render_catalog_hero(struct native_capture_session *sess,
   return save_and_destroy_canvas(sess, c, dir, "catalog_overview.png");
 
 cleanup:
-  canvas_destroy(c);
+  rc = ui_error_coalesce_destroy(rc, canvas_destroy(c));
   return rc;
 }
 

@@ -10,6 +10,10 @@
 /* clang-format on */
 
 #if defined(HAS_GLES2_MOCK)
+#ifdef UI_TEST_MOCK_ALLOC
+int g_mock_gles2_gen_tex_zero = 0;
+#endif
+
 /**
  * @brief Mock OpenGL entry point `mock_glGenTextures`.
  * @param[in] n Number of textures.
@@ -18,6 +22,12 @@
 static void mock_glGenTextures(int n, unsigned int *textures) {
   int i;
   for (i = 0; i < n; ++i) {
+#ifdef UI_TEST_MOCK_ALLOC
+    if (g_mock_gles2_gen_tex_zero) {
+      textures[i] = 0;
+      continue;
+    }
+#endif
     textures[i] = (unsigned int)(i + 1);
   }
 }
@@ -147,6 +157,23 @@ static void mock_glReadPixels(int x, int y, int w, int h, unsigned int f,
 int g_mock_gles2_glyph_box = 0;
 int g_mock_gles2_glyph_metrics_fail = 0;
 
+#if defined(__APPLE__)
+/**
+ * @brief Mock CGL context query allowing tests to simulate headless no-context.
+ * @return Non-NULL synthetic context unless `g_mock_cgl_context_null` is set.
+ */
+static void *mock_tex_CGLGetCurrentContext(void) {
+  if (g_mock_cgl_context_null) {
+    return (void *)0;
+  }
+  return (void *)1;
+}
+#undef CGLGetCurrentContext
+/** @cond */
+#define CGLGetCurrentContext mock_tex_CGLGetCurrentContext
+/** @endcond */
+#endif
+
 /**
  * @brief Fault-injection wrapper around `ui_font_get_glyph_metrics`.
  * @param[in] font Loaded font face.
@@ -178,28 +205,24 @@ mock_ui_font_get_glyph_metrics(struct ui_font *font, int codepoint,
 /** @endcond */
 #endif
 
-#if defined(HAS_GLES2_MOCK)
-/** @brief Evaluates to non-zero when `b` holds an initialized mock GL program.
+/**
+ * @brief Checks whether `b` (non-NULL) holds an active OpenGL context and
+ * linked shader program.
+ * @param[in] b Non-NULL GLES2 renderer backend.
+ * @return Non-zero when GL texture operations can execute, else `0`.
  */
-#define GLES2_HAS_GL_CTX(b)                                                    \
-  ((b) != NULL && (b)->user_data != NULL &&                                    \
-   ((const struct gles2_renderer_data *)(b)->user_data)->program != 0)
-#elif defined(__APPLE__)
-/** @brief Evaluates to non-zero when `b` holds an active macOS CGL context. */
-#define GLES2_HAS_GL_CTX(b)                                                    \
-  ((b) != NULL && (b)->user_data != NULL &&                                    \
-   ((const struct gles2_renderer_data *)(b)->user_data)->program != 0 &&       \
-   CGLGetCurrentContext() != NULL)
+static int is_gles2_gl_ctx_ready(const struct ui_renderer_backend *b) {
+#if defined(__APPLE__)
+  return b->user_data != NULL &&
+         ((const struct gles2_renderer_data *)b->user_data)->program != 0 &&
+         CGLGetCurrentContext() != NULL;
 #elif (defined(_WIN32) || defined(__CYGWIN__)) && !defined(HAS_GLES2_MOCK)
-/** @brief Evaluates to non-zero when `b` holds an active Win32 WGL context. */
-#define GLES2_HAS_GL_CTX(b)                                                    \
-  ((b) != NULL && (b)->user_data != NULL && wglGetCurrentContext() != NULL)
+  return b->user_data != NULL && wglGetCurrentContext() != NULL;
 #else
-/** @brief Evaluates to non-zero when `b` holds an initialized GL program. */
-#define GLES2_HAS_GL_CTX(b)                                                    \
-  ((b) != NULL && (b)->user_data != NULL &&                                    \
-   ((const struct gles2_renderer_data *)(b)->user_data)->program != 0)
+  return b->user_data != NULL &&
+         ((const struct gles2_renderer_data *)b->user_data)->program != 0;
 #endif
+}
 
 /**
  * @brief Uploads RGBA8 pixels into an OpenGL 2D texture object with linear
@@ -252,7 +275,7 @@ ui_error_t ui_gles2_create_texture(struct ui_renderer_backend *backend,
   tex->height = height;
   tex->owns_gl_resource = 0;
 
-  if (GLES2_HAS_GL_CTX(backend) && width > 0 && height > 0) {
+  if (is_gles2_gl_ctx_ready(backend) && width > 0 && height > 0) {
     unsigned int gen_id = 0;
     glGenTextures(1, &gen_id);
     if (gen_id != 0) {
@@ -279,7 +302,7 @@ ui_error_t ui_renderer_gles2_upload_texture_rgba(
   tex->width = width;
   tex->height = height;
 
-  if (GLES2_HAS_GL_CTX(backend)) {
+  if (is_gles2_gl_ctx_ready(backend)) {
     if (!tex->owns_gl_resource) {
       unsigned int gen_id = 0;
       glGenTextures(1, &gen_id);
@@ -302,7 +325,8 @@ ui_error_t ui_gles2_destroy_texture(struct ui_renderer_backend *backend,
     return UI_ERROR_INVALID_ARGUMENT;
   }
   tex = (struct gles2_texture *)texture_handle;
-  if (tex->owns_gl_resource && tex->tex_id != 0 && GLES2_HAS_GL_CTX(backend)) {
+  if (tex->owns_gl_resource && tex->tex_id != 0 &&
+      is_gles2_gl_ctx_ready(backend)) {
     glDeleteTextures(1, &tex->tex_id);
   }
   C_MULTIPLATFORM_FREE(texture_handle);
@@ -371,7 +395,7 @@ static ui_error_t gles2_ensure_glyph_atlas(struct ui_renderer_backend *backend,
   }
 #endif
   data = (struct gles2_renderer_data *)backend->user_data;
-  if (!f->data || f->size <= 320 || !GLES2_HAS_GL_CTX(backend)) {
+  if (!f->data || f->size <= 320 || !is_gles2_gl_ctx_ready(backend)) {
     return UI_ERROR_NONE;
   }
 

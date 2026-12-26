@@ -415,6 +415,8 @@ extern int g_mock_cgl_context_null;
 extern int g_mock_gles2_glyph_box;
 /** @brief Fault-injection flag failing `ui_font_get_glyph_metrics`. */
 extern int g_mock_gles2_glyph_metrics_fail;
+/** @brief Fault-injection flag making `mock_glGenTextures` emit ID `0`. */
+extern int g_mock_gles2_gen_tex_zero;
 
 /**
  * @brief Test entry point exposing `ui_gles2_compile_shader`.

@@ -5,23 +5,10 @@
 #include "../include/ui_font_manager.h"
 #include "../include/ui_error.h"
 #include "../include/ui_window_backend.h"
+#include "../src/ui_renderer_gles2_internal.h"
 /* clang-format on */
 
-extern int g_mock_gles2_glyph_box;
-extern int g_mock_gles2_glyph_metrics_fail;
-extern int g_mock_gles2_flush_fail;
 extern int g_malloc_fail_countdown;
-extern int g_mock_gles2_destroy_fail;
-extern int g_mock_gles2_create_shader_fail;
-extern int g_mock_gles2_compile_status_fail;
-extern int g_mock_gles2_create_program_fail;
-extern int g_mock_gles2_link_status_fail;
-extern int g_mock_cgl_context_null;
-#ifdef UI_TEST_MOCK_ALLOC
-extern ui_error_t ui_test_gles2_compile_shader(unsigned int type,
-                                               const char *source,
-                                               unsigned int *out_shader);
-#endif
 
 static const unsigned char test_ttf_bytes[] = {
     0x00, 0x01, 0x00, 0x00, 0x00, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -437,12 +424,149 @@ int main(void) {
         return 1;
       }
       /* Atlas re-pack on font_size change (glyph_tex_id already != 0) */
-      rc = backend->draw_text(backend, "AA", atlas_font, 4.0f, 64.0f, 22.0f,
+      rc = backend->draw_text(backend, "AA\x7F", atlas_font, 4.0f, 64.0f, 22.0f,
                               text_col);
       if (rc != UI_ERROR_NONE) {
         ui_font_manager_destroy(fm);
         return 1;
       }
+      /* Atlas re-pack when switching to a distinct font instance */
+      {
+        struct ui_font *atlas_font2 = NULL;
+        if (ui_font_manager_load_font_memory(fm, test_atlas_ttf_bytes,
+                                             sizeof(test_atlas_ttf_bytes),
+                                             &atlas_font2) != UI_ERROR_NONE) {
+          ui_font_manager_destroy(fm);
+          return 1;
+        }
+        rc = backend->draw_text(backend, "A", atlas_font2, 4.0f, 84.0f, 22.0f,
+                                text_col);
+        if (rc != UI_ERROR_NONE) {
+          ui_font_manager_destroy(fm);
+          return 1;
+        }
+      }
+#ifdef UI_TEST_MOCK_ALLOC
+      /* Test draw_text with real TTF when GL context is temporarily inactive,
+       * missing uniform/attrib locations (-1), and gen_id == 0 branches */
+      {
+        struct gles2_renderer_data *gdata =
+            (struct gles2_renderer_data *)backend->user_data;
+        unsigned int saved_prog = gdata->program;
+        int saved_utex = gdata->u_texture;
+        int saved_uuse = gdata->u_use_texture;
+        int saved_auv = gdata->a_texcoord;
+        void *tex_h = NULL;
+        unsigned char px4[16];
+        memset(px4, 255, sizeof(px4));
+
+        gdata->program = 0;
+        rc = backend->draw_text(backend, "A", atlas_font, 0.0f, 20.0f, 16.0f,
+                                text_col);
+        if (rc != UI_ERROR_NONE) {
+          ui_font_manager_destroy(fm);
+          return 1;
+        }
+        if (backend->create_texture(backend, 4, 4, &tex_h) != UI_ERROR_NONE) {
+          ui_font_manager_destroy(fm);
+          return 1;
+        }
+        backend->destroy_texture(backend, tex_h);
+        gdata->program = saved_prog;
+
+        if (backend->create_texture(backend, 4, 0, &tex_h) != UI_ERROR_NONE) {
+          ui_font_manager_destroy(fm);
+          return 1;
+        }
+        g_mock_gles2_gen_tex_zero = 1;
+        if (ui_renderer_gles2_upload_texture_rgba(backend, tex_h, 2, 2, px4) !=
+            UI_ERROR_NONE) {
+          g_mock_gles2_gen_tex_zero = 0;
+          ui_font_manager_destroy(fm);
+          return 1;
+        }
+        backend->destroy_texture(backend, tex_h);
+        if (backend->create_texture(backend, 4, 4, &tex_h) != UI_ERROR_NONE) {
+          g_mock_gles2_gen_tex_zero = 0;
+          ui_font_manager_destroy(fm);
+          return 1;
+        }
+        g_mock_gles2_gen_tex_zero = 0;
+        backend->destroy_texture(backend, tex_h);
+
+        if (backend->create_texture(backend, 2, 2, &tex_h) != UI_ERROR_NONE) {
+          ui_font_manager_destroy(fm);
+          return 1;
+        }
+        /* Destroy owned texture while GL context is inactive */
+        gdata->program = 0;
+        backend->destroy_texture(backend, tex_h);
+        gdata->program = saved_prog;
+
+        if (backend->create_texture(backend, 2, 2, &tex_h) != UI_ERROR_NONE) {
+          ui_font_manager_destroy(fm);
+          return 1;
+        }
+        ((struct gles2_texture *)tex_h)->tex_id = 0;
+        backend->destroy_texture(backend, tex_h);
+
+        /* Exercise f->data == NULL and CGLGetCurrentContext() == NULL */
+        {
+          struct ui_font null_data_font;
+          memset(&null_data_font, 0, sizeof(null_data_font));
+          if (backend->draw_text(backend, "", &null_data_font, 0.0f, 10.0f,
+                                 16.0f, text_col) != UI_ERROR_NONE) {
+            ui_font_manager_destroy(fm);
+            return 1;
+          }
+          g_mock_cgl_context_null = 1;
+          if (backend->create_texture(backend, 2, 2, &tex_h) != UI_ERROR_NONE) {
+            g_mock_cgl_context_null = 0;
+            ui_font_manager_destroy(fm);
+            return 1;
+          }
+          backend->destroy_texture(backend, tex_h);
+          g_mock_cgl_context_null = 0;
+        }
+
+        /* Exercise zero-height and zero-width packed glyph quads */
+        gdata->glyph_chars['_' - 32].x0 = 0;
+        gdata->glyph_chars['_' - 32].x1 = 4;
+        gdata->glyph_chars['_' - 32].y0 = 0;
+        gdata->glyph_chars['_' - 32].y1 = 0;
+        gdata->glyph_chars['_' - 32].xoff = 0.0f;
+        gdata->glyph_chars['_' - 32].xoff2 = 4.0f;
+        gdata->glyph_chars['_' - 32].yoff = 0.0f;
+        gdata->glyph_chars['_' - 32].yoff2 = 0.0f;
+        gdata->glyph_chars['~' - 32].xoff = 0.0f;
+        gdata->glyph_chars['~' - 32].xoff2 = 0.0f;
+        gdata->glyph_chars['~' - 32].yoff = 0.0f;
+        gdata->glyph_chars['~' - 32].yoff2 = 4.0f;
+        if (backend->draw_text(backend, "_~",
+                               (const struct ui_font *)gdata->cached_font, 4.0f,
+                               84.0f, 22.0f, text_col) != UI_ERROR_NONE) {
+          ui_font_manager_destroy(fm);
+          return 1;
+        }
+
+        /* Exercise u_texture < 0, u_use_texture < 0, a_texcoord < 0 in flush */
+        if (backend->create_texture(backend, 2, 2, &tex_h) != UI_ERROR_NONE) {
+          ui_font_manager_destroy(fm);
+          return 1;
+        }
+        gdata->u_texture = -1;
+        gdata->u_use_texture = -1;
+        gdata->a_texcoord = -1;
+        backend->draw_texture(backend, tex_h, 0.0f, 0.0f, 4.0f, 4.0f, 1.0f);
+        backend->flush(backend);
+        backend->draw_rect(backend, 0.0f, 0.0f, 4.0f, 4.0f, text_col);
+        backend->flush(backend);
+        gdata->u_texture = saved_utex;
+        gdata->u_use_texture = saved_uuse;
+        gdata->a_texcoord = saved_auv;
+        backend->destroy_texture(backend, tex_h);
+      }
+#endif
 #ifdef UI_TEST_MOCK_ALLOC
       /* Overflow textured quad batch inside atlas draw_text loop */
       {
@@ -903,13 +1027,22 @@ void dummy_test_destroy_fail(void) {
 
   if (ui_renderer_gles2_create(&backend) == 0) {
     unsigned int shdr = 0;
+    void *pre_tex = NULL;
+    struct ui_color c0 = {1.0f, 1.0f, 1.0f, 1.0f};
+    /* Exercise draw_text and create_texture before init (user_data == NULL) */
+    backend->draw_text(backend, "A", (const struct ui_font *)1, 0.0f, 0.0f,
+                       12.0f, c0);
+    if (backend->create_texture(backend, 2, 2, &pre_tex) == UI_ERROR_NONE) {
+      backend->destroy_texture(backend, pre_tex);
+    }
     g_mock_cgl_context_null = 1;
     if (backend->init(backend, NULL, NULL) == UI_ERROR_NONE) {
-      /* handled */
+      /* Simulate cached glyph_tex_id destroyed when CGL context is NULL */
+      ((struct gles2_renderer_data *)backend->user_data)->glyph_tex_id = 7;
     }
     ui_test_gles2_compile_shader(0x8B31, "void main(){}", &shdr);
-    g_mock_cgl_context_null = 0;
     ui_renderer_gles2_destroy(backend);
+    g_mock_cgl_context_null = 0;
   }
 #endif
 }

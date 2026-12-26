@@ -283,11 +283,16 @@ static int test_search_bar_cva(void) {
 
 static int test_search_bar_base_get_component_invalid(void) {
   struct ui_search_bar_base search_bar;
-  struct ui_component *comp;
+  struct ui_component backing;
+  struct ui_component *comp = NULL;
   assert(UI_ERROR_INVALID_ARGUMENT ==
          ui_search_bar_base_get_component(NULL, &comp));
   assert(UI_ERROR_INVALID_ARGUMENT ==
          ui_search_bar_base_get_component(&search_bar, NULL));
+  assert(UI_ERROR_NONE == ui_search_bar_base_init(&search_bar, &backing, NULL));
+  assert(UI_ERROR_NONE == ui_search_bar_base_get_component(&search_bar, &comp));
+  assert(comp == &backing);
+  assert(UI_ERROR_NONE == ui_search_bar_base_cleanup(&search_bar));
   return 0;
 }
 

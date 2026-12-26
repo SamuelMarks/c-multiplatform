@@ -574,34 +574,29 @@ static ui_error_t frame_scroll_rubberband(int frame_index, int frame_count,
   }
   rc = cupertino_wheel_drag_start(wheel);
   if (rc != UI_ERROR_NONE) {
-    cupertino_wheel_destroy(wheel);
-    return rc;
+    return ui_error_coalesce_destroy(rc, cupertino_wheel_destroy(wheel));
   }
   rc = cupertino_wheel_drag_end(wheel, 420.0f);
   if (rc != UI_ERROR_NONE) {
-    cupertino_wheel_destroy(wheel);
-    return rc;
+    return ui_error_coalesce_destroy(rc, cupertino_wheel_destroy(wheel));
   }
   for (step = 0; step <= frame_index; ++step) {
     int htick = 0;
     rc = cupertino_wheel_tick(wheel, 28.0f, &htick);
     if (rc != UI_ERROR_NONE) {
-      cupertino_wheel_destroy(wheel);
-      return rc;
+      return ui_error_coalesce_destroy(rc, cupertino_wheel_destroy(wheel));
     }
   }
 
   /* Wheel cylinder housing (32, 82, 196 x 220) */
   rc = draw_rounded_rect(c, 32.0f, 82.0f, 196.0f, 220.0f, 14.0f, p->plot_bg);
   if (rc != UI_ERROR_NONE) {
-    cupertino_wheel_destroy(wheel);
-    return rc;
+    return ui_error_coalesce_destroy(rc, cupertino_wheel_destroy(wheel));
   }
   rc = draw_rounded_rect(c, 40.0f, 176.0f, 180.0f, 32.0f, 8.0f,
                          UI_COLOR_ARGB(48, 10, 132, 255));
   if (rc != UI_ERROR_NONE) {
-    cupertino_wheel_destroy(wheel);
-    return rc;
+    return ui_error_coalesce_destroy(rc, cupertino_wheel_destroy(wheel));
   }
 
   for (item = 0; item < 9; ++item) {
@@ -612,8 +607,7 @@ static ui_error_t frame_scroll_rubberband(int frame_index, int frame_count,
     rc = cupertino_wheel_calculate_item_transform(wheel, item, &iy, &isc, &iop,
                                                   &iang);
     if (rc != UI_ERROR_NONE) {
-      cupertino_wheel_destroy(wheel);
-      return rc;
+      return ui_error_coalesce_destroy(rc, cupertino_wheel_destroy(wheel));
     }
     if (iy > 14.0f && iy < 194.0f) {
       int alpha = (int)(iop * 255.0f);
@@ -623,8 +617,7 @@ static ui_error_t frame_scroll_rubberband(int frame_index, int frame_count,
       rc = draw_text_centered(c, 130.0f, 84.0f + iy, cities[item], 0.86f * isc,
                               tc);
       if (rc != UI_ERROR_NONE) {
-        cupertino_wheel_destroy(wheel);
-        return rc;
+        return ui_error_coalesce_destroy(rc, cupertino_wheel_destroy(wheel));
       }
     }
   }
@@ -682,8 +675,7 @@ eval_predictive_back_at(float prog, enum ui_predictive_back_style style,
   }
   rc = ui_predictive_back_configure(pb, 32, 320);
   if (rc != UI_ERROR_NONE) {
-    ui_predictive_back_destroy(pb);
-    return rc;
+    return ui_error_coalesce_destroy(rc, ui_predictive_back_destroy(pb));
   }
   memset(&down_ev, 0, sizeof(down_ev));
   down_ev.type = UI_EVENT_MOUSE_DOWN;
@@ -692,8 +684,7 @@ eval_predictive_back_at(float prog, enum ui_predictive_back_style style,
   down_ev.event_data.mouse.y = 120;
   rc = ui_predictive_back_process_event(pb, &down_ev);
   if (rc != UI_ERROR_NONE) {
-    ui_predictive_back_destroy(pb);
-    return rc;
+    return ui_error_coalesce_destroy(rc, ui_predictive_back_destroy(pb));
   }
   memset(&move_ev, 0, sizeof(move_ev));
   move_ev.type = UI_EVENT_MOUSE_MOVE;
@@ -701,13 +692,11 @@ eval_predictive_back_at(float prog, enum ui_predictive_back_style style,
   move_ev.event_data.mouse.y = 120;
   rc = ui_predictive_back_process_event(pb, &move_ev);
   if (rc != UI_ERROR_NONE) {
-    ui_predictive_back_destroy(pb);
-    return rc;
+    return ui_error_coalesce_destroy(rc, ui_predictive_back_destroy(pb));
   }
   rc = ui_predictive_back_compute_transition(pb, style, out_tr);
   if (rc != UI_ERROR_NONE) {
-    ui_predictive_back_destroy(pb);
-    return rc;
+    return ui_error_coalesce_destroy(rc, ui_predictive_back_destroy(pb));
   }
   return ui_predictive_back_destroy(pb);
 }
@@ -864,6 +853,7 @@ static ui_error_t frame_predictive_back_morph(int frame_index, int frame_count,
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+  memset(pts, 0, sizeof(pts));
   for (i = 0; i < sh_m.vertex_count; ++i) {
     pts[i * 2 + 0] = 324.0f + sh_m.vertices[i].x * 36.0f;
     pts[i * 2 + 1] = 130.0f + sh_m.vertices[i].y * 36.0f;

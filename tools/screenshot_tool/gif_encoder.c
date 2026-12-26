@@ -339,8 +339,12 @@ ui_error_t gif_palette_quantize_rgba(const unsigned char *rgba,
     pal_used = box_count;
     for (i = 0; i < box_count; ++i) {
       size_t k;
-      unsigned long tot = 0, sr = 0, sg = 0, sb = 0;
-      for (k = 0; k < ws->boxes[i].count; ++k) {
+      const struct gif_hist_entry *e0 = &ws->entries[ws->boxes[i].start];
+      unsigned long tot = e0->count;
+      unsigned long sr = e0->sum_r;
+      unsigned long sg = e0->sum_g;
+      unsigned long sb = e0->sum_b;
+      for (k = 1; k < ws->boxes[i].count; ++k) {
         const struct gif_hist_entry *e = &ws->entries[ws->boxes[i].start + k];
         tot += e->count;
         sr += e->sum_r;

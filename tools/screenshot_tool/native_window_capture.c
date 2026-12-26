@@ -96,24 +96,31 @@ static ui_error_t session_window_destroy(struct native_capture_session *sess) {
 }
 
 /**
- * @brief Checks if a font path is readable on disk (`1` = exists, `0` = not).
+ * @brief Probes whether a font file path is readable on disk.
  * @param path Candidate font file path.
- * @return Non-zero when readable.
+ * @param out_exists Receives `1` when readable on disk, or `0` otherwise.
+ * @return UI_ERROR_NONE on completion, or UI_ERROR_INVALID_ARGUMENT.
  */
-static int calc_font_file_exists(const char *path) {
+static ui_error_t probe_font_file_exists(const char *path, int *out_exists) {
   FILE *fp = NULL;
+
+  if (!path || !out_exists) {
+    return UI_ERROR_INVALID_ARGUMENT;
+  }
+  *out_exists = 0;
 #if defined(_MSC_VER)
   if (fopen_s(&fp, path, "rb") != 0 || !fp) {
-    return 0;
+    return UI_ERROR_NONE;
   }
 #else
   fp = fopen(path, "rb");
   if (!fp) {
-    return 0;
+    return UI_ERROR_NONE;
   }
 #endif
   fclose(fp);
-  return 1;
+  *out_exists = 1;
+  return UI_ERROR_NONE;
 }
 
 ui_error_t native_capture_load_system_font(struct ui_font_manager *font_mgr,
@@ -141,7 +148,12 @@ ui_error_t native_capture_load_system_font(struct ui_font_manager *font_mgr,
   }
 
   for (i = 0; candidates[i] != NULL; ++i) {
-    if (calc_font_file_exists(candidates[i])) {
+    int exists = 0;
+    rc = probe_font_file_exists(candidates[i], &exists);
+    if (rc != UI_ERROR_NONE) {
+      return rc;
+    }
+    if (exists) {
       rc = rasterizer_load_font(candidates[i]);
       if (rc != UI_ERROR_NONE) {
         return rc;
@@ -326,11 +338,7 @@ ui_error_t native_capture_open(const char *title, int max_width, int max_height,
   }
   rc = native_capture_load_system_font(sess->font_mgr, &sess->font);
   if (rc != UI_ERROR_NONE && rc != UI_ERROR_NOT_FOUND) {
-    ui_font_manager_destroy(sess->font_mgr);
-    C_MULTIPLATFORM_FREE(sess->gl_bottom_up);
-    C_MULTIPLATFORM_FREE(sess->tile_staging);
-    C_MULTIPLATFORM_FREE(sess);
-    return rc;
+    return ui_error_coalesce_destroy(rc, native_capture_session_destroy(sess));
   }
 
   if (allow_headless_fallback) {
@@ -341,8 +349,7 @@ ui_error_t native_capture_open(const char *title, int max_width, int max_height,
 
   rc = native_capture_init_gpu_surface(sess, title);
   if (rc != UI_ERROR_NONE) {
-    native_capture_session_destroy(sess);
-    return rc;
+    return ui_error_coalesce_destroy(rc, native_capture_session_destroy(sess));
   }
 
   *out_session = sess;
@@ -529,17 +536,25 @@ static ui_error_t export_lossless_webp_if_available(const char *gif_path,
   memcpy(webp_path, gif_path, len - 4);
   memcpy(webp_path + len - 4, ".webp", 6);
 
+#if defined(_MSC_VER)
+  sprintf_s(cmd, sizeof(cmd), "img2webp -loop 0 -lossless -d %d", delay_ms);
+#else
   sprintf(cmd, "img2webp -loop 0 -lossless -d %d", delay_ms);
+#endif
   for (i = 0; i < frame_count; ++i) {
     char part[600];
+#if defined(_MSC_VER)
+    sprintf_s(part, sizeof(part), " \"%s.f%03d.png\"", gif_path, i);
+#else
     sprintf(part, " \"%s.f%03d.png\"", gif_path, i);
+#endif
     if (strlen(cmd) + strlen(part) + strlen(webp_path) + 20 < sizeof(cmd)) {
-      strcat(cmd, part);
+      UI_STRCAT(cmd, sizeof(cmd), part);
     }
   }
-  strcat(cmd, " -o \"");
-  strcat(cmd, webp_path);
-  strcat(cmd, "\" >/dev/null 2>&1");
+  UI_STRCAT(cmd, sizeof(cmd), " -o \"");
+  UI_STRCAT(cmd, sizeof(cmd), webp_path);
+  UI_STRCAT(cmd, sizeof(cmd), "\" >/dev/null 2>&1");
   if (system(cmd) != 0) {
     return UI_ERROR_NONE;
   }
@@ -578,19 +593,21 @@ ui_error_t native_capture_record_animation(struct native_capture_session *sess,
   captured = (unsigned char *)C_MULTIPLATFORM_MALLOC((size_t)width *
                                                      (size_t)height * 4);
   if (!captured) {
-    canvas_destroy(frame_canvas);
-    return UI_ERROR_OUT_OF_MEMORY;
+    rc = ui_error_coalesce_destroy(UI_ERROR_OUT_OF_MEMORY,
+                                   canvas_destroy(frame_canvas));
+    return rc;
   }
 
   rc = gif_encoder_open(gif_path, width, height, 0, &gif);
   if (rc != UI_ERROR_NONE) {
     C_MULTIPLATFORM_FREE(captured);
-    canvas_destroy(frame_canvas);
-    return rc;
+    return ui_error_coalesce_destroy(rc, canvas_destroy(frame_canvas));
   }
 
   for (i = 0; i < frame_count; ++i) {
+#if !defined(_WIN32)
     char tmp_png[576];
+#endif
     rc = frame_cb(i, frame_count, (float)i * dt_s, frame_canvas, user_data);
     if (rc != UI_ERROR_NONE) {
       goto cleanup;
@@ -605,14 +622,16 @@ ui_error_t native_capture_record_animation(struct native_capture_session *sess,
     }
 #if !defined(_WIN32)
     if (strlen(gif_path) < 500) {
+#if defined(_MSC_VER)
+      sprintf_s(tmp_png, sizeof(tmp_png), "%s.f%03d.png", gif_path, i);
+#else
       sprintf(tmp_png, "%s.f%03d.png", gif_path, i);
+#endif
       rc = ui_visual_write_heatmap_to_disk(tmp_png, captured, width, height);
       if (rc != UI_ERROR_NONE) {
         goto cleanup;
       }
     }
-#else
-    tmp_png[0] = '\0';
 #endif
   }
 
@@ -633,16 +652,20 @@ cleanup:
   if (strlen(gif_path) < 500) {
     for (i = 0; i < frame_count; ++i) {
       char tmp_png[576];
+#if defined(_MSC_VER)
+      sprintf_s(tmp_png, sizeof(tmp_png), "%s.f%03d.png", gif_path, i);
+#else
       sprintf(tmp_png, "%s.f%03d.png", gif_path, i);
+#endif
       remove(tmp_png);
     }
   }
 #endif
   if (gif) {
-    gif_stream_destroy(gif);
+    rc = ui_error_coalesce_destroy(rc, gif_stream_destroy(gif));
   }
   C_MULTIPLATFORM_FREE(captured);
-  canvas_destroy(frame_canvas);
+  rc = ui_error_coalesce_destroy(rc, canvas_destroy(frame_canvas));
   return rc;
 }
 
@@ -652,6 +675,7 @@ ui_error_t native_capture_solve_css_boxes(const char *css_text,
                                           float viewport_h,
                                           struct ui_dom_rect *out_rects) {
   struct ui_dom_node *root = NULL;
+  struct ui_dom_node *pending_child = NULL;
   struct ui_css_stylesheet *sheet = NULL;
   struct ui_layout_node *layout_root = NULL;
   struct ui_layout_node *ln;
@@ -677,30 +701,27 @@ ui_error_t native_capture_solve_css_boxes(const char *css_text,
   }
 
   for (i = 0; i < child_count; ++i) {
-    struct ui_dom_node *child = NULL;
     if (!child_ids[i]) {
       rc = UI_ERROR_INVALID_ARGUMENT;
       goto cleanup;
     }
-    rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &child);
+    rc = ui_dom_node_create(UI_DOM_NODE_TYPE_ELEMENT, &pending_child);
     if (rc != UI_ERROR_NONE) {
       goto cleanup;
     }
-    rc = ui_dom_node_set_tag_name(child, "div");
+    rc = ui_dom_node_set_tag_name(pending_child, "div");
     if (rc != UI_ERROR_NONE) {
-      ui_dom_node_destroy(child);
       goto cleanup;
     }
-    rc = ui_dom_node_set_attribute(child, "id", child_ids[i]);
+    rc = ui_dom_node_set_attribute(pending_child, "id", child_ids[i]);
     if (rc != UI_ERROR_NONE) {
-      ui_dom_node_destroy(child);
       goto cleanup;
     }
-    rc = ui_dom_node_append_child(root, child);
+    rc = ui_dom_node_append_child(root, pending_child);
     if (rc != UI_ERROR_NONE) {
-      ui_dom_node_destroy(child);
       goto cleanup;
     }
+    pending_child = NULL;
   }
 
   rc = ui_css_parse_stylesheet(css_text, &sheet);
@@ -729,14 +750,17 @@ ui_error_t native_capture_solve_css_boxes(const char *css_text,
   }
 
 cleanup:
+  if (pending_child) {
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(pending_child));
+  }
   if (layout_root) {
-    ui_layout_tree_destroy(layout_root);
+    rc = ui_error_coalesce_destroy(rc, ui_layout_tree_destroy(layout_root));
   }
   if (sheet) {
-    ui_css_stylesheet_destroy(sheet);
+    rc = ui_error_coalesce_destroy(rc, ui_css_stylesheet_destroy(sheet));
   }
   if (root) {
-    ui_dom_node_destroy(root);
+    rc = ui_error_coalesce_destroy(rc, ui_dom_node_destroy(root));
   }
   return rc;
 }

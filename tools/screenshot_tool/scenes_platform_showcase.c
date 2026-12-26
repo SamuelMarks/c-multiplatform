@@ -256,13 +256,11 @@ static ui_error_t draw_studio_workspace(struct canvas *c,
   }
   rc = fluent2_switch_set_checked(f_sw, 1);
   if (rc != UI_ERROR_NONE) {
-    fluent2_switch_destroy(f_sw);
-    return rc;
+    return ui_error_coalesce_destroy(rc, fluent2_switch_destroy(f_sw));
   }
   rc = fluent2_switch_get_checked(f_sw, &sw_on);
   if (rc != UI_ERROR_NONE) {
-    fluent2_switch_destroy(f_sw);
-    return rc;
+    return ui_error_coalesce_destroy(rc, fluent2_switch_destroy(f_sw));
   }
   rc = fluent2_switch_destroy(f_sw);
   if (rc != UI_ERROR_NONE) {
@@ -275,13 +273,11 @@ static ui_error_t draw_studio_workspace(struct canvas *c,
   }
   rc = fluent2_slider_configure(f_sl, 0.0f, 100.0f, 72.0f);
   if (rc != UI_ERROR_NONE) {
-    fluent2_slider_destroy(f_sl);
-    return rc;
+    return ui_error_coalesce_destroy(rc, fluent2_slider_destroy(f_sl));
   }
   rc = fluent2_slider_get_value(f_sl, &slider_val);
   if (rc != UI_ERROR_NONE) {
-    fluent2_slider_destroy(f_sl);
-    return rc;
+    return ui_error_coalesce_destroy(rc, fluent2_slider_destroy(f_sl));
   }
   rc = fluent2_slider_destroy(f_sl);
   if (rc != UI_ERROR_NONE) {
@@ -383,6 +379,7 @@ static ui_error_t draw_studio_workspace(struct canvas *c,
   if (rc != UI_ERROR_NONE) {
     return rc;
   }
+  memset(shape_pts, 0, sizeof(shape_pts));
   for (i = 0; i < s_cur.vertex_count; ++i) {
     shape_pts[i * 2 + 0] = 36.0f + s_cur.vertices[i].x * 16.0f;
     shape_pts[i * 2 + 1] = 76.0f + s_cur.vertices[i].y * 16.0f;
@@ -811,8 +808,7 @@ ui_error_t scenes_render_platform_showcase(struct native_capture_session *sess,
   }
   rc = draw_studio_workspace(c, &th, slug, 0.35f);
   if (rc != UI_ERROR_NONE) {
-    canvas_destroy(c);
-    return rc;
+    return ui_error_coalesce_destroy(rc, canvas_destroy(c));
   }
 
 #if defined(_MSC_VER)
@@ -825,8 +821,7 @@ ui_error_t scenes_render_platform_showcase(struct native_capture_session *sess,
 
   rc = native_capture_save_png(sess, c, png_path);
   if (rc != UI_ERROR_NONE) {
-    canvas_destroy(c);
-    return rc;
+    return ui_error_coalesce_destroy(rc, canvas_destroy(c));
   }
   rc = canvas_destroy(c);
   if (rc != UI_ERROR_NONE) {

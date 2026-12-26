@@ -16,7 +16,8 @@ extern "C" {
     defined(c_multiplatform_cdk_EXPORTS) ||                                    \
     defined(c_multiplatform_material2_EXPORTS) ||                              \
     defined(c_multiplatform_material3_EXPORTS) ||                              \
-    defined(c_multiplatform_cupertino_EXPORTS)
+    defined(c_multiplatform_cupertino_EXPORTS) ||                              \
+    defined(c_multiplatform_fluent2_EXPORTS)
 /** @brief Dynamic library export attribute. */
 #define C_MULTIPLATFORM_EXPORT __declspec(dllexport)
 #elif defined(C_MULTIPLATFORM_USE_SHARED)

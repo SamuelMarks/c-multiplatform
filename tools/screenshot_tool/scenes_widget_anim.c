@@ -175,8 +175,7 @@ static ui_error_t anim_button_cb(int f, int n, float t, struct canvas *c,
     }
     rc = cupertino_button_set_pressed(btn, press_w > 0.5f ? 1 : 0);
     if (rc != UI_ERROR_NONE) {
-      cupertino_button_destroy(btn);
-      return rc;
+      return ui_error_coalesce_destroy(rc, cupertino_button_destroy(btn));
     }
     sc = btn->press_scale;
     op = btn->press_opacity;
@@ -515,6 +514,7 @@ static ui_error_t anim_signature_cb(int f, int n, float t, struct canvas *c,
     if (rc != UI_ERROR_NONE) {
       return rc;
     }
+    memset(pts, 0, sizeof(pts));
     for (i = 0; i < sm.vertex_count; ++i) {
       pts[i * 2 + 0] = 140.0f + sm.vertices[i].x * 54.0f;
       pts[i * 2 + 1] = 88.0f + sm.vertices[i].y * 54.0f;
@@ -542,18 +542,18 @@ static ui_error_t anim_signature_cb(int f, int n, float t, struct canvas *c,
     }
     rc = cupertino_dynamic_island_set_state(isl, CUPERTINO_ISLAND_EXPANDED, 1);
     if (rc != UI_ERROR_NONE) {
-      cupertino_dynamic_island_destroy(isl);
-      return rc;
+      return ui_error_coalesce_destroy(rc,
+                                       cupertino_dynamic_island_destroy(isl));
     }
     rc = cupertino_dynamic_island_tick(isl, pp * 420.0f);
     if (rc != UI_ERROR_NONE) {
-      cupertino_dynamic_island_destroy(isl);
-      return rc;
+      return ui_error_coalesce_destroy(rc,
+                                       cupertino_dynamic_island_destroy(isl));
     }
     rc = cupertino_dynamic_island_get_bounds(isl, &ix, &iy, &iw, &ih, &ir);
     if (rc != UI_ERROR_NONE) {
-      cupertino_dynamic_island_destroy(isl);
-      return rc;
+      return ui_error_coalesce_destroy(rc,
+                                       cupertino_dynamic_island_destroy(isl));
     }
     rc = cupertino_dynamic_island_destroy(isl);
     if (rc != UI_ERROR_NONE) {
@@ -695,8 +695,7 @@ static ui_error_t anim_sheet_cb(int f, int n, float t, struct canvas *c,
   }
   rc = cupertino_sheet_get_parent_card_scale(sh, pp, &bg_sc, &bg_rad);
   if (rc != UI_ERROR_NONE) {
-    cupertino_sheet_destroy(sh);
-    return rc;
+    return ui_error_coalesce_destroy(rc, cupertino_sheet_destroy(sh));
   }
   rc = cupertino_sheet_destroy(sh);
   if (rc != UI_ERROR_NONE) {
@@ -777,39 +776,33 @@ static ui_error_t anim_picker_cb(int f, int n, float t, struct canvas *c,
     }
     rc = cupertino_wheel_drag_start(wh);
     if (rc != UI_ERROR_NONE) {
-      cupertino_wheel_destroy(wh);
-      return rc;
+      return ui_error_coalesce_destroy(rc, cupertino_wheel_destroy(wh));
     }
     rc = cupertino_wheel_drag_end(wh, 360.0f);
     if (rc != UI_ERROR_NONE) {
-      cupertino_wheel_destroy(wh);
-      return rc;
+      return ui_error_coalesce_destroy(rc, cupertino_wheel_destroy(wh));
     }
     for (st = 0; st <= f; ++st) {
       int ht = 0;
       rc = cupertino_wheel_tick(wh, 30.0f, &ht);
       if (rc != UI_ERROR_NONE) {
-        cupertino_wheel_destroy(wh);
-        return rc;
+        return ui_error_coalesce_destroy(rc, cupertino_wheel_destroy(wh));
       }
     }
     rc = draw_rounded_rect(c, 24.0f, 14.0f, 232.0f, 148.0f, 12.0f, p->surface);
     if (rc != UI_ERROR_NONE) {
-      cupertino_wheel_destroy(wh);
-      return rc;
+      return ui_error_coalesce_destroy(rc, cupertino_wheel_destroy(wh));
     }
     rc = draw_rounded_rect(c, 34.0f, 74.0f, 212.0f, 28.0f, 7.0f, p->tonal);
     if (rc != UI_ERROR_NONE) {
-      cupertino_wheel_destroy(wh);
-      return rc;
+      return ui_error_coalesce_destroy(rc, cupertino_wheel_destroy(wh));
     }
     for (k = 0; k < 8; ++k) {
       float iy = 0.0f, isc = 1.0f, iop = 1.0f, ia = 0.0f;
       rc =
           cupertino_wheel_calculate_item_transform(wh, k, &iy, &isc, &iop, &ia);
       if (rc != UI_ERROR_NONE) {
-        cupertino_wheel_destroy(wh);
-        return rc;
+        return ui_error_coalesce_destroy(rc, cupertino_wheel_destroy(wh));
       }
       if (iy > 8.0f && iy < 140.0f) {
         ui_color_t tc =
@@ -818,8 +811,7 @@ static ui_error_t anim_picker_cb(int f, int n, float t, struct canvas *c,
         rc = draw_text_centered(c, 140.0f, 14.0f + iy, months[k], 0.84f * isc,
                                 tc);
         if (rc != UI_ERROR_NONE) {
-          cupertino_wheel_destroy(wh);
-          return rc;
+          return ui_error_coalesce_destroy(rc, cupertino_wheel_destroy(wh));
         }
       }
     }
@@ -903,13 +895,11 @@ static ui_error_t anim_progress_cb(int f, int n, float t, struct canvas *c,
     }
     rc = cupertino_refresh_handle_pull(ref, 20.0f + u * 55.0f);
     if (rc != UI_ERROR_NONE) {
-      cupertino_refresh_destroy(ref);
-      return rc;
+      return ui_error_coalesce_destroy(rc, cupertino_refresh_destroy(ref));
     }
     rc = cupertino_refresh_get_active_spoke(ref, &active_spoke);
     if (rc != UI_ERROR_NONE) {
-      cupertino_refresh_destroy(ref);
-      return rc;
+      return ui_error_coalesce_destroy(rc, cupertino_refresh_destroy(ref));
     }
     rc = cupertino_refresh_destroy(ref);
     if (rc != UI_ERROR_NONE) {
@@ -951,13 +941,11 @@ static ui_error_t anim_progress_cb(int f, int n, float t, struct canvas *c,
     }
     rc = fluent2_progress_ring_set_state(ring, 0, calc_pingpong(f, n) * 100.0f);
     if (rc != UI_ERROR_NONE) {
-      fluent2_progress_ring_destroy(ring);
-      return rc;
+      return ui_error_coalesce_destroy(rc, fluent2_progress_ring_destroy(ring));
     }
     rc = fluent2_progress_ring_get_state(ring, &ind, &norm);
     if (rc != UI_ERROR_NONE) {
-      fluent2_progress_ring_destroy(ring);
-      return rc;
+      return ui_error_coalesce_destroy(rc, fluent2_progress_ring_destroy(ring));
     }
     rc = fluent2_progress_ring_destroy(ring);
     if (rc != UI_ERROR_NONE) {
